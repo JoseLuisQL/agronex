@@ -47,13 +47,10 @@ app.route('/api/presence', presenceRouter);
 
 const PORT = Number(process.env.PORT || 3000);
 
-// Iniciar servidor Bun si se ejecuta como script principal
-if (import.meta.main) {
-  console.log(`🚀 AGRONEX Backend VPS escuchando en http://localhost:${PORT}`);
-  Bun.serve({
-    fetch: app.fetch,
-    port: PORT,
-  });
-}
+console.log(`🚀 AGRONEX Backend VPS configurado en puerto ${PORT}`);
 
-export default app;
+export default {
+  port: PORT,
+  fetch: app.fetch,
+};
+

@@ -10,5 +10,10 @@
     "forceConsistentCasingInFileNames": true,
     "noImplicitAny": true
   },
-  "include": ["src/**/*", "app/**/*", "tests/**/*"]
+  "include": [
+    "src/**/*",
+    "app/**/*",
+    "tests/**/*"
+  ],
+  "extends": "expo/tsconfig.base"
 }

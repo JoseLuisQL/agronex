@@ -10,6 +10,11 @@
     "expo"
   ],
   "scripts": {
+    "dev:server": "bun run --cwd server dev",
+    "dev:web": "bun run --cwd expo web",
+    "dev:expo": "bun run --cwd expo start",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
     "test": "bun test",
     "test:contracts": "bun test packages/contracts",
     "test:server": "bun test server",
