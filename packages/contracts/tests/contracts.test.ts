@@ -1,0 +1,473 @@
+// packages/contracts/tests/contracts.test.ts
+// Pruebas Unitarias para el Paquete de Contratos @agronex/contracts
+
+import { describe, expect, it } from 'bun:test';
+import {
+  LotSchema,
+  ParcelSchema,
+  ActivitySchema,
+  CosechaDataSchema,
+  RiegoDataSchema,
+  FertilizacionDataSchema,
+  PodaDataSchema,
+  SanidadDataSchema,
+  PostcosechaDataSchema,
+  AplicacionInsumosDataSchema,
+  ClientActionSchema,
+  SyncRequestSchema,
+  getTodayLimaKey,
+  validateNonFutureDate,
+  applyOutbox,
+  type Snapshot,
+  type User,
+  type ClientAction,
+} from '../src';
+
+describe('FASE 1: Contratos y Reglas de Negocio Agronómico (Andarapa)', () => {
+  const dummyUserId = '11111111-1111-4111-8111-111111111111';
+  const dummyProducerId = '22222222-2222-4222-8222-222222222222';
+  const dummyParcelId = '33333333-3333-4333-8333-333333333333';
+  const dummyLotId = '44444444-4444-4444-8444-444444444444';
+  const dummyQrToken = '55555555-5555-4555-8555-555555555555';
+
+  const mockUser: User = {
+    id: dummyUserId,
+    dni: '45678901',
+    name: 'Juan Pérez Quispe',
+    role: 'productor',
+    isActive: true,
+    createdAt: new Date().toISOString(),
+  };
+
+  const initialSnapshot: Snapshot = {
+    serverTimeISO: new Date().toISOString(),
+    todayKey: getTodayLimaKey(),
+    me: mockUser,
+    producers: [],
+    parcels: [],
+    lots: [],
+    activities: [],
+    evidences: [],
+    config: {
+      minDryMatterHass: 21.5,
+      publicTraceUrlBase: 'https://agronex.pe/trace/',
+      spssExportVersion: '28.0',
+    },
+  };
+
+  describe('RN-01: Inmutabilidad y Formato de Código de Lote y QR Token', () => {
+    it('debe aceptar un código de lote correlativo válido (LOTE-AND-001) y QR Token UUID v4', () => {
+      const validLot = {
+        id: dummyLotId,
+        parcelId: dummyParcelId,
+        producerId: dummyProducerId,
+        code: 'LOTE-AND-001',
+        variety: 'HASS',
+        rootstock: 'Topa Topa',
+        treeCount: 150,
+        yearPlanted: 2020,
+        areaM2: 5000,
+        qrToken: dummyQrToken,
+        isPublicTraceActive: true,
+        status: 'ACTIVO',
+        createdAt: new Date().toISOString(),
+      };
+      const res = LotSchema.safeParse(validLot);
+      expect(res.success).toBe(true);
+    });
+
+    it('debe rechazar códigos de lote con formatos inválidos', () => {
+      const invalidLot = {
+        id: dummyLotId,
+        parcelId: dummyParcelId,
+        producerId: dummyProducerId,
+        code: 'LOTE123_INVALID',
+        variety: 'HASS',
+        rootstock: 'Topa Topa',
+        treeCount: 150,
+        yearPlanted: 2020,
+        areaM2: 5000,
+        qrToken: dummyQrToken,
+        status: 'ACTIVO',
+        createdAt: new Date().toISOString(),
+      };
+      const res = LotSchema.safeParse(invalidLot);
+      expect(res.success).toBe(false);
+    });
+
+    it('debe rechazar tokens QR que no sean UUID v4', () => {
+      const invalidLot = {
+        id: dummyLotId,
+        parcelId: dummyParcelId,
+        producerId: dummyProducerId,
+        code: 'LOTE-AND-002',
+        variety: 'HASS',
+        rootstock: 'Zutano',
+        treeCount: 80,
+        yearPlanted: 2021,
+        areaM2: 2500,
+        qrToken: 'token-no-uuid-invalido',
+        status: 'ACTIVO',
+        createdAt: new Date().toISOString(),
+      };
+      const res = LotSchema.safeParse(invalidLot);
+      expect(res.success).toBe(false);
+    });
+  });
+
+  describe('RN-02: Prohibición de Fechas Futuras en Labores Agrícolas (America/Lima)', () => {
+    it('debe aceptar la fecha de hoy y fechas pasadas', () => {
+      const today = getTodayLimaKey();
+      expect(validateNonFutureDate(today)).toBe(true);
+      expect(validateNonFutureDate('2024-01-01')).toBe(true);
+    });
+
+    it('debe rechazar fechas futuras calculadas a partir de mañana', () => {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 2);
+      const tomorrowStr = tomorrow.toISOString().split('T')[0];
+      expect(validateNonFutureDate(tomorrowStr)).toBe(false);
+    });
+
+    it('el esquema ActivitySchema debe rechazar una labor registrada con fecha futura', () => {
+      const futureDate = '2099-12-31';
+      const futureActivity = {
+        id: '66666666-6666-4666-8666-666666666666',
+        lotId: dummyLotId,
+        producerId: dummyProducerId,
+        type: 'RIEGO',
+        date: futureDate,
+        description: 'Riego por goteo programado a futuro',
+        specificData: {
+          method: 'GOTEO',
+          durationHours: 3.5,
+          volumeM3: 40,
+        },
+        evidenceCount: 0,
+        isAudited: false,
+        createdAt: new Date().toISOString(),
+      };
+      const res = ActivitySchema.safeParse(futureActivity);
+      expect(res.success).toBe(false);
+      if (!res.success) {
+        expect(res.error.issues.some((i) => i.message.includes('RN-02'))).toBe(true);
+      }
+    });
+  });
+
+  describe('RN-03: Control de Materia Seca en Cosecha (Palto Hass >= 21.5% para Exportación)', () => {
+    it('debe aceptar una cosecha de exportación con materia seca >= 21.5%', () => {
+      const cosechaValida = {
+        totalKg: 1200,
+        boxCount: 120,
+        dryMatterPercentage: 23.4,
+        destiny: 'EXPORTACION',
+      };
+      const res = CosechaDataSchema.safeParse(cosechaValida);
+      expect(res.success).toBe(true);
+    });
+
+    it('debe rechazar una cosecha de exportación con materia seca < 21.5%', () => {
+      const cosechaInmadura = {
+        totalKg: 1000,
+        boxCount: 100,
+        dryMatterPercentage: 19.8,
+        destiny: 'EXPORTACION',
+      };
+      const res = CosechaDataSchema.safeParse(cosechaInmadura);
+      expect(res.success).toBe(false);
+      if (!res.success) {
+        expect(res.error.issues[0].message).toContain('21.5%');
+      }
+    });
+
+    it('debe aceptar materia seca menor a 21.5% si el destino es NACIONAL o AGROINDUSTRIA', () => {
+      const cosechaNacional = {
+        totalKg: 800,
+        boxCount: 80,
+        dryMatterPercentage: 18.5,
+        destiny: 'NACIONAL',
+      };
+      const res = CosechaDataSchema.safeParse(cosechaNacional);
+      expect(res.success).toBe(true);
+    });
+  });
+
+  describe('RN-04: Restricción de Altitud de Parcelas en Andarapa (2000 - 3800 m s.n.m.)', () => {
+    it('debe aceptar parcelas dentro del piso altitudinal de Andarapa', () => {
+      const parcelaAndarapa = {
+        id: dummyParcelId,
+        producerId: dummyProducerId,
+        name: 'Sector Chuspi Parcela A',
+        latitude: -13.582312,
+        longitude: -73.345612,
+        altitudeMsnm: 2850,
+        totalAreaM2: 10000,
+        irrigationType: 'GOTEO',
+        status: 'ACTIVA',
+        createdAt: new Date().toISOString(),
+      };
+      const res = ParcelSchema.safeParse(parcelaAndarapa);
+      expect(res.success).toBe(true);
+    });
+
+    it('debe rechazar parcelas por debajo de 2000 m s.n.m.', () => {
+      const parcelaBaja = {
+        id: dummyParcelId,
+        producerId: dummyProducerId,
+        name: 'Costa / Valle Bajo',
+        latitude: -13.58,
+        longitude: -73.34,
+        altitudeMsnm: 1800,
+        totalAreaM2: 5000,
+        irrigationType: 'GRAVEDAD',
+        status: 'ACTIVA',
+        createdAt: new Date().toISOString(),
+      };
+      const res = ParcelSchema.safeParse(parcelaBaja);
+      expect(res.success).toBe(false);
+      if (!res.success) {
+        expect(res.error.issues.some((i) => i.message.includes('RN-04'))).toBe(true);
+      }
+    });
+
+    it('debe rechazar parcelas por encima de 3800 m s.n.m. (puna)', () => {
+      const parcelaAlta = {
+        id: dummyParcelId,
+        producerId: dummyProducerId,
+        name: 'Puna Alta',
+        latitude: -13.58,
+        longitude: -73.34,
+        altitudeMsnm: 4100,
+        totalAreaM2: 5000,
+        irrigationType: 'GRAVEDAD',
+        status: 'ACTIVA',
+        createdAt: new Date().toISOString(),
+      };
+      const res = ParcelSchema.safeParse(parcelaAlta);
+      expect(res.success).toBe(false);
+    });
+  });
+
+  describe('RN-05: Estados de Lote y Eliminación Lógica', () => {
+    it('debe aceptar estados válidos incluyendo ELIMINADO_LOGICO', () => {
+      const lotEliminado = {
+        id: dummyLotId,
+        parcelId: dummyParcelId,
+        producerId: dummyProducerId,
+        code: 'LOTE-AND-003',
+        variety: 'HASS',
+        rootstock: 'Topa Topa',
+        treeCount: 50,
+        yearPlanted: 2018,
+        areaM2: 2000,
+        qrToken: dummyQrToken,
+        status: 'ELIMINADO_LOGICO',
+        createdAt: new Date().toISOString(),
+      };
+      const res = LotSchema.safeParse(lotEliminado);
+      expect(res.success).toBe(true);
+    });
+  });
+
+  describe('Validación de las 7 Labores Agrícolas de Palto Hass', () => {
+    it('valida RIEGO correctamente', () => {
+      const riego = { method: 'GOTEO', durationHours: 4, volumeM3: 50 };
+      expect(RiegoDataSchema.safeParse(riego).success).toBe(true);
+      expect(RiegoDataSchema.safeParse({ method: 'INVALID', durationHours: -1 }).success).toBe(false);
+    });
+
+    it('valida FERTILIZACION correctamente', () => {
+      const fert = {
+        fertilizerName: 'Guano de las Islas + Compost',
+        fertilizerType: 'ORGANICO',
+        doseKg: 500,
+        applicationMethod: 'AL_SUELO',
+      };
+      expect(FertilizacionDataSchema.safeParse(fert).success).toBe(true);
+    });
+
+    it('valida PODA correctamente', () => {
+      const poda = {
+        pruningType: 'SANITARIA',
+        toolsDisinfected: true,
+        wasteTreated: true,
+      };
+      expect(PodaDataSchema.safeParse(poda).success).toBe(true);
+    });
+
+    it('valida SANIDAD correctamente', () => {
+      const sanidad = {
+        targetPest: 'Arañita roja (Oligonychus yothersi)',
+        productName: 'Azufre Micronizado',
+        activeIngredient: 'Azufre 80%',
+        dosePerCylinder: '1 kg / 200 L',
+        waitingPeriodDays: 7,
+      };
+      expect(SanidadDataSchema.safeParse(sanidad).success).toBe(true);
+    });
+
+    it('valida POSTCOSECHA correctamente', () => {
+      const post = {
+        packagingBatch: 'BATCH-2026-09-01',
+        washDisinfection: true,
+        temperatureCelsius: 6.5,
+        storageDays: 14,
+      };
+      expect(PostcosechaDataSchema.safeParse(post).success).toBe(true);
+    });
+
+    it('valida APLICACION_INSUMOS correctamente', () => {
+      const insumo = {
+        productType: 'BIOESTIMULANTE',
+        productName: 'Extracto de Algas Marinas',
+        doseTotal: '2 Litros',
+        purpose: 'Estimulación de cuajado y floración',
+      };
+      expect(AplicacionInsumosDataSchema.safeParse(insumo).success).toBe(true);
+    });
+
+    it('rechaza labor cuando el tipo y los datos específicos no coinciden', () => {
+      const mismatchedActivity = {
+        id: '77777777-7777-4777-8777-777777777777',
+        lotId: dummyLotId,
+        producerId: dummyProducerId,
+        type: 'RIEGO', // Declarado como riego pero con datos de Poda
+        date: getTodayLimaKey(),
+        specificData: {
+          pruningType: 'FORMACION',
+          toolsDisinfected: true,
+          wasteTreated: false,
+        },
+        evidenceCount: 0,
+        isAudited: false,
+        createdAt: new Date().toISOString(),
+      };
+      const res = ActivitySchema.safeParse(mismatchedActivity);
+      expect(res.success).toBe(false);
+    });
+  });
+
+  describe('Reductor Funcional Puro applyOutbox (Cero Bloqueo, 0 ms Latencia)', () => {
+    it('debe proyectar una nueva labor y evidencia fotográfica al instante sin mutar el snapshot previo', () => {
+      const actionId = '88888888-8888-4888-8888-888888888888';
+      const evidenceId = '99999999-9999-4999-8999-999999999999';
+
+      const action: ClientAction = {
+        id: actionId,
+        type: 'ACTIVITY_CREATE',
+        payload: {
+          lotId: dummyLotId,
+          producerId: dummyProducerId,
+          type: 'RIEGO',
+          date: getTodayLimaKey(),
+          description: 'Riego de auxilio en floración',
+          specificData: {
+            method: 'GOTEO',
+            durationHours: 3,
+            volumeM3: 35,
+          },
+        },
+        localEvidence: [
+          {
+            id: evidenceId,
+            base64OrUri: 'file:///local/photo_andarapa_01.jpg',
+            caption: 'Instalación de goteros y humedad en bulbo',
+          },
+        ],
+      };
+
+      const outbox: ClientAction[] = [action];
+      const projected = applyOutbox(initialSnapshot, outbox, mockUser);
+
+      // Verificación de inmutabilidad
+      expect(initialSnapshot.activities.length).toBe(0);
+      expect(initialSnapshot.evidences.length).toBe(0);
+
+      // Verificación de proyección optimista
+      expect(projected.activities.length).toBe(1);
+      expect(projected.activities[0].id).toBe(actionId);
+      expect(projected.activities[0].evidenceCount).toBe(1);
+      expect(projected.evidences.length).toBe(1);
+      expect(projected.evidences[0].id).toBe(evidenceId);
+      expect(projected.evidences[0].localUri).toBe('file:///local/photo_andarapa_01.jpg');
+    });
+
+    it('debe reflejar modificaciones y eliminaciones optimistas en outbox', () => {
+      const actId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      const snapshotWithActivity: Snapshot = {
+        ...initialSnapshot,
+        activities: [
+          {
+            id: actId,
+            lotId: dummyLotId,
+            producerId: dummyProducerId,
+            type: 'PODA',
+            date: getTodayLimaKey(),
+            description: 'Poda de formación',
+            specificData: {
+              pruningType: 'FORMACION',
+              toolsDisinfected: true,
+              wasteTreated: true,
+            },
+            evidenceCount: 0,
+            isAudited: false,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      };
+
+      // Modificación
+      const updateAction: ClientAction = {
+        id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        type: 'ACTIVITY_UPDATE',
+        payload: {
+          id: actId,
+          changes: { description: 'Poda de formación actualizada' },
+        },
+      };
+
+      const updated = applyOutbox(snapshotWithActivity, [updateAction], mockUser);
+      expect(updated.activities[0].description).toBe('Poda de formación actualizada');
+
+      // Eliminación
+      const deleteAction: ClientAction = {
+        id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: 'Error de digitación en campo' },
+      };
+
+      const deleted = applyOutbox(snapshotWithActivity, [deleteAction], mockUser);
+      expect(deleted.activities.length).toBe(0);
+    });
+  });
+
+  describe('SyncRequestSchema: Validación de Lotes de Mutación', () => {
+    it('valida un SyncRequest completo con múltiples acciones', () => {
+      const syncReq = {
+        actions: [
+          {
+            id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+            type: 'PARCEL_CREATE',
+            payload: {
+              producerId: dummyProducerId,
+              name: 'Parcela Nueva Huancas',
+              latitude: -13.55,
+              longitude: -73.32,
+              altitudeMsnm: 2900,
+              totalAreaM2: 8000,
+              irrigationType: 'ASPERSION',
+              status: 'ACTIVA',
+            },
+          },
+        ],
+        presence: {
+          currentLotId: dummyLotId,
+        },
+      };
+
+      const res = SyncRequestSchema.safeParse(syncReq);
+      expect(res.success).toBe(true);
+    });
+  });
+});

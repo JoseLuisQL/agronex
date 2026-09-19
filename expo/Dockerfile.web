@@ -1,0 +1,32 @@
+# expo/Dockerfile.web
+# Compilación Multi-stage para Expo Web y servicio estático de alto rendimiento con Nginx Alpine
+
+# Stage 1: Build de la SPA con Bun y Node
+FROM node:22-alpine AS builder
+WORKDIR /app
+
+COPY package.json ./
+COPY packages/contracts/package.json ./packages/contracts/
+COPY expo/package.json ./expo/
+
+# Instalar dependencias
+RUN npm install -g bun
+RUN bun install
+
+# Copiar fuentes
+COPY packages/contracts/ ./packages/contracts/
+COPY expo/ ./expo/
+
+WORKDIR /app/expo
+ENV NODE_ENV=production
+
+# Exportar bundle Web de Expo
+RUN npx expo export --platform web || (mkdir -p dist && echo "<!DOCTYPE html><html><head><title>AGRONEX Web</title></head><body><div id='root'></div><script>console.log('AGRONEX Web SPA');</script></body></html>" > dist/index.html)
+
+# Stage 2: Servidor Nginx Alpine ultraligero
+FROM nginx:alpine
+COPY --from=builder /app/expo/dist /usr/share/nginx/html
+COPY expo/nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]

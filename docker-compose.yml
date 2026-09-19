@@ -1,0 +1,52 @@
+# docker-compose.yml
+# Entorno de Desarrollo y Pruebas Locales para AGRONEX
+
+services:
+  agronex-db:
+    image: postgres:17-alpine
+    container_name: agronex-db-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agronex
+      POSTGRES_PASSWORD: agronex_pass
+      POSTGRES_DB: agronex_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_dev:/var/lib/postgresql/data
+      - ./server/src/schema.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agronex -d agronex_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  agronex-api:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: agronex-api-dev
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://agronex:agronex_pass@agronex-db:5432/agronex_db
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      agronex-db:
+        condition: service_healthy
+
+  agronex-web:
+    build:
+      context: .
+      dockerfile: expo/Dockerfile.web
+    container_name: agronex-web-dev
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - agronex-api
+
+volumes:
+  pgdata_dev:

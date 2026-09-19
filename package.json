@@ -1,0 +1,23 @@
+{
+  "name": "agronex",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "server",
+    "functions",
+    "expo"
+  ],
+  "scripts": {
+    "test": "bun test",
+    "test:contracts": "bun test packages/contracts",
+    "test:server": "bun test server",
+    "test:functions": "bun test functions",
+    "test:expo": "bun test expo"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "typescript": "^5.7.3"
+  }
+}

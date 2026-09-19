@@ -1,0 +1,81 @@
+// expo/src/api/client.ts
+// Cliente HTTP Tipado para AGRONEX con Soporte Dual-Backend (VPS y Cloudflare Edge)
+
+let activeAuthToken: string | null = null;
+
+export function setAuthToken(token: string | null) {
+  activeAuthToken = token;
+}
+
+export function getAuthToken(): string | null {
+  return activeAuthToken;
+}
+
+export function getBaseApiUrl(): string {
+  // 1. Variable de entorno explícita en Expo
+  if (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL;
+  }
+  // 2. Si se ejecuta en navegador Web SPA
+  if (typeof window !== 'undefined' && window.location) {
+    return window.location.origin;
+  }
+  // 3. Fallback estándar para emuladores Android / localhost
+  return 'http://localhost:3000';
+}
+
+export interface ApiResponse<T = any> {
+  ok: boolean;
+  data?: T;
+  error?: string;
+  status: number;
+}
+
+export async function apiRequest<T = any>(
+  path: string,
+  options: RequestInit = {}
+): Promise<ApiResponse<T>> {
+  const baseUrl = getBaseApiUrl();
+  const url = path.startsWith('http') ? path : `${baseUrl}${path}`;
+
+  const headers = new Headers(options.headers || {});
+  headers.set('Accept', 'application/json');
+
+  if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  if (activeAuthToken) {
+    headers.set('X-AGRO-Token', activeAuthToken);
+  }
+
+  try {
+    const res = await fetch(url, {
+      ...options,
+      headers,
+    });
+
+    const isJson = res.headers.get('content-type')?.includes('application/json');
+    const data = isJson ? await res.json() : await res.text();
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: (data as any)?.error || `Error ${res.status}: ${res.statusText}`,
+        status: res.status,
+      };
+    }
+
+    return {
+      ok: true,
+      data: data as T,
+      status: res.status,
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      error: err.message || 'Error de red o sin conexión',
+      status: 0,
+    };
+  }
+}

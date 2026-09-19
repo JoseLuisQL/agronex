@@ -1,0 +1,28 @@
+{
+  "name": "@agronex/expo",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@agronex/contracts": "workspace:*",
+    "@nkzw/create-context-hook": "^1.1.0",
+    "@react-native-async-storage/async-storage": "^2.1.0",
+    "@react-native-community/netinfo": "^11.4.1",
+    "@tanstack/react-query": "^5.66.0",
+    "expo": "~54.0.0",
+    "expo-constants": "~18.0.0",
+    "expo-linking": "~8.0.0",
+    "expo-router": "~6.0.0",
+    "expo-status-bar": "~3.0.0",
+    "react": "18.3.1",
+    "react-native": "0.81.5",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/react": "~18.3.12",
+    "typescript": "^5.7.3"
+  }
+}

@@ -1,0 +1,392 @@
+// packages/contracts/src/validation.ts
+// Esquemas de Validación Zod para el Sistema AGRONEX
+
+import { z } from 'zod';
+import type { ActivityType } from './domain';
+
+/**
+ * Retorna la fecha actual en formato YYYY-MM-DD para la zona horaria de Andarapa (America/Lima).
+ */
+export function getTodayLimaKey(referenceDate: Date = new Date()): string {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Lima',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  return formatter.format(referenceDate);
+}
+
+// -------------------------------------------------------------
+// Validaciones de Usuario y Seguridad
+// -------------------------------------------------------------
+export const UserRoleSchema = z.enum(['admin', 'productor']);
+
+export const UserSchema = z.object({
+  id: z.string().uuid(),
+  dni: z.string().regex(/^\d{8}$/, 'El DNI debe tener exactamente 8 dígitos numéricos'),
+  name: z.string().min(2, 'El nombre debe tener al menos 2 caracteres'),
+  phone: z.string().regex(/^9\d{8}$/, 'Número de teléfono celular peruano inválido').optional(),
+  role: UserRoleSchema,
+  isActive: z.boolean().default(true),
+  createdAt: z.string().datetime(),
+});
+
+// -------------------------------------------------------------
+// Padrón Oficial de Productores
+// -------------------------------------------------------------
+export const ProducerSchema = z.object({
+  id: z.string().uuid(),
+  userId: z.string().uuid(),
+  dni: z.string().regex(/^\d{8}$/, 'El DNI debe tener exactamente 8 dígitos'),
+  fullName: z.string().min(3, 'El nombre completo debe tener al menos 3 caracteres'),
+  phone: z.string().min(6, 'Teléfono de contacto requerido'),
+  community: z.string().min(2, 'Comunidad requerida (ej. Huancas, Chuspi, Andarapa Centro)'),
+  sector: z.string().min(2, 'Sector requerido'),
+  totalParcels: z.number().int().min(0),
+  status: z.enum(['ACTIVO', 'INACTIVO']).default('ACTIVO'),
+  createdAt: z.string().datetime(),
+});
+
+// -------------------------------------------------------------
+// Parcelas Georreferenciadas (RN-04)
+// -------------------------------------------------------------
+export const ParcelSchema = z.object({
+  id: z.string().uuid(),
+  producerId: z.string().uuid(),
+  name: z.string().min(2, 'Nombre de parcela requerido'),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  // RN-04: Rango altitudinal estricto en Andarapa: 2,000 a 3,800 m s.n.m.
+  altitudeMsnm: z
+    .number()
+    .int()
+    .min(2000, 'La altitud mínima permitida para parcelas en Andarapa es 2,000 m s.n.m. (RN-04)')
+    .max(3800, 'La altitud máxima permitida para parcelas en Andarapa es 3,800 m s.n.m. (RN-04)'),
+  totalAreaM2: z.number().positive('El área de la parcela debe ser mayor a 0 m²'),
+  irrigationType: z.enum(['GRAVEDAD', 'GOTEO', 'ASPERSION']),
+  status: z.enum(['ACTIVA', 'INACTIVA']).default('ACTIVA'),
+  createdAt: z.string().datetime(),
+});
+
+// -------------------------------------------------------------
+// Lotes de Palto Hass (RN-01, RN-05)
+// -------------------------------------------------------------
+export const LotSchema = z.object({
+  id: z.string().uuid(),
+  parcelId: z.string().uuid(),
+  producerId: z.string().uuid(),
+  // RN-01: Formato inmutable de código correlativo (ej: LOTE-AND-001)
+  code: z
+    .string()
+    .regex(/^LOTE-[A-Z]{3,4}-\d{3,4}$/, 'Formato de código de lote inválido. Debe ser ej: LOTE-AND-001 (RN-01)'),
+  variety: z.enum(['HASS', 'FUERTE']).default('HASS'),
+  rootstock: z.string().min(2, 'Portainjerto requerido (ej: Topa Topa, Zutano)'),
+  treeCount: z.number().int().positive('El lote debe contar con al menos 1 árbol plantado'),
+  yearPlanted: z.number().int().min(1980).max(new Date().getFullYear()),
+  areaM2: z.number().positive('El área del lote debe ser positiva'),
+  qrToken: z.string().uuid('El token QR de trazabilidad debe ser un UUID v4 (RN-01)'),
+  isPublicTraceActive: z.boolean().default(true),
+  // RN-05: Eliminación lógica obligatoria
+  status: z.enum(['ACTIVO', 'EN_DESCANSO', 'ELIMINADO_LOGICO']).default('ACTIVO'),
+  createdAt: z.string().datetime(),
+});
+
+// -------------------------------------------------------------
+// Labores del Palto Hass - Datos Específicos
+// -------------------------------------------------------------
+export const RiegoDataSchema = z.object({
+  method: z.enum(['GRAVEDAD', 'GOTEO', 'ASPERSION']),
+  durationHours: z.number().positive('La duración del riego debe ser mayor a 0 horas'),
+  volumeM3: z.number().positive().optional(),
+  waterSource: z.string().optional(),
+});
+
+export const FertilizacionDataSchema = z.object({
+  fertilizerName: z.string().min(2, 'Nombre del fertilizante requerido'),
+  fertilizerType: z.enum(['QUIMICO', 'ORGANICO', 'FOLIARES']),
+  doseKg: z.number().positive('La dosis debe ser mayor a 0 kg'),
+  applicationMethod: z.enum(['DRENCH', 'FOLIAR', 'AL_SUELO']),
+});
+
+export const PodaDataSchema = z.object({
+  pruningType: z.enum(['FORMACION', 'MANTENIMIENTO', 'SANITARIA', 'REJUVENECIMIENTO']),
+  toolsDisinfected: z.boolean(),
+  wasteTreated: z.boolean(),
+});
+
+export const SanidadDataSchema = z.object({
+  targetPest: z.string().min(2, 'Plaga o enfermedad objetivo requerida'),
+  productName: z.string().min(2, 'Nombre comercial del producto requerido'),
+  activeIngredient: z.string().min(2, 'Ingrediente activo requerido'),
+  dosePerCylinder: z.string().min(1, 'Dosis por cilindro requerida'),
+  waitingPeriodDays: z.number().int().min(0, 'El periodo de carencia (LMR) no puede ser negativo'),
+});
+
+// RN-03: Cosecha y validación de Materia Seca >= 21.5% para Hass de exportación
+export const CosechaDataSchema = z
+  .object({
+    totalKg: z.number().positive('El peso total cosechado debe ser mayor a 0 kg'),
+    boxCount: z.number().int().min(0, 'El conteo de cajas no puede ser negativo'),
+    dryMatterPercentage: z
+      .number()
+      .min(10, 'Porcentaje de materia seca fuera de rango biológico')
+      .max(45, 'Porcentaje de materia seca fuera de rango biológico'),
+    caliberDistribution: z.record(z.string(), z.number()).optional(),
+    destiny: z.enum(['EXPORTACION', 'NACIONAL', 'AGROINDUSTRIA']),
+  })
+  .refine(
+    (data) => {
+      if (data.destiny === 'EXPORTACION') {
+        return data.dryMatterPercentage >= 21.5;
+      }
+      return true;
+    },
+    {
+      message:
+        'Para destino de EXPORTACIÓN, la materia seca en palto Hass debe ser como mínimo 21.5% (RN-03)',
+      path: ['dryMatterPercentage'],
+    }
+  );
+
+export const PostcosechaDataSchema = z.object({
+  packagingBatch: z.string().min(1, 'Lote de empaque requerido'),
+  washDisinfection: z.boolean(),
+  temperatureCelsius: z.number().min(-5).max(35),
+  storageDays: z.number().int().min(0),
+});
+
+export const AplicacionInsumosDataSchema = z.object({
+  productType: z.enum(['ENMIENDA_SUELO', 'BIOESTIMULANTE', 'REGULADOR_CRECIMIENTO']),
+  productName: z.string().min(2, 'Nombre del producto requerido'),
+  doseTotal: z.string().min(1, 'Dosis total requerida'),
+  purpose: z.string().min(2, 'Propósito agronómico de la aplicación requerido'),
+});
+
+// -------------------------------------------------------------
+// Validación de Actividades (RN-02)
+// -------------------------------------------------------------
+export const ActivityTypeSchema = z.enum([
+  'RIEGO',
+  'FERTILIZACION',
+  'PODA',
+  'SANIDAD',
+  'COSECHA',
+  'POSTCOSECHA',
+  'APLICACION_INSUMOS',
+]);
+
+// Helper para validar fechas no futuras
+export function validateNonFutureDate(dateStr: string, referenceDate: Date = new Date()): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const todayKey = getTodayLimaKey(referenceDate);
+  return dateStr <= todayKey;
+}
+
+export const ActivitySchema = z
+  .object({
+    id: z.string().uuid(),
+    lotId: z.string().uuid(),
+    producerId: z.string().uuid(),
+    type: ActivityTypeSchema,
+    // RN-02: Prohibición estricta de fechas futuras en America/Lima
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha debe tener formato YYYY-MM-DD')
+      .refine(
+        (val) => validateNonFutureDate(val),
+        'No se permiten labores agrícolas con fechas futuras en la zona horaria de Andarapa (RN-02)'
+      ),
+    description: z.string().max(500).optional(),
+    specificData: z.union([
+      RiegoDataSchema,
+      FertilizacionDataSchema,
+      PodaDataSchema,
+      SanidadDataSchema,
+      CosechaDataSchema,
+      PostcosechaDataSchema,
+      AplicacionInsumosDataSchema,
+    ]),
+    evidenceCount: z.number().int().min(0).default(0),
+    isAudited: z.boolean().default(false),
+    auditedBy: z.string().uuid().optional(),
+    createdAt: z.string().datetime(),
+  })
+  .refine(
+    (data) => {
+      // Validar correspondencia estricta entre tipo y specificData
+      switch (data.type) {
+        case 'RIEGO':
+          return RiegoDataSchema.safeParse(data.specificData).success;
+        case 'FERTILIZACION':
+          return FertilizacionDataSchema.safeParse(data.specificData).success;
+        case 'PODA':
+          return PodaDataSchema.safeParse(data.specificData).success;
+        case 'SANIDAD':
+          return SanidadDataSchema.safeParse(data.specificData).success;
+        case 'COSECHA':
+          return CosechaDataSchema.safeParse(data.specificData).success;
+        case 'POSTCOSECHA':
+          return PostcosechaDataSchema.safeParse(data.specificData).success;
+        case 'APLICACION_INSUMOS':
+          return AplicacionInsumosDataSchema.safeParse(data.specificData).success;
+        default:
+          return false;
+      }
+    },
+    {
+      message: 'Los datos específicos no corresponden al tipo de labor seleccionado',
+      path: ['specificData'],
+    }
+  );
+
+// -------------------------------------------------------------
+// Evidencias Fotográficas
+// -------------------------------------------------------------
+export const EvidenceSchema = z.object({
+  id: z.string().uuid(),
+  activityId: z.string().uuid(),
+  lotId: z.string().uuid(),
+  localUri: z.string().optional(),
+  remoteUrl: z.string().url().optional(),
+  caption: z.string().max(200).optional(),
+  capturedAt: z.string().datetime(),
+  uploadedAt: z.string().datetime().optional(),
+});
+
+// -------------------------------------------------------------
+// Evaluaciones Científicas de Tesis (Escala Likert 1-5)
+// -------------------------------------------------------------
+export const ResearchAssessmentSchema = z.object({
+  id: z.string().uuid(),
+  producerId: z.string().uuid(),
+  instrumentType: z.enum(['VI_SISTEMA_QR', 'VD_GESTION_AGRICOLA', 'SUS_USABILIDAD']),
+  phase: z.enum(['PRETEST', 'POSTEST']),
+  responses: z.record(
+    z.string(),
+    z.number().int().min(1, 'El valor mínimo en escala Likert es 1').max(5, 'El valor máximo en escala Likert es 5')
+  ),
+  totalScore: z.number().min(0),
+  evaluatedAt: z.string().datetime(),
+  evaluatedBy: z.string().uuid(),
+});
+
+// -------------------------------------------------------------
+// Validación de ClientAction (Sincronización)
+// -------------------------------------------------------------
+export const ClientActionSchema = z.discriminatedUnion('type', [
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('PARCEL_CREATE'),
+    payload: ParcelSchema.omit({ id: true, createdAt: true }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('PARCEL_UPDATE'),
+    payload: z.object({
+      id: z.string().uuid(),
+      changes: ParcelSchema.partial(),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('LOT_CREATE'),
+    payload: LotSchema.omit({ id: true, createdAt: true, qrToken: true }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('LOT_UPDATE'),
+    payload: z.object({
+      id: z.string().uuid(),
+      changes: LotSchema.partial(),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('ACTIVITY_CREATE'),
+    payload: z
+      .object({
+        lotId: z.string().uuid(),
+        producerId: z.string().uuid(),
+        type: ActivityTypeSchema,
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD requerido')
+          .refine(
+            (val) => validateNonFutureDate(val),
+            'No se permiten labores con fechas futuras (RN-02)'
+          ),
+        description: z.string().max(500).optional(),
+        specificData: z.any(),
+      })
+      .refine(
+        (data) => {
+          switch (data.type) {
+            case 'RIEGO':
+              return RiegoDataSchema.safeParse(data.specificData).success;
+            case 'FERTILIZACION':
+              return FertilizacionDataSchema.safeParse(data.specificData).success;
+            case 'PODA':
+              return PodaDataSchema.safeParse(data.specificData).success;
+            case 'SANIDAD':
+              return SanidadDataSchema.safeParse(data.specificData).success;
+            case 'COSECHA':
+              return CosechaDataSchema.safeParse(data.specificData).success;
+            case 'POSTCOSECHA':
+              return PostcosechaDataSchema.safeParse(data.specificData).success;
+            case 'APLICACION_INSUMOS':
+              return AplicacionInsumosDataSchema.safeParse(data.specificData).success;
+            default:
+              return false;
+          }
+        },
+        {
+          message: 'Datos específicos incompatibles con el tipo de labor',
+          path: ['specificData'],
+        }
+      ),
+    localEvidence: z
+      .array(
+        z.object({
+          id: z.string().uuid(),
+          base64OrUri: z.string().min(1),
+          caption: z.string().optional(),
+        })
+      )
+      .optional(),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('ACTIVITY_UPDATE'),
+    payload: z.object({
+      id: z.string().uuid(),
+      changes: z.object({
+        description: z.string().optional(),
+        date: z.string().optional(),
+        specificData: z.any().optional(),
+      }),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('ACTIVITY_DELETE'),
+    payload: z.object({
+      id: z.string().uuid(),
+      reason: z.string().min(3, 'Motivo de anulación requerido'),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('ASSESSMENT_RECORD'),
+    payload: ResearchAssessmentSchema.omit({ id: true, evaluatedAt: true }),
+  }),
+]);
+
+export const SyncRequestSchema = z.object({
+  actions: z.array(ClientActionSchema),
+  presence: z
+    .object({
+      currentLotId: z.string().uuid().optional(),
+    })
+    .optional(),
+});

@@ -1,0 +1,70 @@
+// server/src/routes/sync.ts
+// Orquestador Central del Canal Único de Sincronización (POST /api/sync)
+
+import { Hono } from 'hono';
+import { withTx } from '../db';
+import { authenticateToken } from './auth';
+import { processClientAction } from '../sync/actions';
+import { buildSnapshot } from '../sync/snapshot';
+import {
+  SyncRequestSchema,
+  type SyncResponse,
+  type ActionResult,
+} from '../../../packages/contracts/src';
+
+export const syncRouter = new Hono();
+
+syncRouter.post('/', async (c) => {
+  const token =
+    c.req.header('X-AGRO-Token') ||
+    c.req.header('Authorization')?.replace('Bearer ', '');
+  const user = await authenticateToken(token);
+  if (!user) {
+    return c.json(
+      { ok: false, error: 'No autorizado para sincronizar datos' },
+      401
+    );
+  }
+
+  try {
+    const rawBody = await c.req.json();
+    const parseResult = SyncRequestSchema.safeParse(rawBody);
+
+    if (!parseResult.success) {
+      return c.json(
+        {
+          ok: false,
+          error: 'Estructura de sincronización inválida',
+          details: parseResult.error.issues,
+        },
+        400
+      );
+    }
+
+    const { actions } = parseResult.data;
+
+    return await withTx(async (client) => {
+      const results: ActionResult[] = [];
+
+      // Procesar cada acción atómicamente con deduplicación idempotente
+      for (const act of actions) {
+        const actionResult = await processClientAction(client, act, user);
+        results.push(actionResult);
+      }
+
+      // Reconstruir el Snapshot canónico consolidado para el rol del usuario
+      const snapshot = await buildSnapshot(client, user);
+
+      const response: SyncResponse = {
+        ok: true,
+        serverTimeISO: new Date().toISOString(),
+        results,
+        snapshot,
+      };
+
+      return c.json(response, 200);
+    });
+  } catch (err: any) {
+    return c.json({ ok: false, error: err.message }, 500);
+  }
+});

@@ -1,0 +1,121 @@
+-- ====================================================================
+-- SISTEMA AGRONEX V2: DDL RELACIONAL IDEMPOTENTE PARA POSTGRESQL 17
+-- Distrito de Andarapa, Andahuaylas, Apurímac, Perú
+-- ====================================================================
+
+-- Extensión para generación de UUIDs (compatible con v4 estándar)
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- 1. Tabla de deduplicación idempotente de acciones (Offline-First Radical)
+CREATE TABLE IF NOT EXISTS applied_actions (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL,
+    action_type VARCHAR(64) NOT NULL,
+    applied_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 2. Usuarios y Seguridad (RBAC: 'admin' | 'productor')
+CREATE TABLE IF NOT EXISTS users (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    dni VARCHAR(8) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    name VARCHAR(128) NOT NULL,
+    phone VARCHAR(15),
+    role VARCHAR(16) NOT NULL CHECK (role IN ('admin', 'productor')),
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 3. Sesiones activas del sistema (X-AGRO-Token)
+CREATE TABLE IF NOT EXISTS sessions (
+    token UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+-- 4. Padrón Oficial de Productores de Palto Hass de Andarapa
+CREATE TABLE IF NOT EXISTS producers (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    community VARCHAR(64) NOT NULL,
+    sector VARCHAR(64) NOT NULL,
+    status VARCHAR(16) DEFAULT 'ACTIVO',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 5. Parcelas Georreferenciadas (RN-04: 2000 - 3800 m s.n.m.)
+CREATE TABLE IF NOT EXISTS parcels (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    producer_id UUID NOT NULL REFERENCES producers(id) ON DELETE RESTRICT,
+    name VARCHAR(64) NOT NULL,
+    latitude NUMERIC(10, 7) NOT NULL,
+    longitude NUMERIC(10, 7) NOT NULL,
+    altitude_msnm INTEGER NOT NULL CHECK (altitude_msnm BETWEEN 2000 AND 3800),
+    total_area_m2 NUMERIC(12, 2) NOT NULL,
+    irrigation_type VARCHAR(32) NOT NULL,
+    status VARCHAR(16) DEFAULT 'ACTIVA',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 6. Lotes Agronómicos de Palto (RN-01: Inmutable, RN-05: Eliminación lógica)
+CREATE TABLE IF NOT EXISTS lots (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    parcel_id UUID NOT NULL REFERENCES parcels(id) ON DELETE RESTRICT,
+    producer_id UUID NOT NULL REFERENCES producers(id) ON DELETE RESTRICT,
+    code VARCHAR(32) UNIQUE NOT NULL,
+    variety VARCHAR(16) DEFAULT 'HASS',
+    rootstock VARCHAR(32) NOT NULL,
+    tree_count INTEGER NOT NULL CHECK (tree_count > 0),
+    year_planted INTEGER NOT NULL,
+    area_m2 NUMERIC(12, 2) NOT NULL,
+    qr_token UUID UNIQUE DEFAULT uuid_generate_v4(),
+    is_public_trace_active BOOLEAN DEFAULT TRUE,
+    status VARCHAR(16) DEFAULT 'ACTIVO',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 7. Actividades del Cuaderno de Campo (7 Labores de Palto Hass)
+CREATE TABLE IF NOT EXISTS activities (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    lot_id UUID NOT NULL REFERENCES lots(id) ON DELETE RESTRICT,
+    producer_id UUID NOT NULL REFERENCES producers(id) ON DELETE RESTRICT,
+    type VARCHAR(32) NOT NULL,
+    date DATE NOT NULL,
+    description TEXT,
+    specific_data JSONB NOT NULL,
+    is_audited BOOLEAN DEFAULT FALSE,
+    audited_by UUID REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 8. Evidencias Fotográficas de Campo
+CREATE TABLE IF NOT EXISTS evidences (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    activity_id UUID NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+    lot_id UUID NOT NULL REFERENCES lots(id) ON DELETE CASCADE,
+    remote_url TEXT NOT NULL,
+    caption TEXT,
+    captured_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    uploaded_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 9. Instrumentos Científicos de Investigación (Tesis Andarapa N=14 muestra / N=60 total)
+CREATE TABLE IF NOT EXISTS research_assessments (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    producer_id UUID NOT NULL REFERENCES producers(id) ON DELETE RESTRICT,
+    instrument_type VARCHAR(32) NOT NULL,
+    phase VARCHAR(16) NOT NULL CHECK (phase IN ('PRETEST', 'POSTEST')),
+    responses JSONB NOT NULL,
+    total_score NUMERIC(6, 2) NOT NULL,
+    evaluated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    evaluated_by UUID NOT NULL REFERENCES users(id)
+);
+
+-- Índices de alto rendimiento
+CREATE INDEX IF NOT EXISTS idx_applied_actions_user ON applied_actions(user_id);
+CREATE INDEX IF NOT EXISTS idx_activities_lot_date ON activities(lot_id, date DESC);
+CREATE INDEX IF NOT EXISTS idx_lots_qr_token ON lots(qr_token);
+CREATE INDEX IF NOT EXISTS idx_evidences_activity ON evidences(activity_id);
+CREATE INDEX IF NOT EXISTS idx_parcels_producer ON parcels(producer_id);
+CREATE INDEX IF NOT EXISTS idx_lots_producer ON lots(producer_id);

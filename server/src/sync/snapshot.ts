@@ -1,0 +1,178 @@
+// server/src/sync/snapshot.ts
+// Generador del Snapshot Canónico con filtrado estricto por RBAC
+
+import type { IDbClient } from '../db';
+import type {
+  User,
+  Snapshot,
+  Producer,
+  Parcel,
+  Lot,
+  Activity,
+  Evidence,
+  ResearchAssessment,
+} from '../../../packages/contracts/src';
+import { getTodayLimaKey } from '../../../packages/contracts/src';
+
+export async function buildSnapshot(
+  client: IDbClient,
+  user: User
+): Promise<Snapshot> {
+  const isAdmin = user.role === 'admin';
+
+  let producers: Producer[] = [];
+  let parcels: Parcel[] = [];
+  let lots: Lot[] = [];
+  let activities: Activity[] = [];
+  let evidences: Evidence[] = [];
+  let assessments: ResearchAssessment[] | undefined = undefined;
+
+  if (isAdmin) {
+    // 1. Administrador: Visión global de toda la cadena de valor
+    const prodRows = await client.query(`
+      SELECT p.id, p.user_id as "userId", u.dni, u.name as "fullName",
+             COALESCE(u.phone, '') as phone, p.community, p.sector,
+             (SELECT count(*)::int FROM parcels WHERE producer_id = p.id) as "totalParcels",
+             p.status, p.created_at as "createdAt"
+      FROM producers p
+      JOIN users u ON u.id = p.user_id
+      ORDER BY p.created_at DESC
+    `);
+    producers = prodRows.rows;
+
+    const parcRows = await client.query(`
+      SELECT id, producer_id as "producerId", name,
+             latitude::float as latitude, longitude::float as longitude,
+             altitude_msnm as "altitudeMsnm", total_area_m2::float as "totalAreaM2",
+             irrigation_type as "irrigationType", status, created_at as "createdAt"
+      FROM parcels
+      ORDER BY created_at DESC
+    `);
+    parcels = parcRows.rows;
+
+    const lotRows = await client.query(`
+      SELECT id, parcel_id as "parcelId", producer_id as "producerId", code,
+             variety, rootstock, tree_count as "treeCount", year_planted as "yearPlanted",
+             area_m2::float as "areaM2", qr_token as "qrToken",
+             is_public_trace_active as "isPublicTraceActive", status, created_at as "createdAt"
+      FROM lots
+      ORDER BY created_at DESC
+    `);
+    lots = lotRows.rows;
+
+    const actRows = await client.query(`
+      SELECT a.id, a.lot_id as "lotId", a.producer_id as "producerId", a.type,
+             TO_CHAR(a.date, 'YYYY-MM-DD') as date, a.description,
+             a.specific_data as "specificData",
+             (SELECT count(*)::int FROM evidences WHERE activity_id = a.id) as "evidenceCount",
+             a.is_audited as "isAudited", a.audited_by as "auditedBy",
+             a.created_at as "createdAt"
+      FROM activities a
+      ORDER BY a.date DESC, a.created_at DESC
+    `);
+    activities = actRows.rows;
+
+    const evRows = await client.query(`
+      SELECT id, activity_id as "activityId", lot_id as "lotId",
+             remote_url as "remoteUrl", caption,
+             captured_at as "capturedAt", uploaded_at as "uploadedAt"
+      FROM evidences
+      ORDER BY captured_at DESC
+    `);
+    evidences = evRows.rows;
+
+    const assRows = await client.query(`
+      SELECT id, producer_id as "producerId", instrument_type as "instrumentType",
+             phase, responses, total_score::float as "totalScore",
+             evaluated_at as "evaluatedAt", evaluated_by as "evaluatedBy"
+      FROM research_assessments
+      ORDER BY evaluated_at DESC
+    `);
+    assessments = assRows.rows;
+  } else {
+    // 2. Productor: Aislamiento estricto de sus propios datos ('ownProducerId')
+    const prodRes = await client.query(
+      `SELECT p.id, p.user_id as "userId", u.dni, u.name as "fullName",
+              COALESCE(u.phone, '') as phone, p.community, p.sector,
+              (SELECT count(*)::int FROM parcels WHERE producer_id = p.id) as "totalParcels",
+              p.status, p.created_at as "createdAt"
+       FROM producers p
+       JOIN users u ON u.id = p.user_id
+       WHERE p.user_id = $1`,
+      [user.id]
+    );
+
+    if (prodRes.rowCount && prodRes.rowCount > 0) {
+      const myProducer = prodRes.rows[0];
+      producers = [myProducer];
+
+      const parcRows = await client.query(
+        `SELECT id, producer_id as "producerId", name,
+                latitude::float as latitude, longitude::float as longitude,
+                altitude_msnm as "altitudeMsnm", total_area_m2::float as "totalAreaM2",
+                irrigation_type as "irrigationType", status, created_at as "createdAt"
+         FROM parcels
+         WHERE producer_id = $1
+         ORDER BY created_at DESC`,
+        [myProducer.id]
+      );
+      parcels = parcRows.rows;
+
+      const lotRows = await client.query(
+        `SELECT id, parcel_id as "parcelId", producer_id as "producerId", code,
+                variety, rootstock, tree_count as "treeCount", year_planted as "yearPlanted",
+                area_m2::float as "areaM2", qr_token as "qrToken",
+                is_public_trace_active as "isPublicTraceActive", status, created_at as "createdAt"
+         FROM lots
+         WHERE producer_id = $1
+         ORDER BY created_at DESC`,
+        [myProducer.id]
+      );
+      lots = lotRows.rows;
+
+      const actRows = await client.query(
+        `SELECT a.id, a.lot_id as "lotId", a.producer_id as "producerId", a.type,
+                TO_CHAR(a.date, 'YYYY-MM-DD') as date, a.description,
+                a.specific_data as "specificData",
+                (SELECT count(*)::int FROM evidences WHERE activity_id = a.id) as "evidenceCount",
+                a.is_audited as "isAudited", a.audited_by as "auditedBy",
+                a.created_at as "createdAt"
+         FROM activities a
+         WHERE a.producer_id = $1
+         ORDER BY a.date DESC, a.created_at DESC`,
+        [myProducer.id]
+      );
+      activities = actRows.rows;
+
+      const evRows = await client.query(
+        `SELECT e.id, e.activity_id as "activityId", e.lot_id as "lotId",
+                e.remote_url as "remoteUrl", e.caption,
+                e.captured_at as "capturedAt", e.uploaded_at as "uploadedAt"
+         FROM evidences e
+         JOIN activities a ON a.id = e.activity_id
+         WHERE a.producer_id = $1
+         ORDER BY e.captured_at DESC`,
+        [myProducer.id]
+      );
+      evidences = evRows.rows;
+    }
+  }
+
+  return {
+    serverTimeISO: new Date().toISOString(),
+    todayKey: getTodayLimaKey(),
+    me: user,
+    producers,
+    parcels,
+    lots,
+    activities,
+    evidences,
+    assessments,
+    config: {
+      minDryMatterHass: 21.5,
+      publicTraceUrlBase:
+        process.env.PUBLIC_TRACE_URL || 'https://agronex.pe/trace/',
+      spssExportVersion: '28.0',
+    },
+  };
+}

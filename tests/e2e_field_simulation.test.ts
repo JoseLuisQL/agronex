@@ -1,0 +1,521 @@
+// tests/e2e_field_simulation.test.ts
+// Prueba End-to-End del Ciclo de Campo Completo en Andarapa (Simulación Offline-First Radical)
+
+import { describe, expect, it, beforeEach } from 'bun:test';
+import { app } from '../server/src/index';
+import { setCustomWithTx, type IDbClient } from '../server/src/db';
+import {
+  enqueueAction,
+  loadOutbox,
+  purgeConfirmedActions,
+  applyOutbox,
+  saveCachedSnapshot,
+  loadCachedSnapshot,
+  setCustomStorage,
+} from '../expo/src/sync/outbox';
+import type {
+  User,
+  Snapshot,
+  ClientAction,
+  SyncResponse,
+  ActionResult,
+} from '../packages/contracts/src';
+import { getTodayLimaKey } from '../packages/contracts/src';
+
+// Almacén en memoria emulando AsyncStorage de Expo
+class MockAsyncStorage {
+  private store = new Map<string, string>();
+  async getItem(key: string) { return this.store.get(key) || null; }
+  async setItem(key: string, val: string) { this.store.set(key, val); }
+  async removeItem(key: string) { this.store.delete(key); }
+  clear() { this.store.clear(); }
+}
+
+// Base de datos en memoria emulando PostgreSQL 17
+class MockE2EDatabase implements IDbClient {
+  appliedActions = new Set<string>();
+  users: any[] = [];
+  sessions: any[] = [];
+  producers: any[] = [];
+  parcels: any[] = [];
+  lots: any[] = [];
+  activities: any[] = [];
+  evidences: any[] = [];
+
+  async query(queryText: string, values: any[] = []): Promise<any> {
+    const q = queryText.replace(/\s+/g, ' ').trim().toUpperCase();
+
+    if (q === 'BEGIN' || q === 'COMMIT' || q === 'ROLLBACK') {
+      return { rowCount: 0, rows: [] };
+    }
+
+    if (q.includes('SELECT 1 FROM APPLIED_ACTIONS WHERE ID = $1')) {
+      const exists = this.appliedActions.has(values[0]);
+      return { rowCount: exists ? 1 : 0, rows: exists ? [{ '?column?': 1 }] : [] };
+    }
+    if (q.includes('INSERT INTO APPLIED_ACTIONS')) {
+      this.appliedActions.add(values[0]);
+      return { rowCount: 1, rows: [] };
+    }
+
+    if (q.includes('SELECT U.ID, U.DNI, U.NAME, U.PHONE, U.ROLE')) {
+      const token = values[0];
+      const sess = this.sessions.find((s) => s.token === token);
+      if (!sess) return { rowCount: 0, rows: [] };
+      const u = this.users.find((user) => user.id === sess.user_id);
+      return { rowCount: 1, rows: [u] };
+    }
+    if (q.includes('INSERT INTO SESSIONS')) {
+      this.sessions.push({ token: values[0], user_id: values[1], expires_at: values[2] });
+      return { rowCount: 1, rows: [] };
+    }
+
+    if (q.includes('SELECT ID FROM PRODUCERS WHERE USER_ID = $1')) {
+      const prod = this.producers.find((p) => p.user_id === values[0]);
+      return { rowCount: prod ? 1 : 0, rows: prod ? [prod] : [] };
+    }
+    if (q.includes('FROM PRODUCERS P') && q.includes('WHERE P.USER_ID = $1')) {
+      const prod = this.producers.find((p) => p.user_id === values[0]);
+      const u = this.users.find((user) => user.id === prod?.user_id);
+      return {
+        rowCount: 1,
+        rows: [
+          {
+            id: prod.id,
+            userId: prod.user_id,
+            dni: u.dni,
+            fullName: u.name,
+            phone: u.phone || '',
+            community: prod.community,
+            sector: prod.sector,
+            totalParcels: 1,
+            status: prod.status,
+            createdAt: prod.created_at,
+          },
+        ],
+      };
+    }
+
+    if (q.includes('SELECT PRODUCER_ID FROM LOTS WHERE ID = $1')) {
+      const lot = this.lots.find((l) => l.id === values[0]);
+      return { rowCount: lot ? 1 : 0, rows: lot ? [{ producer_id: lot.producer_id }] : [] };
+    }
+
+    if (q.includes('FROM PARCELS WHERE PRODUCER_ID = $1')) {
+      return { rowCount: this.parcels.length, rows: this.parcels };
+    }
+    if (q.includes('FROM LOTS WHERE PRODUCER_ID = $1')) {
+      return { rowCount: this.lots.length, rows: this.lots };
+    }
+
+    if (q.includes('INSERT INTO ACTIVITIES')) {
+      this.activities.push({
+        id: values[0],
+        lot_id: values[1],
+        producer_id: values[2],
+        type: values[3],
+        date: values[4],
+        description: values[5],
+        specific_data: JSON.parse(values[6]),
+        created_at: new Date().toISOString(),
+      });
+      return { rowCount: 1, rows: [] };
+    }
+
+    if (q.includes('INSERT INTO EVIDENCES')) {
+      this.evidences.push({
+        id: values[0],
+        activity_id: values[1],
+        lot_id: values[2],
+        remote_url: values[3],
+        caption: values[4],
+        captured_at: new Date().toISOString(),
+      });
+      return { rowCount: 1, rows: [] };
+    }
+
+    if (q.includes('FROM ACTIVITIES A') && q.includes('WHERE A.PRODUCER_ID = $1')) {
+      const rows = this.activities.map((a) => ({
+        id: a.id,
+        lotId: a.lot_id,
+        producerId: a.producer_id,
+        type: a.type,
+        date: a.date,
+        description: a.description,
+        specificData: a.specific_data,
+        evidenceCount: this.evidences.filter((e) => e.activity_id === a.id).length,
+        isAudited: false,
+        createdAt: a.created_at,
+      }));
+      return { rowCount: rows.length, rows };
+    }
+
+    if (q.includes('FROM EVIDENCES E') && q.includes('WHERE A.PRODUCER_ID = $1')) {
+      return { rowCount: this.evidences.length, rows: this.evidences };
+    }
+
+    if (q.includes('WHERE L.QR_TOKEN = $1')) {
+      const lot = this.lots.find((l) => l.qr_token === values[0]);
+      if (!lot) return { rowCount: 0, rows: [] };
+      const parc = this.parcels[0];
+      const prod = this.producers[0];
+      const u = this.users[0];
+      return {
+        rowCount: 1,
+        rows: [
+          {
+            id: lot.id,
+            code: lot.code,
+            variety: lot.variety,
+            rootstock: lot.rootstock,
+            treeCount: lot.tree_count,
+            yearPlanted: lot.year_planted,
+            areaM2: lot.area_m2,
+            status: lot.status,
+            parcelName: parc?.name,
+            latitude: parc?.latitude,
+            longitude: parc?.longitude,
+            altitudeMsnm: parc?.altitude_msnm,
+            irrigationType: parc?.irrigation_type,
+            community: prod?.community,
+            sector: prod?.sector,
+            producerName: u?.name,
+          },
+        ],
+      };
+    }
+
+    if (q.includes('FROM ACTIVITIES WHERE LOT_ID = $1')) {
+      const rows = this.activities.map((a) => ({
+        id: a.id,
+        type: a.type,
+        date: a.date,
+        description: a.description,
+        specificData: a.specific_data,
+        isAudited: false,
+        createdAt: a.created_at,
+      }));
+      return { rowCount: rows.length, rows };
+    }
+
+    if (q.includes('FROM EVIDENCES WHERE LOT_ID = $1')) {
+      const rows = this.evidences.map((e) => ({
+        id: e.id,
+        activityId: e.activity_id,
+        remoteUrl: e.remote_url,
+        caption: e.caption,
+        capturedAt: e.captured_at,
+      }));
+      return { rowCount: rows.length, rows };
+    }
+
+    return { rowCount: 0, rows: [] };
+  }
+}
+
+describe('FASE 6: Simulación End-to-End de Campo (Andarapa)', () => {
+  let mockDb: MockE2EDatabase;
+  let mockStorage: MockAsyncStorage;
+
+  const producerUserId = '11111111-1111-4111-8111-111111111111';
+  const producerEntityId = '22222222-2222-4222-8222-222222222222';
+  const parcelEntityId = '33333333-3333-4333-8333-333333333333';
+  const lotEntityId = '44444444-4444-4444-8444-444444444444';
+  const qrTokenField = '55555555-5555-4555-8555-555555555555';
+  const sessionToken = '66666666-6666-4666-8666-666666666666';
+
+  const producerUser: User = {
+    id: producerUserId,
+    dni: '20000002',
+    name: 'Don Fortunato Quispe',
+    phone: '984112233',
+    role: 'productor',
+    isActive: true,
+    createdAt: new Date().toISOString(),
+  };
+
+  const producerEntity = {
+    id: producerEntityId,
+    user_id: producerUserId,
+    community: 'Huancas',
+    sector: 'Chuspi',
+    status: 'ACTIVO',
+    created_at: new Date().toISOString(),
+  };
+
+  const parcelEntity = {
+    id: parcelEntityId,
+    producer_id: producerEntityId,
+    name: 'Parcela Chuspi Alta',
+    latitude: -13.5823,
+    longitude: -73.3456,
+    altitude_msnm: 2920,
+    total_area_m2: 8500,
+    irrigation_type: 'GOTEO',
+    status: 'ACTIVA',
+    created_at: new Date().toISOString(),
+  };
+
+  const lotEntity = {
+    id: lotEntityId,
+    parcel_id: parcelEntityId,
+    producer_id: producerEntityId,
+    code: 'LOTE-AND-001',
+    variety: 'HASS',
+    rootstock: 'Topa Topa',
+    tree_count: 180,
+    year_planted: 2020,
+    area_m2: 4500,
+    qr_token: qrTokenField,
+    is_public_trace_active: true,
+    status: 'ACTIVO',
+    created_at: new Date().toISOString(),
+  };
+
+  beforeEach(() => {
+    mockDb = new MockE2EDatabase();
+    setCustomWithTx(async (cb) => cb(mockDb));
+
+    mockStorage = new MockAsyncStorage();
+    setCustomStorage(mockStorage);
+
+    // Inicializar base de datos con datos maestros
+    mockDb.users.push(producerUser);
+    mockDb.producers.push(producerEntity);
+    mockDb.parcels.push(parcelEntity);
+    mockDb.lots.push(lotEntity);
+    mockDb.sessions.push({
+      token: sessionToken,
+      user_id: producerUser.id,
+      expires_at: new Date(Date.now() + 10000000).toISOString(),
+    });
+  });
+
+  it('ejecuta el ciclo de vida completo: desconexión en campo -> outbox -> 0 ms -> reconexión -> sync -> PostgreSQL -> trazabilidad QR pública', async () => {
+    // -------------------------------------------------------------
+    // PASO 1: Estado Inicial del Productor con Snapshot en Caché
+    // -------------------------------------------------------------
+    const initialSnapshot: Snapshot = {
+      serverTimeISO: new Date().toISOString(),
+      todayKey: getTodayLimaKey(),
+      me: producerUser,
+      producers: [
+        {
+          id: producerEntity.id,
+          userId: producerUser.id,
+          dni: producerUser.dni,
+          fullName: producerUser.name,
+          phone: producerUser.phone || '',
+          community: producerEntity.community,
+          sector: producerEntity.sector,
+          totalParcels: 1,
+          status: 'ACTIVO',
+          createdAt: producerEntity.created_at,
+        },
+      ],
+      parcels: [
+        {
+          id: parcelEntity.id,
+          producerId: producerEntity.id,
+          name: parcelEntity.name,
+          latitude: parcelEntity.latitude,
+          longitude: parcelEntity.longitude,
+          altitudeMsnm: parcelEntity.altitude_msnm,
+          totalAreaM2: parcelEntity.total_area_m2,
+          irrigationType: 'GOTEO',
+          status: 'ACTIVA',
+          createdAt: parcelEntity.created_at,
+        },
+      ],
+      lots: [
+        {
+          id: lotEntity.id,
+          parcelId: parcelEntity.id,
+          producerId: producerEntity.id,
+          code: lotEntity.code,
+          variety: 'HASS',
+          rootstock: lotEntity.rootstock,
+          treeCount: lotEntity.tree_count,
+          yearPlanted: lotEntity.year_planted,
+          areaM2: lotEntity.area_m2,
+          qrToken: lotEntity.qr_token,
+          isPublicTraceActive: true,
+          status: 'ACTIVO',
+          createdAt: lotEntity.created_at,
+        },
+      ],
+      activities: [],
+      evidences: [],
+      config: {
+        minDryMatterHass: 21.5,
+        publicTraceUrlBase: 'https://agronex.pe/trace/',
+        spssExportVersion: '28.0',
+      },
+    };
+
+    await saveCachedSnapshot(producerUser.dni, initialSnapshot);
+
+    // -------------------------------------------------------------
+    // PASO 2: Desconexión de Red en el Campo y Registro de 3 Labores en Outbox
+    // -------------------------------------------------------------
+    // Labor 1: RIEGO
+    const action1: ClientAction = {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      type: 'ACTIVITY_CREATE',
+      payload: {
+        lotId: lotEntity.id,
+        producerId: producerEntity.id,
+        type: 'RIEGO',
+        date: getTodayLimaKey(),
+        description: 'Riego por goteo programado 4 horas',
+        specificData: {
+          method: 'GOTEO',
+          durationHours: 4,
+          volumeM3: 40,
+        },
+      },
+    };
+    await enqueueAction(producerUser.dni, action1);
+
+    // Labor 2: PODA
+    const action2: ClientAction = {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      type: 'ACTIVITY_CREATE',
+      payload: {
+        lotId: lotEntity.id,
+        producerId: producerEntity.id,
+        type: 'PODA',
+        date: getTodayLimaKey(),
+        description: 'Poda sanitaria y desinfección',
+        specificData: {
+          pruningType: 'SANITARIA',
+          toolsDisinfected: true,
+          wasteTreated: true,
+        },
+      },
+    };
+    await enqueueAction(producerUser.dni, action2);
+
+    // Labor 3: COSECHA (Materia seca = 23.4% >= 21.5%) con Fotografía de Campo
+    const photoId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const action3: ClientAction = {
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      type: 'ACTIVITY_CREATE',
+      payload: {
+        lotId: lotEntity.id,
+        producerId: producerEntity.id,
+        type: 'COSECHA',
+        date: getTodayLimaKey(),
+        description: 'Cosecha de exportación primer corte',
+        specificData: {
+          totalKg: 2800,
+          boxCount: 280,
+          dryMatterPercentage: 23.4, // RN-03 cumplido
+          destiny: 'EXPORTACION',
+        },
+      },
+      localEvidence: [
+        {
+          id: photoId,
+          base64OrUri: 'file:///cache/cosecha_andarapa_01.jpg',
+          caption: 'Cajas cosechadas calibre 14 y 16 en campo',
+        },
+      ],
+    };
+    await enqueueAction(producerUser.dni, action3);
+
+    // Verificar que la outbox tenga exactamente 3 acciones
+    const outboxInField = await loadOutbox(producerUser.dni);
+    expect(outboxInField.length).toBe(3);
+
+    // -------------------------------------------------------------
+    // PASO 3: Proyección Optimista Visual Inmediata (0 ms de Latencia)
+    // -------------------------------------------------------------
+    const optimisticView = applyOutbox(initialSnapshot, outboxInField, producerUser);
+    expect(optimisticView.activities.length).toBe(3);
+    expect(optimisticView.evidences.length).toBe(1);
+    expect(optimisticView.evidences[0].caption).toContain('Cajas cosechadas');
+
+    // La base de datos del servidor sigue vacía (estábamos sin conexión)
+    expect(mockDb.activities.length).toBe(0);
+
+    // -------------------------------------------------------------
+    // PASO 4: Reconexión de Red y Sincronización en POST /api/sync
+    // -------------------------------------------------------------
+    const syncReqBody = {
+      actions: outboxInField,
+      presence: { currentLotId: lotEntity.id },
+    };
+
+    const syncResponse = await app.request('/api/sync', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-AGRO-Token': sessionToken,
+      },
+      body: JSON.stringify(syncReqBody),
+    });
+
+    expect(syncResponse.status).toBe(200);
+    const syncJson = (await syncResponse.json()) as SyncResponse;
+
+    expect(syncJson.ok).toBe(true);
+    expect(syncJson.results.length).toBe(3);
+    expect(syncJson.results.every((r: ActionResult) => r.ok)).toBe(true);
+
+    // -------------------------------------------------------------
+    // PASO 5: Verificación de Persistencia Atómica en PostgreSQL
+    // -------------------------------------------------------------
+    expect(mockDb.activities.length).toBe(3);
+    expect(mockDb.evidences.length).toBe(1);
+    expect(mockDb.appliedActions.size).toBe(3);
+
+    // -------------------------------------------------------------
+    // PASO 6: Reconciliación en Cliente Móvil y Purga de Outbox
+    // -------------------------------------------------------------
+    const remainingOutbox = await purgeConfirmedActions(
+      producerUser.dni,
+      syncJson.results
+    );
+    expect(remainingOutbox.length).toBe(0);
+
+    // Guardar nuevo Snapshot canónico
+    await saveCachedSnapshot(producerUser.dni, syncJson.snapshot);
+    const updatedLocalSnap = await loadCachedSnapshot(producerUser.dni);
+    expect(updatedLocalSnap?.activities.length).toBe(3);
+
+    // -------------------------------------------------------------
+    // PASO 7: Consulta Pública de Trazabilidad por Código QR (Sin Auth)
+    // -------------------------------------------------------------
+    const traceResponse = await app.request(`/api/trace/${qrTokenField}`);
+    expect(traceResponse.status).toBe(200);
+
+    const traceJson = await traceResponse.json();
+    expect(traceJson.ok).toBe(true);
+    expect(traceJson.traceData.lot.code).toBe('LOTE-AND-001');
+    expect(traceJson.traceData.metrics.meetsExportStandard).toBe(true);
+    expect(traceJson.traceData.metrics.maxDryMatterPercentage).toBe(23.4);
+    expect(traceJson.traceData.activities.length).toBe(3);
+    expect(traceJson.traceData.evidences.length).toBe(1);
+
+    // -------------------------------------------------------------
+    // PASO 8: Idempotencia Ante Reintento de Sincronización
+    // -------------------------------------------------------------
+    // Si la outbox anterior se reenviara por error, applied_actions previene duplicados
+    const duplicateSyncResponse = await app.request('/api/sync', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-AGRO-Token': sessionToken,
+      },
+      body: JSON.stringify({ actions: outboxInField }),
+    });
+
+    expect(duplicateSyncResponse.status).toBe(200);
+    const dupJson = (await duplicateSyncResponse.json()) as SyncResponse;
+    expect(dupJson.results.every((r: ActionResult) => r.ok)).toBe(true);
+
+    // La cantidad de actividades en base de datos debe seguir siendo exactamente 3
+    expect(mockDb.activities.length).toBe(3);
+  });
+});

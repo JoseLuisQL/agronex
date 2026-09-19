@@ -1,0 +1,167 @@
+// packages/contracts/src/domain.ts
+// Entidades de Dominio del Sistema AGRONEX
+
+export type UserRole = 'admin' | 'productor';
+
+export interface User {
+  id: string;
+  dni: string;
+  name: string;
+  phone?: string;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: string;
+}
+
+// Productor Agrícola (Padrón Oficial)
+export interface Producer {
+  id: string;
+  userId: string;
+  dni: string;
+  fullName: string;
+  phone: string;
+  community: string; // Huancas, Chuspi, Andarapa Centro, etc.
+  sector: string;
+  totalParcels: number;
+  status: 'ACTIVO' | 'INACTIVO';
+  createdAt: string;
+}
+
+// Parcela Georreferenciada (RN-04: 2000 - 3800 m s.n.m.)
+export interface Parcel {
+  id: string;
+  producerId: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  altitudeMsnm: number;
+  totalAreaM2: number;
+  irrigationType: 'GRAVEDAD' | 'GOTEO' | 'ASPERSION';
+  status: 'ACTIVA' | 'INACTIVA';
+  createdAt: string;
+}
+
+// Lote de Palto Hass (RN-01: Inmutable, RN-05: Eliminación lógica)
+export interface Lot {
+  id: string;
+  parcelId: string;
+  producerId: string;
+  code: string;       // Formato: LOTE-AND-001
+  variety: 'HASS' | 'FUERTE';
+  rootstock: string;  // Topa Topa, Zutano, Antillano, etc.
+  treeCount: number;
+  yearPlanted: number;
+  areaM2: number;
+  qrToken: string;    // UUID v4 inmutable de trazabilidad pública
+  isPublicTraceActive: boolean;
+  status: 'ACTIVO' | 'EN_DESCANSO' | 'ELIMINADO_LOGICO';
+  createdAt: string;
+}
+
+// Los 7 Tipos de Labores del Cuaderno de Campo de Palto Hass
+export type ActivityType =
+  | 'RIEGO'
+  | 'FERTILIZACION'
+  | 'PODA'
+  | 'SANIDAD'
+  | 'COSECHA'
+  | 'POSTCOSECHA'
+  | 'APLICACION_INSUMOS';
+
+export interface RiegoData {
+  method: 'GRAVEDAD' | 'GOTEO' | 'ASPERSION';
+  durationHours: number;
+  volumeM3?: number;
+  waterSource?: string;
+}
+
+export interface FertilizacionData {
+  fertilizerName: string;
+  fertilizerType: 'QUIMICO' | 'ORGANICO' | 'FOLIARES';
+  doseKg: number;
+  applicationMethod: 'DRENCH' | 'FOLIAR' | 'AL_SUELO';
+}
+
+export interface PodaData {
+  pruningType: 'FORMACION' | 'MANTENIMIENTO' | 'SANITARIA' | 'REJUVENECIMIENTO';
+  toolsDisinfected: boolean;
+  wasteTreated: boolean;
+}
+
+export interface SanidadData {
+  targetPest: string; // Arañita roja, Trips, Antracnosis, Phytophthora, etc.
+  productName: string;
+  activeIngredient: string;
+  dosePerCylinder: string;
+  waitingPeriodDays: number; // LMR - Límite Máximo de Residuos
+}
+
+export interface CosechaData {
+  totalKg: number;
+  boxCount: number;
+  dryMatterPercentage: number; // RN-03: Mínimo 21.5% para Hass de exportación
+  caliberDistribution?: Record<string, number>; // Calibres: 12, 14, 16, 18, 20...
+  destiny: 'EXPORTACION' | 'NACIONAL' | 'AGROINDUSTRIA';
+}
+
+export interface PostcosechaData {
+  packagingBatch: string;
+  washDisinfection: boolean;
+  temperatureCelsius: number;
+  storageDays: number;
+}
+
+export interface AplicacionInsumosData {
+  productType: 'ENMIENDA_SUELO' | 'BIOESTIMULANTE' | 'REGULADOR_CRECIMIENTO';
+  productName: string;
+  doseTotal: string;
+  purpose: string;
+}
+
+export type ActivitySpecificData =
+  | RiegoData
+  | FertilizacionData
+  | PodaData
+  | SanidadData
+  | CosechaData
+  | PostcosechaData
+  | AplicacionInsumosData;
+
+// Actividad Agrícola Canónica
+export interface Activity {
+  id: string;
+  lotId: string;
+  producerId: string;
+  type: ActivityType;
+  date: string; // YYYY-MM-DD (RN-02: No fechas futuras en America/Lima)
+  description?: string;
+  specificData: ActivitySpecificData;
+  evidenceCount: number;
+  isAudited: boolean;
+  auditedBy?: string;
+  createdAt: string;
+}
+
+// Evidencia Fotográfica de Campo
+export interface Evidence {
+  id: string;
+  activityId: string;
+  lotId: string;
+  localUri?: string;     // Para despliegue visual optimista offline
+  remoteUrl?: string;    // URL final tras sincronización / subida multipart
+  caption?: string;
+  capturedAt: string;
+  uploadedAt?: string;
+}
+
+// Instrumento Científico de Investigación (Tesis Andarapa N=14 muestra / N=60 total)
+export interface ResearchAssessment {
+  id: string;
+  producerId: string;
+  instrumentType: 'VI_SISTEMA_QR' | 'VD_GESTION_AGRICOLA' | 'SUS_USABILIDAD';
+  phase: 'PRETEST' | 'POSTEST';
+  responses: Record<string, number>; // Ítems 1 a 20: Escala Likert 1 a 5
+  totalScore: number;
+  evaluatedAt: string;
+  evaluatedBy: string;
+}

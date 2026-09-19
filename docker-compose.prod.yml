@@ -1,0 +1,71 @@
+# docker-compose.prod.yml
+# Despliegue de Producción con Traefik SSL Reverse Proxy y Let's Encrypt
+
+services:
+  agronex-db:
+    image: postgres:17-alpine
+    container_name: agronex-db-prod
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER:-agronex}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:-agronex_db}
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+      - ./server/src/schema.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-agronex} -d ${DB_NAME:-agronex_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  agronex-api:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: agronex-api-prod
+    restart: always
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${DB_USER:-agronex}:${DB_PASSWORD}@agronex-db:5432/${DB_NAME:-agronex_db}
+      PORT: 3000
+    depends_on:
+      agronex-db:
+        condition: service_healthy
+    networks:
+      - internal
+      - sivac_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=sivac_net"
+      - "traefik.http.routers.agronex-api.rule=Host(`${API_DOMAIN}`)"
+      - "traefik.http.routers.agronex-api.entrypoints=websecure"
+      - "traefik.http.routers.agronex-api.tls.certresolver=letsencrypt"
+      - "traefik.http.services.agronex-api.loadbalancer.server.port=3000"
+
+  agronex-web:
+    build:
+      context: .
+      dockerfile: expo/Dockerfile.web
+    container_name: agronex-web-prod
+    restart: always
+    networks:
+      - sivac_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=sivac_net"
+      - "traefik.http.routers.agronex-web.rule=Host(`${WEB_DOMAIN}`)"
+      - "traefik.http.routers.agronex-web.entrypoints=websecure"
+      - "traefik.http.routers.agronex-web.tls.certresolver=letsencrypt"
+      - "traefik.http.services.agronex-web.loadbalancer.server.port=80"
+
+volumes:
+  pgdata_prod:
+
+networks:
+  internal:
+    internal: true
+  sivac_net:
+    external: true

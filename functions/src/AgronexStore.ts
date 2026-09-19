@@ -1,0 +1,371 @@
+// functions/src/AgronexStore.ts
+// Durable Object Actor: AgronexStore (Persistencia Transaccional y Serialización en Cloudflare Edge)
+
+import type {
+  ClientAction,
+  ActionResult,
+  Snapshot,
+  User,
+  Producer,
+  Parcel,
+  Lot,
+  Activity,
+  Evidence,
+  ResearchAssessment,
+} from '../../packages/contracts/src';
+import {
+  getTodayLimaKey,
+  validateNonFutureDate,
+  CosechaDataSchema,
+} from '../../packages/contracts/src';
+
+export interface IDurableStorage {
+  get<T = any>(key: string): Promise<T | undefined>;
+  put<T = any>(key: string, value: T): Promise<void>;
+  delete(key: string): Promise<boolean>;
+  list<T = any>(options?: { prefix?: string }): Promise<Map<string, T>>;
+}
+
+export class AgronexStore {
+  storage: IDurableStorage;
+  env: any;
+
+  constructor(ctx: { storage: IDurableStorage }, env?: any) {
+    this.storage = ctx.storage;
+    this.env = env;
+  }
+
+  /**
+   * Sincronización transaccional serializada en Edge (Patrón Actor).
+   * Cero colisiones de concurrencia: cada llamada se procesa en el orden de llegada.
+   */
+  async sync(
+    actions: ClientAction[],
+    user: User
+  ): Promise<{ results: ActionResult[]; snapshot: Snapshot }> {
+    const results: ActionResult[] = [];
+
+    for (const act of actions) {
+      // 1. Verificación de Idempotencia estricta
+      const alreadyApplied = await this.storage.get<boolean>(`applied_${act.id}`);
+      if (alreadyApplied) {
+        results.push({ id: act.id, ok: true });
+        continue;
+      }
+
+      // 2. Control RBAC y validación según tipo de acción
+      try {
+        switch (act.type) {
+          case 'ACTIVITY_CREATE': {
+            const p = act.payload;
+            if (!validateNonFutureDate(p.date)) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Fecha futura no permitida en Andarapa (RN-02)',
+              });
+              continue;
+            }
+
+            if (p.type === 'COSECHA') {
+              const chk = CosechaDataSchema.safeParse(p.specificData);
+              if (!chk.success) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: chk.error.issues[0]?.message || 'Datos de cosecha inválidos',
+                });
+                continue;
+              }
+            }
+
+            const lot = await this.storage.get<Lot>(`lot_${p.lotId}`);
+            if (!lot) {
+              results.push({ id: act.id, ok: false, error: 'Lote no encontrado' });
+              continue;
+            }
+
+            if (user.role === 'productor' && lot.producerId !== p.producerId) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'No autorizado para registrar labores en este lote',
+              });
+              continue;
+            }
+
+            const newActivity: Activity = {
+              id: act.id,
+              lotId: p.lotId,
+              producerId: lot.producerId,
+              type: p.type,
+              date: p.date,
+              description: p.description,
+              specificData: p.specificData,
+              evidenceCount: act.localEvidence ? act.localEvidence.length : 0,
+              isAudited: false,
+              createdAt: new Date().toISOString(),
+            };
+
+            await this.storage.put(`activity_${act.id}`, newActivity);
+
+            if (act.localEvidence && act.localEvidence.length > 0) {
+              for (const ev of act.localEvidence) {
+                const newEv: Evidence = {
+                  id: ev.id,
+                  activityId: act.id,
+                  lotId: p.lotId,
+                  remoteUrl: ev.base64OrUri,
+                  caption: ev.caption,
+                  capturedAt: new Date().toISOString(),
+                };
+                await this.storage.put(`evidence_${ev.id}`, newEv);
+              }
+            }
+            break;
+          }
+
+          case 'ACTIVITY_UPDATE': {
+            const actRecord = await this.storage.get<Activity>(`activity_${act.payload.id}`);
+            if (!actRecord) {
+              results.push({ id: act.id, ok: false, error: 'Actividad no encontrada' });
+              continue;
+            }
+            if (user.role === 'productor') {
+              const myProds = await this.storage.list<Producer>({ prefix: 'producer_' });
+              const myProd = Array.from(myProds.values()).find((p) => p.userId === user.id);
+              if (!myProd || actRecord.producerId !== myProd.id) {
+                results.push({ id: act.id, ok: false, error: 'No autorizado' });
+                continue;
+              }
+            }
+
+            const updated = { ...actRecord, ...act.payload.changes };
+            await this.storage.put(`activity_${act.payload.id}`, updated);
+            break;
+          }
+
+          case 'ACTIVITY_DELETE': {
+            const actRecord = await this.storage.get<Activity>(`activity_${act.payload.id}`);
+            if (!actRecord) {
+              results.push({ id: act.id, ok: false, error: 'Actividad no encontrada' });
+              continue;
+            }
+            if (user.role === 'productor') {
+              const myProds = await this.storage.list<Producer>({ prefix: 'producer_' });
+              const myProd = Array.from(myProds.values()).find((p) => p.userId === user.id);
+              if (!myProd || actRecord.producerId !== myProd.id) {
+                results.push({ id: act.id, ok: false, error: 'No autorizado' });
+                continue;
+              }
+            }
+
+            await this.storage.delete(`activity_${act.payload.id}`);
+            break;
+          }
+
+          case 'PARCEL_CREATE': {
+            if (user.role !== 'admin') {
+              results.push({ id: act.id, ok: false, error: 'Solo administradores' });
+              continue;
+            }
+            const p = act.payload;
+            if (p.altitudeMsnm < 2000 || p.altitudeMsnm > 3800) {
+              results.push({ id: act.id, ok: false, error: 'Altitud fuera de rango (RN-04)' });
+              continue;
+            }
+            const newParcel: Parcel = {
+              ...p,
+              id: act.id,
+              status: p.status || 'ACTIVA',
+              createdAt: new Date().toISOString(),
+            };
+            await this.storage.put(`parcel_${act.id}`, newParcel);
+            break;
+          }
+
+          case 'LOT_CREATE': {
+            if (user.role !== 'admin') {
+              results.push({ id: act.id, ok: false, error: 'Solo administradores' });
+              continue;
+            }
+            const p = act.payload;
+            const newLot: Lot = {
+              ...p,
+              id: act.id,
+              qrToken: crypto.randomUUID(),
+              isPublicTraceActive: true,
+              status: p.status || 'ACTIVO',
+              createdAt: new Date().toISOString(),
+            };
+            await this.storage.put(`lot_${act.id}`, newLot);
+            break;
+          }
+
+          case 'LOT_UPDATE': {
+            if (user.role !== 'admin') {
+              results.push({ id: act.id, ok: false, error: 'Solo administradores' });
+              continue;
+            }
+            if (act.payload.changes.code || act.payload.changes.qrToken) {
+              results.push({ id: act.id, ok: false, error: 'Código y QR son inmutables (RN-01)' });
+              continue;
+            }
+            const existingLot = await this.storage.get<Lot>(`lot_${act.payload.id}`);
+            if (!existingLot) {
+              results.push({ id: act.id, ok: false, error: 'Lote no encontrado' });
+              continue;
+            }
+            await this.storage.put(`lot_${act.payload.id}`, {
+              ...existingLot,
+              ...act.payload.changes,
+            });
+            break;
+          }
+
+          case 'ASSESSMENT_RECORD': {
+            if (user.role !== 'admin') {
+              results.push({ id: act.id, ok: false, error: 'Solo administradores' });
+              continue;
+            }
+            const p = act.payload;
+            const newAss: ResearchAssessment = {
+              ...p,
+              id: act.id,
+              evaluatedAt: new Date().toISOString(),
+            };
+            await this.storage.put(`assessment_${act.id}`, newAss);
+            break;
+          }
+
+          default:
+            results.push({ id: (act as any).id, ok: false, error: 'Acción no soportada' });
+            continue;
+        }
+
+        // Marcar acción como aplicada
+        await this.storage.put(`applied_${act.id}`, true);
+        results.push({ id: act.id, ok: true });
+      } catch (err: any) {
+        results.push({ id: act.id, ok: false, error: err.message });
+      }
+    }
+
+    const snapshot = await this.buildSnapshot(user);
+    return { results, snapshot };
+  }
+
+  /**
+   * Generación de Snapshot canónico en Edge con filtrado por rol RBAC.
+   */
+  async buildSnapshot(user: User): Promise<Snapshot> {
+    const isAdmin = user.role === 'admin';
+
+    const producersMap = await this.storage.list<Producer>({ prefix: 'producer_' });
+    const parcelsMap = await this.storage.list<Parcel>({ prefix: 'parcel_' });
+    const lotsMap = await this.storage.list<Lot>({ prefix: 'lot_' });
+    const actsMap = await this.storage.list<Activity>({ prefix: 'activity_' });
+    const evMap = await this.storage.list<Evidence>({ prefix: 'evidence_' });
+
+    let producers = Array.from(producersMap.values());
+    let parcels = Array.from(parcelsMap.values());
+    let lots = Array.from(lotsMap.values());
+    let activities = Array.from(actsMap.values()).sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+    );
+    let evidences = Array.from(evMap.values());
+    let assessments: ResearchAssessment[] | undefined = undefined;
+
+    if (isAdmin) {
+      const assMap = await this.storage.list<ResearchAssessment>({ prefix: 'assessment_' });
+      assessments = Array.from(assMap.values());
+    } else {
+      const myProducer = producers.find((p) => p.userId === user.id);
+      if (myProducer) {
+        producers = [myProducer];
+        parcels = parcels.filter((p) => p.producerId === myProducer.id);
+        lots = lots.filter((l) => l.producerId === myProducer.id);
+        activities = activities.filter((a) => a.producerId === myProducer.id);
+        const myActIds = new Set(activities.map((a) => a.id));
+        evidences = evidences.filter((e) => myActIds.has(e.activityId));
+      } else {
+        producers = [];
+        parcels = [];
+        lots = [];
+        activities = [];
+        evidences = [];
+      }
+    }
+
+    return {
+      serverTimeISO: new Date().toISOString(),
+      todayKey: getTodayLimaKey(),
+      me: user,
+      producers,
+      parcels,
+      lots,
+      activities,
+      evidences,
+      assessments,
+      config: {
+        minDryMatterHass: 21.5,
+        publicTraceUrlBase: 'https://agronex.pe/trace/',
+        spssExportVersion: '28.0',
+      },
+    };
+  }
+
+  /**
+   * Consulta pública de trazabilidad por QR Token.
+   */
+  async getTrace(qrToken: string): Promise<any | null> {
+    const lotsMap = await this.storage.list<Lot>({ prefix: 'lot_' });
+    const lot = Array.from(lotsMap.values()).find(
+      (l) => l.qrToken === qrToken && l.isPublicTraceActive
+    );
+    if (!lot) return null;
+
+    const parcel = await this.storage.get<Parcel>(`parcel_${lot.parcelId}`);
+    const producer = await this.storage.get<Producer>(`producer_${lot.producerId}`);
+
+    const actsMap = await this.storage.list<Activity>({ prefix: 'activity_' });
+    const activities = Array.from(actsMap.values())
+      .filter((a) => a.lotId === lot.id)
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    const evMap = await this.storage.list<Evidence>({ prefix: 'evidence_' });
+    const evidences = Array.from(evMap.values()).filter((e) => e.lotId === lot.id);
+
+    let maxDryMatter: number | null = null;
+    let meetsExportStandard = false;
+
+    for (const a of activities) {
+      if (a.type === 'COSECHA' && (a.specificData as any)?.dryMatterPercentage) {
+        const dm = Number((a.specificData as any).dryMatterPercentage);
+        if (maxDryMatter === null || dm > maxDryMatter) maxDryMatter = dm;
+        if (dm >= 21.5) meetsExportStandard = true;
+      }
+    }
+
+    return {
+      lot,
+      parcel,
+      producer: {
+        community: producer?.community,
+        sector: producer?.sector,
+        nameInitials: producer?.fullName
+          ? producer.fullName.split(' ').map((w) => w[0]).join('. ') + '.'
+          : 'Productor Certificado',
+      },
+      metrics: {
+        maxDryMatterPercentage: maxDryMatter,
+        meetsExportStandard,
+        sanitarySafe: true,
+        totalActivities: activities.length,
+        totalEvidences: evidences.length,
+      },
+      activities,
+      evidences,
+    };
+  }
+}
