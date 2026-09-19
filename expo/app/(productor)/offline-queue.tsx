@@ -1,230 +1,270 @@
 // expo/app/(productor)/offline-queue.tsx
-// Monitor de la Cola 'outbox' de Acciones Pendientes en Campo
+// Monitor de la Cola 'outbox' de Sincronización en Campo (Offline-First Radical)
 
 import React from 'react';
 import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
+import { Radius, Spacing, Typography } from '../../src/theme/tokens';
+import { Card, Badge, Button, Header } from '../../src/components';
 
 export default function OfflineQueueScreen() {
   const { outbox, isOnline, isSyncing, syncNow, lastSyncTime } = useApp();
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.screenTitle}>Cola de Sincronización (Outbox)</Text>
-      <Text style={styles.screenSubtitle}>
-        Acciones registradas localmente en campo pendientes de confirmación
-      </Text>
-
-      {/* Tarjeta de Estado */}
-      <View style={styles.statusCard}>
-        <View style={styles.statusRow}>
-          <Text style={styles.statusLabel}>Estado de Conectividad:</Text>
-          <Text
-            style={[
-              styles.statusVal,
-              { color: isOnline ? Colors.online : Colors.offline },
-            ]}
-          >
-            {isOnline ? '● Conectado a Servidor' : '▲ Desconectado (Offline)'}
-          </Text>
-        </View>
-        <View style={styles.statusRow}>
-          <Text style={styles.statusLabel}>Acciones en Cola Local:</Text>
-          <Text style={styles.statusVal}>{outbox.length} acción(es)</Text>
-        </View>
-        {lastSyncTime && (
-          <View style={styles.statusRow}>
-            <Text style={styles.statusLabel}>Última Sincronización:</Text>
-            <Text style={styles.statusVal}>{lastSyncTime}</Text>
-          </View>
-        )}
-
-        <TouchableOpacity
-          style={[styles.syncBtn, isSyncing && styles.syncBtnDisabled]}
-          onPress={syncNow}
-          disabled={isSyncing}
-        >
-          {isSyncing ? (
-            <ActivityIndicator color={Colors.textInverse} />
-          ) : (
-            <Text style={styles.syncBtnText}>
-              🔄 Sincronizar Ahora con Servidor
-            </Text>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      {/* Lista de Acciones en Cola */}
-      <Text style={styles.listTitle}>Detalle de Acciones en Memoria y Disco</Text>
-
-      {outbox.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyIcon}>✓</Text>
-          <Text style={styles.emptyTitle}>¡Todo está sincronizado!</Text>
-          <Text style={styles.emptyDesc}>
-            No tienes labores agrícolas ni modificaciones pendientes en la cola outbox.
-          </Text>
-        </View>
-      ) : (
-        outbox.map((action, idx) => (
-          <View key={action.id} style={styles.actionCard}>
-            <View style={styles.actionCardHeader}>
-              <Text style={styles.actionNumber}>#{idx + 1}</Text>
-              <Text style={styles.actionType}>{action.type}</Text>
-              <Text style={styles.actionStatus}>Pendiente</Text>
+    <View style={styles.screen}>
+      <Header
+        title="Cola de Sincronización"
+        subtitle="Registro offline particionado en AsyncStorage"
+        showBack
+      />
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <View style={styles.webWrapper}>
+          {/* Tarjeta de Estado de Conectividad y Outbox */}
+          <Card variant={outbox.length > 0 ? 'warning' : 'default'} style={styles.statusCard}>
+            <View style={styles.statusHeaderRow}>
+              <View>
+                <Text style={styles.statusTitle}>Canal Único POST /api/sync</Text>
+                <Text style={styles.statusSub}>Transacciones atómicas deduplicadas en backend</Text>
+              </View>
+              {isOnline ? (
+                <Badge size="sm" variant="online" icon="☁️" label="Conectado" />
+              ) : (
+                <Badge size="sm" variant="offline" icon="⚡" label="Modo Offline" />
+              )}
             </View>
-            <Text style={styles.actionId}>ID: {action.id}</Text>
-            <Text style={styles.actionDetails}>
-              {JSON.stringify((action as any).payload).substring(0, 120)}...
-            </Text>
+
+            <View style={styles.metricsRow}>
+              <View style={styles.metricItem}>
+                <Text style={styles.metricLabel}>ACCIONES EN COLA</Text>
+                <Text style={[styles.metricVal, outbox.length > 0 && styles.metricValWarning]}>
+                  {outbox.length}
+                </Text>
+              </View>
+              <View style={styles.metricItem}>
+                <Text style={styles.metricLabel}>LATENCIA VISUAL</Text>
+                <Text style={styles.metricVal}>0 ms</Text>
+              </View>
+              <View style={styles.metricItem}>
+                <Text style={styles.metricLabel}>ÚLTIMA SYNC</Text>
+                <Text style={styles.metricValDate}>
+                  {lastSyncTime ? lastSyncTime.substring(11, 19) : 'Sin registro'}
+                </Text>
+              </View>
+            </View>
+
+            <Button
+              title={isSyncing ? 'Sincronizando lote con servidor...' : 'Forzar Sincronización Ahora'}
+              icon="🔄"
+              variant={outbox.length > 0 ? 'harvest' : 'outline'}
+              size="md"
+              fullWidth
+              loading={isSyncing}
+              disabled={isSyncing}
+              onPress={syncNow}
+              style={{ marginTop: Spacing.md }}
+            />
+          </Card>
+
+          {/* Listado FIFO de Acciones */}
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Acciones Encoladas (FIFO)</Text>
+            <Text style={styles.sectionCounter}>{outbox.length} pendiente(s)</Text>
           </View>
-        ))
-      )}
-    </ScrollView>
+
+          {outbox.length === 0 ? (
+            <Card style={styles.emptyCard}>
+              <View style={styles.emptyIconCircle}>
+                <Text style={styles.emptyIcon}>✓</Text>
+              </View>
+              <Text style={styles.emptyTitle}>¡Todo Sincronizado!</Text>
+              <Text style={styles.emptyText}>
+                No tienes labores agrícolas ni mutaciones pendientes. Todos los datos están consolidados en el servidor central.
+              </Text>
+            </Card>
+          ) : (
+            outbox.map((action, idx) => (
+              <Card key={action.id} style={styles.actionCard}>
+                <View style={styles.actionHeader}>
+                  <View style={styles.actionTypeRow}>
+                    <Badge size="sm" variant="offline" label={`#${idx + 1}`} />
+                    <Text style={styles.actionType}>{action.type}</Text>
+                  </View>
+                  <Badge size="sm" variant="warning" label="Por enviar" />
+                </View>
+
+                <Text style={styles.actionId}>UUID: {action.id}</Text>
+                <Text style={styles.actionTime}>📅 Registrado: {action.timestampISO}</Text>
+
+                <View style={styles.payloadBox}>
+                  <Text style={styles.payloadText}>
+                    {JSON.stringify((action as any).payload, null, 2).substring(0, 160)}...
+                  </Text>
+                </View>
+              </Card>
+            ))
+          )}
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: Colors.background,
   },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  screenTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: Colors.text,
-  },
-  screenSubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginBottom: 16,
-  },
-  statusCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  statusLabel: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    fontWeight: '600',
-  },
-  statusVal: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.text,
-  },
-  syncBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: 10,
-    height: 46,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  syncBtnDisabled: {
-    backgroundColor: Colors.textMuted,
-  },
-  syncBtnText: {
-    color: Colors.textInverse,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  listTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.text,
-    marginBottom: 10,
-  },
-  emptyCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 12,
-    padding: 30,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  emptyIcon: {
-    fontSize: 36,
-    color: Colors.success,
-    marginBottom: 8,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.text,
-    marginBottom: 4,
-  },
-  emptyDesc: {
-    fontSize: 13,
-    color: Colors.textMuted,
-    textAlign: 'center',
-  },
-  actionCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 10,
-    padding: 14,
-    marginBottom: 10,
-    borderLeftWidth: 4,
-    borderLeftColor: Colors.warning,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  actionCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  actionNumber: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textMuted,
-    marginRight: 8,
-  },
-  actionType: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: Colors.primary,
+  container: {
     flex: 1,
   },
-  actionStatus: {
-    fontSize: 11,
+  content: {
+    padding: Spacing.md,
+    alignItems: 'center',
+  },
+  webWrapper: {
+    width: '100%',
+    maxWidth: 680,
+  },
+  statusCard: {
+    marginBottom: Spacing.md,
+  },
+  statusHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+    paddingBottom: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  statusTitle: {
+    ...Typography.title3,
+    color: Colors.text,
+  },
+  statusSub: {
+    ...Typography.bodySmall,
+    color: Colors.textMuted,
+    marginTop: 2,
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.surfaceSubtle,
+    borderRadius: Radius.md,
+    padding: Spacing.sm,
+  },
+  metricItem: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  metricLabel: {
+    fontSize: 9,
+    color: Colors.textMuted,
     fontWeight: '700',
-    color: Colors.warning,
-    backgroundColor: Colors.warningLight,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    textTransform: 'uppercase',
+  },
+  metricVal: {
+    ...Typography.title2,
+    color: Colors.text,
+    marginTop: 2,
+  },
+  metricValWarning: {
+    color: Colors.offlineWarning,
+  },
+  metricValDate: {
+    ...Typography.bodySmall,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+    marginTop: 4,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
+  },
+  sectionTitle: {
+    ...Typography.title2,
+    color: Colors.text,
+  },
+  sectionCounter: {
+    ...Typography.bodySmall,
+    color: Colors.textMuted,
+  },
+  emptyCard: {
+    alignItems: 'center',
+    padding: Spacing.xl,
+  },
+  emptyIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.successSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.sm,
+  },
+  emptyIcon: {
+    fontSize: 28,
+    color: Colors.success,
+    fontWeight: '800',
+  },
+  emptyTitle: {
+    ...Typography.title2,
+    color: Colors.text,
+  },
+  emptyText: {
+    ...Typography.body,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  actionCard: {
+    marginBottom: Spacing.sm,
+  },
+  actionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.xs,
+  },
+  actionTypeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  actionType: {
+    ...Typography.title3,
+    color: Colors.text,
   },
   actionId: {
-    fontSize: 10,
+    fontSize: 11,
     color: Colors.textMuted,
     fontFamily: 'monospace',
-    marginBottom: 4,
   },
-  actionDetails: {
-    fontSize: 12,
-    color: Colors.textSecondary,
+  actionTime: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    marginTop: 2,
+  },
+  payloadBox: {
+    backgroundColor: Colors.surfaceSubtle,
+    borderRadius: Radius.sm,
+    padding: Spacing.xs + 2,
+    marginTop: Spacing.xs,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  payloadText: {
+    fontSize: 10,
     fontFamily: 'monospace',
+    color: Colors.textSecondary,
   },
 });

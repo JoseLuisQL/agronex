@@ -1,49 +1,58 @@
 // expo/src/theme/colors.ts
-// Tokens Semánticos de Color del Sistema AGRONEX (Identidad Palto Hass Andarapa)
+// Andean Agritech Field OS — Tokens Semánticos de Color
+// Optimizado para legibilidad bajo alta radiación solar andina en Andarapa (2,850 m s.n.m.)
 
 export const Colors = {
-  // Fondos y Superficies
-  background: '#F9F8F3', // Crema suave de campo
-  card: '#FFFFFF',
-  cardSubtle: '#F4EFE6',
+  // Brand Anchors (Verde Palto Hass Andarapa)
+  primary: '#187A41', // Verde bosque profundo (Acciones primarias, botones, tabs)
+  primaryDark: '#0E4D28', // Verde hoja de palto (Bordes estructurales, énfasis)
+  primaryLight: '#2E8B57',
+  primarySoft: '#EEF7F1', // Fondos suaves y chips activos
+  primaryBorder: '#A9FFBC',
 
-  // Verde Palto (Hoja y cáscara de palto Hass maduro)
-  primary: '#1E4D2B', // Verde bosque profundo
-  primaryMedium: '#2E7D32',
-  primaryLight: '#4CAF50',
-  primaryMuted: '#E8F5E9',
+  // Tierra y Cosecha (Tonalidades minerales y agronómicas)
+  tertiary: '#D97706', // Ocre tierra fértil (Cuaderno de campo, llamadas de acción)
+  tertiaryDark: '#9A5B1A', // Cosecha y pesajes
+  tertiarySoft: '#FEF3C7',
 
-  // Pulpa Palto (Corte Hass óptimo)
-  pulp: '#C0CA33',
-  pulpLight: '#F0F4C3',
+  // Superficies y Canvas Orgánico (Alto contraste sin brillo deslumbrante)
+  background: '#F7F9F8', // Crema orgánico andino (evita fatiga visual bajo sol directo)
+  surface: '#FFFFFF', // Superficie de tarjeta pura
+  surfaceSubtle: '#F0F5F2',
+  surfaceHighlight: '#E8F5EC',
 
-  // Tierra Fértil de Andarapa
-  earth: '#5D4037',
-  earthLight: '#8D6E63',
-  earthMuted: '#EFEBE9',
-
-  // Tipografía
-  text: '#1F2937',
-  textSecondary: '#4B5563',
-  textMuted: '#9CA3AF',
+  // Tipografía y Textos (Relación de contraste AAA >= 7:1)
+  text: '#0A2414', // Carbón bosque profundo (máxima legibilidad bajo sol)
+  textSecondary: '#3B4540',
+  textMuted: '#697570',
   textInverse: '#FFFFFF',
 
-  // Bordes y Divisores
-  border: '#E5E7EB',
-  borderDark: '#D1D5DB',
+  // Estructura y Micro-Bordes
+  border: '#E2E8E4', // Borde sólido nivel 1
+  borderStrong: '#CBD5CF',
+  borderPrimary: '#187A41',
 
-  // Estados y Alertas
+  // Estados de Sincronización y Red (Offline-First Radical)
+  online: '#10B981', // Sincronizado con VPS
+  onlineSoft: '#D1FAE5',
+  offlineWarning: '#C2410C', // Modo Local con acciones pendientes en Outbox
+  offlineWarningSoft: '#FFF7ED',
+  syncing: '#2563EB', // Mutación en tránsito
+  syncingSoft: '#DBEAFE',
+
+  // Estados Agronómicos y Alertas
   success: '#10B981',
-  successLight: '#D1FAE5',
+  successSoft: '#D1FAE5',
   warning: '#F59E0B',
-  warningLight: '#FEF3C7',
-  danger: '#EF4444',
-  dangerLight: '#FEE2E2',
-  info: '#3B82F6',
-  infoLight: '#DBEAFE',
+  warningSoft: '#FEF3C7',
+  danger: '#DC2626',
+  dangerSoft: '#FEE2E2',
+  info: '#0284C7',
+  infoSoft: '#E0F2FE',
 
-  // Estado de Sincronización
-  offline: '#D97706',
-  online: '#059669',
-  syncing: '#2563EB',
+  // Microclima Andarapa
+  altitudeChipBg: '#0E4D28',
+  altitudeChipText: '#FFFFFF',
+  weatherChipBg: '#E8F3EC',
+  weatherChipText: '#0E4D28',
 };

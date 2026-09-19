@@ -1,5 +1,5 @@
 // expo/app/(auth)/login.tsx
-// Pantalla de Inicio de Sesión con DNI y Selector Rápido de Roles
+// Portal de Inicio de Sesión Profesional — AGRONEX (Andarapa, Apurímac)
 
 import React, { useState } from 'react';
 import {
@@ -8,7 +8,6 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -16,6 +15,8 @@ import {
 import { useRouter } from 'expo-router';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
+import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
+import { Button, Badge, Card } from '../../src/components';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -70,95 +71,136 @@ export default function LoginScreen() {
       style={styles.container}
     >
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Banner de Estado de Red */}
-        <View
-          style={[
-            styles.networkBadge,
-            { backgroundColor: isOnline ? Colors.successLight : Colors.warningLight },
-          ]}
-        >
-          <Text
-            style={[
-              styles.networkBadgeText,
-              { color: isOnline ? Colors.online : Colors.offline },
-            ]}
-          >
-            {isOnline
-              ? '● Conectado a Servidor (Dual-Backend)'
-              : '▲ Modo Campo Offline (0 ms Latencia)'}
-          </Text>
-        </View>
-
-        {/* Encabezado */}
-        <View style={styles.header}>
-          <Text style={styles.appTitle}>🥑 AGRONEX</Text>
-          <Text style={styles.appSubtitle}>
-            Trazabilidad y Gestión Agrícola de Palto Hass
-          </Text>
-          <Text style={styles.appLocation}>Valle de Andarapa, Apurímac</Text>
-        </View>
-
-        {/* Formulario */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Acceso al Cuaderno de Campo</Text>
-
-          {errorMsg && <Text style={styles.errorText}>{errorMsg}</Text>}
-
-          <Text style={styles.label}>DNI del Productor o Administrador</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Ej: 20000002"
-            value={dni}
-            onChangeText={setDni}
-            keyboardType="numeric"
-            maxLength={8}
-            autoCapitalize="none"
-          />
-
-          <Text style={styles.label}>Contraseña o PIN</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="••••••••"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoCapitalize="none"
-          />
-
-          <TouchableOpacity
-            style={styles.submitBtn}
-            onPress={() => handleLogin()}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator color={Colors.textInverse} />
+        <View style={styles.webWrapper}>
+          {/* Badge de Red */}
+          <View style={styles.networkRow}>
+            {isOnline ? (
+              <Badge size="sm" variant="online" icon="☁️" label="Conectado a Servidor VPS" />
             ) : (
-              <Text style={styles.submitBtnText}>Ingresar al Sistema</Text>
+              <Badge size="sm" variant="offline" icon="⚡" label="Modo Campo Offline (0 ms Latencia)" />
             )}
-          </TouchableOpacity>
-
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>Acceso Rápido de Prueba</Text>
-            <View style={styles.dividerLine} />
+            <Badge size="sm" variant="altitude" icon="🏔️" label="2,850 msnm" />
           </View>
 
-          {/* Botones de Selección Rápida de Rol */}
-          <TouchableOpacity
-            style={styles.demoBtnProductor}
-            onPress={() => selectDemoRole('productor')}
-            disabled={loading}
-          >
-            <Text style={styles.demoBtnText}>🧑‍🌾 Don Fortunato (Productor Huancas)</Text>
-          </TouchableOpacity>
+          {/* Hero Branding */}
+          <View style={styles.brandHero}>
+            <View style={styles.logoBadge}>
+              <Text style={styles.logoEmoji}>🥑</Text>
+            </View>
+            <Text style={styles.appTitle}>AGRONEX</Text>
+            <Text style={styles.appTagline}>
+              Sistema Integral de Trazabilidad y Gestión para Palto Hass
+            </Text>
+            <Text style={styles.appDistrict}>
+              Distrito de Andarapa • Andahuaylas, Apurímac
+            </Text>
+          </View>
 
-          <TouchableOpacity
-            style={styles.demoBtnAdmin}
-            onPress={() => selectDemoRole('admin')}
-            disabled={loading}
-          >
-            <Text style={styles.demoBtnText}>👨‍💼 Administrador / Tesis Andarapa</Text>
-          </TouchableOpacity>
+          {/* Selector Rápido de Demo */}
+          <Card variant="highlight" style={styles.demoCard}>
+            <Text style={styles.demoCardTitle}>ACCESO RÁPIDO PARA EVALUACIÓN</Text>
+            <Text style={styles.demoCardSubtitle}>
+              Selecciona un perfil para ingresar instantáneamente con datos de campo reales:
+            </Text>
+
+            <View style={styles.demoButtonsRow}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => selectDemoRole('productor')}
+                style={[styles.demoPill, styles.demoPillProducer]}
+              >
+                <Text style={styles.demoPillIcon}>👨‍🌾</Text>
+                <View style={styles.demoPillTextCol}>
+                  <Text style={styles.demoPillRole}>Productor Agrícola</Text>
+                  <Text style={styles.demoPillName}>Don Fortunato Quispe</Text>
+                  <Text style={styles.demoPillSub}>DNI: 20000002 • Huancas/Chuspi</Text>
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => selectDemoRole('admin')}
+                style={[styles.demoPill, styles.demoPillAdmin]}
+              >
+                <Text style={styles.demoPillIcon}>📋</Text>
+                <View style={styles.demoPillTextCol}>
+                  <Text style={styles.demoPillRole}>Administrador Técnico</Text>
+                  <Text style={styles.demoPillName}>Ing. Administrador</Text>
+                  <Text style={styles.demoPillSub}>DNI: 10000001 • Auditoría & SPSS</Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+          </Card>
+
+          {/* Formulario Manual de Credenciales */}
+          <Card style={styles.formCard}>
+            <Text style={styles.formTitle}>Ingreso con Credenciales</Text>
+
+            {errorMsg ? (
+              <View style={styles.errorContainer}>
+                <Text style={styles.errorIcon}>⚠️</Text>
+                <Text style={styles.errorText}>{errorMsg}</Text>
+              </View>
+            ) : null}
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>NÚMERO DE DNI</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Ingrese 8 dígitos de su DNI"
+                placeholderTextColor={Colors.textMuted}
+                keyboardType="numeric"
+                maxLength={8}
+                value={dni}
+                onChangeText={(val) => {
+                  setDni(val);
+                  if (errorMsg) setErrorMsg(null);
+                }}
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>CONTRASEÑA</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="••••••••"
+                placeholderTextColor={Colors.textMuted}
+                secureTextEntry
+                value={password}
+                onChangeText={setPassword}
+              />
+            </View>
+
+            <Button
+              title="Iniciar Sesión"
+              size="lg"
+              fullWidth
+              loading={loading}
+              onPress={() => handleLogin()}
+              style={{ marginTop: Spacing.sm }}
+            />
+          </Card>
+
+          {/* Acceso Público de Trazabilidad */}
+          <View style={styles.publicTraceBox}>
+            <Text style={styles.publicTraceText}>¿Eres consumidor o comprador internacional?</Text>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => router.push('/trace/55555555-5555-4555-8555-555555555555')}
+              style={styles.publicTraceLink}
+            >
+              <Text style={styles.publicTraceLinkText}>
+                🔍 Ver Ficha Pública de Trazabilidad QR (LOTE-AND-001) →
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Footer Científico */}
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>
+              AGRONEX V2 • Investigación Aplicada para la Competitividad del Palto en Andarapa
+            </Text>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -171,137 +213,182 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   scrollContent: {
-    padding: 24,
-    justifyContent: 'center',
-    minHeight: '100%',
-  },
-  networkBadge: {
-    alignSelf: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 20,
-    marginBottom: 20,
-  },
-  networkBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  header: {
+    flexGrow: 1,
+    padding: Spacing.md,
     alignItems: 'center',
-    marginBottom: 24,
+    justifyContent: 'center',
+  },
+  webWrapper: {
+    width: '100%',
+    maxWidth: 480,
+  },
+  networkRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+  },
+  brandHero: {
+    alignItems: 'center',
+    marginBottom: Spacing.lg,
+  },
+  logoBadge: {
+    width: 64,
+    height: 64,
+    borderRadius: Radius.xl,
+    backgroundColor: Colors.surface,
+    borderWidth: 2,
+    borderColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.sm,
+    ...Shadows.card,
+  },
+  logoEmoji: {
+    fontSize: 34,
   },
   appTitle: {
-    fontSize: 32,
-    fontWeight: '900',
+    ...Typography.hero,
     color: Colors.primary,
     letterSpacing: 1,
   },
-  appSubtitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: Colors.textSecondary,
+  appTagline: {
+    ...Typography.body,
+    color: Colors.text,
     textAlign: 'center',
     marginTop: 4,
+    fontWeight: '600',
   },
-  appLocation: {
-    fontSize: 13,
-    color: Colors.earth,
+  appDistrict: {
+    ...Typography.bodySmall,
+    color: Colors.textMuted,
+    textAlign: 'center',
     marginTop: 2,
-    fontStyle: 'italic',
   },
-  card: {
-    backgroundColor: Colors.card,
-    borderRadius: 16,
-    padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: Colors.border,
+  demoCard: {
+    marginBottom: Spacing.md,
   },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.text,
-    marginBottom: 16,
-    textAlign: 'center',
+  demoCardTitle: {
+    ...Typography.badge,
+    color: Colors.primaryDark,
+    marginBottom: 4,
   },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
+  demoCardSubtitle: {
+    ...Typography.bodySmall,
     color: Colors.textSecondary,
-    marginBottom: 6,
-    marginTop: 10,
+    marginBottom: Spacing.sm,
   },
-  input: {
-    height: 48,
-    borderWidth: 1,
-    borderColor: Colors.borderDark,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    color: Colors.text,
-    backgroundColor: '#FAF9F6',
+  demoButtonsRow: {
+    gap: Spacing.sm,
   },
-  errorText: {
-    color: Colors.danger,
-    fontSize: 13,
-    marginBottom: 10,
-    textAlign: 'center',
-    fontWeight: '600',
-  },
-  submitBtn: {
-    backgroundColor: Colors.primary,
-    height: 50,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 20,
-  },
-  submitBtnText: {
-    color: Colors.textInverse,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  divider: {
+  demoPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 20,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+    borderWidth: 1.5,
   },
-  dividerLine: {
+  demoPillProducer: {
+    backgroundColor: Colors.primarySoft,
+    borderColor: Colors.primary,
+  },
+  demoPillAdmin: {
+    backgroundColor: Colors.surfaceSubtle,
+    borderColor: Colors.borderStrong,
+  },
+  demoPillIcon: {
+    fontSize: 26,
+    marginRight: Spacing.md,
+  },
+  demoPillTextCol: {
     flex: 1,
-    height: 1,
-    backgroundColor: Colors.border,
   },
-  dividerText: {
-    marginHorizontal: 10,
-    fontSize: 12,
+  demoPillRole: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.primaryDark,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  demoPillName: {
+    ...Typography.title3,
+    color: Colors.text,
+  },
+  demoPillSub: {
+    ...Typography.bodySmall,
+    color: Colors.textMuted,
+    fontSize: 11,
+  },
+  formCard: {
+    marginBottom: Spacing.md,
+  },
+  formTitle: {
+    ...Typography.title3,
+    color: Colors.text,
+    marginBottom: Spacing.md,
+  },
+  errorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: Colors.danger,
+    borderRadius: Radius.sm,
+    padding: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  errorIcon: {
+    fontSize: 16,
+    marginRight: Spacing.xs,
+  },
+  errorText: {
+    ...Typography.bodySmall,
+    color: '#991B1B',
+    flex: 1,
+  },
+  inputGroup: {
+    marginBottom: Spacing.md,
+  },
+  inputLabel: {
+    ...Typography.badge,
+    color: Colors.textSecondary,
+    marginBottom: Spacing.xs,
+  },
+  input: {
+    height: 52,
+    backgroundColor: Colors.surface,
+    borderWidth: 1.5,
+    borderColor: Colors.borderStrong,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    ...Typography.body,
+    color: Colors.text,
+  },
+  publicTraceBox: {
+    alignItems: 'center',
+    marginVertical: Spacing.md,
+    padding: Spacing.sm,
+  },
+  publicTraceText: {
+    ...Typography.bodySmall,
     color: Colors.textMuted,
   },
-  demoBtnProductor: {
-    backgroundColor: Colors.primaryMuted,
-    borderWidth: 1,
-    borderColor: Colors.primaryLight,
-    height: 44,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 10,
+  publicTraceLink: {
+    marginTop: 4,
+    paddingVertical: 4,
   },
-  demoBtnAdmin: {
-    backgroundColor: Colors.earthMuted,
-    borderWidth: 1,
-    borderColor: Colors.earthLight,
-    height: 44,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  demoBtnText: {
-    fontSize: 13,
+  publicTraceLinkText: {
+    ...Typography.bodySmall,
     fontWeight: '700',
-    color: Colors.text,
+    color: Colors.primary,
+  },
+  footer: {
+    alignItems: 'center',
+    paddingVertical: Spacing.md,
+  },
+  footerText: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    textAlign: 'center',
   },
 });

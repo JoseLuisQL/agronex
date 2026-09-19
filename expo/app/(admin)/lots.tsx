@@ -9,10 +9,13 @@ import {
   TouchableOpacity,
   TextInput,
   StyleSheet,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
+import { Radius, Spacing, Typography } from '../../src/theme/tokens';
+import { Card, Badge, Button, Header } from '../../src/components';
 import type { ClientAction } from '../../../packages/contracts/src';
 
 export default function LotsScreen() {
@@ -62,321 +65,327 @@ export default function LotsScreen() {
       },
     };
 
-    await dispatch(action);
+    dispatch(action);
     setShowForm(false);
   };
 
-  const handleLogicalDelete = async (lotId: string) => {
-    // RN-05: Eliminación lógica obligatoria
-    const action: ClientAction = {
-      id: crypto.randomUUID(),
-      type: 'LOT_UPDATE',
-      payload: {
-        id: lotId,
-        changes: { status: 'ELIMINADO_LOGICO' },
-      },
-    };
-    await dispatch(action);
+  const handleLogicalDelete = (lotId: string, lotCode: string) => {
+    Alert.alert(
+      'Confirmar Baja Lógica (RN-05)',
+      `¿Desea dar de baja lógica al lote ${lotCode}? Se preservará todo el historial agronómico y auditorías.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Confirmar Baja',
+          style: 'destructive',
+          onPress: () => {
+            const action: ClientAction = {
+              id: crypto.randomUUID(),
+              type: 'LOT_UPDATE',
+              payload: {
+                id: lotId,
+                changes: { status: 'ELIMINADO_LOGICO' },
+              },
+            };
+            dispatch(action);
+          },
+        },
+      ]
+    );
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.headerRow}>
-        <View>
-          <Text style={styles.title}>Lotes de Palto Hass</Text>
-          <Text style={styles.subtitle}>Trazabilidad QR Inmutable (RN-01)</Text>
-        </View>
-        <TouchableOpacity style={styles.toggleBtn} onPress={() => setShowForm(!showForm)}>
-          <Text style={styles.toggleBtnText}>{showForm ? 'Cancelar' : '+ Lote'}</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Formulario de Alta */}
-      {showForm && (
-        <View style={styles.formCard}>
-          <Text style={styles.formTitle}>Registrar Nuevo Lote Agronómico</Text>
-
-          {errorMsg && <Text style={styles.errorText}>⚠️ {errorMsg}</Text>}
-
-          <Text style={styles.label}>Código Inmutable (ej: LOTE-AND-002) (RN-01) *</Text>
-          <TextInput style={styles.input} value={code} onChangeText={setCode} />
-
-          <Text style={styles.label}>Variedad:</Text>
-          <View style={styles.chipsRow}>
-            {(['HASS', 'FUERTE'] as const).map((v) => (
-              <TouchableOpacity
-                key={v}
-                style={[styles.chip, variety === v && styles.chipActive]}
-                onPress={() => setVariety(v)}
-              >
-                <Text style={[styles.chipText, variety === v && styles.chipTextActive]}>
-                  {v}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <Text style={styles.label}>Portainjerto (Patrón):</Text>
-          <TextInput style={styles.input} value={rootstock} onChangeText={setRootstock} />
-
-          <Text style={styles.label}>Número de Árboles:</Text>
-          <TextInput
-            style={styles.input}
-            value={treeCount}
-            onChangeText={setTreeCount}
-            keyboardType="numeric"
-          />
-
-          <Text style={styles.label}>Año de Plantación:</Text>
-          <TextInput
-            style={styles.input}
-            value={yearPlanted}
-            onChangeText={setYearPlanted}
-            keyboardType="numeric"
-          />
-
-          <Text style={styles.label}>Área Cultivada (m²):</Text>
-          <TextInput
-            style={styles.input}
-            value={areaM2}
-            onChangeText={setAreaM2}
-            keyboardType="numeric"
-          />
-
-          <TouchableOpacity style={styles.saveBtn} onPress={handleCreate}>
-            <Text style={styles.saveBtnText}>Emitir Lote con QR Inmutable (0 ms)</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Listado de Lotes */}
-      {lots.map((lot) => (
-        <View key={lot.id} style={styles.lotCard}>
-          <View style={styles.lotHeader}>
-            <Text style={styles.lotCode}>{lot.code}</Text>
-            <View
-              style={[
-                styles.statusBadge,
-                lot.status === 'ELIMINADO_LOGICO' && styles.statusBadgeDeleted,
-              ]}
-            >
-              <Text style={styles.statusBadgeText}>{lot.status}</Text>
+    <View style={styles.screen}>
+      <Header
+        title="Lotes de Palto Hass"
+        subtitle="Emisión de códigos correlativos y QR inmutables (RN-01)"
+        showBack
+      />
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <View style={styles.webWrapper}>
+          {/* Barra Superior */}
+          <View style={styles.topActionBar}>
+            <View>
+              <Text style={styles.barTitle}>Lotes Registrados ({lots.length})</Text>
+              <Text style={styles.barSubtitle}>Identificadores inmutables de trazabilidad</Text>
             </View>
+            <Button
+              title={showForm ? 'Cerrar' : '+ Nuevo Lote'}
+              variant={showForm ? 'secondary' : 'primary'}
+              size="sm"
+              onPress={() => setShowForm(!showForm)}
+            />
           </View>
 
-          <Text style={styles.detail}>
-            🌱 Variedad: {lot.variety} | Portainjerto: {lot.rootstock}
-          </Text>
-          <Text style={styles.detail}>
-            🌳 {lot.treeCount} árboles | {lot.areaM2} m² (Plantado: {lot.yearPlanted})
-          </Text>
-          <Text style={styles.qrTokenText}>
-            🔑 Token QR: {lot.qrToken}
-          </Text>
+          {/* Formulario de Alta */}
+          {showForm && (
+            <Card variant="highlight" style={styles.formCard}>
+              <Text style={styles.formTitle}>Registrar Nuevo Lote de Palto Hass</Text>
 
-          <View style={styles.cardActions}>
-            <TouchableOpacity
-              style={styles.viewTraceBtn}
-              onPress={() => router.push(`/trace/${lot.qrToken}` as any)}
-            >
-              <Text style={styles.viewTraceText}>📱 Ver Trazabilidad Pública</Text>
-            </TouchableOpacity>
+              {errorMsg && (
+                <View style={styles.errorBox}>
+                  <Text style={styles.errorText}>⚠️ {errorMsg}</Text>
+                </View>
+              )}
 
-            {lot.status !== 'ELIMINADO_LOGICO' && (
-              <TouchableOpacity
-                style={styles.deleteBtn}
-                onPress={() => handleLogicalDelete(lot.id)}
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>CÓDIGO DE LOTE (RN-01: LOTE-AND-XXX) *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={code}
+                  onChangeText={setCode}
+                  placeholder="LOTE-AND-002"
+                />
+              </View>
+
+              <View style={styles.twoCol}>
+                <View style={[styles.inputGroup, { flex: 1 }]}>
+                  <Text style={styles.label}>VARIEDAD</Text>
+                  <TextInput style={styles.input} value={variety} onChangeText={(v: any) => setVariety(v)} />
+                </View>
+                <View style={[styles.inputGroup, { flex: 1 }]}>
+                  <Text style={styles.label}>PORTAINJERTO</Text>
+                  <TextInput style={styles.input} value={rootstock} onChangeText={setRootstock} />
+                </View>
+              </View>
+
+              <View style={styles.twoCol}>
+                <View style={[styles.inputGroup, { flex: 1 }]}>
+                  <Text style={styles.label}>N° ÁRBOLES</Text>
+                  <TextInput style={styles.input} value={treeCount} onChangeText={setTreeCount} keyboardType="numeric" />
+                </View>
+                <View style={[styles.inputGroup, { flex: 1 }]}>
+                  <Text style={styles.label}>AÑO SIEMBRA</Text>
+                  <TextInput style={styles.input} value={yearPlanted} onChangeText={setYearPlanted} keyboardType="numeric" />
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>ÁREA EN M²</Text>
+                <TextInput style={styles.input} value={areaM2} onChangeText={setAreaM2} keyboardType="numeric" />
+              </View>
+
+              <Button
+                title="Emitir Lote con QR"
+                size="md"
+                fullWidth
+                onPress={handleCreate}
+                style={{ marginTop: Spacing.sm }}
+              />
+            </Card>
+          )}
+
+          {/* Listado de Lotes */}
+          {lots.length === 0 ? (
+            <Card style={styles.emptyCard}>
+              <Text style={styles.emptyText}>No hay lotes registrados.</Text>
+            </Card>
+          ) : (
+            lots.map((lot) => (
+              <Card
+                key={lot.id}
+                variant={lot.status === 'ELIMINADO_LOGICO' ? 'flat' : 'default'}
+                style={styles.lotCard}
               >
-                <Text style={styles.deleteBtnText}>Baja Lógica (RN-05)</Text>
-              </TouchableOpacity>
-            )}
-          </View>
+                <View style={styles.lotHeader}>
+                  <View style={styles.lotCodeRow}>
+                    <Text style={styles.lotCode}>{lot.code}</Text>
+                    <Badge size="sm" variant="success" label={`Variedad ${lot.variety}`} />
+                  </View>
+                  <Badge
+                    size="sm"
+                    variant={lot.status === 'ELIMINADO_LOGICO' ? 'danger' : 'harvest'}
+                    label={lot.status}
+                  />
+                </View>
+
+                <View style={styles.metricsRow}>
+                  <View style={styles.metricItem}>
+                    <Text style={styles.metricLabel}>ÁRBOLES</Text>
+                    <Text style={styles.metricVal}>{lot.treeCount}</Text>
+                  </View>
+                  <View style={styles.metricItem}>
+                    <Text style={styles.metricLabel}>PORTAINJERTO</Text>
+                    <Text style={styles.metricVal}>{lot.rootstock}</Text>
+                  </View>
+                  <View style={styles.metricItem}>
+                    <Text style={styles.metricLabel}>SIEMBRA</Text>
+                    <Text style={styles.metricVal}>{lot.yearPlanted}</Text>
+                  </View>
+                  <View style={styles.metricItem}>
+                    <Text style={styles.metricLabel}>ÁREA</Text>
+                    <Text style={styles.metricVal}>{lot.areaM2} m²</Text>
+                  </View>
+                </View>
+
+                <View style={styles.qrRow}>
+                  <Text style={styles.qrText} numberOfLines={1}>
+                    🔑 QR Token: {lot.qrToken}
+                  </Text>
+                </View>
+
+                <View style={styles.actionsRow}>
+                  <Button
+                    title="Ver Ficha QR Pública"
+                    variant="outline"
+                    size="sm"
+                    onPress={() => router.push(`/trace/${lot.qrToken}` as any)}
+                  />
+                  {lot.status !== 'ELIMINADO_LOGICO' && (
+                    <Button
+                      title="Baja Lógica (RN-05)"
+                      variant="danger"
+                      size="sm"
+                      onPress={() => handleLogicalDelete(lot.id, lot.code)}
+                    />
+                  )}
+                </View>
+              </Card>
+            ))
+          )}
         </View>
-      ))}
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: Colors.background,
   },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
+  container: {
+    flex: 1,
   },
-  headerRow: {
+  content: {
+    padding: Spacing.md,
+    alignItems: 'center',
+  },
+  webWrapper: {
+    width: '100%',
+    maxWidth: 720,
+  },
+  topActionBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: Spacing.md,
   },
-  title: {
-    fontSize: 20,
-    fontWeight: '800',
+  barTitle: {
+    ...Typography.title2,
     color: Colors.text,
   },
-  subtitle: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-  },
-  toggleBtn: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  toggleBtnText: {
-    color: Colors.textInverse,
-    fontSize: 12,
-    fontWeight: '700',
+  barSubtitle: {
+    ...Typography.bodySmall,
+    color: Colors.textMuted,
   },
   formCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    marginBottom: Spacing.md,
   },
   formTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.primary,
-    marginBottom: 10,
+    ...Typography.title3,
+    color: Colors.text,
+    marginBottom: Spacing.sm,
+  },
+  errorBox: {
+    backgroundColor: Colors.dangerSoft,
+    padding: Spacing.sm,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.danger,
+    marginBottom: Spacing.sm,
   },
   errorText: {
-    color: Colors.danger,
     fontSize: 12,
-    fontWeight: '700',
-    marginBottom: 8,
+    color: '#991B1B',
+  },
+  inputGroup: {
+    marginBottom: Spacing.sm,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.text,
+    ...Typography.badge,
+    color: Colors.textSecondary,
     marginBottom: 4,
-    marginTop: 6,
   },
   input: {
-    backgroundColor: Colors.cardSubtle,
-    borderWidth: 1,
-    borderColor: Colors.borderDark,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    fontSize: 14,
+    height: 48,
+    backgroundColor: Colors.surface,
+    borderWidth: 1.5,
+    borderColor: Colors.borderStrong,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    ...Typography.body,
     color: Colors.text,
-    marginBottom: 6,
   },
-  chipsRow: {
+  twoCol: {
     flexDirection: 'row',
-    gap: 8,
-    marginVertical: 4,
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: Colors.cardSubtle,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: Colors.borderDark,
-  },
-  chipActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  chipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.text,
-  },
-  chipTextActive: {
-    color: Colors.textInverse,
-  },
-  saveBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  saveBtnText: {
-    color: Colors.textInverse,
-    fontSize: 14,
-    fontWeight: '700',
+    gap: Spacing.sm,
   },
   lotCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    marginBottom: Spacing.sm,
   },
   lotHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: Spacing.sm,
+  },
+  lotCodeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
   lotCode: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: Colors.primary,
+    ...Typography.title3,
+    fontWeight: '800',
+    color: Colors.primaryDark,
   },
-  statusBadge: {
-    backgroundColor: Colors.primaryMuted,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  statusBadgeDeleted: {
-    backgroundColor: Colors.dangerLight,
-  },
-  statusBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  detail: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    marginBottom: 2,
-  },
-  qrTokenText: {
-    fontSize: 10,
-    color: Colors.earth,
-    fontFamily: 'monospace',
-    marginTop: 4,
-    marginBottom: 10,
-  },
-  cardActions: {
+  metricsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    paddingTop: 10,
+    backgroundColor: Colors.surfaceSubtle,
+    borderRadius: Radius.sm,
+    padding: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
-  viewTraceBtn: {
-    backgroundColor: Colors.earthMuted,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
+  metricItem: {
+    alignItems: 'center',
   },
-  viewTraceText: {
+  metricLabel: {
+    fontSize: 8,
+    color: Colors.textMuted,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+  },
+  metricVal: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.earth,
+    color: Colors.text,
+    marginTop: 2,
   },
-  deleteBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+  qrRow: {
+    paddingVertical: Spacing.xs,
   },
-  deleteBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.danger,
+  qrText: {
+    fontSize: 10,
+    color: Colors.textMuted,
+    fontFamily: 'monospace',
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
+    paddingTop: Spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  emptyCard: {
+    padding: Spacing.xl,
+    alignItems: 'center',
+  },
+  emptyText: {
+    ...Typography.bodySmall,
+    color: Colors.textMuted,
   },
 });

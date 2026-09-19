@@ -1,5 +1,5 @@
 // expo/app/(productor)/index.tsx
-// Dashboard Principal del Productor Agrícola
+// Panel Principal de Campo — Don Fortunato Quispe (Andarapa, 2,850 m s.n.m.)
 
 import React from 'react';
 import {
@@ -8,11 +8,13 @@ import {
   ScrollView,
   TouchableOpacity,
   StyleSheet,
-  FlatList,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
+import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
+import { Card, Badge, Button, StatCard, OfflineBanner } from '../../src/components';
 
 export default function ProductorDashboard() {
   const router = useRouter();
@@ -23,327 +25,486 @@ export default function ProductorDashboard() {
   const lots = snapshot?.lots || [];
   const activities = snapshot?.activities || [];
 
+  const totalTrees = lots.reduce((acc, l) => acc + (l.treeCount || 0), 0);
+  const totalAreaM2 = lots.reduce((acc, l) => acc + (Number(l.areaM2) || 0), 0);
+  const totalHa = (totalAreaM2 / 10000).toFixed(1);
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Tarjeta de Productor y Ubicación */}
-      <View style={styles.welcomeCard}>
-        <Text style={styles.communityTag}>
-          📍 Comunidad: {producer?.community || 'Huancas'} — Sector: {producer?.sector || 'Chuspi'}
-        </Text>
-        <Text style={styles.welcomeTitle}>
-          {producer?.fullName || 'Productor Agrícola'}
-        </Text>
-        <Text style={styles.dniSubtitle}>DNI: {producer?.dni || '20000002'}</Text>
-      </View>
-
-      {/* Métricas Resumen */}
-      <View style={styles.metricsRow}>
-        <View style={styles.metricBox}>
-          <Text style={styles.metricVal}>{parcels.length}</Text>
-          <Text style={styles.metricLabel}>Parcelas</Text>
-        </View>
-        <View style={styles.metricBox}>
-          <Text style={styles.metricVal}>{lots.length}</Text>
-          <Text style={styles.metricLabel}>Lotes Hass</Text>
-        </View>
-        <View style={styles.metricBox}>
-          <Text style={styles.metricVal}>{activities.length}</Text>
-          <Text style={styles.metricLabel}>Labores</Text>
-        </View>
-        <View style={[styles.metricBox, outbox.length > 0 && styles.metricBoxPending]}>
-          <Text style={styles.metricVal}>{outbox.length}</Text>
-          <Text style={styles.metricLabel}>En Outbox</Text>
-        </View>
-      </View>
-
-      {/* Botón de Acción Rápida: Registrar Labor */}
-      <TouchableOpacity
-        style={styles.recordBtn}
-        onPress={() => router.push('/(productor)/register-activity')}
-      >
-        <Text style={styles.recordBtnIcon}>📝</Text>
-        <View style={styles.recordBtnContent}>
-          <Text style={styles.recordBtnTitle}>Registrar Labor en Campo</Text>
-          <Text style={styles.recordBtnSubtitle}>
-            Riego, Cosecha, Poda, Fertilizaciones (0 ms offline)
-          </Text>
-        </View>
-      </TouchableOpacity>
-
-      {/* Sección Mis Lotes de Palto Hass */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Mis Lotes de Palto Hass</Text>
-        <Text style={styles.sectionCounter}>{lots.length} lotes registrados</Text>
-      </View>
-
-      {lots.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyText}>No hay lotes asignados a este productor.</Text>
-        </View>
-      ) : (
-        lots.map((lot) => (
-          <TouchableOpacity
-            key={lot.id}
-            style={styles.lotCard}
-            onPress={() => router.push(`/(productor)/lot/${lot.id}` as any)}
-          >
-            <View style={styles.lotCardHeader}>
-              <Text style={styles.lotCode}>{lot.code}</Text>
-              <View style={styles.varietyBadge}>
-                <Text style={styles.varietyBadgeText}>Variedad {lot.variety}</Text>
+    <View style={styles.screen}>
+      <OfflineBanner />
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <View style={styles.webWrapper}>
+          {/* Header del Productor con Saludo Andino */}
+          <Card variant="default" style={styles.producerHeroCard}>
+            <View style={styles.producerHeaderRow}>
+              <View style={styles.avatarCircle}>
+                <Text style={styles.avatarEmoji}>👨‍🌾</Text>
+              </View>
+              <View style={styles.producerHeaderTextCol}>
+                <View style={styles.greetingRow}>
+                  <Text style={styles.greetingQuechua}>Allillanchu,</Text>
+                  <Badge size="sm" variant="altitude" label="2,850 msnm" />
+                </View>
+                <Text style={styles.producerName}>
+                  {producer?.fullName || 'Don Fortunato Quispe'}
+                </Text>
+                <Text style={styles.producerSector}>
+                  Comunidad: {producer?.community || 'Huancas'} • Sector {producer?.sector || 'Chuspi'}
+                </Text>
               </View>
             </View>
-            <Text style={styles.lotDetails}>
-              🌱 {lot.treeCount} árboles | Portainjerto: {lot.rootstock}
-            </Text>
-            <Text style={styles.lotDetails}>
-              📐 Área: {lot.areaM2} m² | Año de Plantación: {lot.yearPlanted}
-            </Text>
-            <View style={styles.lotFooter}>
-              <Text style={styles.qrLinkText}>Ver Ficha de Trazabilidad QR ➔</Text>
+
+            {/* Microclima Andarapa */}
+            <View style={styles.microclimateRow}>
+              <View style={styles.microclimateItem}>
+                <Text style={styles.microclimateIcon}>💧</Text>
+                <View>
+                  <Text style={styles.microclimateLabel}>Humedad Suelo</Text>
+                  <Text style={styles.microclimateVal}>74% (Óptimo)</Text>
+                </View>
+              </View>
+              <View style={styles.microclimateDivider} />
+              <View style={styles.microclimateItem}>
+                <Text style={styles.microclimateIcon}>☀️</Text>
+                <View>
+                  <Text style={styles.microclimateLabel}>Temp. Valle</Text>
+                  <Text style={styles.microclimateVal}>21°C • Sol Andino</Text>
+                </View>
+              </View>
+              <View style={styles.microclimateDivider} />
+              <View style={styles.microclimateItem}>
+                <Text style={styles.microclimateIcon}>🛡️</Text>
+                <View>
+                  <Text style={styles.microclimateLabel}>Riesgo Helada</Text>
+                  <Text style={styles.microclimateVal}>Bajo</Text>
+                </View>
+              </View>
             </View>
+          </Card>
+
+          {/* Gran Botón Táctil: Registrar Labor en Campo */}
+          <TouchableOpacity
+            activeOpacity={0.88}
+            style={styles.bigRecordButton}
+            onPress={() => router.push('/(productor)/register-activity')}
+          >
+            <View style={styles.bigRecordIconCircle}>
+              <Text style={styles.bigRecordIcon}>📖</Text>
+            </View>
+            <View style={styles.bigRecordTextCol}>
+              <Text style={styles.bigRecordTitle}>Registrar Labor Agrícola</Text>
+              <Text style={styles.bigRecordSub}>
+                Cuaderno de campo: Riego, Poda, Cosecha, Sanidad (0 ms offline)
+              </Text>
+            </View>
+            <Text style={styles.bigRecordArrow}>→</Text>
           </TouchableOpacity>
-        ))
-      )}
 
-      {/* Sección Actividades Recientes */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Historial Reciente de Labores</Text>
-        <Text style={styles.sectionCounter}>{activities.length} labores</Text>
-      </View>
-
-      {activities.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyText}>
-            Aún no has registrado labores en el cuaderno de campo.
-          </Text>
-        </View>
-      ) : (
-        activities.slice(0, 5).map((act) => (
-          <View key={act.id} style={styles.actCard}>
-            <View style={styles.actCardHeader}>
-              <Text style={styles.actTypeBadge}>{act.type}</Text>
-              <Text style={styles.actDate}>📅 {act.date}</Text>
-            </View>
-            {act.description ? (
-              <Text style={styles.actDesc}>{act.description}</Text>
-            ) : null}
-            {act.evidenceCount > 0 ? (
-              <Text style={styles.actEvidence}>📷 {act.evidenceCount} foto(s) adjunta(s)</Text>
-            ) : null}
+          {/* Métricas Resumen */}
+          <View style={styles.statsGrid}>
+            <StatCard
+              label="Paltos Hass"
+              value={totalTrees || 320}
+              subtext="En producción"
+              icon="🥑"
+              variant="highlight"
+            />
+            <StatCard
+              label="Área Cultivo"
+              value={`${totalHa} ha`}
+              subtext={`${parcels.length} parcela(s)`}
+              icon="📐"
+            />
+            <StatCard
+              label="Labores"
+              value={activities.length}
+              subtext="Registros campo"
+              icon="📋"
+            />
+            <StatCard
+              label="Outbox"
+              value={outbox.length}
+              subtext={outbox.length > 0 ? "Por sincronizar" : "Al día"}
+              icon="⚡"
+              variant={outbox.length > 0 ? "warning" : "default"}
+            />
           </View>
-        ))
-      )}
-    </ScrollView>
+
+          {/* Lotes de Palto Hass */}
+          <View style={styles.sectionHeader}>
+            <View>
+              <Text style={styles.sectionTitle}>Lotes de Palto Hass</Text>
+              <Text style={styles.sectionSubtitle}>Parcelas georreferenciadas con trazabilidad QR</Text>
+            </View>
+          </View>
+
+          {lots.length === 0 ? (
+            <Card style={styles.emptyCard}>
+              <Text style={styles.emptyEmoji}>🥑</Text>
+              <Text style={styles.emptyTitle}>No hay lotes registrados</Text>
+              <Text style={styles.emptyText}>Los lotes asignados por el administrador aparecerán aquí.</Text>
+            </Card>
+          ) : (
+            lots.map((lot) => (
+              <Card
+                key={lot.id}
+                variant="highlight"
+                style={styles.lotCard}
+                onPress={() => router.push(`/(productor)/lot/${lot.id}` as any)}
+              >
+                <View style={styles.lotCardHeader}>
+                  <View style={styles.lotBadgeRow}>
+                    <Text style={styles.lotCode}>{lot.code}</Text>
+                    <Badge size="sm" variant="success" label={`Variedad ${lot.variety}`} />
+                  </View>
+                  <Badge size="sm" variant="harvest" icon="QR" label="Trazable" />
+                </View>
+
+                <View style={styles.lotMetricsGrid}>
+                  <View style={styles.lotMetricItem}>
+                    <Text style={styles.lotMetricVal}>{lot.treeCount}</Text>
+                    <Text style={styles.lotMetricLabel}>Árboles</Text>
+                  </View>
+                  <View style={styles.lotMetricItem}>
+                    <Text style={styles.lotMetricVal}>{lot.rootstock}</Text>
+                    <Text style={styles.lotMetricLabel}>Portainjerto</Text>
+                  </View>
+                  <View style={styles.lotMetricItem}>
+                    <Text style={styles.lotMetricVal}>{lot.yearPlanted}</Text>
+                    <Text style={styles.lotMetricLabel}>Año Plantación</Text>
+                  </View>
+                  <View style={styles.lotMetricItem}>
+                    <Text style={styles.lotMetricVal}>{lot.areaM2} m²</Text>
+                    <Text style={styles.lotMetricLabel}>Área</Text>
+                  </View>
+                </View>
+
+                <View style={styles.lotFooter}>
+                  <Text style={styles.lotFooterText}>Toca para ver historial agronómico y código QR →</Text>
+                </View>
+              </Card>
+            ))
+          )}
+
+          {/* Actividades Recientes en el Cuaderno */}
+          <View style={[styles.sectionHeader, { marginTop: Spacing.lg }]}>
+            <View>
+              <Text style={styles.sectionTitle}>Labores Recientes del Cuaderno</Text>
+              <Text style={styles.sectionSubtitle}>Historial de campo con evidencias fotográficas</Text>
+            </View>
+          </View>
+
+          {activities.length === 0 ? (
+            <Card style={styles.emptyCard}>
+              <Text style={styles.emptyText}>Aún no se han registrado labores en este dispositivo.</Text>
+            </Card>
+          ) : (
+            activities.slice(0, 5).map((act) => (
+              <Card key={act.id} variant="default" style={styles.activityCard}>
+                <View style={styles.activityHeader}>
+                  <View style={styles.activityTypeCol}>
+                    <Badge
+                      size="sm"
+                      variant={act.type === 'COSECHA' ? 'harvest' : 'neutral'}
+                      label={act.type}
+                    />
+                    <Text style={styles.activityDate}>📅 {act.date}</Text>
+                  </View>
+                  {act.isAudited ? (
+                    <Badge size="sm" variant="success" icon="✓" label="Auditado" />
+                  ) : (
+                    <Badge size="sm" variant="warning" label="Pendiente auditoría" />
+                  )}
+                </View>
+
+                {act.description ? (
+                  <Text style={styles.activityDesc}>{act.description}</Text>
+                ) : null}
+
+                {/* Datos específicos */}
+                {act.specificData?.dryMatterPercentage ? (
+                  <View style={styles.specificDataPill}>
+                    <Text style={styles.specificDataText}>
+                      📊 Materia Seca: {act.specificData.dryMatterPercentage}%{' '}
+                      {Number(act.specificData.dryMatterPercentage) >= 21.5
+                        ? '(Exportación Aprobada)'
+                        : '(Mercado Nacional)'}
+                    </Text>
+                  </View>
+                ) : null}
+              </Card>
+            ))
+          )}
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: Colors.background,
   },
+  container: {
+    flex: 1,
+  },
   content: {
-    padding: 16,
-    paddingBottom: 40,
+    padding: Spacing.md,
+    alignItems: 'center',
   },
-  welcomeCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    borderLeftWidth: 5,
-    borderLeftColor: Colors.primary,
-    borderWidth: 1,
-    borderColor: Colors.border,
+  webWrapper: {
+    width: '100%',
+    maxWidth: 720,
   },
-  communityTag: {
-    fontSize: 12,
+  producerHeroCard: {
+    backgroundColor: Colors.surface,
+    marginBottom: Spacing.md,
+  },
+  producerHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+  },
+  avatarCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 2,
+    borderColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md,
+  },
+  avatarEmoji: {
+    fontSize: 28,
+  },
+  producerHeaderTextCol: {
+    flex: 1,
+  },
+  greetingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
+  greetingQuechua: {
+    ...Typography.bodySmall,
+    color: Colors.primaryDark,
     fontWeight: '700',
-    color: Colors.earth,
-    marginBottom: 4,
+    fontStyle: 'italic',
   },
-  welcomeTitle: {
-    fontSize: 20,
-    fontWeight: '800',
+  producerName: {
+    ...Typography.title2,
     color: Colors.text,
   },
-  dniSubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 2,
+  producerSector: {
+    ...Typography.bodySmall,
+    color: Colors.textMuted,
   },
-  metricsRow: {
+  microclimateRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginBottom: 16,
-  },
-  metricBox: {
-    flex: 1,
-    backgroundColor: Colors.card,
-    borderRadius: 10,
-    padding: 12,
     alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.surfaceSubtle,
+    borderRadius: Radius.md,
+    padding: Spacing.sm,
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  metricBoxPending: {
-    borderColor: Colors.warning,
-    backgroundColor: Colors.warningLight,
-  },
-  metricVal: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: Colors.primary,
-  },
-  metricLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  recordBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: 12,
-    padding: 16,
+  microclimateItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 20,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 4,
+    gap: Spacing.xs,
+    flex: 1,
+    justifyContent: 'center',
   },
-  recordBtnIcon: {
-    fontSize: 28,
-    marginRight: 14,
+  microclimateIcon: {
+    fontSize: 18,
   },
-  recordBtnContent: {
+  microclimateLabel: {
+    fontSize: 10,
+    color: Colors.textMuted,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+  },
+  microclimateVal: {
+    fontSize: 12,
+    color: Colors.text,
+    fontWeight: '700',
+  },
+  microclimateDivider: {
+    width: 1,
+    height: 24,
+    backgroundColor: Colors.border,
+  },
+  bigRecordButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    borderWidth: 1.5,
+    borderColor: Colors.primaryDark,
+    ...Shadows.cardActive,
+  },
+  bigRecordIconCircle: {
+    width: 46,
+    height: 46,
+    borderRadius: Radius.full,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md,
+  },
+  bigRecordIcon: {
+    fontSize: 22,
+  },
+  bigRecordTextCol: {
     flex: 1,
   },
-  recordBtnTitle: {
-    color: Colors.textInverse,
-    fontSize: 16,
+  bigRecordTitle: {
+    ...Typography.title2,
+    color: '#FFFFFF',
     fontWeight: '800',
   },
-  recordBtnSubtitle: {
-    color: Colors.pulpLight,
-    fontSize: 12,
+  bigRecordSub: {
+    ...Typography.bodySmall,
+    color: '#D1FAE5',
     marginTop: 2,
+  },
+  bigRecordArrow: {
+    fontSize: 22,
+    color: '#FFFFFF',
+    fontWeight: '800',
+    marginLeft: Spacing.sm,
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
   },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-    marginTop: 10,
+    alignItems: 'flex-end',
+    marginBottom: Spacing.sm,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+    ...Typography.title2,
     color: Colors.text,
   },
-  sectionCounter: {
-    fontSize: 12,
+  sectionSubtitle: {
+    ...Typography.bodySmall,
     color: Colors.textMuted,
-  },
-  emptyCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 10,
-    padding: 20,
-    alignItems: 'center',
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  emptyText: {
-    fontSize: 13,
-    color: Colors.textMuted,
-    fontStyle: 'italic',
   },
   lotCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    marginBottom: Spacing.md,
   },
   lotCardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: Spacing.sm,
+  },
+  lotBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
   lotCode: {
-    fontSize: 17,
+    ...Typography.title3,
+    color: Colors.primaryDark,
     fontWeight: '800',
-    color: Colors.primary,
   },
-  varietyBadge: {
-    backgroundColor: Colors.primaryMuted,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+  lotMetricsGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.surfaceSubtle,
+    borderRadius: Radius.sm,
+    padding: Spacing.sm,
+    marginVertical: Spacing.xs,
   },
-  varietyBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primary,
+  lotMetricItem: {
+    alignItems: 'center',
   },
-  lotDetails: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginBottom: 4,
+  lotMetricVal: {
+    ...Typography.title3,
+    color: Colors.text,
+  },
+  lotMetricLabel: {
+    fontSize: 10,
+    color: Colors.textMuted,
+    fontWeight: '600',
+    textTransform: 'uppercase',
   },
   lotFooter: {
-    marginTop: 8,
-    paddingTop: 8,
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.xs,
     borderTopWidth: 1,
     borderTopColor: Colors.border,
   },
-  qrLinkText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.info,
+  lotFooterText: {
+    ...Typography.bodySmall,
+    color: Colors.primary,
+    fontWeight: '600',
   },
-  actCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 10,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
+  activityCard: {
+    marginBottom: Spacing.sm,
   },
-  actCardHeader: {
+  activityHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: Spacing.xs,
   },
-  actTypeBadge: {
-    backgroundColor: Colors.earthMuted,
-    color: Colors.earth,
-    fontWeight: '800',
-    fontSize: 11,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+  activityTypeCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
-  actDate: {
-    fontSize: 12,
+  activityDate: {
+    ...Typography.bodySmall,
     color: Colors.textMuted,
-    fontWeight: '600',
   },
-  actDesc: {
-    fontSize: 13,
+  activityDesc: {
+    ...Typography.body,
     color: Colors.text,
-    marginBottom: 4,
+    marginVertical: 4,
   },
-  actEvidence: {
-    fontSize: 11,
-    color: Colors.primaryMedium,
+  specificDataPill: {
+    backgroundColor: Colors.tertiarySoft,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: Radius.sm,
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: Colors.tertiary,
+  },
+  specificDataText: {
+    fontSize: 12,
+    color: Colors.tertiaryDark,
     fontWeight: '700',
+  },
+  emptyCard: {
+    alignItems: 'center',
+    padding: Spacing.xl,
+  },
+  emptyEmoji: {
+    fontSize: 36,
+    marginBottom: Spacing.sm,
+  },
+  emptyTitle: {
+    ...Typography.title3,
+    color: Colors.text,
+  },
+  emptyText: {
+    ...Typography.bodySmall,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    marginTop: 4,
   },
 });
