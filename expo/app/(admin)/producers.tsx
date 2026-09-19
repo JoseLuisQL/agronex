@@ -1,12 +1,14 @@
 // expo/app/(admin)/producers.tsx
 // Padrón Oficial de Productores de Palto Hass de Andarapa (Muestra Experimental N=14)
+// REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
 import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
 import { Card, Badge, Button, Header } from '../../src/components';
 
 // Lista de los 14 productores de muestra de la investigación en Andarapa
@@ -44,7 +46,7 @@ export default function ProducersScreen() {
     <View style={styles.screen}>
       <Header
         title="Padrón de Productores"
-        subtitle="Muestra oficial de investigación (N=14) en Andarapa"
+        subtitle="Muestra oficial de investigación (N=14) • Andarapa, Apurímac"
         showBack
       />
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -52,17 +54,21 @@ export default function ProducersScreen() {
           {/* Barra de Búsqueda */}
           <Card style={styles.searchCard}>
             <Text style={styles.searchLabel}>BUSCADOR RÁPIDO EN PADRÓN</Text>
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Buscar por DNI, Nombre, Comunidad o Sector..."
-              placeholderTextColor={Colors.textMuted}
-              value={filter}
-              onChangeText={setFilter}
-            />
+            <View style={styles.searchRow}>
+              <MaterialIcons name="search" size={20} color={Colors.textMuted} style={{ marginRight: 6 }} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Buscar por DNI, Nombre, Comunidad o Sector..."
+                placeholderTextColor={Colors.textMuted}
+                value={filter}
+                onChangeText={setFilter}
+              />
+            </View>
             <View style={styles.filterStatsRow}>
               <Badge
                 size="sm"
                 variant="altitude"
+                iconName="people"
                 label={`${filteredMock.length} productores encontrados`}
               />
               <Text style={styles.totalUniverseText}>Universo Andarapa: 60 productores</Text>
@@ -78,23 +84,38 @@ export default function ProducersScreen() {
                 </View>
                 <View style={styles.producerNameCol}>
                   <Text style={styles.producerName}>{prod.name}</Text>
-                  <Text style={styles.producerDni}>🪪 DNI: {prod.dni} • 📞 {prod.phone}</Text>
+                  <View style={styles.dniPhoneRow}>
+                    <MaterialIcons name="badge" size={13} color={Colors.textMuted} style={{ marginRight: 2 }} />
+                    <Text style={styles.producerDni}>DNI: {prod.dni}</Text>
+                    <Text style={styles.dotSeparator}>•</Text>
+                    <MaterialIcons name="phone" size={13} color={Colors.textMuted} style={{ marginRight: 2 }} />
+                    <Text style={styles.producerDni}>{prod.phone}</Text>
+                  </View>
                 </View>
-                <Badge size="sm" variant="success" label="ACTIVO" />
+                <Badge size="sm" variant="success" iconName="check-circle" label="ACTIVO" />
               </View>
 
               <View style={styles.geoRow}>
                 <View style={styles.geoPill}>
                   <Text style={styles.geoLabel}>COMUNIDAD</Text>
-                  <Text style={styles.geoVal}>📍 {prod.community}</Text>
+                  <View style={styles.geoValRow}>
+                    <MaterialIcons name="location-on" size={12} color={Colors.primary} style={{ marginRight: 2 }} />
+                    <Text style={styles.geoVal}>{prod.community}</Text>
+                  </View>
                 </View>
                 <View style={styles.geoPill}>
                   <Text style={styles.geoLabel}>SECTOR</Text>
-                  <Text style={styles.geoVal}>📌 {prod.sector}</Text>
+                  <View style={styles.geoValRow}>
+                    <MaterialIcons name="place" size={12} color={Colors.primary} style={{ marginRight: 2 }} />
+                    <Text style={styles.geoVal}>{prod.sector}</Text>
+                  </View>
                 </View>
                 <View style={styles.geoPill}>
                   <Text style={styles.geoLabel}>PARCELAS</Text>
-                  <Text style={styles.geoVal}>🗺️ {prod.parcels} asignada(s)</Text>
+                  <View style={styles.geoValRow}>
+                    <MaterialIcons name="landscape" size={12} color={Colors.primary} style={{ marginRight: 2 }} />
+                    <Text style={styles.geoVal}>{prod.parcels} asignada(s)</Text>
+                  </View>
                 </View>
               </View>
             </Card>
@@ -108,7 +129,7 @@ export default function ProducersScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#F7F9F8',
   },
   container: {
     flex: 1,
@@ -116,6 +137,7 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
     alignItems: 'center',
+    paddingBottom: 40,
   },
   webWrapper: {
     width: '100%',
@@ -123,22 +145,32 @@ const styles = StyleSheet.create({
   },
   searchCard: {
     marginBottom: Spacing.md,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8E4',
   },
   searchLabel: {
-    ...Typography.badge,
-    color: Colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#3F4940',
     marginBottom: Spacing.xs,
+    letterSpacing: 0.5,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 48,
+    backgroundColor: '#F0F5EF',
+    borderWidth: 1.5,
+    borderColor: '#CBD5CF',
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.sm,
+    marginBottom: Spacing.sm,
   },
   searchInput: {
-    height: 48,
-    backgroundColor: Colors.surfaceSubtle,
-    borderWidth: 1.5,
-    borderColor: Colors.borderStrong,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.md,
-    ...Typography.body,
-    color: Colors.text,
-    marginBottom: Spacing.sm,
+    flex: 1,
+    fontSize: 14,
+    color: '#062011',
   },
   filterStatsRow: {
     flexDirection: 'row',
@@ -147,10 +179,14 @@ const styles = StyleSheet.create({
   },
   totalUniverseText: {
     fontSize: 11,
-    color: Colors.textMuted,
+    color: '#6F7A6F',
   },
   producerCard: {
     marginBottom: Spacing.sm,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8E4',
+    ...Shadows.card,
   },
   producerHeader: {
     flexDirection: 'row',
@@ -161,34 +197,44 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: Radius.full,
-    backgroundColor: Colors.primarySoft,
+    backgroundColor: '#D7F6DC',
     borderWidth: 1,
-    borderColor: Colors.primary,
+    borderColor: '#187A41',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.sm,
   },
   indexText: {
-    ...Typography.bodySmall,
+    fontSize: 12,
     fontWeight: '800',
-    color: Colors.primaryDark,
+    color: '#005F2F',
   },
   producerNameCol: {
     flex: 1,
   },
   producerName: {
-    ...Typography.title3,
-    color: Colors.text,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#062011',
+  },
+  dniPhoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
   },
   producerDni: {
     fontSize: 11,
-    color: Colors.textMuted,
-    marginTop: 2,
+    color: '#6F7A6F',
+  },
+  dotSeparator: {
+    fontSize: 11,
+    color: '#6F7A6F',
+    marginHorizontal: 4,
   },
   geoRow: {
     flexDirection: 'row',
     gap: Spacing.xs,
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: '#F0F5EF',
     borderRadius: Radius.sm,
     padding: Spacing.xs + 2,
   },
@@ -197,14 +243,18 @@ const styles = StyleSheet.create({
   },
   geoLabel: {
     fontSize: 8,
-    color: Colors.textMuted,
+    color: '#6F7A6F',
     fontWeight: '700',
     textTransform: 'uppercase',
   },
+  geoValRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 1,
+  },
   geoVal: {
     fontSize: 11,
-    color: Colors.text,
+    color: '#062011',
     fontWeight: '600',
-    marginTop: 1,
   },
 });

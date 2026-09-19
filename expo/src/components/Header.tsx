@@ -4,6 +4,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../theme/colors';
 import { Radius, Spacing, Typography } from '../theme/tokens';
 import { Badge } from './Badge';
@@ -34,11 +35,12 @@ export function Header({ title, subtitle, showBack = false }: HeaderProps) {
               style={styles.backButton}
               accessibilityLabel="Volver"
             >
-              <Text style={styles.backIcon}>←</Text>
+              <MaterialIcons name="arrow-back" size={18} color={Colors.text} />
             </TouchableOpacity>
           ) : null}
           <View>
             <View style={styles.logoRow}>
+              <MaterialIcons name="eco" size={20} color={Colors.primary} style={{ marginRight: 2 }} />
               <Text style={styles.logoText}>AGRONEX</Text>
               <Text style={styles.valleyBadge}>ANDARAPA</Text>
             </View>
@@ -52,13 +54,13 @@ export function Header({ title, subtitle, showBack = false }: HeaderProps) {
             <Badge
               size="sm"
               variant="offline"
-              icon="⚡"
+              iconName="sync"
               label={`${pendingSyncCount} pend.`}
             />
           ) : isOnline ? (
-            <Badge size="sm" variant="online" icon="☁️" label="Online" />
+            <Badge size="sm" variant="online" iconName="cloud-done" label="Online" />
           ) : (
-            <Badge size="sm" variant="neutral" icon="📡" label="Offline" />
+            <Badge size="sm" variant="neutral" iconName="cloud-off" label="Offline" />
           )}
 
           {/* Botón Salir */}
@@ -69,6 +71,7 @@ export function Header({ title, subtitle, showBack = false }: HeaderProps) {
               style={styles.logoutButton}
               accessibilityLabel="Cerrar sesión"
             >
+              <MaterialIcons name="logout" size={14} color={Colors.textSecondary} style={{ marginRight: 4 }} />
               <Text style={styles.logoutText}>Salir</Text>
             </TouchableOpacity>
           ) : null}

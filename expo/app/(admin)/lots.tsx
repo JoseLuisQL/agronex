@@ -1,5 +1,6 @@
 // expo/app/(admin)/lots.tsx
 // Gestión de Lotes de Palto Hass y Emisión de Códigos QR (RN-01, RN-05)
+// REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
 import React, { useState } from 'react';
 import {
@@ -12,9 +13,10 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
 import { Card, Badge, Button, Header } from '../../src/components';
 import type { ClientAction } from '../../../packages/contracts/src';
 
@@ -107,10 +109,11 @@ export default function LotsScreen() {
           <View style={styles.topActionBar}>
             <View>
               <Text style={styles.barTitle}>Lotes Registrados ({lots.length})</Text>
-              <Text style={styles.barSubtitle}>Identificadores inmutables de trazabilidad</Text>
+              <Text style={styles.barSubtitle}>Identificadores inmutables de trazabilidad exportadora</Text>
             </View>
             <Button
               title={showForm ? 'Cerrar' : '+ Nuevo Lote'}
+              iconName={showForm ? 'close' : 'add'}
               variant={showForm ? 'secondary' : 'primary'}
               size="sm"
               onPress={() => setShowForm(!showForm)}
@@ -120,11 +123,15 @@ export default function LotsScreen() {
           {/* Formulario de Alta */}
           {showForm && (
             <Card variant="highlight" style={styles.formCard}>
-              <Text style={styles.formTitle}>Registrar Nuevo Lote de Palto Hass</Text>
+              <View style={styles.formTitleRow}>
+                <MaterialIcons name="add-circle" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
+                <Text style={styles.formTitle}>Registrar Nuevo Lote de Palto Hass</Text>
+              </View>
 
               {errorMsg && (
                 <View style={styles.errorBox}>
-                  <Text style={styles.errorText}>⚠️ {errorMsg}</Text>
+                  <MaterialIcons name="error-outline" size={16} color="#BA1A1A" style={{ marginRight: 6 }} />
+                  <Text style={styles.errorText}>{errorMsg}</Text>
                 </View>
               )}
 
@@ -166,9 +173,10 @@ export default function LotsScreen() {
               </View>
 
               <Button
-                title="Emitir Lote con QR"
+                title="Emitir Lote con Token QR"
                 size="md"
                 fullWidth
+                iconName="qr-code"
                 onPress={handleCreate}
                 style={{ marginTop: Spacing.sm }}
               />
@@ -178,6 +186,7 @@ export default function LotsScreen() {
           {/* Listado de Lotes */}
           {lots.length === 0 ? (
             <Card style={styles.emptyCard}>
+              <MaterialIcons name="qr-code" size={32} color={Colors.textMuted} style={{ marginBottom: 6 }} />
               <Text style={styles.emptyText}>No hay lotes registrados.</Text>
             </Card>
           ) : (
@@ -189,12 +198,14 @@ export default function LotsScreen() {
               >
                 <View style={styles.lotHeader}>
                   <View style={styles.lotCodeRow}>
+                    <MaterialIcons name="eco" size={20} color={Colors.primary} />
                     <Text style={styles.lotCode}>{lot.code}</Text>
                     <Badge size="sm" variant="success" label={`Variedad ${lot.variety}`} />
                   </View>
                   <Badge
                     size="sm"
                     variant={lot.status === 'ELIMINADO_LOGICO' ? 'danger' : 'harvest'}
+                    iconName={lot.status === 'ELIMINADO_LOGICO' ? 'block' : 'qr-code-scanner'}
                     label={lot.status}
                   />
                 </View>
@@ -219,8 +230,9 @@ export default function LotsScreen() {
                 </View>
 
                 <View style={styles.qrRow}>
+                  <MaterialIcons name="vpn-key" size={13} color={Colors.textMuted} style={{ marginRight: 4 }} />
                   <Text style={styles.qrText} numberOfLines={1}>
-                    🔑 QR Token: {lot.qrToken}
+                    QR Token: {lot.qrToken}
                   </Text>
                 </View>
 
@@ -229,6 +241,7 @@ export default function LotsScreen() {
                     title="Ver Ficha QR Pública"
                     variant="outline"
                     size="sm"
+                    iconName="open-in-new"
                     onPress={() => router.push(`/trace/${lot.qrToken}` as any)}
                   />
                   {lot.status !== 'ELIMINADO_LOGICO' && (
@@ -236,6 +249,7 @@ export default function LotsScreen() {
                       title="Baja Lógica (RN-05)"
                       variant="danger"
                       size="sm"
+                      iconName="delete-outline"
                       onPress={() => handleLogicalDelete(lot.id, lot.code)}
                     />
                   )}
@@ -252,7 +266,7 @@ export default function LotsScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#F7F9F8',
   },
   container: {
     flex: 1,
@@ -260,62 +274,77 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
     alignItems: 'center',
+    paddingBottom: 40,
   },
   webWrapper: {
     width: '100%',
     maxWidth: 720,
+    gap: Spacing.md,
   },
   topActionBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.xs,
   },
   barTitle: {
-    ...Typography.title2,
-    color: Colors.text,
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#062011',
   },
   barSubtitle: {
-    ...Typography.bodySmall,
-    color: Colors.textMuted,
+    fontSize: 12,
+    color: '#6F7A6F',
   },
   formCard: {
     marginBottom: Spacing.md,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#187A41',
   },
-  formTitle: {
-    ...Typography.title3,
-    color: Colors.text,
+  formTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginBottom: Spacing.sm,
   },
+  formTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#062011',
+  },
   errorBox: {
-    backgroundColor: Colors.dangerSoft,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFDAD6',
     padding: Spacing.sm,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.danger,
+    borderColor: '#BA1A1A',
     marginBottom: Spacing.sm,
   },
   errorText: {
     fontSize: 12,
-    color: '#991B1B',
+    color: '#93000A',
+    flex: 1,
   },
   inputGroup: {
     marginBottom: Spacing.sm,
   },
   label: {
-    ...Typography.badge,
-    color: Colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#3F4940',
     marginBottom: 4,
   },
   input: {
     height: 48,
-    backgroundColor: Colors.surface,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: Colors.borderStrong,
+    borderColor: '#CBD5CF',
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
-    ...Typography.body,
-    color: Colors.text,
+    fontSize: 14,
+    color: '#062011',
   },
   twoCol: {
     flexDirection: 'row',
@@ -323,6 +352,10 @@ const styles = StyleSheet.create({
   },
   lotCard: {
     marginBottom: Spacing.sm,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8E4',
+    ...Shadows.card,
   },
   lotHeader: {
     flexDirection: 'row',
@@ -333,17 +366,17 @@ const styles = StyleSheet.create({
   lotCodeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: Spacing.xs + 2,
   },
   lotCode: {
-    ...Typography.title3,
+    fontSize: 16,
     fontWeight: '800',
-    color: Colors.primaryDark,
+    color: '#005F2F',
   },
   metricsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: '#F0F5EF',
     borderRadius: Radius.sm,
     padding: Spacing.sm,
     marginBottom: Spacing.xs,
@@ -353,22 +386,24 @@ const styles = StyleSheet.create({
   },
   metricLabel: {
     fontSize: 8,
-    color: Colors.textMuted,
+    color: '#6F7A6F',
     fontWeight: '700',
     textTransform: 'uppercase',
   },
   metricVal: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.text,
+    color: '#062011',
     marginTop: 2,
   },
   qrRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingVertical: Spacing.xs,
   },
   qrText: {
-    fontSize: 10,
-    color: Colors.textMuted,
+    fontSize: 11,
+    color: '#6F7A6F',
     fontFamily: 'monospace',
   },
   actionsRow: {
@@ -378,14 +413,15 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
     paddingTop: Spacing.xs,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    borderTopColor: '#E2E8E4',
   },
   emptyCard: {
     padding: Spacing.xl,
     alignItems: 'center',
+    backgroundColor: '#FFFFFF',
   },
   emptyText: {
-    ...Typography.bodySmall,
-    color: Colors.textMuted,
+    fontSize: 13,
+    color: '#6F7A6F',
   },
 });

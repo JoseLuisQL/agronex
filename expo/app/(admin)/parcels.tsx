@@ -1,5 +1,6 @@
 // expo/app/(admin)/parcels.tsx
 // Gestión de Parcelas Georreferenciadas y Validación Altitudinal (RN-04)
+// REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
 import React, { useState } from 'react';
 import {
@@ -10,9 +11,10 @@ import {
   TextInput,
   StyleSheet,
 } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
 import { Card, Badge, Button, Header } from '../../src/components';
 import type { ClientAction } from '../../../packages/contracts/src';
 
@@ -81,6 +83,7 @@ export default function ParcelsScreen() {
             </View>
             <Button
               title={showForm ? 'Cerrar' : '+ Nueva Parcela'}
+              iconName={showForm ? 'close' : 'add'}
               variant={showForm ? 'secondary' : 'primary'}
               size="sm"
               onPress={() => setShowForm(!showForm)}
@@ -90,11 +93,15 @@ export default function ParcelsScreen() {
           {/* Formulario de Alta */}
           {showForm && (
             <Card variant="highlight" style={styles.formCard}>
-              <Text style={styles.formTitle}>Registrar Nueva Parcela en Andarapa</Text>
+              <View style={styles.formTitleRow}>
+                <MaterialIcons name="add-location-alt" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
+                <Text style={styles.formTitle}>Registrar Nueva Parcela en Andarapa</Text>
+              </View>
 
               {errorMsg && (
                 <View style={styles.errorBox}>
-                  <Text style={styles.errorText}>⚠️ {errorMsg}</Text>
+                  <MaterialIcons name="error-outline" size={16} color="#BA1A1A" style={{ marginRight: 6 }} />
+                  <Text style={styles.errorText}>{errorMsg}</Text>
                 </View>
               )}
 
@@ -115,6 +122,7 @@ export default function ParcelsScreen() {
                   <Badge
                     size="sm"
                     variant={isAltitudeValid ? 'success' : 'danger'}
+                    iconName={isAltitudeValid ? 'check-circle' : 'warning'}
                     label={isAltitudeValid ? 'Rango Válido' : 'Fuera de Rango'}
                   />
                 </View>
@@ -157,6 +165,7 @@ export default function ParcelsScreen() {
                 title="Guardar Parcela"
                 size="md"
                 fullWidth
+                iconName="save"
                 onPress={handleCreate}
                 style={{ marginTop: Spacing.sm }}
               />
@@ -166,6 +175,7 @@ export default function ParcelsScreen() {
           {/* Listado de Parcelas */}
           {parcels.length === 0 ? (
             <Card style={styles.emptyCard}>
+              <MaterialIcons name="map" size={32} color={Colors.textMuted} style={{ marginBottom: 6 }} />
               <Text style={styles.emptyText}>No hay parcelas registradas en el sistema.</Text>
             </Card>
           ) : (
@@ -173,12 +183,15 @@ export default function ParcelsScreen() {
               <Card key={p.id} style={styles.parcelCard}>
                 <View style={styles.parcelHeader}>
                   <View>
-                    <Text style={styles.parcelName}>{p.name}</Text>
+                    <View style={styles.parcelNameRow}>
+                      <MaterialIcons name="landscape" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
+                      <Text style={styles.parcelName}>{p.name}</Text>
+                    </View>
                     <Text style={styles.parcelGeo}>
-                      GPS: {Number(p.latitude).toFixed(4)}, {Number(p.longitude).toFixed(4)}
+                      GNSS: {Number(p.latitude).toFixed(4)}, {Number(p.longitude).toFixed(4)}
                     </Text>
                   </View>
-                  <Badge size="sm" variant="altitude" label={`${p.altitudeMsnm} msnm`} />
+                  <Badge size="sm" variant="altitude" iconName="terrain" label={`${p.altitudeMsnm} msnm`} />
                 </View>
 
                 <View style={styles.metricsRow}>
@@ -192,7 +205,7 @@ export default function ParcelsScreen() {
                   </View>
                   <View style={styles.metricItem}>
                     <Text style={styles.metricLabel}>ESTADO</Text>
-                    <Badge size="sm" variant="success" label={p.status || 'ACTIVA'} />
+                    <Badge size="sm" variant="success" iconName="check-circle" label={p.status || 'ACTIVA'} />
                   </View>
                 </View>
               </Card>
@@ -207,7 +220,7 @@ export default function ParcelsScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#F7F9F8',
   },
   container: {
     flex: 1,
@@ -215,44 +228,58 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
     alignItems: 'center',
+    paddingBottom: 40,
   },
   webWrapper: {
     width: '100%',
     maxWidth: 720,
+    gap: Spacing.md,
   },
   topActionBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.xs,
   },
   barTitle: {
-    ...Typography.title2,
-    color: Colors.text,
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#062011',
   },
   barSubtitle: {
-    ...Typography.bodySmall,
-    color: Colors.textMuted,
+    fontSize: 12,
+    color: '#6F7A6F',
   },
   formCard: {
     marginBottom: Spacing.md,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#187A41',
   },
-  formTitle: {
-    ...Typography.title3,
-    color: Colors.text,
+  formTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginBottom: Spacing.sm,
   },
+  formTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#062011',
+  },
   errorBox: {
-    backgroundColor: Colors.dangerSoft,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFDAD6',
     padding: Spacing.sm,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.danger,
+    borderColor: '#BA1A1A',
     marginBottom: Spacing.sm,
   },
   errorText: {
     fontSize: 12,
-    color: '#991B1B',
+    color: '#93000A',
+    flex: 1,
   },
   inputGroup: {
     marginBottom: Spacing.sm,
@@ -264,19 +291,20 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   label: {
-    ...Typography.badge,
-    color: Colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#3F4940',
     marginBottom: 4,
   },
   input: {
     height: 48,
-    backgroundColor: Colors.surface,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: Colors.borderStrong,
+    borderColor: '#CBD5CF',
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
-    ...Typography.body,
-    color: Colors.text,
+    fontSize: 14,
+    color: '#062011',
   },
   pillsRow: {
     flexDirection: 'row',
@@ -287,24 +315,28 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surfaceSubtle,
+    borderColor: '#BECABD',
+    backgroundColor: '#F0F5EF',
     alignItems: 'center',
   },
   optionPillActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primaryDark,
+    backgroundColor: '#005F2F',
+    borderColor: '#005227',
   },
   optionPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.text,
+    color: '#3F4940',
   },
   optionPillTextActive: {
     color: '#FFFFFF',
   },
   parcelCard: {
     marginBottom: Spacing.sm,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8E4',
+    ...Shadows.card,
   },
   parcelHeader: {
     flexDirection: 'row',
@@ -312,20 +344,25 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     marginBottom: Spacing.sm,
   },
+  parcelNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   parcelName: {
-    ...Typography.title3,
-    color: Colors.text,
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#062011',
   },
   parcelGeo: {
     fontSize: 11,
-    color: Colors.textMuted,
+    color: '#6F7A6F',
     marginTop: 2,
     fontFamily: 'monospace',
   },
   metricsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: '#F0F5EF',
     borderRadius: Radius.sm,
     padding: Spacing.sm,
   },
@@ -334,22 +371,23 @@ const styles = StyleSheet.create({
   },
   metricLabel: {
     fontSize: 8,
-    color: Colors.textMuted,
+    color: '#6F7A6F',
     fontWeight: '700',
     textTransform: 'uppercase',
   },
   metricVal: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.text,
+    color: '#062011',
     marginTop: 2,
   },
   emptyCard: {
     padding: Spacing.xl,
     alignItems: 'center',
+    backgroundColor: '#FFFFFF',
   },
   emptyText: {
-    ...Typography.bodySmall,
-    color: Colors.textMuted,
+    fontSize: 13,
+    color: '#6F7A6F',
   },
 });

@@ -1,8 +1,9 @@
 // expo/src/components/Badge.tsx
-// Componente de Insignias y Pills de Estado de Alto Contraste
+// Componente de Insignias y Pills de Estado de Alto Contraste con Iconos Vectoriales
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../theme/colors';
 import { Radius, Spacing, Typography } from '../theme/tokens';
 
@@ -20,11 +21,12 @@ export type BadgeVariant =
 interface BadgeProps {
   label: string;
   variant?: BadgeVariant;
-  icon?: string;
+  iconName?: keyof typeof MaterialIcons.glyphMap;
+  icon?: React.ReactNode | string;
   size?: 'sm' | 'md';
 }
 
-export function Badge({ label, variant = 'neutral', icon, size = 'md' }: BadgeProps) {
+export function Badge({ label, variant = 'neutral', iconName, icon, size = 'md' }: BadgeProps) {
   const badgeStyle = [
     styles.base,
     size === 'sm' ? styles.sizeSm : styles.sizeMd,
@@ -37,9 +39,18 @@ export function Badge({ label, variant = 'neutral', icon, size = 'md' }: BadgePr
     styles[`text_${variant}` as keyof typeof styles],
   ];
 
+  const iconColor = (styles[`text_${variant}` as keyof typeof styles] as { color?: string })?.color || Colors.text;
+  const iconSize = size === 'sm' ? 12 : 14;
+
   return (
     <View style={badgeStyle}>
-      {icon ? <Text style={styles.icon}>{icon} </Text> : null}
+      {iconName ? (
+        <MaterialIcons name={iconName} size={iconSize} color={iconColor} style={styles.iconOffset} />
+      ) : typeof icon === 'string' ? (
+        <Text style={styles.iconText}>{icon} </Text>
+      ) : (
+        icon
+      )}
       <Text style={textStyle}>{label}</Text>
     </View>
   );
@@ -61,8 +72,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: 4,
   },
-  icon: {
-    fontSize: 12,
+  iconOffset: {
+    marginRight: 4,
+  },
+  iconText: {
+    fontSize: 11,
     marginRight: 2,
   },
   textBase: {

@@ -11,6 +11,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../theme/colors';
 import { Radius, Spacing, Typography } from '../theme/tokens';
 
@@ -19,7 +20,8 @@ export type ButtonVariant = 'primary' | 'secondary' | 'harvest' | 'danger' | 'ou
 interface ButtonProps extends TouchableOpacityProps {
   title: string;
   variant?: ButtonVariant;
-  icon?: string;
+  iconName?: keyof typeof MaterialIcons.glyphMap;
+  icon?: React.ReactNode | string;
   loading?: boolean;
   size?: 'sm' | 'md' | 'lg';
   fullWidth?: boolean;
@@ -30,6 +32,7 @@ interface ButtonProps extends TouchableOpacityProps {
 export function Button({
   title,
   variant = 'primary',
+  iconName,
   icon,
   loading = false,
   size = 'md',
@@ -56,6 +59,15 @@ export function Button({
     textStyle,
   ];
 
+  const iconColor =
+    variant === 'outline' || variant === 'ghost'
+      ? Colors.primary
+      : variant === 'secondary'
+      ? Colors.text
+      : '#FFFFFF';
+
+  const iconSize = size === 'sm' ? 16 : size === 'lg' ? 22 : 18;
+
   return (
     <TouchableOpacity
       activeOpacity={0.8}
@@ -66,11 +78,17 @@ export function Button({
       {loading ? (
         <ActivityIndicator
           size="small"
-          color={variant === 'outline' || variant === 'ghost' ? Colors.primary : '#FFFFFF'}
+          color={iconColor}
         />
       ) : (
         <>
-          {icon ? <Text style={styles.icon}>{icon} </Text> : null}
+          {iconName ? (
+            <MaterialIcons name={iconName} size={iconSize} color={iconColor} style={styles.iconOffset} />
+          ) : typeof icon === 'string' ? (
+            <Text style={styles.icon}>{icon} </Text>
+          ) : (
+            icon
+          )}
           <Text style={labelStyles}>{title}</Text>
         </>
       )}
@@ -106,6 +124,9 @@ const styles = StyleSheet.create({
   icon: {
     fontSize: 18,
     marginRight: Spacing.xs,
+  },
+  iconOffset: {
+    marginRight: Spacing.sm,
   },
   textBase: {
     ...Typography.title3,

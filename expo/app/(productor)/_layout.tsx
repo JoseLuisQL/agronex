@@ -4,6 +4,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Slot, useRouter, usePathname } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography } from '../../src/theme/tokens';
@@ -27,7 +28,8 @@ export default function ProductorLayout() {
       <View style={styles.topBar}>
         <View style={styles.topBarLeft}>
           <View style={styles.brandRow}>
-            <Text style={styles.brandTitle}>🥑 AGRONEX</Text>
+            <MaterialIcons name="eco" size={18} color={Colors.primary} />
+            <Text style={styles.brandTitle}>AGRONEX</Text>
             <View style={styles.valleyBadge}>
               <Text style={styles.valleyBadgeText}>ANDARAPA</Text>
             </View>
@@ -43,11 +45,11 @@ export default function ProductorLayout() {
             onPress={() => router.push('/(productor)/offline-queue')}
           >
             {pendingCount > 0 ? (
-              <Badge size="sm" variant="offline" icon="⚡" label={`${pendingCount} pend.`} />
+              <Badge size="sm" variant="offline" iconName="sync" label={`${pendingCount} pend.`} />
             ) : isOnline ? (
-              <Badge size="sm" variant="online" icon="☁️" label="Al día" />
+              <Badge size="sm" variant="online" iconName="cloud-done" label="Al día" />
             ) : (
-              <Badge size="sm" variant="neutral" icon="📡" label="Offline" />
+              <Badge size="sm" variant="neutral" iconName="cloud-off" label="Offline" />
             )}
           </TouchableOpacity>
 
@@ -58,9 +60,12 @@ export default function ProductorLayout() {
             onPress={syncNow}
             disabled={isSyncing}
           >
-            <Text style={styles.syncBtnText}>
-              {isSyncing ? '...' : '🔄'}
-            </Text>
+            <MaterialIcons
+              name="sync"
+              size={18}
+              color={isSyncing ? Colors.primary : Colors.textSecondary}
+              style={isSyncing ? { transform: [{ rotate: '45deg' }] } : undefined}
+            />
           </TouchableOpacity>
 
           {/* Cerrar Sesión */}
@@ -70,6 +75,7 @@ export default function ProductorLayout() {
             onPress={handleLogout}
             accessibilityLabel="Salir"
           >
+            <MaterialIcons name="logout" size={13} color={Colors.textSecondary} style={{ marginRight: 2 }} />
             <Text style={styles.logoutBtnText}>Salir</Text>
           </TouchableOpacity>
         </View>
@@ -87,7 +93,11 @@ export default function ProductorLayout() {
           style={[styles.navItem, pathname === '/(productor)' && styles.navItemActive]}
           onPress={() => router.push('/(productor)')}
         >
-          <Text style={styles.navIcon}>🏡</Text>
+          <MaterialIcons
+            name="home"
+            size={24}
+            color={pathname === '/(productor)' ? Colors.primaryDark : Colors.textMuted}
+          />
           <Text style={[styles.navLabel, pathname === '/(productor)' && styles.navLabelActive]}>
             Inicio
           </Text>
@@ -101,7 +111,11 @@ export default function ProductorLayout() {
           ]}
           onPress={() => router.push('/(productor)/register-activity')}
         >
-          <Text style={styles.navIcon}>📖</Text>
+          <MaterialIcons
+            name="edit-note"
+            size={24}
+            color={pathname.includes('register-activity') ? Colors.primaryDark : Colors.textMuted}
+          />
           <Text style={[styles.navLabel, pathname.includes('register-activity') && styles.navLabelActive]}>
             Cuaderno
           </Text>
@@ -115,7 +129,11 @@ export default function ProductorLayout() {
           ]}
           onPress={() => router.push('/(productor)/offline-queue')}
         >
-          <Text style={styles.navIcon}>📤</Text>
+          <MaterialIcons
+            name="sync-alt"
+            size={24}
+            color={pathname.includes('offline-queue') ? Colors.primaryDark : Colors.textMuted}
+          />
           <Text style={[styles.navLabel, pathname.includes('offline-queue') && styles.navLabelActive]}>
             Cola {pendingCount > 0 ? `(${pendingCount})` : ''}
           </Text>

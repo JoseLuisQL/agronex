@@ -1,5 +1,7 @@
 // expo/app/(productor)/lot/[id].tsx
-// Ficha Agronómica del Lote y Visualizador de Trazabilidad QR
+// Ficha Técnica y Trazabilidad QR — Lote de Palto Hass Andarapa
+// Basado en el diseño exacto de Stitch MCP (Screen d1c3d88ce5954a6a99bb14141305fac4)
+// REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
 import React from 'react';
 import {
@@ -11,6 +13,7 @@ import {
   Image,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../../src/context/AppProvider';
 import { Colors } from '../../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../../src/theme/tokens';
@@ -31,9 +34,9 @@ export default function LotDetailScreen() {
       <View style={styles.screen}>
         <Header title="Lote" showBack />
         <View style={styles.centerBox}>
-          <Text style={styles.notFoundEmoji}>🥑</Text>
+          <MaterialIcons name="eco" size={48} color={Colors.primary} style={{ marginBottom: Spacing.sm }} />
           <Text style={styles.errorTitle}>Lote no encontrado</Text>
-          <Button title="Volver al Panel" variant="outline" onPress={() => router.back()} />
+          <Button title="Volver al Panel" variant="outline" iconName="arrow-back" onPress={() => router.back()} />
         </View>
       </View>
     );
@@ -45,21 +48,24 @@ export default function LotDetailScreen() {
 
   return (
     <View style={styles.screen}>
-      <Header title={lot.code} subtitle={`Variedad ${lot.variety} • Palto Hass`} showBack />
+      <Header title={lot.code} subtitle={`Variedad ${lot.variety} • Palto Hass Andarapa`} showBack />
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         <View style={styles.webWrapper}>
           {/* Tarjeta Resumen del Lote */}
           <Card variant="highlight" style={styles.lotHeroCard}>
             <View style={styles.lotHeroHeader}>
               <View>
-                <Text style={styles.lotCode}>{lot.code}</Text>
+                <View style={styles.codeRow}>
+                  <MaterialIcons name="eco" size={22} color={Colors.primary} style={{ marginRight: 6 }} />
+                  <Text style={styles.lotCode}>{lot.code}</Text>
+                </View>
                 <Text style={styles.parcelName}>
-                  Parcela: {parcel?.name || 'Sector Andarapa'}
+                  Parcela: {parcel?.name || 'Sector Andarapa'} • {parcel?.community || 'Huancas'}
                 </Text>
               </View>
               <View style={styles.badgeCol}>
-                <Badge size="sm" variant="success" label={lot.status} />
-                <Badge size="sm" variant="altitude" label={`${parcel?.altitudeMsnm || 2850} msnm`} />
+                <Badge size="sm" variant="success" iconName="check-circle" label={lot.status} />
+                <Badge size="sm" variant="altitude" iconName="landscape" label={`${parcel?.altitudeMsnm || 2850} msnm`} />
               </View>
             </View>
 
@@ -86,7 +92,7 @@ export default function LotDetailScreen() {
                 <Text style={styles.specVal}>{lot.yearPlanted}</Text>
               </View>
               <View style={styles.specItem}>
-                <Text style={styles.specLabel}>RIEGO</Text>
+                <Text style={styles.specLabel}>SISTEMA RIEGO</Text>
                 <Text style={styles.specVal}>{parcel?.irrigationType || 'Goteo tecnificado'}</Text>
               </View>
             </View>
@@ -96,16 +102,16 @@ export default function LotDetailScreen() {
           <Card variant="default" style={styles.qrCard}>
             <View style={styles.qrRow}>
               <View style={styles.qrIconBox}>
-                <Text style={styles.qrIconEmoji}>📱</Text>
+                <MaterialIcons name="qr-code-2" size={32} color={Colors.tertiaryDark} />
                 <Text style={styles.qrBadgeMini}>QR</Text>
               </View>
               <View style={styles.qrTextCol}>
                 <Text style={styles.qrTitle}>Ficha de Trazabilidad QR Pública</Text>
                 <Text style={styles.qrSub}>
-                  Token inmutable UUID: {lot.qrToken.substring(0, 18)}...
+                  Token inmutable UUID: {lot.qrToken.substring(0, 20)}...
                 </Text>
                 <Text style={styles.qrDescription}>
-                  Disponible para compradores y consumidores finales de exportación en Europa y mercado nacional.
+                  Disponible para importadores y auditores SENASA / GlobalG.A.P. en el exterior y mercado nacional.
                 </Text>
               </View>
             </View>
@@ -113,6 +119,7 @@ export default function LotDetailScreen() {
               title="Abrir Ficha Pública de Trazabilidad →"
               variant="harvest"
               size="md"
+              iconName="open-in-new"
               fullWidth
               onPress={openPublicTrace}
               style={{ marginTop: Spacing.md }}
@@ -121,17 +128,22 @@ export default function LotDetailScreen() {
 
           {/* Historial Cronológico de Labores */}
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Historial de Labores ({activities.length})</Text>
+            <View style={styles.sectionTitleRow}>
+              <MaterialIcons name="history" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
+              <Text style={styles.sectionTitle}>Historial de Labores ({activities.length})</Text>
+            </View>
             <Button
               title="+ Registrar Labor"
               variant="outline"
               size="sm"
+              iconName="add"
               onPress={() => router.push('/(productor)/register-activity')}
             />
           </View>
 
           {activities.length === 0 ? (
             <Card style={styles.emptyCard}>
+              <MaterialIcons name="inventory" size={32} color={Colors.textMuted} style={{ marginBottom: 6 }} />
               <Text style={styles.emptyText}>No hay labores registradas para este lote.</Text>
             </Card>
           ) : (
@@ -144,13 +156,17 @@ export default function LotDetailScreen() {
                       variant={act.type === 'COSECHA' ? 'harvest' : 'neutral'}
                       label={act.type}
                     />
-                    <Text style={styles.activityDate}>📅 {act.date}</Text>
+                    <View style={styles.dateGroup}>
+                      <MaterialIcons name="schedule" size={13} color={Colors.textMuted} style={{ marginRight: 3 }} />
+                      <Text style={styles.activityDate}>{act.date}</Text>
+                    </View>
                   </View>
-                  {act.isAudited ? (
-                    <Badge size="sm" variant="success" icon="✓" label="Auditado" />
-                  ) : (
-                    <Badge size="sm" variant="warning" label="Pendiente" />
-                  )}
+                  <Badge
+                    size="sm"
+                    variant={act.isAudited ? 'success' : 'warning'}
+                    iconName={act.isAudited ? 'verified' : 'hourglass-empty'}
+                    label={act.isAudited ? 'Auditado SENASA' : 'Pendiente'}
+                  />
                 </View>
 
                 {act.description ? (
@@ -160,13 +176,16 @@ export default function LotDetailScreen() {
                 {/* Detalle específico de la labor */}
                 {act.specificData?.dryMatterPercentage ? (
                   <View style={styles.specificDataBox}>
-                    <Text style={styles.specificDataTitle}>
-                      🥑 Materia Seca Cosecha: {act.specificData.dryMatterPercentage}%
-                    </Text>
+                    <View style={styles.specificDataHeader}>
+                      <MaterialIcons name="analytics" size={15} color={Colors.tertiaryDark} style={{ marginRight: 4 }} />
+                      <Text style={styles.specificDataTitle}>
+                        Materia Seca Cosecha: {act.specificData.dryMatterPercentage}%
+                      </Text>
+                    </View>
                     <Text style={styles.specificDataSub}>
                       {Number(act.specificData.dryMatterPercentage) >= 21.5
-                        ? 'Cumple con el estándar mínimo de exportación (≥ 21.5%)'
-                        : 'Calidad estándar para consumo interno'}
+                        ? 'Cumple con el estándar exportador internacional (>= 21.5%)'
+                        : 'Destinado a mercado nacional'}
                     </Text>
                   </View>
                 ) : null}
@@ -178,7 +197,10 @@ export default function LotDetailScreen() {
           {evidences.length > 0 ? (
             <>
               <View style={[styles.sectionHeader, { marginTop: Spacing.md }]}>
-                <Text style={styles.sectionTitle}>Evidencias Fotográficas ({evidences.length})</Text>
+                <View style={styles.sectionTitleRow}>
+                  <MaterialIcons name="photo-library" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
+                  <Text style={styles.sectionTitle}>Evidencias Fotográficas ({evidences.length})</Text>
+                </View>
               </View>
               <View style={styles.evidenceGrid}>
                 {evidences.map((ev) => (
@@ -205,7 +227,7 @@ export default function LotDetailScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#F7F9F8',
   },
   container: {
     flex: 1,
@@ -213,10 +235,12 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
     alignItems: 'center',
+    paddingBottom: 40,
   },
   webWrapper: {
     width: '100%',
     maxWidth: 680,
+    gap: Spacing.md,
   },
   centerBox: {
     flex: 1,
@@ -224,17 +248,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: Spacing.xl,
   },
-  notFoundEmoji: {
-    fontSize: 48,
-    marginBottom: Spacing.sm,
-  },
   errorTitle: {
     ...Typography.title2,
     color: Colors.text,
     marginBottom: Spacing.md,
   },
   lotHeroCard: {
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm,
   },
   lotHeroHeader: {
     flexDirection: 'row',
@@ -244,6 +264,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
     paddingBottom: Spacing.sm,
+  },
+  codeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   lotCode: {
     ...Typography.title1,
@@ -284,7 +308,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   qrCard: {
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm,
     borderWidth: 1.5,
     borderColor: Colors.tertiary,
   },
@@ -302,9 +326,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.tertiary,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  qrIconEmoji: {
-    fontSize: 26,
   },
   qrBadgeMini: {
     fontSize: 9,
@@ -335,7 +356,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   sectionTitle: {
     ...Typography.title2,
@@ -355,6 +380,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
   },
+  dateGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   activityDate: {
     ...Typography.bodySmall,
     color: Colors.textMuted,
@@ -371,6 +400,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
     borderWidth: 1,
     borderColor: Colors.tertiary,
+  },
+  specificDataHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   specificDataTitle: {
     fontSize: 12,

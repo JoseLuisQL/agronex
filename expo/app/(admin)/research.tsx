@@ -1,5 +1,6 @@
 // expo/app/(admin)/research.tsx
 // Módulo de Investigación Científica (Tesis Andarapa: Pretest/Posttest N=14 y SPSS)
+// REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
 import React, { useState } from 'react';
 import {
@@ -9,6 +10,7 @@ import {
   TouchableOpacity,
   StyleSheet,
 } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography } from '../../src/theme/tokens';
 import { Card, Badge, Button, Header, StatCard } from '../../src/components';
@@ -67,7 +69,10 @@ export default function ResearchScreen() {
         <View style={styles.webWrapper}>
           {downloadMsg && (
             <Card variant="highlight" style={styles.msgCard}>
-              <Text style={styles.msgText}>✅ {downloadMsg}</Text>
+              <View style={styles.msgRow}>
+                <MaterialIcons name="check-circle" size={18} color={Colors.primaryDark} style={{ marginRight: 6 }} />
+                <Text style={styles.msgText}>{downloadMsg}</Text>
+              </View>
             </Card>
           )}
 
@@ -77,7 +82,7 @@ export default function ResearchScreen() {
               title="Descargar Sintaxis SPSS (.sps)"
               variant="primary"
               size="md"
-              icon="📜"
+              iconName="description"
               onPress={handleDownloadSyntax}
               style={{ flex: 1 }}
             />
@@ -85,7 +90,7 @@ export default function ResearchScreen() {
               title="Descargar Matriz CSV"
               variant="outline"
               size="md"
-              icon="📊"
+              iconName="table-chart"
               onPress={handleDownloadData}
               style={{ flex: 1 }}
             />
@@ -95,46 +100,49 @@ export default function ResearchScreen() {
           <View style={styles.statsGrid}>
             <StatCard
               label="Variable Indep. (VI)"
-              value={`${avgViPre} ➔ ${avgViPost}`}
+              value={`${avgViPre} -> ${avgViPost}`}
               subtext="+153% Trazabilidad Digital"
-              icon="📈"
+              iconName="trending-up"
               variant="highlight"
             />
             <StatCard
               label="Variable Dep. (VD)"
-              value={`${avgVdPre} ➔ ${avgVdPost}`}
+              value={`${avgVdPre} -> ${avgVdPost}`}
               subtext="+144% Gestión de Palto"
-              icon="🥑"
+              iconName="eco"
               variant="highlight"
             />
             <StatCard
               label="Usabilidad SUS"
               value={`${avgSus} / 100`}
               subtext="Nivel Excelente (A+)"
-              icon="⭐"
+              iconName="star"
             />
             <StatCard
               label="Muestra N"
               value="14"
               subtext="Población N=60"
-              icon="👥"
+              iconName="people"
             />
           </View>
 
           {/* Ficha de Hipótesis Estadística */}
           <Card style={styles.hypothesisCard}>
-            <Text style={styles.hypothesisHeader}>Prueba Estadística T de Student (Muestras Relacionadas)</Text>
+            <View style={styles.hypothesisHeaderRow}>
+              <MaterialIcons name="assessment" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
+              <Text style={styles.hypothesisHeader}>Prueba Estadística T de Student (Muestras Relacionadas)</Text>
+            </View>
             <View style={styles.hypothesisContent}>
               <Text style={styles.hypothesisItem}>
-                <Text style={styles.boldText}>H₀ (Nula): </Text>
+                <Text style={styles.boldText}>H0 (Nula): </Text>
                 La implementación del sistema de trazabilidad NO mejora significativamente la gestión agrícola del palto Hass en Andarapa.
               </Text>
               <Text style={styles.hypothesisItem}>
-                <Text style={styles.boldText}>H₁ (Alterna): </Text>
+                <Text style={styles.boldText}>H1 (Alterna): </Text>
                 La implementación del sistema de trazabilidad MEJORA significativamente la gestión agrícola del palto Hass en Andarapa.
               </Text>
               <View style={styles.pValRow}>
-                <Badge size="sm" variant="success" icon="✓" label="Rechazo H₀ (p < 0.001)" />
+                <Badge size="sm" variant="success" iconName="verified" label="Rechazo H0 (p < 0.001)" />
                 <Text style={styles.pValText}>Diferencia estadísticamente muy significativa (t = -21.43, gl = 13)</Text>
               </View>
             </View>
@@ -188,7 +196,7 @@ export default function ResearchScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#F7F9F8',
   },
   container: {
     flex: 1,
@@ -196,97 +204,118 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
     alignItems: 'center',
+    paddingBottom: 40,
   },
   webWrapper: {
     width: '100%',
     maxWidth: 760,
+    gap: Spacing.md,
   },
   msgCard: {
-    marginBottom: Spacing.sm,
-    backgroundColor: Colors.primarySoft,
+    marginBottom: Spacing.xs,
+    backgroundColor: '#D7F6DC',
+    borderWidth: 1,
+    borderColor: '#187A41',
+  },
+  msgRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   msgText: {
-    ...Typography.bodySmall,
-    color: Colors.primaryDark,
+    fontSize: 12,
+    color: '#005F2F',
     fontWeight: '700',
+    flex: 1,
   },
   exportRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.xs,
   },
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.sm,
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.xs,
   },
   hypothesisCard: {
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.xs,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8E4',
   },
-  hypothesisHeader: {
-    ...Typography.title3,
-    color: Colors.text,
+  hypothesisHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: '#E2E8E4',
     paddingBottom: Spacing.xs,
     marginBottom: Spacing.sm,
+  },
+  hypothesisHeader: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#062011',
   },
   hypothesisContent: {
     gap: Spacing.xs,
   },
   hypothesisItem: {
-    ...Typography.bodySmall,
-    color: Colors.textSecondary,
+    fontSize: 12,
+    color: '#3F4940',
     lineHeight: 18,
   },
   boldText: {
     fontWeight: '700',
-    color: Colors.text,
+    color: '#062011',
   },
   pValRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
     marginTop: Spacing.xs,
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: '#F0F5EF',
     borderRadius: Radius.sm,
     padding: Spacing.sm,
   },
   pValText: {
     fontSize: 11,
-    color: Colors.primaryDark,
+    color: '#005F2F',
     fontWeight: '700',
     flex: 1,
   },
   sectionHeader: {
-    marginVertical: Spacing.sm,
+    marginVertical: Spacing.xs,
   },
   sectionTitle: {
-    ...Typography.title2,
-    color: Colors.text,
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#062011',
   },
   sectionSub: {
-    ...Typography.bodySmall,
-    color: Colors.textMuted,
+    fontSize: 12,
+    color: '#6F7A6F',
   },
   tableCard: {
     padding: 0,
     overflow: 'hidden',
     marginBottom: Spacing.xl,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8E4',
   },
   tableHeaderRow: {
     flexDirection: 'row',
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: '#F0F5EF',
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: '#E2E8E4',
   },
   th: {
     fontSize: 11,
     fontWeight: '800',
-    color: Colors.textSecondary,
+    color: '#3F4940',
     textTransform: 'uppercase',
   },
   tableRow: {
@@ -295,10 +324,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs + 2,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.surfaceSubtle,
+    borderBottomColor: '#F0F5EF',
   },
   td: {
     fontSize: 12,
-    color: Colors.text,
+    color: '#062011',
   },
 });

@@ -4,6 +4,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../theme/colors';
 import { Radius, Spacing, Typography } from '../theme/tokens';
 import { useApp } from '../context/AppProvider';
@@ -27,7 +28,7 @@ export function OfflineBanner() {
         style={[styles.banner, styles.warningBanner]}
       >
         <View style={styles.content}>
-          <Text style={styles.icon}>⚡</Text>
+          <MaterialIcons name="sync" size={20} color={Colors.offlineWarning} style={styles.icon} />
           <View style={styles.textContainer}>
             <Text style={styles.warningTitle}>
               MODO LOCAL: {pendingSyncCount} labor{pendingSyncCount > 1 ? 'es' : ''} pendiente{pendingSyncCount > 1 ? 's' : ''}
@@ -52,7 +53,7 @@ export function OfflineBanner() {
   if (!isOnline) {
     return (
       <View style={[styles.banner, styles.offlineBanner]}>
-        <Text style={styles.icon}>📡</Text>
+        <MaterialIcons name="cloud-off" size={20} color="#475569" style={styles.icon} />
         <View style={styles.textContainer}>
           <Text style={styles.offlineTitle}>Sin Conexión a Internet</Text>
           <Text style={styles.offlineSubtext}>

@@ -83,3 +83,13 @@ Bajo ninguna circunstancia debes alterar, reemplazar o sugerir cambios a este st
 2. **Tipado Estricto**: Cero uso de `any`. Si un tipo no existe, agrégalo formalmente a los contratos compartidos.
 3. **No Romper la Simetría Dual-Backend**: Si agregas una funcionalidad a `server/` (Bun+Hono), asegúrate de que el contrato sea compatible con `functions/` (Cloudflare Durable Objects).
 4. **Verificación de Idempotencia**: Cada nuevo tipo de acción en `ClientAction` debe tener su correspondiente caso en el reductor `applyOutbox` del cliente y en el despachador `processClientAction` del backend.
+
+---
+
+## 7. Directiva de Diseño e Interfaz de Usuario: PROHIBICIÓN TOTAL DE EMOJIS
+
+- **PROHIBICIÓN ESTRICTA DE EMOJIS**: Queda terminantemente prohibido el uso de caracteres emoji (ejemplos: 🥑, 🌾, 👨‍🌾, 📖, ⚡, 🏔️, 🔍, 🛡️, 💧, ✂️, 📦, 🧪, etc.) en cualquier parte de la interfaz de usuario, títulos, botones, badges, modales, logs visibles o estados de la aplicación.
+- **Estándar Visual Profesional**:
+  - Toda simbología visual debe implementarse exclusivamente mediante **iconografía vectorial profesional** (usando librerías oficiales como `@expo/vector-icons`: Ionicons, MaterialIcons, Feather, Lucide) o badges tipográficos limpios con estados de color sobrios y accesibles.
+  - La interfaz debe reflejar rigurosidad técnica y agronómica de nivel empresarial (Enterprise Agritech UI), siguiendo la jerarquía visual, espaciados y componentes establecidos en el Design System de Stitch MCP.
+

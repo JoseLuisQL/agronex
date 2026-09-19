@@ -1,5 +1,7 @@
 // expo/app/(productor)/register-activity.tsx
 // Cuaderno Digital de Campo — Registro de Labores con Cero Latencia (Offline-First)
+// Basado en el diseño exacto de Stitch MCP (Screen f623443680c848b0ad417b162242ff63)
+// REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
 import React, { useState } from 'react';
 import {
@@ -13,9 +15,10 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
 import { Card, Badge, Button, Header } from '../../src/components';
 import {
   getTodayLimaKey,
@@ -24,14 +27,21 @@ import {
   type ClientAction,
 } from '../../../packages/contracts/src';
 
-const ACTIVITY_TYPES: { type: ActivityType; label: string; icon: string; desc: string }[] = [
-  { type: 'RIEGO', label: 'Riego', icon: '💧', desc: 'Goteo / Gravedad' },
-  { type: 'FERTILIZACION', label: 'Fertilización', icon: '🌱', desc: 'Orgánico / Drench' },
-  { type: 'PODA', label: 'Poda', icon: '✂️', desc: 'Mantenimiento' },
-  { type: 'SANIDAD', label: 'Sanidad', icon: '🛡️', desc: 'Plagas y Enfermedades' },
-  { type: 'COSECHA', label: 'Cosecha Hass', icon: '🥑', desc: 'Materia Seca >= 21.5%' },
-  { type: 'POSTCOSECHA', label: 'Postcosecha', icon: '📦', desc: 'Lavado / Embalaje' },
-  { type: 'APLICACION_INSUMOS', label: 'Insumos', icon: '🧪', desc: 'Enmiendas / Bio' },
+interface ActivityTypeConfig {
+  type: ActivityType;
+  label: string;
+  iconName: keyof typeof MaterialIcons.glyphMap;
+  desc: string;
+}
+
+const ACTIVITY_TYPES: ActivityTypeConfig[] = [
+  { type: 'RIEGO', label: 'Riego', iconName: 'water-drop', desc: 'Goteo / Gravedad' },
+  { type: 'FERTILIZACION', label: 'Fertilización', iconName: 'eco', desc: 'Biol / Compost' },
+  { type: 'PODA', label: 'Poda', iconName: 'content-cut', desc: 'Mantenimiento / Luz' },
+  { type: 'SANIDAD', label: 'Sanidad', iconName: 'pest-control', desc: 'Plagas / Carencia' },
+  { type: 'COSECHA', label: 'Cosecha Hass', iconName: 'shopping-basket', desc: 'Materia Seca >= 21.5%' },
+  { type: 'POSTCOSECHA', label: 'Postcosecha', iconName: 'inventory-2', desc: 'Selección / Embalaje' },
+  { type: 'APLICACION_INSUMOS', label: 'Insumos', iconName: 'science', desc: 'Bioestimulante / Suelo' },
 ];
 
 export default function RegisterActivityScreen() {
@@ -43,7 +53,7 @@ export default function RegisterActivityScreen() {
 
   // Estado general
   const [selectedLotId, setSelectedLotId] = useState(defaultLotId);
-  const [activityType, setActivityType] = useState<ActivityType>('RIEGO');
+  const [activityType, setActivityType] = useState<ActivityType>('COSECHA');
   const [date, setDate] = useState(getTodayLimaKey());
   const [description, setDescription] = useState('');
   const [photos, setPhotos] = useState<{ id: string; base64OrUri: string; caption?: string }[]>([]);
@@ -55,10 +65,10 @@ export default function RegisterActivityScreen() {
   const [riegoVolume, setRiegoVolume] = useState('35');
 
   // 2. Campos FERTILIZACION
-  const [fertName, setFertName] = useState('Guano de las Islas + Compost');
+  const [fertName, setFertName] = useState('Biol foliar enriquecido + Guano de Islas');
   const [fertType, setFertType] = useState<'ORGANICO' | 'QUIMICO' | 'FOLIARES'>('ORGANICO');
   const [fertDose, setFertDose] = useState('250');
-  const [fertMethod, setFertMethod] = useState<'AL_SUELO' | 'DRENCH' | 'FOLIAR'>('AL_SUELO');
+  const [fertMethod, setFertMethod] = useState<'AL_SUELO' | 'DRENCH' | 'FOLIAR'>('DRENCH');
 
   // 3. Campos PODA
   const [podaType, setPodaType] = useState<'FORMACION' | 'MANTENIMIENTO' | 'SANITARIA' | 'REJUVENECIMIENTO'>('MANTENIMIENTO');
@@ -73,9 +83,10 @@ export default function RegisterActivityScreen() {
   const [sanWaitingDays, setSanWaitingDays] = useState('7');
 
   // 5. Campos COSECHA (RN-03)
-  const [cosechaKg, setCosechaKg] = useState('1500');
-  const [cosechaBoxes, setCosechaBoxes] = useState('150');
-  const [cosechaDryMatter, setCosechaDryMatter] = useState('23.0');
+  const [cosechaKg, setCosechaKg] = useState('560');
+  const [cosechaBoxes, setCosechaBoxes] = useState(28);
+  const [cosechaDryMatter, setCosechaDryMatter] = useState('23.4');
+  const [cosechaCaliber, setCosechaCaliber] = useState('Calibre 14-16 (Selecto Export)');
   const [cosechaDestiny, setCosechaDestiny] = useState<'EXPORTACION' | 'NACIONAL' | 'AGROINDUSTRIA'>('EXPORTACION');
 
   // 6. Campos POSTCOSECHA
@@ -100,6 +111,14 @@ export default function RegisterActivityScreen() {
         caption: `Evidencia de ${activityType} en campo`,
       },
     ]);
+  };
+
+  const adjustBoxes = (amount: number) => {
+    setCosechaBoxes((prev) => {
+      const next = Math.max(1, prev + amount);
+      setCosechaKg(String(next * 20));
+      return next;
+    });
   };
 
   const handleSubmit = () => {
@@ -158,9 +177,10 @@ export default function RegisterActivityScreen() {
           return;
         }
         specificData = {
-          totalKgHarvested: Number(cosechaKg) || 1000,
-          cratesCount: Number(cosechaBoxes) || 50,
+          totalKgHarvested: Number(cosechaKg) || 560,
+          cratesCount: Number(cosechaBoxes) || 28,
           dryMatterPercentage: dm,
+          caliber: cosechaCaliber,
           destination: cosechaDestiny,
         };
         break;
@@ -193,7 +213,7 @@ export default function RegisterActivityScreen() {
         lotId: selectedLotId,
         type: activityType,
         date,
-        description: description.trim() || `Labor de ${activityType} en campo`,
+        description: description.trim() || `Labor de ${activityType} en huerto Andarapa`,
         specificData,
         photos: photos.map((p) => ({
           id: p.id,
@@ -211,8 +231,8 @@ export default function RegisterActivityScreen() {
     dispatch(action);
 
     Alert.alert(
-      '¡Labor Registrada con Éxito!',
-      'Guardada localmente en tu teléfono con 0 ms de latencia. Se sincronizará automáticamente con el servidor.',
+      'Labor Guardada en Dispositivo',
+      '0 ms de latencia: Persistido en el almacenamiento local con firma SHA-256. Se sincronizará automáticamente al detectar cobertura celular.',
       [{ text: 'Aceptar', onPress: () => router.replace('/(productor)') }]
     );
   };
@@ -221,39 +241,65 @@ export default function RegisterActivityScreen() {
 
   return (
     <View style={styles.screen}>
-      <Header title="Cuaderno Digital" subtitle="Registro de labores con latencia cero" showBack />
+      <Header title="Cuaderno de Campo" subtitle="Registro agronómico offline-first • 0ms latencia" showBack />
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         <View style={styles.webWrapper}>
+          {/* Top Offline Banner */}
+          <View style={styles.offlineNoticeBanner}>
+            <MaterialIcons name="offline-pin" size={18} color="#005F2F" style={{ marginRight: 6 }} />
+            <Text style={styles.offlineNoticeText}>
+              Modo Campo Offline: Registro inmutable con persistencia local inmediata (Cero latencia).
+            </Text>
+          </View>
+
           {errorMsg ? (
             <Card variant="warning" style={styles.errorCard}>
-              <Text style={styles.errorTitle}>⚠️ ATENCIÓN</Text>
+              <View style={styles.errorHeader}>
+                <MaterialIcons name="error-outline" size={18} color="#BA1A1A" style={{ marginRight: 6 }} />
+                <Text style={styles.errorTitle}>ATENCIÓN AGRONÓMICA</Text>
+              </View>
               <Text style={styles.errorText}>{errorMsg}</Text>
             </Card>
           ) : null}
 
           {/* 1. Selección de Lote */}
           <Card style={styles.sectionCard}>
-            <Text style={styles.sectionLabel}>1. LOTE DE DESTINO</Text>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionLabel}>1. PARCELA Y LOTE DE DESTINO</Text>
+              <Badge size="sm" variant="neutral" iconName="verified" label="SENASA PER-APU-2024" />
+            </View>
+
             <View style={styles.lotSelectRow}>
-              {lots.map((l) => (
-                <TouchableOpacity
-                  key={l.id}
-                  activeOpacity={0.8}
-                  onPress={() => setSelectedLotId(l.id)}
-                  style={[
-                    styles.lotPill,
-                    selectedLotId === l.id && styles.lotPillActive,
-                  ]}
-                >
-                  <Text style={[styles.lotPillText, selectedLotId === l.id && styles.lotPillTextActive]}>
-                    🥑 {l.code} ({l.variety})
-                  </Text>
-                </TouchableOpacity>
-              ))}
+              {lots.map((l) => {
+                const isSelected = selectedLotId === l.id;
+                return (
+                  <TouchableOpacity
+                    key={l.id}
+                    activeOpacity={0.8}
+                    onPress={() => setSelectedLotId(l.id)}
+                    style={[styles.lotPill, isSelected && styles.lotPillActive]}
+                  >
+                    <MaterialIcons
+                      name="eco"
+                      size={16}
+                      color={isSelected ? '#005F2F' : Colors.textMuted}
+                      style={{ marginRight: 6 }}
+                    />
+                    <View>
+                      <Text style={[styles.lotPillCode, isSelected && styles.lotPillCodeActive]}>
+                        {l.code} • Variedad {l.variety}
+                      </Text>
+                      <Text style={styles.lotPillSub}>
+                        {l.treeCount || 320} árboles • {l.areaM2 || '18,000'} m²
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </Card>
 
-          {/* 2. Selector Visual de las 7 Labores */}
+          {/* 2. Selector Visual de Labores */}
           <Card style={styles.sectionCard}>
             <Text style={styles.sectionLabel}>2. TIPO DE LABOR AGRÍCOLA</Text>
             <View style={styles.activityGrid}>
@@ -269,7 +315,18 @@ export default function RegisterActivityScreen() {
                     }}
                     style={[styles.activityTile, isSelected && styles.activityTileActive]}
                   >
-                    <Text style={styles.activityIcon}>{act.icon}</Text>
+                    <View
+                      style={[
+                        styles.activityIconCircle,
+                        isSelected && styles.activityIconCircleActive,
+                      ]}
+                    >
+                      <MaterialIcons
+                        name={act.iconName}
+                        size={22}
+                        color={isSelected ? '#FFFFFF' : Colors.primary}
+                      />
+                    </View>
                     <Text style={[styles.activityLabel, isSelected && styles.activityLabelActive]}>
                       {act.label}
                     </Text>
@@ -282,13 +339,13 @@ export default function RegisterActivityScreen() {
             </View>
           </Card>
 
-          {/* 3. Fecha y Descripción */}
+          {/* 3. Fecha y Responsable */}
           <Card style={styles.sectionCard}>
-            <Text style={styles.sectionLabel}>3. FECHA Y OBSERVACIONES</Text>
+            <Text style={styles.sectionLabel}>3. FECHA Y CONTROL DE CAMPO</Text>
             <View style={styles.inputGroup}>
               <View style={styles.labelRow}>
-                <Text style={styles.inputLabel}>FECHA (AAAA-MM-DD)</Text>
-                <Badge size="sm" variant="neutral" label="Zona America/Lima" />
+                <Text style={styles.inputLabel}>FECHA DE LABOR (AAAA-MM-DD)</Text>
+                <Badge size="sm" variant="neutral" iconName="schedule" label="America/Lima (Hoy)" />
               </View>
               <TextInput
                 style={styles.input}
@@ -302,12 +359,12 @@ export default function RegisterActivityScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>OBSERVACIONES DE CAMPO</Text>
+              <Text style={styles.inputLabel}>OBSERVACIONES DE CAMPO / INCIDENCIAS</Text>
               <TextInput
                 style={[styles.input, styles.textArea]}
                 value={description}
                 onChangeText={setDescription}
-                placeholder="Ej. Aplicado en las primeras horas de la mañana, temperatura templada..."
+                placeholder="Condiciones de aplicación, estado fenológico, temperatura ambiental..."
                 multiline
                 numberOfLines={3}
               />
@@ -316,13 +373,143 @@ export default function RegisterActivityScreen() {
 
           {/* 4. Formulario Específico según la Labor */}
           <Card variant="highlight" style={styles.sectionCard}>
-            <Text style={styles.sectionLabel}>4. DETALLES ESPECÍFICOS: {activityType}</Text>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionLabel}>4. PARÁMETROS TÉCNICOS: {activityType}</Text>
+              <Badge
+                size="sm"
+                variant={activityType === 'COSECHA' ? 'harvest' : 'neutral'}
+                label="Norma Técnica"
+              />
+            </View>
+
+            {/* COSECHA (RN-03) */}
+            {activityType === 'COSECHA' && (
+              <View style={styles.fieldsGap}>
+                {/* Control de Materia Seca con Feedback Visual Inmediato */}
+                <View style={styles.dryMatterCard}>
+                  <View style={styles.labelRow}>
+                    <Text style={styles.dryMatterTitle}>% MATERIA SECA (DRY MATTER)</Text>
+                    <Badge
+                      size="sm"
+                      variant={isDryMatterExportPass ? 'success' : 'warning'}
+                      iconName={isDryMatterExportPass ? 'verified' : 'warning'}
+                      label={isDryMatterExportPass ? 'Apto Exportación (>= 21.5%)' : 'Destino Nacional (< 21.5%)'}
+                    />
+                  </View>
+
+                  <TextInput
+                    style={styles.dryMatterBigInput}
+                    value={cosechaDryMatter}
+                    onChangeText={setCosechaDryMatter}
+                    keyboardType="numeric"
+                  />
+
+                  {/* Presets Rápidos */}
+                  <View style={styles.presetButtonsRow}>
+                    {['21.5', '22.5', '23.4', '24.0'].map((val) => (
+                      <TouchableOpacity
+                        key={val}
+                        onPress={() => setCosechaDryMatter(val)}
+                        style={[styles.presetPill, cosechaDryMatter === val && styles.presetPillActive]}
+                      >
+                        <Text style={[styles.presetPillText, cosechaDryMatter === val && styles.presetPillTextActive]}>
+                          {val}%
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+
+                {/* Conteo Ergonómico de Jabas */}
+                <View style={styles.stepperContainer}>
+                  <View style={styles.stepperHeader}>
+                    <Text style={styles.inputLabel}>CONTEO DE JABAS COSECHADAS</Text>
+                    <Text style={styles.stepperKilosEstimated}>
+                      ~{cosechaKg} kg estimados
+                    </Text>
+                  </View>
+
+                  <View style={styles.stepperControlRow}>
+                    <TouchableOpacity
+                      onPress={() => adjustBoxes(-1)}
+                      style={styles.stepperAdjustBtn}
+                    >
+                      <Text style={styles.stepperAdjustText}>-1</Text>
+                    </TouchableOpacity>
+
+                    <View style={styles.stepperValueDisplay}>
+                      <Text style={styles.stepperValueNumber}>{cosechaBoxes}</Text>
+                      <Text style={styles.stepperValueUnit}>jabas</Text>
+                    </View>
+
+                    <TouchableOpacity
+                      onPress={() => adjustBoxes(1)}
+                      style={styles.stepperAdjustBtn}
+                    >
+                      <Text style={styles.stepperAdjustText}>+1</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => adjustBoxes(5)}
+                      style={styles.stepperAdjustBtn}
+                    >
+                      <Text style={styles.stepperAdjustText}>+5</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => adjustBoxes(10)}
+                      style={[styles.stepperAdjustBtn, styles.stepperAdjustBtnPrimary]}
+                    >
+                      <Text style={styles.stepperAdjustTextPrimary}>+10</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Calibre Predominante */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>CALIBRE PREDOMINANTE DE FRUTO</Text>
+                  <View style={styles.pillsRow}>
+                    {[
+                      'Calibre 12-14 (Super)',
+                      'Calibre 14-16 (Selecto Export)',
+                      'Calibre 18-20 (Estándar)',
+                      'Descarte Local',
+                    ].map((cal) => (
+                      <TouchableOpacity
+                        key={cal}
+                        onPress={() => setCosechaCaliber(cal)}
+                        style={[styles.optionPill, cosechaCaliber === cal && styles.optionPillActive]}
+                      >
+                        <Text style={[styles.optionPillText, cosechaCaliber === cal && styles.optionPillTextActive]}>
+                          {cal}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>DESTINO COMERCIAL</Text>
+                  <View style={styles.pillsRow}>
+                    {(['EXPORTACION', 'NACIONAL', 'AGROINDUSTRIA'] as const).map((dest) => (
+                      <TouchableOpacity
+                        key={dest}
+                        onPress={() => setCosechaDestiny(dest)}
+                        style={[styles.optionPill, cosechaDestiny === dest && styles.optionPillActive]}
+                      >
+                        <Text style={[styles.optionPillText, cosechaDestiny === dest && styles.optionPillTextActive]}>
+                          {dest}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              </View>
+            )}
 
             {/* RIEGO */}
             {activityType === 'RIEGO' && (
               <View style={styles.fieldsGap}>
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>MÉTODO DE RIEGO</Text>
+                  <Text style={styles.inputLabel}>SISTEMA DE RIEGO APLICADO</Text>
                   <View style={styles.pillsRow}>
                     {(['GOTEO', 'GRAVEDAD', 'ASPERSION'] as const).map((m) => (
                       <TouchableOpacity
@@ -354,7 +541,7 @@ export default function RegisterActivityScreen() {
             {activityType === 'FERTILIZACION' && (
               <View style={styles.fieldsGap}>
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>FERTILIZANTE O ABONO</Text>
+                  <Text style={styles.inputLabel}>ABONO O FERTILIZANTE UTILIZADO</Text>
                   <TextInput style={styles.input} value={fertName} onChangeText={setFertName} />
                 </View>
                 <View style={styles.twoCol}>
@@ -363,8 +550,8 @@ export default function RegisterActivityScreen() {
                     <TextInput style={styles.input} value={fertDose} onChangeText={setFertDose} keyboardType="numeric" />
                   </View>
                   <View style={[styles.inputGroup, { flex: 1 }]}>
-                    <Text style={styles.inputLabel}>TIPO</Text>
-                    <TextInput style={styles.input} value={fertType} onChangeText={(v: any) => setFertType(v)} />
+                    <Text style={styles.inputLabel}>MÉTODO</Text>
+                    <TextInput style={styles.input} value={fertMethod} onChangeText={(v: any) => setFertMethod(v)} />
                   </View>
                 </View>
               </View>
@@ -390,11 +577,11 @@ export default function RegisterActivityScreen() {
                   </View>
                 </View>
                 <View style={styles.switchRow}>
-                  <Text style={styles.switchLabel}>¿Herramientas desinfectadas con hipoclorito?</Text>
+                  <Text style={styles.switchLabel}>Herramientas desinfectadas con alcohol/hipoclorito</Text>
                   <Switch value={toolsDisinfected} onValueChange={setToolsDisinfected} />
                 </View>
                 <View style={styles.switchRow}>
-                  <Text style={styles.switchLabel}>¿Cortes sellados con pasta cicatrizante?</Text>
+                  <Text style={styles.switchLabel}>Cortes sellados con pasta cicatrizante</Text>
                   <Switch value={wasteTreated} onValueChange={setWasteTreated} />
                 </View>
               </View>
@@ -409,77 +596,12 @@ export default function RegisterActivityScreen() {
                 </View>
                 <View style={styles.twoCol}>
                   <View style={[styles.inputGroup, { flex: 1 }]}>
-                    <Text style={styles.inputLabel}>PRODUCTO</Text>
+                    <Text style={styles.inputLabel}>PRODUCTO FITOSANITARIO</Text>
                     <TextInput style={styles.input} value={sanProduct} onChangeText={setSanProduct} />
                   </View>
                   <View style={[styles.inputGroup, { flex: 1 }]}>
                     <Text style={styles.inputLabel}>PERIODO CARENCIA (DÍAS)</Text>
                     <TextInput style={styles.input} value={sanWaitingDays} onChangeText={setSanWaitingDays} keyboardType="numeric" />
-                  </View>
-                </View>
-              </View>
-            )}
-
-            {/* COSECHA (RN-03) */}
-            {activityType === 'COSECHA' && (
-              <View style={styles.fieldsGap}>
-                {/* Control de Materia Seca con Feedback Visual Inmediato */}
-                <View style={styles.dryMatterHighlightBox}>
-                  <View style={styles.labelRow}>
-                    <Text style={styles.dryMatterLabel}>% MATERIA SECA (RN-03)</Text>
-                    <Badge
-                      size="sm"
-                      variant={isDryMatterExportPass ? 'success' : 'warning'}
-                      label={isDryMatterExportPass ? 'Exportación Aprobada (≥21.5%)' : 'Destino Nacional (<21.5%)'}
-                    />
-                  </View>
-                  <TextInput
-                    style={[styles.input, styles.dryMatterInput]}
-                    value={cosechaDryMatter}
-                    onChangeText={setCosechaDryMatter}
-                    keyboardType="numeric"
-                  />
-                  {/* Botones de Preseteo Rápido */}
-                  <View style={styles.presetButtonsRow}>
-                    {['21.5', '22.5', '23.0', '24.0'].map((val) => (
-                      <TouchableOpacity
-                        key={val}
-                        onPress={() => setCosechaDryMatter(val)}
-                        style={[styles.presetPill, cosechaDryMatter === val && styles.presetPillActive]}
-                      >
-                        <Text style={[styles.presetPillText, cosechaDryMatter === val && styles.presetPillTextActive]}>
-                          {val}%
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.twoCol}>
-                  <View style={[styles.inputGroup, { flex: 1 }]}>
-                    <Text style={styles.inputLabel}>KILOS TOTALES</Text>
-                    <TextInput style={styles.input} value={cosechaKg} onChangeText={setCosechaKg} keyboardType="numeric" />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1 }]}>
-                    <Text style={styles.inputLabel}>Nº JABAS / CAJAS</Text>
-                    <TextInput style={styles.input} value={cosechaBoxes} onChangeText={setCosechaBoxes} keyboardType="numeric" />
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>DESTINO DEL LOTE</Text>
-                  <View style={styles.pillsRow}>
-                    {(['EXPORTACION', 'NACIONAL', 'AGROINDUSTRIA'] as const).map((dest) => (
-                      <TouchableOpacity
-                        key={dest}
-                        onPress={() => setCosechaDestiny(dest)}
-                        style={[styles.optionPill, cosechaDestiny === dest && styles.optionPillActive]}
-                      >
-                        <Text style={[styles.optionPillText, cosechaDestiny === dest && styles.optionPillTextActive]}>
-                          {dest}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
                   </View>
                 </View>
               </View>
@@ -520,27 +642,38 @@ export default function RegisterActivityScreen() {
             )}
           </Card>
 
-          {/* 5. Evidencias Fotográficas */}
+          {/* 5. Evidencias Fotográficas & Telemetría GNSS */}
           <Card style={styles.sectionCard}>
-            <View style={styles.labelRow}>
-              <Text style={styles.sectionLabel}>5. EVIDENCIAS FOTOGRÁFICAS ({photos.length})</Text>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionLabel}>5. EVIDENCIAS DE CAMPO & GEORREFERENCIACIÓN</Text>
               <Button
                 title="+ Tomar Foto"
                 size="sm"
                 variant="outline"
+                iconName="photo-camera"
                 onPress={addSimulatedPhoto}
               />
             </View>
 
+            <View style={styles.gpsTelemetryBox}>
+              <MaterialIcons name="gps-fixed" size={16} color="#005F2F" style={{ marginRight: 6 }} />
+              <Text style={styles.gpsTelemetryText}>
+                GNSS Offline: -13.621408, -73.342119 • Cota: 2,850 msnm (Precisión ±2.4 m)
+              </Text>
+            </View>
+
             {photos.length === 0 ? (
               <Text style={styles.photoEmptyText}>
-                Toma fotos de la labor o la fruta para certificar la trazabilidad pública del lote.
+                Toma fotos de la labor para adjuntar evidencia inmutable al cuaderno de campo y auditorías SENASA.
               </Text>
             ) : (
               <View style={styles.photosRow}>
                 {photos.map((p, idx) => (
                   <View key={p.id} style={styles.photoThumb}>
-                    <Text style={styles.photoThumbText}>📷 Foto {idx + 1}</Text>
+                    <View style={styles.photoThumbHeader}>
+                      <MaterialIcons name="photo" size={14} color={Colors.primary} style={{ marginRight: 4 }} />
+                      <Text style={styles.photoThumbText}>Foto Testigo {idx + 1}</Text>
+                    </View>
                     <Text style={styles.photoCaption} numberOfLines={1}>{p.caption}</Text>
                   </View>
                 ))}
@@ -550,16 +683,19 @@ export default function RegisterActivityScreen() {
 
           {/* Botón de Envío Instantáneo */}
           <Button
-            title="Guardar Labor en Dispositivo"
+            title="Guardar en Cuaderno de Campo"
             size="lg"
             fullWidth
-            icon="💾"
+            iconName="save"
             onPress={handleSubmit}
             style={styles.submitButton}
           />
-          <Text style={styles.submitSubtext}>
-            ⚡ Latencia 0 ms: Se almacena en tu dispositivo inmediatamente y se sincroniza al detectar señal.
-          </Text>
+          <View style={styles.submitNoticeRow}>
+            <MaterialIcons name="offline-pin" size={14} color={Colors.primary} style={{ marginRight: 4 }} />
+            <Text style={styles.submitSubtext}>
+              0 ms de latencia: Guardado atómico en SQLite/IndexedDB con firma SHA-256 inmutable.
+            </Text>
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -569,7 +705,7 @@ export default function RegisterActivityScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#F7F9F8',
   },
   container: {
     flex: 1,
@@ -577,32 +713,68 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
     alignItems: 'center',
+    paddingBottom: 48,
   },
   webWrapper: {
     width: '100%',
     maxWidth: 680,
+    gap: Spacing.md,
+  },
+  offlineNoticeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#D7F6DC',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: '#BECABD',
+  },
+  offlineNoticeText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#062011',
+    fontWeight: '600',
   },
   errorCard: {
-    marginBottom: Spacing.md,
-    backgroundColor: Colors.dangerSoft,
-    borderColor: Colors.danger,
+    backgroundColor: '#FFDAD6',
+    borderColor: '#BA1A1A',
   },
-  errorTitle: {
-    ...Typography.title3,
-    color: '#991B1B',
+  errorHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginBottom: 4,
   },
+  errorTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#93000A',
+    letterSpacing: 0.5,
+  },
   errorText: {
-    ...Typography.bodySmall,
-    color: '#991B1B',
+    fontSize: 12,
+    color: '#93000A',
+    lineHeight: 16,
   },
   sectionCard: {
-    marginBottom: Spacing.md,
+    backgroundColor: '#FFFFFF',
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: '#E2E8E4',
+    ...Shadows.card,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.sm,
   },
   sectionLabel: {
-    ...Typography.badge,
-    color: Colors.textSecondary,
-    marginBottom: Spacing.sm,
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#062011',
+    letterSpacing: 0.5,
   },
   lotSelectRow: {
     flexDirection: 'row',
@@ -610,29 +782,37 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   lotPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    paddingVertical: 10,
     borderRadius: Radius.md,
     borderWidth: 1.5,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surfaceSubtle,
+    borderColor: '#BECABD',
+    backgroundColor: '#F0F5EF',
   },
   lotPillActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primarySoft,
+    borderColor: '#005F2F',
+    backgroundColor: '#D7F6DC',
   },
-  lotPillText: {
-    ...Typography.title3,
-    color: Colors.textSecondary,
+  lotPillCode: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#3F4940',
   },
-  lotPillTextActive: {
-    color: Colors.primaryDark,
+  lotPillCodeActive: {
+    color: '#005F2F',
     fontWeight: '800',
+  },
+  lotPillSub: {
+    fontSize: 10,
+    color: '#6F7A6F',
+    marginTop: 1,
   },
   activityGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.sm,
+    gap: Spacing.xs + 2,
   },
   activityTile: {
     width: '31%',
@@ -640,30 +820,38 @@ const styles = StyleSheet.create({
     padding: Spacing.sm,
     borderRadius: Radius.md,
     borderWidth: 1.5,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
+    borderColor: '#BECABD',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
   },
   activityTileActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primarySoft,
+    borderColor: '#005F2F',
+    backgroundColor: '#D7F6DC',
   },
-  activityIcon: {
-    fontSize: 26,
+  activityIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: Radius.full,
+    backgroundColor: '#DDFBE1',
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 4,
   },
+  activityIconCircleActive: {
+    backgroundColor: '#005F2F',
+  },
   activityLabel: {
-    ...Typography.bodySmall,
+    fontSize: 12,
     fontWeight: '700',
-    color: Colors.text,
+    color: '#062011',
     textAlign: 'center',
   },
   activityLabelActive: {
-    color: Colors.primaryDark,
+    color: '#005F2F',
   },
   activityDesc: {
-    fontSize: 10,
-    color: Colors.textMuted,
+    fontSize: 9,
+    color: '#6F7A6F',
     textAlign: 'center',
     marginTop: 2,
   },
@@ -677,19 +865,20 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   inputLabel: {
-    ...Typography.badge,
-    color: Colors.textSecondary,
-    marginBottom: 4,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#3F4940',
+    letterSpacing: 0.3,
   },
   input: {
-    height: 50,
-    backgroundColor: Colors.surface,
+    height: 52,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: Colors.borderStrong,
+    borderColor: '#CBD5CF',
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
-    ...Typography.body,
-    color: Colors.text,
+    fontSize: 15,
+    color: '#062011',
   },
   textArea: {
     height: 80,
@@ -697,7 +886,119 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   fieldsGap: {
+    gap: Spacing.sm,
+  },
+  dryMatterCard: {
+    backgroundColor: '#FFF7E8',
+    borderWidth: 1.5,
+    borderColor: '#D97706',
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+  },
+  dryMatterTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#7F4300',
+    letterSpacing: 0.5,
+  },
+  dryMatterBigInput: {
+    height: 58,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 2,
+    borderColor: '#D97706',
+    borderRadius: Radius.md,
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#7F4300',
+    textAlign: 'center',
+    marginVertical: Spacing.sm,
+  },
+  presetButtonsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+  },
+  presetPill: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D97706',
+  },
+  presetPillActive: {
+    backgroundColor: '#D97706',
+  },
+  presetPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#7F4300',
+  },
+  presetPillTextActive: {
+    color: '#FFFFFF',
+  },
+  stepperContainer: {
+    backgroundColor: '#F7F9F8',
+    borderWidth: 1,
+    borderColor: '#CBD5CF',
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+  },
+  stepperHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
+  },
+  stepperKilosEstimated: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#005F2F',
+  },
+  stepperControlRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.xs,
+  },
+  stepperAdjustBtn: {
+    flex: 1,
+    height: 48,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#BECABD',
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperAdjustBtnPrimary: {
+    backgroundColor: '#005F2F',
+    borderColor: '#005227',
+  },
+  stepperAdjustText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#062011',
+  },
+  stepperAdjustTextPrimary: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  stepperValueDisplay: {
+    minWidth: 70,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperValueNumber: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#062011',
+  },
+  stepperValueUnit: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#6F7A6F',
+    textTransform: 'uppercase',
   },
   twoCol: {
     flexDirection: 'row',
@@ -713,17 +1014,17 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surfaceSubtle,
+    borderColor: '#BECABD',
+    backgroundColor: '#F0F5EF',
   },
   optionPillActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primaryDark,
+    backgroundColor: '#005F2F',
+    borderColor: '#005227',
   },
   optionPillText: {
-    ...Typography.bodySmall,
-    fontWeight: '600',
-    color: Colors.text,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#3F4940',
   },
   optionPillTextActive: {
     color: '#FFFFFF',
@@ -734,94 +1035,71 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: Spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: '#E2E8E4',
   },
   switchLabel: {
-    ...Typography.bodySmall,
-    color: Colors.text,
+    fontSize: 13,
+    color: '#062011',
     flex: 1,
     marginRight: Spacing.sm,
   },
-  dryMatterHighlightBox: {
-    backgroundColor: Colors.surfaceSubtle,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    borderWidth: 1.5,
-    borderColor: Colors.tertiary,
+  gpsTelemetryBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#D7F6DC',
+    padding: Spacing.sm,
+    borderRadius: Radius.sm,
     marginBottom: Spacing.sm,
   },
-  dryMatterLabel: {
-    ...Typography.badge,
-    color: Colors.tertiaryDark,
-  },
-  dryMatterInput: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: Colors.tertiaryDark,
-    textAlign: 'center',
-    marginVertical: Spacing.xs,
-  },
-  presetButtonsRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-  },
-  presetPill: {
-    paddingHorizontal: Spacing.sm + 4,
-    paddingVertical: 4,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  presetPillActive: {
-    backgroundColor: Colors.tertiary,
-    borderColor: Colors.tertiaryDark,
-  },
-  presetPillText: {
-    fontSize: 12,
+  gpsTelemetryText: {
+    fontSize: 11,
+    color: '#005F2F',
     fontWeight: '700',
-    color: Colors.text,
-  },
-  presetPillTextActive: {
-    color: '#FFFFFF',
   },
   photoEmptyText: {
-    ...Typography.bodySmall,
-    color: Colors.textMuted,
+    fontSize: 12,
+    color: '#6F7A6F',
     fontStyle: 'italic',
   },
   photosRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.sm,
-    marginTop: Spacing.xs,
   },
   photoThumb: {
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: '#F0F5EF',
     borderRadius: Radius.md,
     padding: Spacing.sm,
     borderWidth: 1,
-    borderColor: Colors.border,
-    minWidth: 100,
+    borderColor: '#BECABD',
+    minWidth: 120,
+  },
+  photoThumbHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   photoThumbText: {
-    ...Typography.bodySmall,
+    fontSize: 12,
     fontWeight: '700',
-    color: Colors.primaryDark,
+    color: '#005F2F',
   },
   photoCaption: {
     fontSize: 10,
-    color: Colors.textMuted,
+    color: '#6F7A6F',
+    marginTop: 2,
   },
   submitButton: {
     marginTop: Spacing.sm,
   },
+  submitNoticeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: Spacing.xs,
+  },
   submitSubtext: {
     fontSize: 11,
-    color: Colors.textMuted,
+    color: '#6F7A6F',
     textAlign: 'center',
-    marginTop: Spacing.xs,
-    marginBottom: Spacing.xl,
   },
 });

@@ -1,9 +1,11 @@
 // expo/app/(admin)/_layout.tsx
 // Layout para el Módulo de Administrador Agrícola e Investigación (Andean Agritech Field OS)
+// REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform } from 'react-native';
 import { Slot, useRouter, usePathname } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography } from '../../src/theme/tokens';
@@ -25,7 +27,8 @@ export default function AdminLayout() {
       <View style={styles.topBar}>
         <View style={styles.topBarLeft}>
           <View style={styles.brandRow}>
-            <Text style={styles.brandTitle}>🥑 AGRONEX</Text>
+            <MaterialIcons name="eco" size={18} color={Colors.primary} />
+            <Text style={styles.brandTitle}>AGRONEX</Text>
             <View style={styles.adminBadge}>
               <Text style={styles.adminBadgeText}>ADMIN & TESIS</Text>
             </View>
@@ -37,7 +40,7 @@ export default function AdminLayout() {
           <Badge
             size="sm"
             variant={isOnline ? 'online' : 'neutral'}
-            icon={isOnline ? '☁️' : '📡'}
+            iconName={isOnline ? 'cloud-done' : 'cloud-off'}
             label={isOnline ? 'Online' : 'Offline'}
           />
           <TouchableOpacity
@@ -46,7 +49,7 @@ export default function AdminLayout() {
             onPress={syncNow}
             accessibilityLabel="Sincronizar"
           >
-            <Text style={styles.syncBtnText}>🔄</Text>
+            <MaterialIcons name="sync" size={16} color={Colors.textSecondary} />
           </TouchableOpacity>
           <TouchableOpacity
             activeOpacity={0.7}
@@ -54,6 +57,7 @@ export default function AdminLayout() {
             onPress={handleLogout}
             accessibilityLabel="Salir"
           >
+            <MaterialIcons name="logout" size={12} color={Colors.textSecondary} style={{ marginRight: 2 }} />
             <Text style={styles.logoutBtnText}>Salir</Text>
           </TouchableOpacity>
         </View>
@@ -67,8 +71,14 @@ export default function AdminLayout() {
             style={[styles.navBtn, pathname === '/(admin)' && styles.navBtnActive]}
             onPress={() => router.push('/(admin)')}
           >
+            <MaterialIcons
+              name="dashboard"
+              size={15}
+              color={pathname === '/(admin)' ? '#FFFFFF' : Colors.textSecondary}
+              style={{ marginRight: 4 }}
+            />
             <Text style={[styles.navBtnText, pathname === '/(admin)' && styles.navBtnTextActive]}>
-              📊 Panel General
+              Panel General
             </Text>
           </TouchableOpacity>
 
@@ -77,8 +87,14 @@ export default function AdminLayout() {
             style={[styles.navBtn, pathname.includes('producers') && styles.navBtnActive]}
             onPress={() => router.push('/(admin)/producers')}
           >
+            <MaterialIcons
+              name="people"
+              size={15}
+              color={pathname.includes('producers') ? '#FFFFFF' : Colors.textSecondary}
+              style={{ marginRight: 4 }}
+            />
             <Text style={[styles.navBtnText, pathname.includes('producers') && styles.navBtnTextActive]}>
-              👥 Padrón (N=14)
+              Padrón (N=14)
             </Text>
           </TouchableOpacity>
 
@@ -87,8 +103,14 @@ export default function AdminLayout() {
             style={[styles.navBtn, pathname.includes('parcels') && styles.navBtnActive]}
             onPress={() => router.push('/(admin)/parcels')}
           >
+            <MaterialIcons
+              name="map"
+              size={15}
+              color={pathname.includes('parcels') ? '#FFFFFF' : Colors.textSecondary}
+              style={{ marginRight: 4 }}
+            />
             <Text style={[styles.navBtnText, pathname.includes('parcels') && styles.navBtnTextActive]}>
-              🗺️ Parcelas
+              Parcelas
             </Text>
           </TouchableOpacity>
 
@@ -97,8 +119,14 @@ export default function AdminLayout() {
             style={[styles.navBtn, pathname.includes('lots') && styles.navBtnActive]}
             onPress={() => router.push('/(admin)/lots')}
           >
+            <MaterialIcons
+              name="qr-code"
+              size={15}
+              color={pathname.includes('lots') ? '#FFFFFF' : Colors.textSecondary}
+              style={{ marginRight: 4 }}
+            />
             <Text style={[styles.navBtnText, pathname.includes('lots') && styles.navBtnTextActive]}>
-              🏷️ Lotes & QR
+              Lotes & QR
             </Text>
           </TouchableOpacity>
 
@@ -107,8 +135,14 @@ export default function AdminLayout() {
             style={[styles.navBtn, pathname.includes('research') && styles.navBtnActive]}
             onPress={() => router.push('/(admin)/research')}
           >
+            <MaterialIcons
+              name="science"
+              size={15}
+              color={pathname.includes('research') ? '#FFFFFF' : Colors.textSecondary}
+              style={{ marginRight: 4 }}
+            />
             <Text style={[styles.navBtnText, pathname.includes('research') && styles.navBtnTextActive]}>
-              🔬 Tesis SPSS
+              Tesis SPSS
             </Text>
           </TouchableOpacity>
         </ScrollView>
@@ -184,10 +218,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  syncBtnText: {
-    fontSize: 14,
-  },
   logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: Spacing.sm,
     paddingVertical: 5,
     borderRadius: Radius.sm,
@@ -211,6 +244,8 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   navBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
     borderRadius: Radius.full,

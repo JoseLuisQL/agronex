@@ -1,5 +1,7 @@
 // expo/app/trace/[token].tsx
 // Portal Público de Trazabilidad QR (Acceso Libre para Consumidores Nacionales e Internacionales)
+// Basado en el diseño exacto de Stitch MCP (Screen 97a18ccfe9a442038cf1a2e3b4c30b15)
+// REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
 import React, { useEffect, useState } from 'react';
 import {
@@ -12,6 +14,7 @@ import {
   Image,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
 import { Card, Badge, Button } from '../../src/components';
@@ -62,7 +65,7 @@ export default function PublicTraceScreen() {
   if (errorMsg || !traceData) {
     return (
       <View style={styles.centerContainer}>
-        <Text style={styles.errorIcon}>⚠️</Text>
+        <MaterialIcons name="error-outline" size={48} color="#BA1A1A" style={{ marginBottom: Spacing.sm }} />
         <Text style={styles.errorTitle}>Lote No Encontrado</Text>
         <Text style={styles.errorDesc}>
           El código QR escaneado no corresponde a un lote activo en el valle de Andarapa o su ficha ha sido dada de baja.
@@ -70,6 +73,7 @@ export default function PublicTraceScreen() {
         <Button
           title="Ir al Portal Principal"
           variant="primary"
+          iconName="home"
           onPress={() => router.replace('/(auth)/login')}
           style={{ marginTop: Spacing.md }}
         />
@@ -84,11 +88,11 @@ export default function PublicTraceScreen() {
       {/* Barra de Certificación Superior */}
       <View style={styles.topCertBar}>
         <View style={styles.certBrandRow}>
-          <Text style={styles.certBrandEmoji}>🥑</Text>
+          <MaterialIcons name="eco" size={22} color={Colors.primary} />
           <Text style={styles.certBrandName}>AGRONEX</Text>
           <Text style={styles.certBrandPill}>CERTIFICADO OFICIAL</Text>
         </View>
-        <Badge size="sm" variant="altitude" label={`${parcel.altitudeMsnm} msnm`} />
+        <Badge size="sm" variant="altitude" iconName="terrain" label={`${parcel.altitudeMsnm} msnm`} />
       </View>
 
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -96,8 +100,8 @@ export default function PublicTraceScreen() {
           {/* Hero del Lote */}
           <Card variant="highlight" style={styles.heroCard}>
             <View style={styles.heroBadgeRow}>
-              <Badge size="sm" variant="harvest" label="PALTO HASS DE ALTURA" />
-              <Badge size="sm" variant="success" icon="✓" label="ORIGEN CERTIFICADO" />
+              <Badge size="sm" variant="harvest" iconName="shopping-basket" label="PALTO HASS DE ALTURA" />
+              <Badge size="sm" variant="success" iconName="verified" label="ORIGEN CERTIFICADO" />
             </View>
 
             <Text style={styles.lotTitle}>{lot.code}</Text>
@@ -116,7 +120,8 @@ export default function PublicTraceScreen() {
                 resizeMode="cover"
               />
               <View style={styles.heroOverlayBadge}>
-                <Text style={styles.heroOverlayText}>🌲 Parcela: {parcel.name}</Text>
+                <MaterialIcons name="landscape" size={14} color="#A9FFBC" style={{ marginRight: 4 }} />
+                <Text style={styles.heroOverlayText}>Parcela: {parcel.name}</Text>
               </View>
             </View>
 
@@ -124,15 +129,24 @@ export default function PublicTraceScreen() {
             <View style={styles.originGrid}>
               <View style={styles.originItem}>
                 <Text style={styles.originLabel}>ALTITUD</Text>
-                <Text style={styles.originVal}>🏔️ {parcel.altitudeMsnm} m s.n.m.</Text>
+                <View style={styles.originValRow}>
+                  <MaterialIcons name="terrain" size={13} color={Colors.primary} style={{ marginRight: 2 }} />
+                  <Text style={styles.originVal}>{parcel.altitudeMsnm} m s.n.m.</Text>
+                </View>
               </View>
               <View style={styles.originItem}>
                 <Text style={styles.originLabel}>RIEGO</Text>
-                <Text style={styles.originVal}>💧 {parcel.irrigationType}</Text>
+                <View style={styles.originValRow}>
+                  <MaterialIcons name="water-drop" size={13} color={Colors.primary} style={{ marginRight: 2 }} />
+                  <Text style={styles.originVal}>{parcel.irrigationType}</Text>
+                </View>
               </View>
               <View style={styles.originItem}>
                 <Text style={styles.originLabel}>PRODUCTOR</Text>
-                <Text style={styles.originVal}>👨‍🌾 {producer.nameInitials} (Huancas)</Text>
+                <View style={styles.originValRow}>
+                  <MaterialIcons name="person" size={13} color={Colors.primary} style={{ marginRight: 2 }} />
+                  <Text style={styles.originVal}>{producer.nameInitials} (Huancas)</Text>
+                </View>
               </View>
             </View>
           </Card>
@@ -147,6 +161,7 @@ export default function PublicTraceScreen() {
               <Badge
                 size="sm"
                 variant={metrics.meetsExportStandard ? 'success' : 'warning'}
+                iconName={metrics.meetsExportStandard ? 'verified' : 'warning'}
                 label={metrics.meetsExportStandard ? 'Estándar Exportación Cumplido' : 'Consumo Nacional'}
               />
             </View>
@@ -192,9 +207,12 @@ export default function PublicTraceScreen() {
                       variant={act.type === 'COSECHA' ? 'harvest' : 'neutral'}
                       label={act.type}
                     />
-                    <Text style={styles.actDate}>📅 {act.date}</Text>
+                    <View style={styles.dateRow}>
+                      <MaterialIcons name="schedule" size={12} color={Colors.textMuted} style={{ marginRight: 3 }} />
+                      <Text style={styles.actDate}>{act.date}</Text>
+                    </View>
                   </View>
-                  <Badge size="sm" variant="success" icon="✓" label="Auditado" />
+                  <Badge size="sm" variant="success" iconName="verified" label="Auditado" />
                 </View>
 
                 {act.description ? (
@@ -203,9 +221,12 @@ export default function PublicTraceScreen() {
 
                 {act.specificData?.dryMatterPercentage ? (
                   <View style={styles.actDataBox}>
-                    <Text style={styles.actDataText}>
-                      🥑 Materia Seca verificada: {act.specificData.dryMatterPercentage}%
-                    </Text>
+                    <View style={styles.actDataHeader}>
+                      <MaterialIcons name="analytics" size={14} color={Colors.tertiaryDark} style={{ marginRight: 4 }} />
+                      <Text style={styles.actDataText}>
+                        Materia Seca verificada: {act.specificData.dryMatterPercentage}%
+                      </Text>
+                    </View>
                   </View>
                 ) : null}
               </Card>
@@ -241,7 +262,7 @@ export default function PublicTraceScreen() {
 
           {/* Sello de Autenticidad */}
           <View style={styles.sealBox}>
-            <Text style={styles.sealIcon}>🛡️</Text>
+            <MaterialIcons name="verified" size={40} color={Colors.primary} style={{ marginBottom: Spacing.xs }} />
             <Text style={styles.sealTitle}>Certificación Inmutable AGRONEX</Text>
             <Text style={styles.sealText}>
               Este producto cuenta con trazabilidad digital respaldada en el sistema AGRONEX para la Asociación de Productores de Palto Hass de Andarapa, Apurímac, Perú.
@@ -256,12 +277,12 @@ export default function PublicTraceScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#F7F9F8',
   },
   topCertBar: {
-    backgroundColor: Colors.surface,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: '#E2E8E4',
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm + 2,
     flexDirection: 'row',
@@ -273,20 +294,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.xs,
   },
-  certBrandEmoji: {
-    fontSize: 20,
-  },
   certBrandName: {
-    ...Typography.title3,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '900',
     color: Colors.primary,
     letterSpacing: 0.5,
   },
   certBrandPill: {
     fontSize: 9,
     fontWeight: '800',
-    color: Colors.primaryDark,
-    backgroundColor: Colors.primarySoft,
+    color: '#005F2F',
+    backgroundColor: '#D7F6DC',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: Radius.sm,
@@ -298,17 +316,19 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
     alignItems: 'center',
+    paddingBottom: 40,
   },
   webWrapper: {
     width: '100%',
     maxWidth: 680,
+    gap: Spacing.md,
   },
   centerContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: Spacing.xl,
-    backgroundColor: Colors.background,
+    backgroundColor: '#F7F9F8',
   },
   loadingText: {
     ...Typography.title3,
@@ -319,10 +339,6 @@ const styles = StyleSheet.create({
     ...Typography.bodySmall,
     color: Colors.textMuted,
     marginTop: 4,
-  },
-  errorIcon: {
-    fontSize: 48,
-    marginBottom: Spacing.sm,
   },
   errorTitle: {
     ...Typography.title2,
@@ -336,7 +352,10 @@ const styles = StyleSheet.create({
     maxWidth: 320,
   },
   heroCard: {
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.xs,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 2,
+    borderColor: '#187A41',
   },
   heroBadgeRow: {
     flexDirection: 'row',
@@ -345,14 +364,14 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   lotTitle: {
-    ...Typography.hero,
-    color: Colors.primaryDark,
-    fontWeight: '800',
+    fontSize: 26,
+    color: '#005F2F',
+    fontWeight: '900',
   },
   originHeadline: {
-    ...Typography.body,
+    fontSize: 14,
     fontWeight: '600',
-    color: Colors.textSecondary,
+    color: '#3F4940',
     marginBottom: Spacing.sm,
   },
   heroImageContainer: {
@@ -364,13 +383,15 @@ const styles = StyleSheet.create({
   heroImage: {
     width: '100%',
     height: 200,
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: '#F0F5EF',
   },
   heroOverlayBadge: {
     position: 'absolute',
     bottom: Spacing.sm,
     left: Spacing.sm,
-    backgroundColor: 'rgba(10, 36, 20, 0.75)',
+    backgroundColor: 'rgba(6, 32, 17, 0.85)',
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: Spacing.sm,
     paddingVertical: 4,
     borderRadius: Radius.sm,
@@ -383,7 +404,7 @@ const styles = StyleSheet.create({
   originGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: '#F0F5EF',
     borderRadius: Radius.sm,
     padding: Spacing.sm,
     marginTop: Spacing.sm,
@@ -394,17 +415,22 @@ const styles = StyleSheet.create({
   originLabel: {
     fontSize: 8,
     fontWeight: '700',
-    color: Colors.textMuted,
+    color: '#6F7A6F',
     textTransform: 'uppercase',
+  },
+  originValRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
   },
   originVal: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.text,
-    marginTop: 2,
+    color: '#062011',
   },
   qualityCard: {
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.xs,
+    backgroundColor: '#FFFFFF',
   },
   qualityHeader: {
     flexDirection: 'row',
@@ -413,15 +439,16 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   qualityTitle: {
-    ...Typography.title3,
-    color: Colors.text,
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#062011',
   },
   qualitySub: {
     fontSize: 12,
-    color: Colors.textMuted,
+    color: '#6F7A6F',
   },
   meterContainer: {
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: '#F0F5EF',
     borderRadius: Radius.md,
     padding: Spacing.md,
   },
@@ -432,18 +459,17 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   meterLargeNumber: {
-    ...Typography.hero,
     fontSize: 36,
-    color: Colors.primaryDark,
-    fontWeight: '800',
+    color: '#005F2F',
+    fontWeight: '900',
   },
   meterStandardLabel: {
-    ...Typography.bodySmall,
-    color: Colors.textSecondary,
+    fontSize: 12,
+    color: '#3F4940',
   },
   bold: {
     fontWeight: '800',
-    color: Colors.text,
+    color: '#062011',
   },
   progressBarBg: {
     height: 12,
@@ -454,7 +480,7 @@ const styles = StyleSheet.create({
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: Colors.success,
+    backgroundColor: '#005F2F',
     borderRadius: Radius.full,
   },
   progressMarkers: {
@@ -463,26 +489,30 @@ const styles = StyleSheet.create({
   },
   progressMarkerText: {
     fontSize: 10,
-    color: Colors.textMuted,
+    color: '#6F7A6F',
   },
   progressMarkerHighlight: {
     fontSize: 10,
     fontWeight: '700',
-    color: Colors.primaryDark,
+    color: '#005F2F',
   },
   sectionHeader: {
-    marginVertical: Spacing.sm,
+    marginVertical: Spacing.xs,
   },
   sectionTitle: {
-    ...Typography.title2,
-    color: Colors.text,
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#062011',
   },
   sectionSub: {
-    ...Typography.bodySmall,
-    color: Colors.textMuted,
+    fontSize: 12,
+    color: '#6F7A6F',
   },
   activityCard: {
     marginBottom: Spacing.sm,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8E4',
   },
   activityTop: {
     flexDirection: 'row',
@@ -495,33 +525,43 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
   },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   actDate: {
-    fontSize: 12,
-    color: Colors.textMuted,
+    fontSize: 11,
+    color: '#6F7A6F',
   },
   actDesc: {
-    ...Typography.body,
-    color: Colors.text,
+    fontSize: 13,
+    color: '#3F4940',
     marginVertical: 2,
   },
   actDataBox: {
-    backgroundColor: Colors.tertiarySoft,
+    backgroundColor: '#FFE8D8',
     padding: Spacing.xs + 2,
     borderRadius: Radius.sm,
     marginTop: 4,
+    alignSelf: 'flex-start',
+  },
+  actDataHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   actDataText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.tertiaryDark,
+    color: '#7F4300',
   },
   emptyCard: {
     padding: Spacing.lg,
     alignItems: 'center',
+    backgroundColor: '#FFFFFF',
   },
   emptyText: {
-    ...Typography.bodySmall,
-    color: Colors.textMuted,
+    fontSize: 12,
+    color: '#6F7A6F',
   },
   evidencesRow: {
     flexDirection: 'row',
@@ -533,38 +573,36 @@ const styles = StyleSheet.create({
     padding: 0,
     overflow: 'hidden',
     marginBottom: Spacing.sm,
+    backgroundColor: '#FFFFFF',
   },
   evidenceImg: {
     width: '100%',
     height: 140,
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: '#F0F5EF',
   },
   evidenceCap: {
     padding: Spacing.xs + 2,
     fontSize: 11,
-    color: Colors.textSecondary,
+    color: '#3F4940',
   },
   sealBox: {
     alignItems: 'center',
     padding: Spacing.lg,
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: '#FFFFFF',
     borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginVertical: Spacing.lg,
-  },
-  sealIcon: {
-    fontSize: 32,
-    marginBottom: Spacing.xs,
+    borderWidth: 2,
+    borderColor: '#187A41',
+    marginVertical: Spacing.md,
+    ...Shadows.card,
   },
   sealTitle: {
-    ...Typography.title3,
-    color: Colors.primaryDark,
+    fontSize: 16,
+    color: '#005F2F',
     fontWeight: '800',
   },
   sealText: {
     fontSize: 11,
-    color: Colors.textMuted,
+    color: '#6F7A6F',
     textAlign: 'center',
     marginTop: 4,
     lineHeight: 16,

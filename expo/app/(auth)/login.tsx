@@ -13,6 +13,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
@@ -75,17 +76,17 @@ export default function LoginScreen() {
           {/* Badge de Red */}
           <View style={styles.networkRow}>
             {isOnline ? (
-              <Badge size="sm" variant="online" icon="☁️" label="Conectado a Servidor VPS" />
+              <Badge size="sm" variant="online" iconName="cloud-done" label="Conectado a Servidor VPS" />
             ) : (
-              <Badge size="sm" variant="offline" icon="⚡" label="Modo Campo Offline (0 ms Latencia)" />
+              <Badge size="sm" variant="offline" iconName="sync" label="Modo Campo Offline (0 ms Latencia)" />
             )}
-            <Badge size="sm" variant="altitude" icon="🏔️" label="2,850 msnm" />
+            <Badge size="sm" variant="altitude" iconName="landscape" label="2,850 msnm" />
           </View>
 
           {/* Hero Branding */}
           <View style={styles.brandHero}>
             <View style={styles.logoBadge}>
-              <Text style={styles.logoEmoji}>🥑</Text>
+              <MaterialIcons name="eco" size={36} color={Colors.primary} />
             </View>
             <Text style={styles.appTitle}>AGRONEX</Text>
             <Text style={styles.appTagline}>
@@ -109,7 +110,9 @@ export default function LoginScreen() {
                 onPress={() => selectDemoRole('productor')}
                 style={[styles.demoPill, styles.demoPillProducer]}
               >
-                <Text style={styles.demoPillIcon}>👨‍🌾</Text>
+                <View style={styles.demoIconWrap}>
+                  <MaterialIcons name="agriculture" size={24} color={Colors.primary} />
+                </View>
                 <View style={styles.demoPillTextCol}>
                   <Text style={styles.demoPillRole}>Productor Agrícola</Text>
                   <Text style={styles.demoPillName}>Don Fortunato Quispe</Text>
@@ -122,7 +125,9 @@ export default function LoginScreen() {
                 onPress={() => selectDemoRole('admin')}
                 style={[styles.demoPill, styles.demoPillAdmin]}
               >
-                <Text style={styles.demoPillIcon}>📋</Text>
+                <View style={styles.demoIconWrap}>
+                  <MaterialIcons name="admin-panel-settings" size={24} color={Colors.primaryDark} />
+                </View>
                 <View style={styles.demoPillTextCol}>
                   <Text style={styles.demoPillRole}>Administrador Técnico</Text>
                   <Text style={styles.demoPillName}>Ing. Administrador</Text>
@@ -138,7 +143,7 @@ export default function LoginScreen() {
 
             {errorMsg ? (
               <View style={styles.errorContainer}>
-                <Text style={styles.errorIcon}>⚠️</Text>
+                <MaterialIcons name="error-outline" size={18} color="#991B1B" style={{ marginRight: 6 }} />
                 <Text style={styles.errorText}>{errorMsg}</Text>
               </View>
             ) : null}
@@ -189,9 +194,12 @@ export default function LoginScreen() {
               onPress={() => router.push('/trace/55555555-5555-4555-8555-555555555555')}
               style={styles.publicTraceLink}
             >
-              <Text style={styles.publicTraceLinkText}>
-                🔍 Ver Ficha Pública de Trazabilidad QR (LOTE-AND-001) →
-              </Text>
+              <View style={styles.publicTraceRow}>
+                <MaterialIcons name="qr-code-scanner" size={16} color={Colors.primary} style={{ marginRight: 4 }} />
+                <Text style={styles.publicTraceLinkText}>
+                  Ver Ficha Pública de Trazabilidad QR (LOTE-AND-001) →
+                </Text>
+              </View>
             </TouchableOpacity>
           </View>
 
@@ -296,6 +304,17 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceSubtle,
     borderColor: Colors.borderStrong,
   },
+  demoIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
   demoPillIcon: {
     fontSize: 26,
     marginRight: Spacing.md,
@@ -376,6 +395,10 @@ const styles = StyleSheet.create({
   publicTraceLink: {
     marginTop: 4,
     paddingVertical: 4,
+  },
+  publicTraceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   publicTraceLinkText: {
     ...Typography.bodySmall,
