@@ -4,7 +4,6 @@
     "slug": "agronex",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
     "scheme": "agronex",
     "userInterfaceStyle": "light",
     "splash": {
@@ -22,8 +21,7 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "single",
-      "favicon": "./assets/favicon.png"
+      "output": "single"
     },
     "plugins": [
       "expo-router"
