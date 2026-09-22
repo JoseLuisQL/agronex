@@ -1,5 +1,5 @@
 // expo/src/theme/colors.ts
-// Andean Agritech Field OS — Tokens Semánticos de Color Oficiales de Stitch MCP
+// Andean Agritech Field OS - Tokens Semánticos de Color Oficiales de Stitch MCP
 // Proyecto Stitch: 1321810974004571224 (AGRONEX V2 - Suite Agronómica Andarapa)
 
 export const Colors = {

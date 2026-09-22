@@ -1,5 +1,5 @@
 // expo/src/theme/tokens.ts
-// Andean Agritech Field OS — Tokens Estructurales y Tipográficos Oficiales de Stitch MCP
+// Andean Agritech Field OS - Tokens Estructurales y Tipograficos Oficiales de Stitch MCP
 
 import { Platform, StyleSheet } from 'react-native';
 

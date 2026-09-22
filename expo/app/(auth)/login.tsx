@@ -1,5 +1,5 @@
 // expo/app/(auth)/login.tsx
-// Portal de Inicio de Sesión Profesional — Andarapa OS (Palto Hass Andarapa)
+// Portal de Inicio de Sesión Profesional - Andarapa OS (Palto Hass Andarapa)
 // Basado en el sistema de diseño Stitch MCP (Andean Agritech Suite)
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
@@ -56,7 +56,7 @@ export default function LoginScreen() {
     setLoading(false);
 
     if (result.ok) {
-      if (finalDni === '10000001') {
+      if (result.user?.role === 'admin' || finalDni === '10000001') {
         router.replace('/(admin)');
       } else {
         router.replace('/(productor)');
@@ -141,6 +141,8 @@ export default function LoginScreen() {
             activeOpacity={0.85}
             style={[styles.roleCard, styles.roleCardActive]}
             onPress={() => selectDemoRole('productor')}
+            accessibilityRole="button"
+            accessibilityLabel="Seleccionar perfil demo Don Fortunato Quispe, Productor de Campo"
           >
             <View style={styles.roleCardTop}>
               <View style={styles.roleAvatar}>
@@ -166,6 +168,8 @@ export default function LoginScreen() {
             activeOpacity={0.85}
             style={styles.roleCard}
             onPress={() => selectDemoRole('admin')}
+            accessibilityRole="button"
+            accessibilityLabel="Seleccionar perfil demo Ing. Administrador, Supervisor y Auditoría"
           >
             <View style={styles.roleCardTop}>
               <View style={styles.adminIconBox}>
@@ -192,7 +196,7 @@ export default function LoginScreen() {
         </View>
 
         {errorMsg && (
-          <View style={styles.errorBanner}>
+          <View style={styles.errorBanner} accessibilityRole="alert" accessibilityLiveRegion="assertive">
             <MaterialIcons name="error-outline" size={18} color="#BA1A1A" />
             <Text style={styles.errorText}>{errorMsg}</Text>
           </View>
@@ -215,6 +219,10 @@ export default function LoginScreen() {
               maxLength={8}
               value={dni}
               onChangeText={setDni}
+              accessibilityLabel="Número de DNI"
+              accessibilityHint="Ingrese su documento nacional de identidad de 8 dígitos"
+              autoComplete="username"
+              textContentType="username"
             />
           </View>
         </View>
@@ -235,6 +243,10 @@ export default function LoginScreen() {
               secureTextEntry
               value={password}
               onChangeText={setPassword}
+              accessibilityLabel="Contraseña de Acceso"
+              accessibilityHint="Ingrese su contraseña institucional"
+              autoComplete="current-password"
+              textContentType="password"
             />
           </View>
         </View>
@@ -244,6 +256,9 @@ export default function LoginScreen() {
           style={[styles.loginBtn, loading && styles.loginBtnDisabled]}
           onPress={() => handleLogin()}
           disabled={loading}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: loading, busy: loading }}
+          accessibilityLabel="Iniciar Sesión en Agronex"
         >
           {loading ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
@@ -309,40 +324,48 @@ export default function LoginScreen() {
               </Text>
             </View>
 
-            {/* Tarjetas de Rigor Técnico y Científico */}
-            <View style={styles.desktopHighlightsCol}>
-              <View style={styles.desktopHighlightCard}>
-                <View style={styles.highlightIconBox}>
-                  <MaterialIcons name="verified" size={20} color={Colors.primary} />
+            {/* Matriz Técnica de Especificación Agronómica y Científica */}
+            <View style={styles.desktopSpecMatrix}>
+              <View style={styles.specMatrixHeader}>
+                <MaterialIcons name="analytics" size={16} color="#7FDA96" />
+                <Text style={styles.specMatrixTitle}>ESPECIFICACIÓN OPERATIVA & RIGOR CIENTÍFICO</Text>
+              </View>
+
+              <View style={styles.specRow}>
+                <View style={styles.specMetaCol}>
+                  <Text style={styles.specCode}>RN-01 • RN-03</Text>
+                  <Text style={styles.specLabel}>Trazabilidad & Cosecha</Text>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.highlightTitle}>Certificación SENASA & Origen Inmutable</Text>
-                  <Text style={styles.highlightDesc}>
-                    Registro de campo fitosanitario y emisión de pasaportes QR criptográficos para exportación (RN-01, RN-03).
+                <View style={styles.specDataCol}>
+                  <Text style={styles.specValue}>Materia Seca {'>='} 21.5% • QR Inmutable</Text>
+                  <Text style={styles.specDetail}>
+                    Certificación de origen y cuaderno de campo fitosanitario SENASA BPA / GlobalG.A.P.
                   </Text>
                 </View>
               </View>
 
-              <View style={styles.desktopHighlightCard}>
-                <View style={styles.highlightIconBox}>
-                  <MaterialIcons name="science" size={20} color={Colors.primary} />
+              <View style={styles.specRow}>
+                <View style={styles.specMetaCol}>
+                  <Text style={styles.specCode}>TESIS • N=14</Text>
+                  <Text style={styles.specLabel}>Contraste Estadístico</Text>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.highlightTitle}>Muestra Cuasi-Experimental N=14 (Tesis)</Text>
-                  <Text style={styles.highlightDesc}>
-                    Contraste estadístico de hipótesis t de Student (p {'<'} 0.001, gl=13) y matrices exportables IBM SPSS.
+                <View style={styles.specDataCol}>
+                  <Text style={styles.specValue}>gl=13 • t-Student p {'<'} 0.001</Text>
+                  <Text style={styles.specDetail}>
+                    Matrices pareadas Pretest/Posttest y exportación directa de sintaxis a IBM SPSS (.sps).
                   </Text>
                 </View>
               </View>
 
-              <View style={styles.desktopHighlightCard}>
-                <View style={styles.highlightIconBox}>
-                  <MaterialIcons name="offline-bolt" size={20} color={Colors.primary} />
+              <View style={[styles.specRow, styles.specRowLast]}>
+                <View style={styles.specMetaCol}>
+                  <Text style={styles.specCode}>OFFLINE-FIRST</Text>
+                  <Text style={styles.specLabel}>Arquitectura Local</Text>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.highlightTitle}>Offline-First Radical (0 ms de Latencia)</Text>
-                  <Text style={styles.highlightDesc}>
-                    Captura instantánea de labores agrícolas sin red y particionamiento por DNI en almacenamiento local.
+                <View style={styles.specDataCol}>
+                  <Text style={styles.specValue}>0 ms Latencia • AsyncStorage / DNI</Text>
+                  <Text style={styles.specDetail}>
+                    Reductor optimista funcional puro y sincronización atómica idempotente en lote vía POST /api/sync.
                   </Text>
                 </View>
               </View>
@@ -877,41 +900,75 @@ const styles = StyleSheet.create({
     color: '#8BA992',
     letterSpacing: 0.3,
   },
-  desktopHighlightsCol: {
-    gap: 10,
-    marginTop: Spacing.xs,
-  },
-  desktopHighlightCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  desktopSpecMatrix: {
+    backgroundColor: 'rgba(0, 30, 14, 0.65)',
     borderWidth: 1,
     borderColor: 'rgba(127, 218, 150, 0.25)',
     borderRadius: Radius.md,
-    padding: 12,
+    overflow: 'hidden',
+    marginTop: Spacing.xs,
   },
-  highlightIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#D7F6DC',
+  specMatrixHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
+    gap: 8,
+    backgroundColor: 'rgba(127, 218, 150, 0.12)',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(127, 218, 150, 0.2)',
   },
-  highlightTitle: {
-    fontSize: 13,
-    fontFamily: Typography.fonts.heading,
+  specMatrixTitle: {
+    color: '#9AF7B0',
+    fontSize: 10,
+    fontFamily: Typography.fonts.mono,
     fontWeight: '700',
-    color: '#FFFFFF',
+    letterSpacing: 0.6,
   },
-  highlightDesc: {
+  specRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(127, 218, 150, 0.12)',
+    gap: 16,
+    alignItems: 'flex-start',
+  },
+  specRowLast: {
+    borderBottomWidth: 0,
+  },
+  specMetaCol: {
+    width: 140,
+    gap: 2,
+  },
+  specCode: {
+    color: '#7FDA96',
+    fontSize: 10,
+    fontFamily: Typography.fonts.mono,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  specLabel: {
+    color: '#D1E8D5',
+    fontSize: 11,
+    fontFamily: Typography.fonts.heading,
+    fontWeight: '600',
+  },
+  specDataCol: {
+    flex: 1,
+    gap: 2,
+  },
+  specValue: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontFamily: Typography.fonts.mono,
+    fontWeight: '700',
+  },
+  specDetail: {
+    color: '#B6D1BE',
     fontSize: 11,
     fontFamily: Typography.fonts.body,
-    color: '#B6D1BE',
     lineHeight: 16,
-    marginTop: 2,
   },
   stampsRowDesktop: {
     flexDirection: 'row',

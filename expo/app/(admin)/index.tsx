@@ -1,5 +1,5 @@
 // expo/app/(admin)/index.tsx
-// Consola de Administración & Trazabilidad Territorial — Andarapa OS
+// Consola de Administración & Trazabilidad Territorial - Andarapa OS
 // Réplica idéntica de Stitch MCP (Screens 2f0819dbb37f40c6aa1f2d78c6210b0b & c612b55dd886498ba78d1ac43814b7fc)
 // Soporte Completo Responsivo para Escritorio (Enterprise 1440x900) y Móvil/Tablet
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.

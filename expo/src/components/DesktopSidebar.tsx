@@ -1,5 +1,5 @@
 // expo/src/components/DesktopSidebar.tsx
-// Barra Lateral de Escritorio (Desktop Sidebar) — Andean Agritech Enterprise OS
+// Barra Lateral de Escritorio (Desktop Sidebar) - Andean Agritech Enterprise OS
 // Diseñado para pantallas de escritorio (width >= 1024px)
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
@@ -34,10 +34,11 @@ export function DesktopSidebar({
 }: DesktopSidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, isOnline, isSyncing, outbox, syncNow, logout } = useApp();
+  const { user, isOnline, isSyncing, outbox, syncNow, logout, snapshot } = useApp();
 
   const role = forcedRole || user?.role || (pathname.includes('/(admin)') ? 'admin' : 'productor');
   const pendingCount = outbox.length;
+  const firstLotId = snapshot?.lots[0]?.id || '1';
 
   const handleLogout = async () => {
     await logout();
@@ -101,7 +102,7 @@ export function DesktopSidebar({
       label: 'Lotes & Pasaporte QR',
       subtitle: 'Identidad Digital Inmutable',
       icon: 'grid-view' as const,
-      route: '/(productor)/lot/1',
+      route: `/(productor)/lot/${firstLotId}`,
       isActive: pathname.includes('/lot/'),
     },
     {

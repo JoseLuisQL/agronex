@@ -1,5 +1,5 @@
 // expo/app/(productor)/lot/[id].tsx
-// Ficha Técnica y Pasaporte QR — Lote 01 Palto Hass Andarapa
+// Ficha Técnica y Pasaporte QR - Lote 01 Palto Hass Andarapa
 // Réplica idéntica de Stitch MCP (Screen d1c3d88ce5954a6a99bb14141305fac4)
 // REGLAS: Cero emojis. MaterialIcons vectoriales. Alto contraste andino.
 

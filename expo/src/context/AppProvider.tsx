@@ -37,7 +37,7 @@ export interface AppContextValue {
   lastSyncTime: string | null;
   dispatch: (action: ClientAction) => Promise<void>;
   syncNow: () => Promise<void>;
-  login: (dni: string, password?: string) => Promise<{ ok: boolean; error?: string }>;
+  login: (dni: string, password?: string) => Promise<{ ok: boolean; error?: string; user?: User }>;
   logout: () => Promise<void>;
 }
 
@@ -135,7 +135,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
 
   // 6. Autenticación con soporte Offline
   const login = useCallback(
-    async (dni: string, password?: string): Promise<{ ok: boolean; error?: string }> => {
+    async (dni: string, password?: string): Promise<{ ok: boolean; error?: string; user?: User }> => {
       try {
         // Intentar autenticación remota
         const res = await apiRequest<{
@@ -157,7 +157,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
           await saveCachedSnapshot(newUser.dni, initialSnap);
           const currentOutbox = await loadOutbox(newUser.dni);
           setOutbox(currentOutbox);
-          return { ok: true };
+          return { ok: true, user: newUser };
         }
 
         // Si falla por falta de red, intentar cargar sesión offline previa desde AsyncStorage
@@ -175,7 +175,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
           setCachedSnapshot(cachedSnap);
           const currentOutbox = await loadOutbox(dni);
           setOutbox(currentOutbox);
-          return { ok: true };
+          return { ok: true, user: cachedSnap.me };
         }
 
         return {

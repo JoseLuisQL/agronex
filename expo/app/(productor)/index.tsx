@@ -1,10 +1,10 @@
 // expo/app/(productor)/index.tsx
-// Panel de Campo — Palto Hass Andarapa (Andean Agritech Field OS)
+// Panel de Campo - Palto Hass Andarapa (Andean Agritech Field OS)
 // Réplica idéntica según Stitch MCP (Screen 5f53776e0fb14e049bb6d50ef9227363)
 // Soporte Completo Responsivo Escritorio (Desktop Agritech Dashboard)
 // REGLAS: Cero emojis. MaterialIcons vectoriales. Ergonomía andina (52-58px).
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -23,7 +23,7 @@ import { Header } from '../../src/components/Header';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { SelectLotModal } from '../../src/components/modals/SelectLotModal';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
-import type { Evidence, Activity } from '../../../packages/contracts/src';
+import type { Evidence, Activity, ActivityType } from '../../../packages/contracts/src';
 
 const THUMB_RIEGO =
   'https://lh3.googleusercontent.com/aida-public/AB6AXuBUoyuvcIdagQQZ8rZzBwzaZ2TbQvkb-iCKdDBCosgT_Qkl8uylHiNs5LJ71RMFxqiUq1KqIYBpVQWYe5rwXF1Itomcn9V6cJR_JuHNtkA7Z96ld_3gyl8UQPzO2tEzzdPxYsIC-O3YOShtWOj4_2E8A3sMLvfyLTD4s0C7vqGZXSrARHP8Qg-6CaElA03XJaLZ3566e06MIta9OkVZ7UFDekq0gDM2g6pl0GVj2srKBzxf-IGpAVYBLvZ-EpzSkAz9CHDR3OkQVK4';
@@ -33,6 +33,90 @@ const THUMB_MONITOREO =
 
 const THUMB_HARVEST =
   'https://lh3.googleusercontent.com/aida/AEtjO1WZ1H0wNyvGoI8K3ZOkAc4r583aM-dXgrIOla-ZS3PM0yaZxzL7KMfdgkgdHEFSBlx-OqPkWborkMses-6kJYf48DCWQEMFfdRF3MAI8zLgo1zlpuvfDswlqaqrci3KnBBvgqV51ZljmnlteVnAmhSjeR8irIo2ctktNoWFCOsixIj1hTNJe-kav256i1CdIFZAUjcMs6WmCIQR-G3R04GOFQgXNHb6wj2b3UKAd3435chmQ7bifFPo02g';
+
+const getLaborVisualConfig = (type: ActivityType) => {
+  switch (type) {
+    case 'COSECHA':
+      return {
+        title: 'Cosecha de Frutos Hass',
+        icon: 'shopping-basket' as keyof typeof MaterialIcons.glyphMap,
+        color: Colors.secondary,
+        borderColor: Colors.secondary,
+        bgColor: Colors.secondaryContainer,
+      };
+    case 'RIEGO':
+      return {
+        title: 'Riego Tecnificado por Goteo',
+        icon: 'water-drop' as keyof typeof MaterialIcons.glyphMap,
+        color: Colors.primary,
+        borderColor: Colors.primary,
+        bgColor: Colors.surfaceContainerLowest,
+      };
+    case 'FERTILIZACION':
+      return {
+        title: 'Fertilización y Nutrición Foliar',
+        icon: 'eco' as keyof typeof MaterialIcons.glyphMap,
+        color: '#187A41',
+        borderColor: '#187A41',
+        bgColor: '#E8F5E9',
+      };
+    case 'PODA':
+      return {
+        title: 'Poda Sanitaria y Deschuponado',
+        icon: 'content-cut' as keyof typeof MaterialIcons.glyphMap,
+        color: '#556B2F',
+        borderColor: '#556B2F',
+        bgColor: '#F1F8E9',
+      };
+    case 'SANIDAD':
+      return {
+        title: 'Monitoreo Fitosanitario y LMR',
+        icon: 'pest-control' as keyof typeof MaterialIcons.glyphMap,
+        color: Colors.tertiary,
+        borderColor: Colors.tertiary,
+        bgColor: '#FFF3E0',
+      };
+    case 'POSTCOSECHA':
+      return {
+        title: 'Postcosecha y Empaque en Frío',
+        icon: 'inventory-2' as keyof typeof MaterialIcons.glyphMap,
+        color: '#2B6CB0',
+        borderColor: '#2B6CB0',
+        bgColor: '#EBF8FF',
+      };
+    case 'APLICACION_INSUMOS':
+      return {
+        title: 'Aplicación de Insumos y Bioestimulantes',
+        icon: 'science' as keyof typeof MaterialIcons.glyphMap,
+        color: '#6B46C1',
+        borderColor: '#6B46C1',
+        bgColor: '#FAF5FF',
+      };
+    default:
+      return {
+        title: 'Labor Agronómica en Lote',
+        icon: 'nature' as keyof typeof MaterialIcons.glyphMap,
+        color: Colors.primary,
+        borderColor: Colors.primary,
+        bgColor: Colors.surfaceContainerLow,
+      };
+  }
+};
+
+const formatActivityDate = (dateStr: string) => {
+  if (!dateStr) return 'Hoy';
+  try {
+    if (dateStr.includes('T')) {
+      const d = new Date(dateStr);
+      const hours = d.getHours().toString().padStart(2, '0');
+      const mins = d.getMinutes().toString().padStart(2, '0');
+      return `${d.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' })} ${hours}:${mins}`;
+    }
+    return dateStr;
+  } catch {
+    return dateStr;
+  }
+};
 
 export default function ProductorDashboard() {
   const router = useRouter();
@@ -63,14 +147,22 @@ export default function ProductorDashboard() {
   const totalAreaM2 = lots.reduce((acc, l) => acc + (Number(l.areaM2) || 0), 0);
   const totalHa = (totalAreaM2 / 10000).toFixed(1);
 
+  // Filtrar actividades por lote seleccionado ordenadas cronológicamente
+  const displayActivities = useMemo(() => {
+    const lotFiltered = activities.filter((a) => a.lotId === selectedLotId || !selectedLotId);
+    return lotFiltered.sort(
+      (a, b) => new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime()
+    );
+  }, [activities, selectedLotId]);
+
   const adjustTally = (amount: number) => {
     setTallyCount((prev) => Math.max(0, prev + amount));
   };
 
-  const handleInspectPhoto = (photoUri: string, caption: string) => {
+  const handleInspectPhoto = (photoUri: string, caption: string, actId = 'sample-act') => {
     setInspectEvidence({
       id: crypto.randomUUID(),
-      activityId: 'sample-act',
+      activityId: actId,
       lotId: selectedLotId,
       remoteUrl: photoUri,
       caption,
@@ -196,7 +288,8 @@ export default function ProductorDashboard() {
                   style={styles.changeLotBtn}
                   activeOpacity={0.8}
                   onPress={() => setIsLotModalVisible(true)}
-                  accessibilityLabel="Cambiar de Lote"
+                  accessibilityRole="button"
+                  accessibilityLabel="Cambiar Lote Activo de Trabajo"
                 >
                   <Text style={styles.changeLotBtnText}>Cambiar Lote</Text>
                   <MaterialIcons name="swap-horiz" size={18} color={Colors.primary} />
@@ -223,8 +316,10 @@ export default function ProductorDashboard() {
                     <Text style={styles.senasaText}>SENASA: PER-APU-2024-8842</Text>
                   </View>
                   <TouchableOpacity
-                    onPress={() => router.push(`/(productor)/lot/${activeLot?.id || 1}`)}
+                    onPress={() => router.push(`/(productor)/lot/${activeLot?.id || '1'}` as any)}
                     style={styles.qrPassportLink}
+                    accessibilityRole="button"
+                    accessibilityLabel="Ver Pasaporte QR y Trazabilidad del Lote"
                   >
                     <MaterialIcons name="qr-code-2" size={16} color={Colors.primary} style={{ marginRight: 4 }} />
                     <Text style={styles.qrPassportLinkText}>Pasaporte QR</Text>
@@ -238,7 +333,8 @@ export default function ProductorDashboard() {
               activeOpacity={0.9}
               style={styles.fieldCtaButton}
               onPress={() => router.push('/(productor)/register-activity')}
-              accessibilityLabel="Registrar Actividad en Cuaderno de Campo"
+              accessibilityRole="button"
+              accessibilityLabel="Registrar Actividad en Cuaderno de Campo Digital"
             >
               <View style={styles.fieldCtaLeft}>
                 <View style={styles.fieldCtaIconBox}>
@@ -272,6 +368,8 @@ export default function ProductorDashboard() {
                   activeOpacity={0.8}
                   style={styles.tallyBtn}
                   onPress={() => adjustTally(1)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Sumar 1 jaba de cosecha"
                 >
                   <Text style={styles.tallyBtnText}>+1 JABA</Text>
                 </TouchableOpacity>
@@ -280,6 +378,8 @@ export default function ProductorDashboard() {
                   activeOpacity={0.8}
                   style={styles.tallyBtn}
                   onPress={() => adjustTally(5)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Sumar 5 jabas de cosecha"
                 >
                   <Text style={styles.tallyBtnText}>+5 JABAS</Text>
                 </TouchableOpacity>
@@ -288,6 +388,8 @@ export default function ProductorDashboard() {
                   activeOpacity={0.8}
                   style={[styles.tallyBtn, styles.tallyBtnPrimary]}
                   onPress={() => adjustTally(10)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Sumar 10 jabas de cosecha"
                 >
                   <Text style={styles.tallyBtnTextPrimary}>+10 JABAS</Text>
                 </TouchableOpacity>
@@ -404,6 +506,8 @@ export default function ProductorDashboard() {
                 <TouchableOpacity
                   onPress={() => router.push('/(productor)/register-activity')}
                   style={styles.viewAllRow}
+                  accessibilityRole="button"
+                  accessibilityLabel="Registrar Nueva Labor"
                 >
                   <Text style={styles.viewAllText}>Nueva Labor</Text>
                   <MaterialIcons name="add-circle-outline" size={16} color={Colors.primary} />
@@ -411,95 +515,100 @@ export default function ProductorDashboard() {
               </View>
 
               <View style={styles.activitiesList}>
-                {/* Labor 1: Cosecha Matutina */}
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  style={[styles.activityArticle, styles.activityBorderRiego]}
-                  onPress={() => handleInspectPhoto(THUMB_HARVEST, 'Cosecha de Palta Hass con pedúnculo intacto y calibre 14-16')}
-                >
-                  <View style={styles.activityArticleRow}>
-                    <View style={styles.activityThumbBox}>
-                      <Image source={{ uri: THUMB_HARVEST }} style={styles.activityThumb} resizeMode="cover" />
+                {displayActivities.length === 0 ? (
+                  <View style={styles.emptyActivitiesCard}>
+                    <View style={styles.emptyIconCircle}>
+                      <MaterialIcons name="playlist-add" size={32} color={Colors.primary} />
                     </View>
-                    <View style={styles.activityBody}>
-                      <View style={styles.activityTitleRow}>
-                        <Text style={[styles.activityTitle, { color: Colors.secondary }]}>
-                          Cosecha de Frutos Hass
-                        </Text>
-                        <View style={styles.shaMiniBadge}>
-                          <MaterialIcons name="lock" size={10} color="#187A41" />
-                          <Text style={styles.shaMiniText}>SHA-256</Text>
-                        </View>
-                      </View>
-                      <Text style={styles.activityDescription} numberOfLines={2}>
-                        28 jabas • ~560 kg • 23.4% Materia Seca. Corte a tijera con pedúnculo de 5mm. Apto para Europa.
-                      </Text>
-                      <View style={styles.activityFooter}>
-                        <Text style={styles.activityMetaLeft}>Hoy 08:45 am • Don Fortunato</Text>
-                        <View style={styles.activityStampPillGreen}>
-                          <MaterialIcons name="verified" size={12} color={Colors.primary} style={{ marginRight: 3 }} />
-                          <Text style={styles.activityStampTextGreen}>Validado SENASA</Text>
-                        </View>
-                      </View>
-                    </View>
+                    <Text style={styles.emptyTitle}>Sin Labores Recientes en este Lote</Text>
+                    <Text style={styles.emptySubtitle}>
+                      No se han registrado actividades de campo en {activeLot?.code || 'este lote'}. Registre su primera cosecha, riego o fertilización para iniciar el cuaderno fitosanitario.
+                    </Text>
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      accessibilityRole="button"
+                      accessibilityLabel="Registrar Primera Labor"
+                      style={styles.emptyCtaButton}
+                      onPress={() => router.push('/(productor)/register-activity')}
+                    >
+                      <MaterialIcons name="add-circle" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+                      <Text style={styles.emptyCtaText}>Registrar Primera Labor</Text>
+                    </TouchableOpacity>
                   </View>
-                </TouchableOpacity>
+                ) : (
+                  displayActivities.map((act) => {
+                    const cfg = getLaborVisualConfig(act.type);
+                    const matchedEvidence = evidences.find((e) => e.activityId === act.id);
+                    const photoUri = matchedEvidence?.remoteUrl || matchedEvidence?.localUri;
 
-                {/* Labor 2: Riego Tecnificado */}
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  style={[styles.activityArticle, styles.activityBorderRiego]}
-                  onPress={() => handleInspectPhoto(THUMB_RIEGO, 'Válvula 03 de riego por goteo con biol foliar en Huaycco')}
-                >
-                  <View style={styles.activityArticleRow}>
-                    <View style={styles.activityThumbBox}>
-                      <Image source={{ uri: THUMB_RIEGO }} style={styles.activityThumb} resizeMode="cover" />
-                    </View>
-                    <View style={styles.activityBody}>
-                      <Text style={[styles.activityTitle, { color: Colors.secondary }]}>
-                        Riego Tecnificado por Goteo
-                      </Text>
-                      <Text style={styles.activityDescription} numberOfLines={2}>
-                        Sector B: 45 min de aplicación continua con fertirriego orgánico (biol foliar). Presión 2.4 bar.
-                      </Text>
-                      <View style={styles.activityFooter}>
-                        <Text style={styles.activityMetaLeft}>Ayer 15:30 • 18 m³ aplicados</Text>
-                        <View style={styles.activityStampPillGreen}>
-                          <MaterialIcons name="check-circle" size={12} color={Colors.primary} style={{ marginRight: 3 }} />
-                          <Text style={styles.activityStampTextGreen}>Completado</Text>
+                    return (
+                      <TouchableOpacity
+                        key={act.id}
+                        activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${cfg.title}. ${renderActivityMeta(act)}`}
+                        style={[styles.activityArticle, { borderLeftColor: cfg.borderColor }]}
+                        onPress={() => {
+                          if (matchedEvidence) {
+                            setInspectEvidence(matchedEvidence);
+                            setInspectModalVisible(true);
+                          } else {
+                            handleInspectPhoto(
+                              act.type === 'COSECHA' ? THUMB_HARVEST : THUMB_RIEGO,
+                              act.description || cfg.title,
+                              act.id
+                            );
+                          }
+                        }}
+                      >
+                        <View style={styles.activityArticleRow}>
+                          <View
+                            style={[
+                              styles.activityThumbBox,
+                              !photoUri && [styles.activityIconPlaceholder, { backgroundColor: cfg.bgColor }],
+                            ]}
+                          >
+                            {photoUri ? (
+                              <Image source={{ uri: photoUri }} style={styles.activityThumb} resizeMode="cover" />
+                            ) : (
+                              <MaterialIcons name={cfg.icon} size={28} color={cfg.color} />
+                            )}
+                          </View>
+                          <View style={styles.activityBody}>
+                            <View style={styles.activityTitleRow}>
+                              <Text style={[styles.activityTitle, { color: cfg.color }]}>
+                                {cfg.title}
+                              </Text>
+                              <View style={styles.shaMiniBadge}>
+                                <MaterialIcons name="lock" size={10} color="#187A41" />
+                                <Text style={styles.shaMiniText}>SHA-256</Text>
+                              </View>
+                            </View>
+                            <Text style={styles.activityDescription} numberOfLines={2}>
+                              {renderActivityMeta(act)}
+                            </Text>
+                            <View style={styles.activityFooter}>
+                              <Text style={styles.activityMetaLeft}>
+                                {formatActivityDate(act.createdAt || act.date)} • {activeLot?.code || 'Lote'}
+                              </Text>
+                              {act.isAudited ? (
+                                <View style={styles.activityStampPillGreen}>
+                                  <MaterialIcons name="verified" size={12} color={Colors.primary} style={{ marginRight: 3 }} />
+                                  <Text style={styles.activityStampTextGreen}>Validado SENASA</Text>
+                                </View>
+                              ) : (
+                                <View style={styles.activityStampPillOchre}>
+                                  <MaterialIcons name="check-circle" size={12} color={Colors.onSurfaceVariant} style={{ marginRight: 3 }} />
+                                  <Text style={styles.activityStampTextOchre}>Completado</Text>
+                                </View>
+                              )}
+                            </View>
+                          </View>
                         </View>
-                      </View>
-                    </View>
-                  </View>
-                </TouchableOpacity>
-
-                {/* Labor 3: Monitoreo Fitosanitario */}
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  style={[styles.activityArticle, styles.activityBorderMonitoreo]}
-                  onPress={() => handleInspectPhoto(THUMB_MONITOREO, 'Inspección de 40 árboles testigo Hass en Huaycco Sur')}
-                >
-                  <View style={styles.activityArticleRow}>
-                    <View style={styles.activityThumbBox}>
-                      <Image source={{ uri: THUMB_MONITOREO }} style={styles.activityThumb} resizeMode="cover" />
-                    </View>
-                    <View style={styles.activityBody}>
-                      <Text style={[styles.activityTitle, { color: Colors.tertiary }]}>
-                        Monitoreo Fitosanitario y Fenología
-                      </Text>
-                      <Text style={styles.activityDescription} numberOfLines={2}>
-                        Evaluación de 40 árboles testigo Hass. Frutos en calibre óptimo, libres de Trips y Queresa.
-                      </Text>
-                      <View style={styles.activityFooter}>
-                        <Text style={styles.activityMetaLeft}>Hace 2 días • Sanidad</Text>
-                        <View style={styles.activityStampPillOchre}>
-                          <MaterialIcons name="done" size={12} color={Colors.onSecondaryContainer} style={{ marginRight: 3 }} />
-                          <Text style={styles.activityStampTextOchre}>Sin Incidencias</Text>
-                        </View>
-                      </View>
-                    </View>
-                  </View>
-                </TouchableOpacity>
+                      </TouchableOpacity>
+                    );
+                  })
+                )}
               </View>
             </View>
           </View>
@@ -1096,6 +1205,62 @@ const styles = StyleSheet.create({
     ...Typography.labelMicro,
     color: Colors.onSurfaceVariant,
     fontWeight: '700',
+  },
+  activityIconPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Empty Activities State
+  emptyActivitiesCard: {
+    backgroundColor: Colors.surfaceContainerLowest,
+    borderWidth: 1,
+    borderColor: Colors.outlineVariant,
+    borderRadius: Radius.lg,
+    padding: Spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Shadows.tactile1,
+  },
+  emptyIconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: Colors.secondaryContainer,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.sm,
+  },
+  emptyTitle: {
+    ...Typography.titleMedium,
+    color: Colors.onSurface,
+    fontWeight: '800',
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  emptySubtitle: {
+    ...Typography.bodySmall,
+    color: Colors.onSurfaceVariant,
+    textAlign: 'center',
+    lineHeight: 20,
+    maxWidth: 320,
+    marginBottom: Spacing.md,
+  },
+  emptyCtaButton: {
+    minHeight: 46,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.DEFAULT,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Shadows.tactile1,
+  },
+  emptyCtaText: {
+    ...Typography.labelMedium,
+    color: '#FFFFFF',
+    fontWeight: '800',
   },
 
   // Rapid Jabas Stepper

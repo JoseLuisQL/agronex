@@ -1,5 +1,5 @@
 // expo/app/(productor)/_layout.tsx
-// Layout Oficial del Productor Agrícola — Andean Agritech Field OS (Stitch MCP)
+// Layout Oficial del Productor Agrícola - Andean Agritech Field OS (Stitch MCP)
 // Incluye barra de navegación inferior de 5 pestañas de 64px con soporte ergonómico para guantes de campo
 
 import React from 'react';
@@ -14,16 +14,22 @@ import { DesktopSidebar } from '../../src/components/DesktopSidebar';
 export default function ProductorLayout() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, outbox } = useApp();
+  const { user, outbox, snapshot, logout } = useApp();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
   const pendingCount = outbox.length;
+  const firstLotId = snapshot?.lots[0]?.id || '1';
 
   const isInicio = pathname === '/(productor)' || pathname === '/';
   const isParcelas = pathname.includes('/lot/');
   const isCuaderno = pathname.includes('register-activity');
   const isAlertas = pathname.includes('offline-queue');
+
+  const handleProfilePress = async () => {
+    await logout();
+    router.replace('/(auth)/login');
+  };
 
   if (isDesktop) {
     return (
@@ -64,7 +70,7 @@ export default function ProductorLayout() {
         <TouchableOpacity
           activeOpacity={0.7}
           style={[styles.tabButton, isParcelas && styles.tabButtonActive]}
-          onPress={() => router.push('/(productor)/lot/1')}
+          onPress={() => router.push(`/(productor)/lot/${firstLotId}` as any)}
           accessibilityLabel="Parcelas"
         >
           <MaterialIcons
@@ -114,15 +120,15 @@ export default function ProductorLayout() {
           <Text style={[styles.tabLabel, isAlertas && styles.tabLabelActive]}>Alertas</Text>
         </TouchableOpacity>
 
-        {/* Tab 5: Perfil */}
+        {/* Tab 5: Sesión */}
         <TouchableOpacity
           activeOpacity={0.7}
           style={styles.tabButton}
-          onPress={() => router.push('/(auth)/login')}
-          accessibilityLabel="Perfil"
+          onPress={handleProfilePress}
+          accessibilityLabel="Cerrar Sesión"
         >
-          <MaterialIcons name="person" size={24} color={Colors.onSurfaceVariant} />
-          <Text style={styles.tabLabel}>Perfil</Text>
+          <MaterialIcons name="logout" size={24} color={Colors.onSurfaceVariant} />
+          <Text style={styles.tabLabel}>Salir</Text>
         </TouchableOpacity>
       </View>
     </View>

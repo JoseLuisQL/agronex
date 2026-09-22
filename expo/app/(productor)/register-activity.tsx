@@ -1,5 +1,5 @@
 // expo/app/(productor)/register-activity.tsx
-// Cuaderno Digital de Campo — Registro de Labores con Cero Latencia (Offline-First)
+// Cuaderno Digital de Campo - Registro de Labores con Cero Latencia (Offline-First)
 // Réplica de Stitch MCP (Screen f623443680c848b0ad417b162242ff63 & 03f7fd937007479fa79ed84f0867f2f2)
 // Soporte Completo de las 7 Labores Agronómicas de Palto Hass en Andarapa
 // Soporte Responsivo Escritorio / Tablet / Móvil
@@ -30,12 +30,30 @@ import {
   getTodayLimaKey,
   validateNonFutureDate,
   type ActivityType,
+  type ActivitySpecificData,
   type ClientAction,
   type Evidence,
 } from '../../../packages/contracts/src';
 
 const SAMPLE_AVOCADO_HARVEST_PHOTO =
   'https://lh3.googleusercontent.com/aida/AEtjO1WZ1H0wNyvGoI8K3ZOkAc4r583aM-dXgrIOla-ZS3PM0yaZxzL7KMfdgkgdHEFSBlx-OqPkWborkMses-6kJYf48DCWQEMFfdRF3MAI8zLgo1zlpuvfDswlqaqrci3KnBBvgqV51ZljmnlteVnAmhSjeR8irIo2ctktNoWFCOsixIj1hTNJe-kav256i1CdIFZAUjcMs6WmCIQR-G3R04GOFQgXNHb6wj2b3UKAd3435chmQ7bifFPo02g';
+
+interface LaborOption {
+  key: ActivityType;
+  label: string;
+  icon: keyof typeof MaterialIcons.glyphMap;
+  sub: string;
+}
+
+const LABOR_ITEMS: LaborOption[] = [
+  { key: 'COSECHA', label: 'Cosecha', icon: 'shopping-basket', sub: 'Materia seca y jabas' },
+  { key: 'RIEGO', label: 'Riego', icon: 'water-drop', sub: 'Goteo / volumen' },
+  { key: 'FERTILIZACION', label: 'Fertilización', icon: 'eco', sub: 'Biol / Guano' },
+  { key: 'PODA', label: 'Poda', icon: 'content-cut', sub: 'Sanitaria / Deschuponado' },
+  { key: 'SANIDAD', label: 'Fitosanitario', icon: 'pest-control', sub: 'Plagas y LMR' },
+  { key: 'POSTCOSECHA', label: 'Postcosecha', icon: 'inventory-2', sub: 'Empaque y frío' },
+  { key: 'APLICACION_INSUMOS', label: 'Insumos', icon: 'science', sub: 'Bioestimulantes' },
+];
 
 export default function RegisterActivityScreen() {
   const router = useRouter();
@@ -135,7 +153,7 @@ export default function RegisterActivityScreen() {
     }
 
     // Construcción de datos específicos según labor
-    let specificData: any;
+    let specificData: ActivitySpecificData;
     switch (activityType) {
       case 'COSECHA':
         specificData = {
@@ -270,7 +288,7 @@ export default function RegisterActivityScreen() {
             </View>
 
             {errorMsg ? (
-              <View style={styles.errorAlertCard}>
+              <View style={styles.errorAlertCard} accessibilityRole="alert" accessibilityLiveRegion="assertive">
                 <View style={styles.errorAlertHeader}>
                   <MaterialIcons name="error-outline" size={18} color="#BA1A1A" style={{ marginRight: 6 }} />
                   <Text style={styles.errorAlertTitle}>ATENCIÓN AGRONÓMICA</Text>
@@ -290,7 +308,8 @@ export default function RegisterActivityScreen() {
                   style={styles.changeLotBtn}
                   activeOpacity={0.7}
                   onPress={() => setIsLotModalVisible(true)}
-                  accessibilityLabel="Cambiar de Lote"
+                  accessibilityRole="button"
+                  accessibilityLabel="Cambiar de Lote Seleccionado"
                 >
                   <Text style={styles.changeLotBtnText}>Cambiar Lote</Text>
                   <MaterialIcons name="swap-horiz" size={18} color={Colors.primary} />
@@ -329,15 +348,7 @@ export default function RegisterActivityScreen() {
 
               {isDesktop ? (
                 <View style={styles.laborsGridDesktop}>
-                  {[
-                    { key: 'COSECHA', label: 'Cosecha', icon: 'shopping-basket', sub: 'Materia seca y jabas' },
-                    { key: 'RIEGO', label: 'Riego', icon: 'water-drop', sub: 'Goteo / volumen' },
-                    { key: 'FERTILIZACION', label: 'Fertilización', icon: 'eco', sub: 'Biol / Guano' },
-                    { key: 'PODA', label: 'Poda', icon: 'content-cut', sub: 'Sanitaria / Deschuponado' },
-                    { key: 'SANIDAD', label: 'Fitosanitario', icon: 'pest-control', sub: 'Plagas y LMR' },
-                    { key: 'POSTCOSECHA', label: 'Postcosecha', icon: 'inventory-2', sub: 'Empaque y frío' },
-                    { key: 'APLICACION_INSUMOS', label: 'Insumos', icon: 'science', sub: 'Bioestimulantes' },
-                  ].map((item) => {
+                  {LABOR_ITEMS.map((item) => {
                     const isSelected = activityType === item.key;
                     return (
                       <TouchableOpacity
@@ -347,12 +358,15 @@ export default function RegisterActivityScreen() {
                           styles.laborCardDesktop,
                           isSelected && styles.laborCardSelected,
                         ]}
-                        onPress={() => setActivityType(item.key as ActivityType)}
+                        onPress={() => setActivityType(item.key)}
                         activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
+                        accessibilityLabel={`Labor ${item.label}. ${item.sub}`}
                       >
                         <View style={styles.laborCardTop}>
                           <MaterialIcons
-                            name={item.icon as any}
+                            name={item.icon}
                             size={22}
                             color={isSelected ? Colors.primary : Colors.onSurfaceVariant}
                           />
@@ -368,26 +382,21 @@ export default function RegisterActivityScreen() {
                 </View>
               ) : (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.laborsScrollRow}>
-                  {[
-                    { key: 'COSECHA', label: 'Cosecha', icon: 'shopping-basket', sub: 'Materia seca y jabas' },
-                    { key: 'RIEGO', label: 'Riego', icon: 'water-drop', sub: 'Goteo / volumen' },
-                    { key: 'FERTILIZACION', label: 'Fertilización', icon: 'eco', sub: 'Biol / Guano' },
-                    { key: 'PODA', label: 'Poda', icon: 'content-cut', sub: 'Sanitaria / Deschuponado' },
-                    { key: 'SANIDAD', label: 'Fitosanitario', icon: 'pest-control', sub: 'Plagas y LMR' },
-                    { key: 'POSTCOSECHA', label: 'Postcosecha', icon: 'inventory-2', sub: 'Empaque y frío' },
-                    { key: 'APLICACION_INSUMOS', label: 'Insumos', icon: 'science', sub: 'Bioestimulantes' },
-                  ].map((item) => {
+                  {LABOR_ITEMS.map((item) => {
                     const isSelected = activityType === item.key;
                     return (
                       <TouchableOpacity
                         key={item.key}
                         style={[styles.laborScrollCard, isSelected && styles.laborCardSelected]}
-                        onPress={() => setActivityType(item.key as ActivityType)}
+                        onPress={() => setActivityType(item.key)}
                         activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
+                        accessibilityLabel={`Labor ${item.label}. ${item.sub}`}
                       >
                         <View style={styles.laborCardTop}>
                           <MaterialIcons
-                            name={item.icon as any}
+                            name={item.icon}
                             size={22}
                             color={isSelected ? Colors.primary : Colors.onSurfaceVariant}
                           />
@@ -989,6 +998,8 @@ export default function RegisterActivityScreen() {
                         style={styles.inspectBtn}
                         activeOpacity={0.8}
                         onPress={() => setInspectModalVisible(true)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Inspeccionar evidencia fotográfica con hash SHA-256"
                       >
                         <MaterialIcons name="zoom-in" size={18} color="#FFFFFF" style={{ marginRight: 4 }} />
                         <Text style={styles.inspectBtnText}>Inspeccionar</Text>
@@ -997,6 +1008,8 @@ export default function RegisterActivityScreen() {
                         style={styles.retakeBtn}
                         activeOpacity={0.8}
                         onPress={() => setPhotoUri(null)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Eliminar foto testigo capturada"
                       >
                         <MaterialIcons name="delete" size={18} color={Colors.error} style={{ marginRight: 4 }} />
                         <Text style={[styles.retakeBtnText, { color: Colors.error }]}>Eliminar</Text>
@@ -1008,6 +1021,8 @@ export default function RegisterActivityScreen() {
                     style={styles.takePhotoBtn}
                     activeOpacity={0.85}
                     onPress={() => setPhotoUri(SAMPLE_AVOCADO_HARVEST_PHOTO)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Capturar Foto Testigo de Campo"
                   >
                     <MaterialIcons name="add-a-photo" size={24} color={Colors.primary} style={{ marginRight: 8 }} />
                     <Text style={styles.takePhotoText}>Capturar Foto Testigo de Campo</Text>
@@ -1048,13 +1063,25 @@ export default function RegisterActivityScreen() {
               </View>
 
               {/* Botón Principal Guardar */}
-              <TouchableOpacity style={styles.saveMainBtn} activeOpacity={0.9} onPress={() => handleSubmit(false)}>
+              <TouchableOpacity
+                style={styles.saveMainBtn}
+                activeOpacity={0.9}
+                onPress={() => handleSubmit(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Guardar Labor en Cuaderno de Campo"
+              >
                 <MaterialIcons name="save" size={24} color="#FFFFFF" style={{ marginRight: 8 }} />
                 <Text style={styles.saveMainBtnText}>Guardar en Cuaderno de Campo</Text>
               </TouchableOpacity>
 
               {/* Botón Guardar y Registrar Otra */}
-              <TouchableOpacity style={styles.saveAnotherBtn} activeOpacity={0.85} onPress={() => handleSubmit(true)}>
+              <TouchableOpacity
+                style={styles.saveAnotherBtn}
+                activeOpacity={0.85}
+                onPress={() => handleSubmit(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Guardar y Registrar Otra Labor"
+              >
                 <MaterialIcons name="post-add" size={22} color={Colors.primary} style={{ marginRight: 8 }} />
                 <Text style={styles.saveAnotherBtnText}>Guardar y Registrar Otra Labor</Text>
               </TouchableOpacity>

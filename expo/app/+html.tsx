@@ -15,7 +15,7 @@ export default function Root({ children }: PropsWithChildren) {
           name="viewport"
           content="width=device-width, initial-scale=1, shrink-to-fit=no, maximum-scale=1.0, user-scalable=no"
         />
-        <title>AGRONEX V2 — Andean Agritech Field OS</title>
+        <title>AGRONEX V2 - Andean Agritech Field OS</title>
         
         {/* Google Fonts oficiales de Stitch MCP */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -38,9 +38,32 @@ export default function Root({ children }: PropsWithChildren) {
                 margin: 0;
                 padding: 0;
                 -webkit-tap-highlight-color: transparent;
+                caret-color: #005F2F;
               }
               * {
                 box-sizing: border-box;
+              }
+              ::selection {
+                background-color: #AFEEBC;
+                color: #00210C;
+              }
+              ::-webkit-scrollbar {
+                width: 8px;
+                height: 8px;
+              }
+              ::-webkit-scrollbar-track {
+                background: #F0F5F1;
+              }
+              ::-webkit-scrollbar-thumb {
+                background: #BECABD;
+                border-radius: 4px;
+              }
+              ::-webkit-scrollbar-thumb:hover {
+                background: #6F7A6F;
+              }
+              :focus-visible {
+                outline: 2px solid #005F2F;
+                outline-offset: 2px;
               }
               input, button, textarea, select {
                 font-family: inherit;

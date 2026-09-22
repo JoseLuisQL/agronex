@@ -72,6 +72,9 @@ export function Button({
     <TouchableOpacity
       activeOpacity={0.8}
       disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
+      accessibilityLabel={props.accessibilityLabel || title}
       style={buttonStyles}
       {...props}
     >
@@ -104,16 +107,19 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
   },
   sm: {
-    height: 38,
+    minHeight: 44,
     paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
   },
   md: {
-    height: 48,
+    minHeight: 48,
     paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
   },
   lg: {
-    height: 54, // Cumple con los 52-54px requeridos en Andean Agritech OS
+    minHeight: 54, // Cumple con los 52-54px requeridos en Andean Agritech OS
     paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.md,
   },
   fullWidth: {
     width: '100%',

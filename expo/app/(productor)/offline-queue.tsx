@@ -1,5 +1,5 @@
 // expo/app/(productor)/offline-queue.tsx
-// Bandeja de Sincronización Offline y Estado de Red — Andarapa OS (Palto Hass Andarapa)
+// Bandeja de Sincronización Offline y Estado de Red - Andarapa OS (Palto Hass Andarapa)
 // Basado en el diseño exacto de Stitch MCP (Screen f5753d8241144d868b318f6b8cafa07f)
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
