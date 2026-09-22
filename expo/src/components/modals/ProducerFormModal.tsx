@@ -155,7 +155,7 @@ export function ProducerFormModal({
         await dispatch(action);
         Alert.alert(
           'Productor Actualizado',
-          '0 ms de latencia: Cambios guardados en SQLite local y despachados a la cola de sincronización.'
+          '0 ms de latencia: Cambios guardados en almacenamiento local particionado y despachados a la cola de sincronización.'
         );
       } else {
         // CREACIÓN

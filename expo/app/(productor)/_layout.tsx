@@ -3,8 +3,8 @@
 // Incluye barra de navegación inferior de 5 pestañas de 64px con soporte ergonómico para guantes de campo
 
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions } from 'react-native';
-import { Slot, useRouter, usePathname } from 'expo-router';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions, ActivityIndicator } from 'react-native';
+import { Slot, useRouter, usePathname, Redirect } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
@@ -14,7 +14,7 @@ import { DesktopSidebar } from '../../src/components/DesktopSidebar';
 export default function ProductorLayout() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, outbox, snapshot, logout } = useApp();
+  const { user, isLoadingSession, outbox, snapshot, logout } = useApp();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
@@ -30,6 +30,25 @@ export default function ProductorLayout() {
     await logout();
     router.replace('/(auth)/login');
   };
+
+  // 1. Guardián de Carga de Sesión
+  if (isLoadingSession) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="small" color={Colors.primary} />
+      </View>
+    );
+  }
+
+  // 2. Guardián de Autenticación
+  if (!user) {
+    return <Redirect href="/(auth)/login" />;
+  }
+
+  // 3. Guardián RBAC Estricto: Si el rol es admin, desviar a su módulo
+  if (user.role !== 'productor') {
+    return <Redirect href="/(admin)" />;
+  }
 
   if (isDesktop) {
     return (
@@ -136,6 +155,12 @@ export default function ProductorLayout() {
 }
 
 const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   desktopLayoutContainer: {
     flex: 1,
     flexDirection: 'row',

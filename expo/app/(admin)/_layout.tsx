@@ -3,8 +3,8 @@
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform, useWindowDimensions } from 'react-native';
-import { Slot, useRouter, usePathname } from 'expo-router';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform, useWindowDimensions, ActivityIndicator } from 'react-native';
+import { Slot, useRouter, usePathname, Redirect } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
@@ -15,7 +15,7 @@ import { DesktopSidebar } from '../../src/components/DesktopSidebar';
 export default function AdminLayout() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, isOnline, syncNow, logout } = useApp();
+  const { user, isLoadingSession, isOnline, syncNow, logout } = useApp();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
@@ -23,6 +23,25 @@ export default function AdminLayout() {
     await logout();
     router.replace('/(auth)/login');
   };
+
+  // 1. Guardián de Estado de Carga
+  if (isLoadingSession) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="small" color={Colors.primary} />
+      </View>
+    );
+  }
+
+  // 2. Guardián de Autenticación
+  if (!user) {
+    return <Redirect href="/(auth)/login" />;
+  }
+
+  // 3. Guardián RBAC Estricto: Si el rol es productor, desviar a su módulo
+  if (user.role !== 'admin') {
+    return <Redirect href="/(productor)" />;
+  }
 
   if (isDesktop) {
     return (
@@ -188,6 +207,12 @@ export default function AdminLayout() {
 
 
 const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   desktopLayoutContainer: {
     flex: 1,
     flexDirection: 'row',

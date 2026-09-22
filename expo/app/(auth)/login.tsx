@@ -3,7 +3,7 @@
 // Basado en el sistema de diseño Stitch MCP (Andean Agritech Suite)
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -31,7 +31,7 @@ const SCENIC_ANDES_ORCHARD =
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { login, isOnline } = useApp();
+  const { login, isOnline, user, isLoadingSession } = useApp();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
@@ -39,6 +39,17 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Redirigir si ya existe una sesión activa persistida
+  useEffect(() => {
+    if (!isLoadingSession && user) {
+      if (user.role === 'admin') {
+        router.replace('/(admin)');
+      } else {
+        router.replace('/(productor)');
+      }
+    }
+  }, [user, isLoadingSession]);
 
   const handleLogin = async (targetDni?: string, targetPass?: string) => {
     const finalDni = targetDni || dni.trim();
@@ -278,7 +289,7 @@ export default function LoginScreen() {
           <Text style={styles.securityTitle}>Almacenamiento Seguro Particionado</Text>
         </View>
         <Text style={styles.securityText}>
-          Cada sesión en Andarapa OS almacena las labores de campo en SQLite local particionado por DNI, permitiendo el trabajo continuo sin conectividad a internet (0 ms de latencia visual).
+          Cada sesión en Andarapa OS almacena las labores de campo en almacenamiento local AsyncStorage particionado por DNI (agro_snap_v1 / agro_outbox_v1), permitiendo el trabajo continuo sin conectividad a internet (0 ms de latencia visual).
         </Text>
       </View>
 

@@ -75,7 +75,15 @@ export function Header({
         <View style={styles.leadingGroup}>
           {showBack ? (
             <TouchableOpacity
-              onPress={() => router.back()}
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else if (user?.role === 'admin') {
+                  router.replace('/(admin)');
+                } else {
+                  router.replace('/(productor)');
+                }
+              }}
               style={styles.backButton}
               accessibilityLabel="Volver"
               activeOpacity={0.7}

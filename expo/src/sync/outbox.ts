@@ -60,6 +60,39 @@ export function getOutboxStorageKey(dni: string): string {
   return `agro_outbox_v1_${dni}`;
 }
 
+export const AUTH_SESSION_STORAGE_KEY = 'agro_auth_session_v1';
+
+export async function saveAuthSession(
+  user: any,
+  token: string | null
+): Promise<void> {
+  await setItem(
+    AUTH_SESSION_STORAGE_KEY,
+    JSON.stringify({ user, token, savedAt: new Date().toISOString() })
+  );
+}
+
+export async function loadAuthSession(): Promise<{
+  user: any;
+  token: string | null;
+} | null> {
+  const raw = await getItem(AUTH_SESSION_STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.user) {
+      return { user: parsed.user, token: parsed.token || null };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearAuthSession(): Promise<void> {
+  await removeItem(AUTH_SESSION_STORAGE_KEY);
+}
+
 export async function loadCachedSnapshot(dni: string): Promise<Snapshot | null> {
   const raw = await getItem(getSnapshotStorageKey(dni));
   if (!raw) return null;

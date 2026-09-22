@@ -27,13 +27,31 @@ const HERO_ANDES_ORCHARD_BANNER =
 export default function LotDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
-  const { snapshot } = useApp();
+  const { snapshot, outbox } = useApp();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
   const lot = snapshot?.lots.find((l) => l.id === id) || snapshot?.lots[0];
   const parcel = snapshot?.parcels.find((p) => p.id === lot?.parcelId) || snapshot?.parcels[0];
+  const producer = snapshot?.producers.find((p) => p.id === parcel?.producerId) || snapshot?.producers[0];
   const activities = (snapshot?.activities || []).filter((a) => a.lotId === lot?.id);
+
+  const lotActivities = React.useMemo(() => {
+    return [...activities].sort(
+      (a, b) => new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime()
+    );
+  }, [activities]);
+
+  const harvestActs = activities.filter((a) => a.type === 'COSECHA');
+  const dryMatterVals = harvestActs
+    .map((a) => Number((a.specificData as any)?.dryMatterPercentage))
+    .filter((dm) => !isNaN(dm) && dm > 0);
+  const avgDryMatter =
+    dryMatterVals.length > 0
+      ? (dryMatterVals.reduce((acc, v) => acc + v, 0) / dryMatterVals.length).toFixed(1)
+      : '22.8';
+  const isDryMatterOptimal = Number(avgDryMatter) >= 21.5;
+  const dryMatterProgress = Math.min(100, Math.max(10, ((Number(avgDryMatter) - 15) / (30 - 15)) * 100));
 
   const qrToken = lot?.qrToken || 'e8b72a91-4c12-49d6-9bf3-62c4a9f3b890';
 
@@ -58,7 +76,9 @@ export default function LotDetailScreen() {
 
         <View style={styles.heroBannerBottomText}>
           <Text style={styles.sanitaryRegText}>REGISTRO FITOSANITARIO N° 0842-APU</Text>
-          <Text style={styles.heroSectorTitle}>Sector Huaycco • Lote 01</Text>
+          <Text style={styles.heroSectorTitle}>
+            {parcel?.name || 'Sector Huaycco'} • Lote {lot?.code || '01'}
+          </Text>
         </View>
       </View>
 
@@ -68,29 +88,35 @@ export default function LotDetailScreen() {
           {/* Spec 1: Variedad */}
           <View style={[styles.specCol, { borderLeftColor: Colors.primary }]}>
             <Text style={styles.specLabel}>VARIEDAD BOTÁNICA</Text>
-            <Text style={styles.specTitle}>Palta Hass (P. americana)</Text>
-            <Text style={styles.specSub}>Portainjerto Antillano</Text>
+            <Text style={styles.specTitle}>{lot?.variety || 'Palta Hass'} (P. americana)</Text>
+            <Text style={styles.specSub}>Portainjerto Criollo/Antillano</Text>
           </View>
 
           {/* Spec 2: Superficie */}
           <View style={[styles.specCol, { borderLeftColor: Colors.secondary }]}>
-            <Text style={styles.specLabel}>SUPERFICIE & CENSO</Text>
-            <Text style={styles.specTitle}>1.8 Ha • 320 Árboles</Text>
-            <Text style={styles.specSub}>Producción Plena (Edad: 5 años)</Text>
+            <Text style={styles.specLabel}>SUPERFICIE DEL LOTE</Text>
+            <Text style={styles.specTitle}>
+              {lot?.areaM2 ? `${(lot.areaM2 / 10000).toFixed(1)} Ha` : '1.8 Ha'}
+            </Text>
+            <Text style={styles.specSub}>
+              {lot?.treeCount ? `${lot.treeCount} árboles en producción` : 'Densidad: 320 plantas/Ha'}
+            </Text>
           </View>
 
           {/* Spec 3: Titular */}
           <View style={[styles.specCol, { borderLeftColor: Colors.tertiaryContainer }]}>
             <Text style={styles.specLabel}>TITULAR DE MANEJO</Text>
-            <Text style={styles.specTitle}>Don Fortunato Quispe</Text>
-            <Text style={styles.specSub}>Socio Cooperativa Andarapa</Text>
+            <Text style={styles.specTitle}>{producer?.fullName || 'Don Fortunato Quispe'}</Text>
+            <Text style={styles.specSub}>
+              {producer ? `DNI ${producer.dni} • Andarapa` : 'Socio Cooperativa Andarapa'}
+            </Text>
           </View>
 
           {/* Spec 4: Riego */}
           <View style={[styles.specCol, { borderLeftColor: Colors.primary }]}>
             <Text style={styles.specLabel}>MATERIA HÍDRICA</Text>
-            <Text style={styles.specTitle}>Goteo Gravitacional</Text>
-            <Text style={styles.specSub}>Deshielo Nevado Pumasillo</Text>
+            <Text style={styles.specTitle}>Goteo Tecnificado Gravitacional</Text>
+            <Text style={styles.specSub}>Cuenca Alta Chumbao • Pumasillo</Text>
           </View>
         </View>
 
@@ -102,11 +128,11 @@ export default function LotDetailScreen() {
             </View>
             <View>
               <Text style={styles.stampTitle}>SENASA PERÚ - MIDAGRI</Text>
-              <Text style={styles.stampSubtitle}>Equivalencia GlobalG.A.P. IFA v5.4-GFS</Text>
+              <Text style={styles.stampSubtitle}>Equivalencia GlobalG.A.P. IFA v5.4-GFS • Exportación Hass</Text>
             </View>
           </View>
           <View style={styles.stampRight}>
-            <Text style={styles.stampValidityLabel}>Vigencia</Text>
+            <Text style={styles.stampValidityLabel}>Campaña</Text>
             <Text style={styles.stampValidityVal}>2024 - 2025</Text>
           </View>
         </View>
@@ -177,148 +203,199 @@ export default function LotDetailScreen() {
     </View>
   );
 
-  const renderMetricsSection = () => (
-    <View style={styles.metricsSection}>
-      <View style={styles.metricsHeaderRow}>
-        <Text style={styles.sectionHeading}>Métricas de Calidad de Exportación</Text>
-        <Text style={styles.campometricaBadge}>CAMPOMÉTRICA 2024</Text>
-      </View>
+  const renderMetricsSection = () => {
+    const sanitaryCount = lotActivities.filter((a) => a.type === 'SANIDAD').length;
+    return (
+      <View style={styles.metricsSection}>
+        <View style={styles.metricsHeaderRow}>
+          <Text style={styles.sectionHeading}>Métricas de Calidad de Exportación</Text>
+          <Text style={styles.campometricaBadge}>CAMPOMÉTRICA ANDARAPA</Text>
+        </View>
 
-      <View style={styles.metricsGrid}>
-        {/* Metric 1: Materia Seca (Full Width) */}
-        <View style={styles.dryMatterMetricCard}>
-          <View style={styles.metricCardTop}>
+        <View style={styles.metricsGrid}>
+          {/* Metric 1: Materia Seca (Full Width) */}
+          <View style={styles.dryMatterMetricCard}>
+            <View style={styles.metricCardTop}>
+              <View style={styles.flexRow}>
+                <MaterialIcons name="science" size={20} color={Colors.primary} style={{ marginRight: 4 }} />
+                <Text style={styles.metricCardTitle}>Materia Seca (Dry Matter)</Text>
+              </View>
+              <Text
+                style={[
+                  styles.dryMatterMetricNumber,
+                  { color: isDryMatterOptimal ? Colors.primary : Colors.tertiary },
+                ]}
+              >
+                {avgDryMatter}%
+              </Text>
+            </View>
+
+            {/* Progress Bar */}
+            <View style={styles.metricProgressBarTrack}>
+              <View
+                style={[
+                  styles.metricProgressBarFill,
+                  {
+                    width: `${dryMatterProgress}%`,
+                    backgroundColor: isDryMatterOptimal ? Colors.primary : Colors.tertiary,
+                  },
+                ]}
+              />
+            </View>
+
+            <View style={styles.metricFooterRow}>
+              <Text style={styles.metricFooterLeft}>Umbral mín. SENASA: 21.5% (RN-03)</Text>
+              <Text
+                style={[
+                  styles.metricFooterRight,
+                  { color: isDryMatterOptimal ? Colors.primary : Colors.tertiary },
+                ]}
+              >
+                {isDryMatterOptimal ? 'ESTADO: ÓPTIMO CORTE' : 'ESTADO: EN DESARROLLO'}
+              </Text>
+            </View>
+          </View>
+
+          {/* Metric 2: Calibre Proyectado */}
+          <View style={styles.metricHalfCard}>
+            <Text style={styles.halfCardLabel}>CALIBRE PROYECTADO</Text>
+            <Text style={styles.halfCardValue}>Cal. 14 - 16</Text>
             <View style={styles.flexRow}>
-              <MaterialIcons name="science" size={20} color={Colors.primary} style={{ marginRight: 4 }} />
-              <Text style={styles.metricCardTitle}>Materia Seca (Dry Matter)</Text>
+              <MaterialIcons name="stars" size={14} color={Colors.secondary} style={{ marginRight: 2 }} />
+              <Text style={styles.halfCardSub}>
+                {harvestActs.length > 0 ? `${harvestActs.length} acopios registrados` : 'Exportación Selecta'}
+              </Text>
             </View>
-            <Text style={styles.dryMatterMetricNumber}>22.8%</Text>
           </View>
 
-          {/* Progress Bar */}
-          <View style={styles.metricProgressBarTrack}>
-            <View style={[styles.metricProgressBarFill, { width: '82%' }]} />
-          </View>
-
-          <View style={styles.metricFooterRow}>
-            <Text style={styles.metricFooterLeft}>Umbral mín. SENASA: 21.5% (RN-03)</Text>
-            <Text style={styles.metricFooterRight}>ESTADO: ÓPTIMO CORTE</Text>
+          {/* Metric 3: Plagas Cuarentenarias */}
+          <View style={styles.metricHalfCard}>
+            <Text style={styles.halfCardLabel}>PLAGAS CUARENTENARIAS</Text>
+            <Text style={[styles.halfCardValue, { color: Colors.primary }]}>0.0%</Text>
+            <Text style={styles.halfCardSubPlain}>
+              {sanitaryCount > 0 ? `${sanitaryCount} monitoreos limpios` : 'Inspección limpia (0/320)'}
+            </Text>
           </View>
         </View>
+      </View>
+    );
+  };
 
-        {/* Metric 2: Calibre Proyectado */}
-        <View style={styles.metricHalfCard}>
-          <Text style={styles.halfCardLabel}>CALIBRE PROYECTADO</Text>
-          <Text style={styles.halfCardValue}>Cal. 14 - 16</Text>
+  const renderBpaTimelineSection = () => {
+    return (
+      <View style={styles.bpaTimelineSection}>
+        <View style={styles.timelineHeaderRow}>
           <View style={styles.flexRow}>
-            <MaterialIcons name="stars" size={14} color={Colors.secondary} style={{ marginRight: 2 }} />
-            <Text style={styles.halfCardSub}>Exportación Selecta</Text>
+            <MaterialIcons name="verified-user" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
+            <Text style={styles.sectionHeading}>Historial de Labores BPA Registradas</Text>
           </View>
+          <Text style={styles.auditsCountBadge}>
+            {lotActivities.length === 1 ? '1 LABOR OFICIAL' : `${lotActivities.length} LABORES OFICIALES`}
+          </Text>
         </View>
 
-        {/* Metric 3: Plagas Cuarentenarias */}
-        <View style={styles.metricHalfCard}>
-          <Text style={styles.halfCardLabel}>PLAGAS CUARENTENARIAS</Text>
-          <Text style={[styles.halfCardValue, { color: Colors.primary }]}>0.0%</Text>
-          <Text style={styles.halfCardSubPlain}>Inspección limpia (0/320)</Text>
-        </View>
+        {lotActivities.length === 0 ? (
+          <View style={styles.emptyTimelineBox}>
+            <MaterialIcons name="assignment-late" size={36} color={Colors.outline} />
+            <Text style={styles.emptyTimelineHeading}>Sin labores registradas en este lote</Text>
+            <Text style={styles.emptyTimelineDesc}>
+              Aún no se han asentado labores agrícolas o cosechas para este lote en el registro técnico offline.
+            </Text>
+            <TouchableOpacity
+              style={styles.emptyTimelineActionBtn}
+              activeOpacity={0.85}
+              onPress={() => router.push('/(productor)/register-activity' as any)}
+            >
+              <MaterialIcons name="add-task" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Text style={styles.emptyTimelineActionText}>Registrar Labor Técnica</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.timelineStack}>
+            {lotActivities.map((act) => {
+              const isHarvest = act.type === 'COSECHA';
+              const isSanitary = act.type === 'SANIDAD';
+              const isIrrigation = act.type === 'RIEGO';
+              const isPrune = act.type === 'PODA';
+
+              const borderColor = isHarvest
+                ? '#A25700'
+                : isIrrigation
+                ? '#0284C7'
+                : isSanitary
+                ? '#187A41'
+                : isPrune
+                ? '#7C3AED'
+                : Colors.primary;
+
+              const iconName = isHarvest
+                ? 'inventory'
+                : isIrrigation
+                ? 'water-drop'
+                : isSanitary
+                ? 'shield'
+                : isPrune
+                ? 'content-cut'
+                : 'engineering';
+
+              const actTitle =
+                act.type === 'COSECHA'
+                  ? 'Cosecha de Exportación & Acopio de Jabas'
+                  : act.type === 'RIEGO'
+                  ? 'Riego Tecnificado Gravitacional'
+                  : act.type === 'SANIDAD'
+                  ? 'Control Fitosanitario & Monitoreo de Plagas'
+                  : act.type === 'PODA'
+                  ? 'Poda de Ventilación y Manejo de Canopia'
+                  : act.type === 'FERTILIZACION'
+                  ? 'Nutrición del Suelo & Aplicación de Biol'
+                  : `Labor Agronómica: ${act.type}`;
+
+              const specific = (act.specificData || {}) as any;
+              const isPendingSync = outbox.some((o) => o.id === act.id);
+
+              return (
+                <View key={act.id} style={[styles.timelineCard, { borderLeftColor: borderColor }]}>
+                  <View style={styles.timelineCardHeader}>
+                    <View style={styles.flex1}>
+                      <View style={styles.timelineTypeRow}>
+                        <MaterialIcons name={iconName} size={16} color={borderColor} style={{ marginRight: 4 }} />
+                        <Text style={styles.timelineDateText}>
+                          {act.date} • {isPendingSync ? 'PENDIENTE OFFLINE' : 'SINCRONIZADO'}
+                        </Text>
+                      </View>
+                      <Text style={styles.timelineTitle}>{actTitle}</Text>
+                      <Text style={styles.timelineDesc}>
+                        {act.description || 'Labor técnica ejecutada en campo conforme al manual BPA SENASA.'}
+                      </Text>
+                    </View>
+                    <View style={styles.verifiedBpaPill}>
+                      <Text style={styles.verifiedBpaText}>BPA REGISTRADO</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.timelineCardFooter}>
+                    <Text style={styles.timelineFooterText}>
+                      {isHarvest && specific?.boxCount
+                        ? `Acopio: ${specific.boxCount} jabas • ${specific.dryMatterPercentage ? `${specific.dryMatterPercentage}% MS` : 'Calidad óptima'}`
+                        : isSanitary && specific?.productName
+                        ? `Producto: ${specific.productName} • Dosis: ${specific.dosePerCylinder || 'Recomendada'}`
+                        : isIrrigation && specific?.durationHours
+                        ? `Duración: ${specific.durationHours} hrs • Presión calibrada`
+                        : `Lote: ${lot?.code || '01'} • Sector Huaycco`}
+                    </Text>
+                    <Text style={styles.timelineFooterText}>
+                      {producer?.fullName ? `Operador: ${producer.fullName.split(' ')[0]}` : 'Operador Agronex'}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
       </View>
-    </View>
-  );
-
-  const renderBpaTimelineSection = () => (
-    <View style={styles.bpaTimelineSection}>
-      <View style={styles.timelineHeaderRow}>
-        <View style={styles.flexRow}>
-          <MaterialIcons name="verified-user" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
-          <Text style={styles.sectionHeading}>Historial de Labores BPA Registradas</Text>
-        </View>
-        <Text style={styles.auditsCountBadge}>4 AUDITORÍAS</Text>
-      </View>
-
-      <View style={styles.timelineStack}>
-        {/* Labor 1 */}
-        <View style={[styles.timelineCard, { borderLeftColor: '#187A41' }]}>
-          <View style={styles.timelineCardHeader}>
-            <View style={styles.flex1}>
-              <Text style={styles.timelineDateText}>14 MAY 2024 • 07:30 HRS</Text>
-              <Text style={styles.timelineTitle}>Riego Tecnificado Gravitacional + Biol Foliar</Text>
-              <Text style={styles.timelineDesc}>
-                Aplicación foliar de bioestimulante orgánico a base de ortiga y suero andino. Lámina de reposición hídrica cumplida.
-              </Text>
-            </View>
-            <View style={styles.verifiedBpaPill}>
-              <Text style={styles.verifiedBpaText}>VERIFICADO BPA</Text>
-            </View>
-          </View>
-          <View style={styles.timelineCardFooter}>
-            <Text style={styles.timelineFooterText}>Firmado Digitalmente: Don F. Quispe</Text>
-            <Text style={styles.timelineFooterText}>Validador: Ing. Q. Morales (CIP 44102)</Text>
-          </View>
-        </View>
-
-        {/* Labor 2 */}
-        <View style={[styles.timelineCard, { borderLeftColor: '#A25700' }]}>
-          <View style={styles.timelineCardHeader}>
-            <View style={styles.flex1}>
-              <Text style={styles.timelineDateText}>28 ABR 2024 • 09:15 HRS</Text>
-              <Text style={styles.timelineTitle}>Poda de Ventilación y Deschuponado UV</Text>
-              <Text style={styles.timelineDesc}>
-                Manejo de canopia para alta radiación a 2,850 msnm. Sellado de cortes con pasta cúprica aprobada SENASA.
-              </Text>
-            </View>
-            <View style={styles.verifiedBpaPill}>
-              <Text style={styles.verifiedBpaText}>VERIFICADO BPA</Text>
-            </View>
-          </View>
-          <View style={styles.timelineCardFooter}>
-            <Text style={styles.timelineFooterText}>Firma: Cuadrilla 02 Andarapa</Text>
-            <Text style={styles.timelineFooterText}>Herramientas desinfectadas al 5%</Text>
-          </View>
-        </View>
-
-        {/* Labor 3 */}
-        <View style={[styles.timelineCard, { borderLeftColor: '#187A41' }]}>
-          <View style={styles.timelineCardHeader}>
-            <View style={styles.flex1}>
-              <Text style={styles.timelineDateText}>12 ABR 2024 • 06:45 HRS</Text>
-              <Text style={styles.timelineTitle}>Evaluación Fitosanitaria de Plagas Clave</Text>
-              <Text style={styles.timelineDesc}>
-                Muestreo aleatorio en 40 árboles testigo. Ausencia total de trips (Frankliniella) y queresas cerosas.
-              </Text>
-            </View>
-            <View style={styles.verifiedBpaPill}>
-              <Text style={styles.verifiedBpaText}>VERIFICADO BPA</Text>
-            </View>
-          </View>
-          <View style={styles.timelineCardFooter}>
-            <Text style={styles.timelineFooterText}>Trampas cromáticas: 0 capturas</Text>
-            <Text style={styles.timelineFooterText}>Índice Severidad: 0.0</Text>
-          </View>
-        </View>
-
-        {/* Labor 4 */}
-        <View style={[styles.timelineCard, { borderLeftColor: Colors.outline }]}>
-          <View style={styles.timelineCardHeader}>
-            <View style={styles.flex1}>
-              <Text style={styles.timelineDateText}>25 MAR 2024 • 11:00 HRS</Text>
-              <Text style={styles.timelineTitle}>Control Manual de Malezas y Aporque</Text>
-              <Text style={styles.timelineDesc}>
-                Deshierbe en anillo de copa (sin herbicidas químicos). Adición de 8 kg compost ovino madurado por planta.
-              </Text>
-            </View>
-            <View style={styles.verifiedBpaPill}>
-              <Text style={styles.verifiedBpaText}>VERIFICADO BPA</Text>
-            </View>
-          </View>
-          <View style={styles.timelineCardFooter}>
-            <Text style={styles.timelineFooterText}>Materia orgánica: 4.8%</Text>
-            <Text style={styles.timelineFooterText}>Trazabilidad Compost: CMP-09</Text>
-          </View>
-        </View>
-      </View>
-    </View>
-  );
+    );
+  };
 
   const renderDocPreviewBar = () => (
     <View style={styles.docPreviewBar}>
@@ -327,13 +404,15 @@ export default function LotDetailScreen() {
           <MaterialIcons name="description" size={24} color={Colors.primary} />
         </View>
         <View>
-          <Text style={styles.docFileName}>Certificado_SENASA_LOTE001.pdf</Text>
+          <Text style={styles.docFileName}>Certificado_SENASA_{lot?.code || 'LOTE001'}.pdf</Text>
           <Text style={styles.docSub}>Firma Digital Criptográfica • SHA-256 Validada</Text>
         </View>
       </View>
       <TouchableOpacity
         style={styles.docOpenBtn}
-        onPress={() => Alert.alert('Documento Oficial', 'Abriendo certificado oficial SENASA...')}
+        onPress={() =>
+          Alert.alert('Documento Oficial', `Abriendo expediente oficial SENASA para Lote ${lot?.code || '01'}...`)
+        }
       >
         <MaterialIcons name="open-in-new" size={20} color={Colors.primary} />
       </TouchableOpacity>
@@ -375,26 +454,30 @@ export default function LotDetailScreen() {
             </View>
           )}
 
-          {/* 2. Altitude & Operational Conditions Pill */}
-          <View style={styles.altitudeConditionsBar}>
-            <View style={styles.altitudeLeftBox}>
-              <MaterialIcons name="landscape" size={18} color="#FFFFFF" style={{ marginRight: 4 }} />
-              <Text style={styles.altitudeLeftText}>2,850 msnm</Text>
+          {/* 2. Barra de Identificación Catastral y Expediente Técnico del Lote */}
+          <View style={styles.lotTechnicalBar}>
+            <View style={styles.lotTechnicalLeft}>
+              <MaterialIcons name="grid-view" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Text style={styles.lotTechnicalCodeText}>LOTE {lot?.code || '01'}</Text>
             </View>
-            <View style={styles.altitudeRightBox}>
-              <View style={styles.conditionItem}>
-                <MaterialIcons name="wb-sunny" size={16} color={Colors.tertiary} style={{ marginRight: 3 }} />
-                <Text style={styles.conditionText}>UV: 11+ (Extremo)</Text>
+            <View style={styles.lotTechnicalRight}>
+              <View style={styles.lotTechnicalItem}>
+                <MaterialIcons name="terrain" size={15} color={Colors.primary} style={{ marginRight: 3 }} />
+                <Text style={styles.lotTechnicalItemText}>
+                  {parcel?.altitudeMsnm ? `${parcel.altitudeMsnm} msnm` : '2,850 msnm'}
+                </Text>
               </View>
               <View style={styles.dividerPipe} />
-              <View style={styles.conditionItem}>
-                <MaterialIcons name="ac-unit" size={16} color={Colors.primary} style={{ marginRight: 3 }} />
-                <Text style={styles.conditionText}>Riesgo Helada: Nulo</Text>
+              <View style={styles.lotTechnicalItem}>
+                <MaterialIcons name="square-foot" size={15} color={Colors.secondary} style={{ marginRight: 3 }} />
+                <Text style={styles.lotTechnicalItemText}>
+                  {lot?.areaM2 ? `${(lot.areaM2 / 10000).toFixed(1)} Ha` : '1.8 Ha'}
+                </Text>
               </View>
               <View style={styles.dividerPipe} />
-              <View style={styles.conditionItem}>
-                <MaterialIcons name="water-drop" size={16} color="#0284C7" style={{ marginRight: 3 }} />
-                <Text style={styles.conditionText}>Humedad Suelo: 74%</Text>
+              <View style={styles.lotTechnicalItem}>
+                <MaterialIcons name="verified" size={15} color="#187A41" style={{ marginRight: 3 }} />
+                <Text style={styles.lotTechnicalItemText}>{lot?.status || 'ACTIVO'}</Text>
               </View>
             </View>
           </View>
@@ -603,8 +686,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // 2. Altitude Conditions Bar
-  altitudeConditionsBar: {
+  // 2. Lot Technical Bar (Catastro y Expediente Oficial)
+  lotTechnicalBar: {
     flexDirection: 'row',
     alignItems: 'stretch',
     borderRadius: Radius.DEFAULT,
@@ -614,19 +697,19 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerLowest,
     ...Shadows.tactile1,
   },
-  altitudeLeftBox: {
+  lotTechnicalLeft: {
     backgroundColor: Colors.primary,
     paddingHorizontal: 12,
     paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
   },
-  altitudeLeftText: {
+  lotTechnicalCodeText: {
     ...Typography.labelBadge,
     color: '#FFFFFF',
     fontWeight: '800',
   },
-  altitudeRightBox: {
+  lotTechnicalRight: {
     flex: 1,
     backgroundColor: Colors.surfaceContainerLow,
     paddingHorizontal: 12,
@@ -635,14 +718,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  conditionItem: {
+  lotTechnicalItem: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  conditionText: {
+  lotTechnicalItemText: {
     ...Typography.labelMicro,
     color: Colors.onSurfaceVariant,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   dividerPipe: {
     width: 1,
@@ -1086,6 +1169,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
   },
+  timelineTypeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 2,
+  },
   timelineDateText: {
     ...Typography.labelMicro,
     color: Colors.outline,
@@ -1112,6 +1200,45 @@ const styles = StyleSheet.create({
   verifiedBpaText: {
     ...Typography.labelMicro,
     color: Colors.onSecondaryContainer,
+    fontWeight: '800',
+  },
+  emptyTimelineBox: {
+    backgroundColor: Colors.surfaceContainerLowest,
+    borderRadius: Radius.DEFAULT,
+    borderWidth: 1,
+    borderColor: Colors.outlineVariant,
+    padding: Spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
+    ...Shadows.tactile1,
+  },
+  emptyTimelineHeading: {
+    ...Typography.headlineSm,
+    color: Colors.onSurface,
+    fontWeight: '800',
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  emptyTimelineDesc: {
+    ...Typography.bodySmall,
+    color: Colors.onSurfaceVariant,
+    textAlign: 'center',
+    maxWidth: 320,
+    marginBottom: 12,
+  },
+  emptyTimelineActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 20,
+    minHeight: 46,
+    borderRadius: Radius.DEFAULT,
+  },
+  emptyTimelineActionText: {
+    ...Typography.body,
+    color: '#FFFFFF',
     fontWeight: '800',
   },
   timelineCardFooter: {

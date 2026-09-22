@@ -155,7 +155,13 @@ export default function OfflineQueueScreen() {
           <TouchableOpacity
             activeOpacity={0.7}
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={() => {
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.replace('/(productor)');
+              }
+            }}
             accessibilityLabel="Volver al panel"
           >
             <MaterialIcons name="arrow-back" size={24} color={Colors.primary} />
@@ -239,10 +245,10 @@ export default function OfflineQueueScreen() {
                       </View>
                     </View>
                     <View style={styles.networkGridItem}>
-                      <Text style={styles.networkLabel}>Base SQLite Local</Text>
+                      <Text style={styles.networkLabel}>Almacenamiento DNI</Text>
                       <View style={styles.networkValRow}>
                         <MaterialIcons name="dns" size={14} color={Colors.primary} />
-                        <Text style={[styles.networkVal, styles.fontMono]}>4.2 MB • 0 Errores</Text>
+                        <Text style={[styles.networkVal, styles.fontMono]}>AsyncStorage • OK</Text>
                       </View>
                     </View>
                   </View>
@@ -546,10 +552,10 @@ export default function OfflineQueueScreen() {
                     </View>
                   </View>
                   <View style={styles.networkGridItem}>
-                    <Text style={styles.networkLabel}>Base SQLite Local</Text>
+                    <Text style={styles.networkLabel}>Almacenamiento DNI</Text>
                     <View style={styles.networkValRow}>
                       <MaterialIcons name="dns" size={14} color={Colors.primary} />
-                      <Text style={[styles.networkVal, styles.fontMono]}>4.2 MB • 0 Errores</Text>
+                      <Text style={[styles.networkVal, styles.fontMono]}>AsyncStorage • OK</Text>
                     </View>
                   </View>
                 </View>

@@ -95,7 +95,7 @@ export function ParcelLotModal({
     };
 
     await dispatch(action);
-    Alert.alert('Parcela Registrada', '0 ms de latencia: Parcela guardada en SQLite local y despachada a la outbox.');
+    Alert.alert('Parcela Registrada', '0 ms de latencia: Parcela guardada en almacenamiento local particionado y despachada a la outbox.');
     onClose();
   };
 

@@ -12,6 +12,9 @@ import {
   enqueueAction,
   purgeConfirmedActions,
   applyOutbox,
+  saveAuthSession,
+  loadAuthSession,
+  clearAuthSession,
 } from '../sync/outbox';
 import {
   isDeviceOnline,
@@ -29,6 +32,7 @@ import type {
 export interface AppContextValue {
   user: User | null;
   token: string | null;
+  isLoadingSession: boolean;
   snapshot: Snapshot | null;
   outbox: ClientAction[];
   pendingSyncCount: number;
@@ -44,11 +48,39 @@ export interface AppContextValue {
 export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [isLoadingSession, setIsLoadingSession] = useState<boolean>(true);
   const [cachedSnapshot, setCachedSnapshot] = useState<Snapshot | null>(null);
   const [outbox, setOutbox] = useState<ClientAction[]>([]);
   const [isOnline, setIsOnline] = useState<boolean>(isDeviceOnline());
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
+
+  // 0. Cargar sesión persistida en AsyncStorage al iniciar (Persistencia de Sesión Offline-First)
+  useEffect(() => {
+    let isMounted = true;
+    (async () => {
+      try {
+        const saved = await loadAuthSession();
+        if (isMounted && saved && saved.user) {
+          setUser(saved.user);
+          if (saved.token) {
+            setToken(saved.token);
+            setAuthToken(saved.token);
+          }
+        }
+      } catch (err) {
+        console.warn('Error al restaurar sesión previa:', err);
+      } finally {
+        if (isMounted) {
+          setIsLoadingSession(false);
+        }
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // 1. Escuchar cambios de conectividad de red
   useEffect(() => {
@@ -155,6 +187,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
           setUser(newUser);
           setCachedSnapshot(initialSnap);
           await saveCachedSnapshot(newUser.dni, initialSnap);
+          await saveAuthSession(newUser, newToken);
           const currentOutbox = await loadOutbox(newUser.dni);
           setOutbox(currentOutbox);
           return { ok: true, user: newUser };
@@ -173,6 +206,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
         if (cachedSnap && cachedSnap.me) {
           setUser(cachedSnap.me);
           setCachedSnapshot(cachedSnap);
+          await saveAuthSession(cachedSnap.me, null);
           const currentOutbox = await loadOutbox(dni);
           setOutbox(currentOutbox);
           return { ok: true, user: cachedSnap.me };
@@ -191,6 +225,11 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
 
   // 7. Cierre de Sesión
   const logout = useCallback(async () => {
+    try {
+      await clearAuthSession();
+    } catch (e) {
+      console.warn('Error al limpiar sesión:', e);
+    }
     setAuthToken(null);
     setToken(null);
     setUser(null);
@@ -207,6 +246,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
   return {
     user,
     token,
+    isLoadingSession,
     snapshot,
     outbox,
     pendingSyncCount: outbox.length,
