@@ -27,13 +27,22 @@ export async function buildSnapshot(
   let evidences: Evidence[] = [];
   let assessments: ResearchAssessment[] | undefined = undefined;
 
+  let users: User[] | undefined = undefined;
+
   if (isAdmin) {
     // 1. Administrador: Visión global de toda la cadena de valor
+    const userRows = await client.query(`
+      SELECT id, dni, name, COALESCE(phone, '') as phone, role, is_active as "isActive", created_at as "createdAt"
+      FROM users
+      ORDER BY created_at DESC
+    `);
+    users = userRows.rows;
+
     const prodRows = await client.query(`
       SELECT p.id, p.user_id as "userId", u.dni, u.name as "fullName",
-             COALESCE(u.phone, '') as phone, p.community, p.sector,
-             (SELECT count(*)::int FROM parcels WHERE producer_id = p.id) as "totalParcels",
-             p.status, p.created_at as "createdAt"
+      COALESCE(u.phone, '') as phone, p.community, p.sector,
+      (SELECT count(*)::int FROM parcels WHERE producer_id = p.id) as "totalParcels",
+      p.status, p.created_at as "createdAt"
       FROM producers p
       JOIN users u ON u.id = p.user_id
       ORDER BY p.created_at DESC
@@ -168,6 +177,7 @@ export async function buildSnapshot(
     activities,
     evidences,
     assessments,
+    users,
     config: {
       minDryMatterHass: 21.5,
       publicTraceUrlBase:

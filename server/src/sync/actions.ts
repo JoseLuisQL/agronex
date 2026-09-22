@@ -204,6 +204,235 @@ export async function processClientAction(
         break;
       }
 
+      case 'PRODUCER_CREATE': {
+        if (user.role !== 'admin') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Solo administradores pueden registrar productores en el padrón',
+          };
+        }
+        const p = action.payload;
+        const isActive = p.status === 'ACTIVO';
+        const password = p.password || 'agronex2026';
+        await client.query(
+          `INSERT INTO users (id, dni, password_hash, name, phone, role, is_active, created_at)
+           VALUES ($1, $2, $3, $4, $5, 'productor', $6, NOW())
+           ON CONFLICT (dni) DO UPDATE SET name = EXCLUDED.name, phone = EXCLUDED.phone, is_active = EXCLUDED.is_active, password_hash = CASE WHEN $3 != 'agronex2026' THEN $3 ELSE users.password_hash END`,
+          [p.userId, p.dni, password, p.fullName, p.phone, isActive]
+        );
+
+        await client.query(
+          `INSERT INTO producers (id, user_id, community, sector, status, created_at)
+           VALUES ($1, $2, $3, $4, $5, NOW())
+           ON CONFLICT (id) DO UPDATE SET community = EXCLUDED.community, sector = EXCLUDED.sector, status = EXCLUDED.status`,
+          [action.id, p.userId, p.community, p.sector, p.status || 'ACTIVO']
+        );
+        break;
+      }
+
+      case 'PRODUCER_UPDATE': {
+        if (user.role !== 'admin') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Solo administradores pueden modificar productores',
+          };
+        }
+        const { id, changes } = action.payload;
+        const prodRes = await client.query(
+          `SELECT p.id, p.user_id 
+           FROM producers p 
+           JOIN users u ON u.id = p.user_id 
+           WHERE p.id::text = $1 OR p.user_id::text = $1 OR u.dni = $1`,
+          [id]
+        );
+        if (!prodRes.rowCount || prodRes.rowCount === 0) {
+          return { id: action.id, ok: false, error: 'Productor no encontrado' };
+        }
+        const realProdId = prodRes.rows[0].id;
+        const prodUserId = prodRes.rows[0].user_id;
+
+        if (changes.community) {
+          await client.query('UPDATE producers SET community = $1 WHERE id = $2', [
+            changes.community,
+            realProdId,
+          ]);
+        }
+        if (changes.sector) {
+          await client.query('UPDATE producers SET sector = $1 WHERE id = $2', [
+            changes.sector,
+            realProdId,
+          ]);
+        }
+        if (changes.status) {
+          await client.query('UPDATE producers SET status = $1 WHERE id = $2', [
+            changes.status,
+            realProdId,
+          ]);
+          const isUserActive = changes.status === 'ACTIVO';
+          await client.query('UPDATE users SET is_active = $1 WHERE id = $2', [
+            isUserActive,
+            prodUserId,
+          ]);
+        }
+        if (changes.fullName) {
+          await client.query('UPDATE users SET name = $1 WHERE id = $2', [
+            changes.fullName,
+            prodUserId,
+          ]);
+        }
+        if (changes.phone) {
+          await client.query('UPDATE users SET phone = $1 WHERE id = $2', [
+            changes.phone,
+            prodUserId,
+          ]);
+        }
+        if (changes.password) {
+          await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [
+            changes.password,
+            prodUserId,
+          ]);
+        }
+        break;
+      }
+
+      case 'PRODUCER_DELETE': {
+        if (user.role !== 'admin') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Solo administradores pueden dar de baja a productores',
+          };
+        }
+        const prodId = action.payload.id;
+        const prodRes = await client.query(
+          `SELECT p.id, p.user_id 
+           FROM producers p 
+           JOIN users u ON u.id = p.user_id 
+           WHERE p.id::text = $1 OR p.user_id::text = $1 OR u.dni = $1`,
+          [prodId]
+        );
+        if (prodRes.rowCount && prodRes.rowCount > 0) {
+          const realProdId = prodRes.rows[0].id;
+          const prodUserId = prodRes.rows[0].user_id;
+          await client.query('UPDATE producers SET status = $1 WHERE id = $2', [
+            'INACTIVO',
+            realProdId,
+          ]);
+          await client.query('UPDATE users SET is_active = FALSE WHERE id = $1', [
+            prodUserId,
+          ]);
+        }
+        break;
+      }
+
+      case 'USER_CREATE': {
+        if (user.role !== 'admin') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Solo administradores pueden crear usuarios y credenciales',
+          };
+        }
+        const p = action.payload;
+        const isActive = p.isActive !== false;
+        const password = p.password || 'agronex2026';
+        const userId = action.id;
+
+        await client.query(
+          `INSERT INTO users (id, dni, password_hash, name, phone, role, is_active, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+           ON CONFLICT (dni) DO UPDATE SET 
+             name = EXCLUDED.name, 
+             phone = EXCLUDED.phone, 
+             role = EXCLUDED.role, 
+             is_active = EXCLUDED.is_active, 
+             password_hash = EXCLUDED.password_hash`,
+          [userId, p.dni, password, p.name, p.phone || null, p.role, isActive]
+        );
+
+        if (p.role === 'productor') {
+          await client.query(
+            `INSERT INTO producers (id, user_id, community, sector, status, created_at)
+             VALUES ($1, $2, $3, $4, $5, NOW())
+             ON CONFLICT (user_id) DO UPDATE SET 
+               community = EXCLUDED.community, 
+               sector = EXCLUDED.sector, 
+               status = EXCLUDED.status`,
+            [
+              crypto.randomUUID(),
+              userId,
+              p.community || 'Andarapa Centro',
+              p.sector || 'Sector Principal',
+              isActive ? 'ACTIVO' : 'INACTIVO',
+            ]
+          );
+        }
+        break;
+      }
+
+      case 'USER_UPDATE': {
+        if (user.role !== 'admin') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Solo administradores pueden modificar usuarios',
+          };
+        }
+        const { id, changes } = action.payload;
+        const userRes = await client.query(
+          'SELECT id, dni FROM users WHERE id::text = $1 OR dni = $1',
+          [id]
+        );
+        if (!userRes.rowCount || userRes.rowCount === 0) {
+          return { id: action.id, ok: false, error: 'Usuario no encontrado' };
+        }
+        const realUserId = userRes.rows[0].id;
+
+        if (changes.name) {
+          await client.query('UPDATE users SET name = $1 WHERE id = $2', [changes.name, realUserId]);
+        }
+        if (changes.phone !== undefined) {
+          await client.query('UPDATE users SET phone = $1 WHERE id = $2', [changes.phone, realUserId]);
+        }
+        if (changes.role) {
+          await client.query('UPDATE users SET role = $1 WHERE id = $2', [changes.role, realUserId]);
+        }
+        if (changes.password) {
+          await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [changes.password, realUserId]);
+        }
+        if (changes.isActive !== undefined) {
+          await client.query('UPDATE users SET is_active = $1 WHERE id = $2', [changes.isActive, realUserId]);
+          await client.query('UPDATE producers SET status = $1 WHERE user_id = $2', [
+            changes.isActive ? 'ACTIVO' : 'INACTIVO',
+            realUserId,
+          ]);
+        }
+        break;
+      }
+
+      case 'USER_DELETE': {
+        if (user.role !== 'admin') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Solo administradores pueden dar de baja a usuarios',
+          };
+        }
+        const targetId = action.payload.id;
+        const userRes = await client.query(
+          'SELECT id FROM users WHERE id::text = $1 OR dni = $1',
+          [targetId]
+        );
+        if (userRes.rowCount && userRes.rowCount > 0) {
+          const realUserId = userRes.rows[0].id;
+          await client.query('UPDATE users SET is_active = FALSE WHERE id = $1', [realUserId]);
+          await client.query('UPDATE producers SET status = $1 WHERE user_id = $2', ['INACTIVO', realUserId]);
+        }
+        break;
+      }
+
       case 'PARCEL_CREATE': {
         if (user.role !== 'admin') {
           return {
@@ -365,17 +594,29 @@ export async function processClientAction(
           };
         }
         const p = action.payload;
+        // Resolve evaluator UUID (must reference users.id)
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.evaluatedBy);
+        const evaluatorId = isUuid ? p.evaluatedBy : user.id;
+
+        // Resolve producer UUID
+        const prodCheck = await client.query(
+          `SELECT p.id FROM producers p JOIN users u ON u.id = p.user_id WHERE p.id::text = $1 OR p.user_id::text = $1 OR u.dni = $1`,
+          [p.producerId]
+        );
+        const realProdId = prodCheck.rowCount ? prodCheck.rows[0].id : p.producerId;
+
         await client.query(
           `INSERT INTO research_assessments (id, producer_id, instrument_type, phase, responses, total_score, evaluated_at, evaluated_by)
-           VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7)`,
+           VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7)
+           ON CONFLICT (id) DO UPDATE SET responses = EXCLUDED.responses, total_score = EXCLUDED.total_score, evaluated_at = NOW()`,
           [
             action.id,
-            p.producerId,
+            realProdId,
             p.instrumentType,
             p.phase,
             JSON.stringify(p.responses),
             p.totalScore,
-            p.evaluatedBy,
+            evaluatorId,
           ]
         );
         break;

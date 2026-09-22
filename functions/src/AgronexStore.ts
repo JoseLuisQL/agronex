@@ -164,6 +164,113 @@ export class AgronexStore {
             break;
           }
 
+          case 'PRODUCER_CREATE': {
+            if (user.role !== 'admin') {
+              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden registrar productores' });
+              continue;
+            }
+            const p = act.payload;
+            const newProducer: Producer = {
+              ...p,
+              id: act.id,
+              createdAt: new Date().toISOString(),
+            };
+            await this.storage.put(`producer_${act.id}`, newProducer);
+            break;
+          }
+
+          case 'PRODUCER_UPDATE': {
+            if (user.role !== 'admin') {
+              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden modificar productores' });
+              continue;
+            }
+            const existingProd = await this.storage.get<Producer>(`producer_${act.payload.id}`);
+            if (!existingProd) {
+              results.push({ id: act.id, ok: false, error: 'Productor no encontrado' });
+              continue;
+            }
+            const updated = { ...existingProd, ...act.payload.changes };
+            await this.storage.put(`producer_${act.payload.id}`, updated);
+            break;
+          }
+
+          case 'PRODUCER_DELETE': {
+            if (user.role !== 'admin') {
+              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden dar de baja a productores' });
+              continue;
+            }
+            const existingProd = await this.storage.get<Producer>(`producer_${act.payload.id}`);
+            if (existingProd) {
+              await this.storage.put(`producer_${act.payload.id}`, {
+                ...existingProd,
+                status: 'INACTIVO',
+              });
+            }
+            break;
+          }
+
+          case 'USER_CREATE': {
+            if (user.role !== 'admin') {
+              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden crear usuarios' });
+              continue;
+            }
+            const p = act.payload;
+            const newUser: User = {
+              id: act.id,
+              dni: p.dni,
+              name: p.name,
+              phone: p.phone,
+              role: p.role,
+              isActive: p.isActive !== false,
+              createdAt: new Date().toISOString(),
+            };
+            await this.storage.put(`user_${act.id}`, newUser);
+            if (p.role === 'productor') {
+              const newProd: Producer = {
+                id: crypto.randomUUID(),
+                userId: act.id,
+                dni: p.dni,
+                fullName: p.name,
+                phone: p.phone || '',
+                community: p.community || 'Andarapa Centro',
+                sector: p.sector || 'Sector Principal',
+                totalParcels: 0,
+                status: newUser.isActive ? 'ACTIVO' : 'INACTIVO',
+                createdAt: new Date().toISOString(),
+              };
+              await this.storage.put(`producer_${newProd.id}`, newProd);
+            }
+            break;
+          }
+
+          case 'USER_UPDATE': {
+            if (user.role !== 'admin') {
+              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden modificar usuarios' });
+              continue;
+            }
+            const existingUser = await this.storage.get<User>(`user_${act.payload.id}`);
+            if (existingUser) {
+              const updatedUser = { ...existingUser, ...act.payload.changes };
+              await this.storage.put(`user_${act.payload.id}`, updatedUser);
+            }
+            break;
+          }
+
+          case 'USER_DELETE': {
+            if (user.role !== 'admin') {
+              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden dar de baja a usuarios' });
+              continue;
+            }
+            const existingUser = await this.storage.get<User>(`user_${act.payload.id}`);
+            if (existingUser) {
+              await this.storage.put(`user_${act.payload.id}`, {
+                ...existingUser,
+                isActive: false,
+              });
+            }
+            break;
+          }
+
           case 'PARCEL_CREATE': {
             if (user.role !== 'admin') {
               results.push({ id: act.id, ok: false, error: 'Solo administradores' });
@@ -275,10 +382,13 @@ export class AgronexStore {
     );
     let evidences = Array.from(evMap.values());
     let assessments: ResearchAssessment[] | undefined = undefined;
+    let users: User[] | undefined = undefined;
 
     if (isAdmin) {
       const assMap = await this.storage.list<ResearchAssessment>({ prefix: 'assessment_' });
       assessments = Array.from(assMap.values());
+      const usersMap = await this.storage.list<User>({ prefix: 'user_' });
+      users = Array.from(usersMap.values());
     } else {
       const myProducer = producers.find((p) => p.userId === user.id);
       if (myProducer) {
@@ -307,6 +417,7 @@ export class AgronexStore {
       activities,
       evidences,
       assessments,
+      users,
       config: {
         minDryMatterHass: 21.5,
         publicTraceUrlBase: 'https://agronex.pe/trace/',

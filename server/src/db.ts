@@ -13,7 +13,7 @@ export interface IDbClient {
 export const pool = new Pool({
   connectionString:
     process.env.DATABASE_URL ||
-    'postgresql://agronex:agronex_pass@localhost:5432/agronex_db',
+    'postgresql://postgres:luis789JLQL%40@localhost:5432/agronex_v2',
   max: 20,
   idleTimeoutMillis: 30000,
 });
@@ -31,7 +31,7 @@ export function setCustomWithTx(fn: typeof customWithTx) {
  * En caso de cualquier error, ejecuta ROLLBACK y relanza la excepción.
  */
 export async function withTx<T>(
-  callback: (client: PoolClient | IDbClient) => Promise<T>
+  callback: (client: IDbClient) => Promise<T>
 ): Promise<T> {
   if (customWithTx) {
     return customWithTx(callback);

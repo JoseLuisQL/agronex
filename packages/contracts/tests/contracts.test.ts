@@ -440,6 +440,53 @@ describe('FASE 1: Contratos y Reglas de Negocio Agronómico (Andarapa)', () => {
       const deleted = applyOutbox(snapshotWithActivity, [deleteAction], mockUser);
       expect(deleted.activities.length).toBe(0);
     });
+
+    it('debe crear, actualizar y dar de baja productores optimistamente con applyOutbox', () => {
+      const prodId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+      const createAction: ClientAction = {
+        id: prodId,
+        type: 'PRODUCER_CREATE',
+        payload: {
+          userId: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+          dni: '20000015',
+          fullName: 'Lorenzo Quispe Huancas',
+          phone: '984776655',
+          community: 'Huancas',
+          sector: 'Chuspi',
+          totalParcels: 0,
+          status: 'ACTIVO',
+        },
+      };
+
+      const projectedCreate = applyOutbox(initialSnapshot, [createAction], mockUser);
+      expect(projectedCreate.producers.length).toBe(1);
+      expect(projectedCreate.producers[0].fullName).toBe('Lorenzo Quispe Huancas');
+      expect(projectedCreate.producers[0].status).toBe('ACTIVO');
+
+      // Actualizar a INACTIVO (Deshabilitar)
+      const updateAction: ClientAction = {
+        id: '11111111-2222-4333-8444-555555555555',
+        type: 'PRODUCER_UPDATE',
+        payload: {
+          id: prodId,
+          changes: { status: 'INACTIVO', sector: 'Chuspi Alto' },
+        },
+      };
+
+      const projectedUpdate = applyOutbox(projectedCreate, [updateAction], mockUser);
+      expect(projectedUpdate.producers[0].status).toBe('INACTIVO');
+      expect(projectedUpdate.producers[0].sector).toBe('Chuspi Alto');
+
+      // Eliminar
+      const deleteAction: ClientAction = {
+        id: '22222222-3333-4444-8555-666666666666',
+        type: 'PRODUCER_DELETE',
+        payload: { id: prodId },
+      };
+
+      const projectedDelete = applyOutbox(projectedUpdate, [deleteAction], mockUser);
+      expect(projectedDelete.producers.length).toBe(0);
+    });
   });
 
   describe('SyncRequestSchema: Validación de Lotes de Mutación', () => {

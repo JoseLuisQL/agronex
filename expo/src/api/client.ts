@@ -13,11 +13,18 @@ export function getAuthToken(): string | null {
 
 export function getBaseApiUrl(): string {
   // 1. Variable de entorno explícita en Expo
-  if (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_URL) {
+  if (process.env.EXPO_PUBLIC_API_URL) {
     return process.env.EXPO_PUBLIC_API_URL;
   }
   // 2. Si se ejecuta en navegador Web SPA
   if (typeof window !== 'undefined' && window.location) {
+    // Si estamos en localhost en puerto de Expo (ej. 8081), conectar al backend VPS local (puerto 3000)
+    if (
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1'
+    ) {
+      return 'http://localhost:3000';
+    }
     return window.location.origin;
   }
   // 3. Fallback estándar para emuladores Android / localhost

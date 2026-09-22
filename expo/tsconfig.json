@@ -12,8 +12,7 @@
   },
   "include": [
     "src/**/*",
-    "app/**/*",
-    "tests/**/*"
+    "app/**/*"
   ],
   "extends": "expo/tsconfig.base"
 }

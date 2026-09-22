@@ -11,6 +11,7 @@ import {
   TextInput,
   StyleSheet,
   Alert,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -23,10 +24,16 @@ import type { ClientAction } from '../../../packages/contracts/src';
 export default function LotsScreen() {
   const router = useRouter();
   const { snapshot, dispatch } = useApp();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
 
   const lots = snapshot?.lots || [];
   const parcels = snapshot?.parcels || [];
   const producers = snapshot?.producers || [];
+
+  const totalTrees = lots.reduce((acc, l) => acc + (l.treeCount || 0), 0);
+  const totalAreaHa = (lots.reduce((acc, l) => acc + (l.areaM2 || 0), 0) / 10000).toFixed(2);
+  const activeLotsCount = lots.filter((l) => l.status !== 'ELIMINADO_LOGICO').length;
 
   const [showForm, setShowForm] = useState(false);
   const [code, setCode] = useState('LOTE-AND-002');
@@ -183,6 +190,32 @@ export default function LotsScreen() {
             </Card>
           )}
 
+          {/* Métricas Rápidas en Modo Escritorio */}
+          {isDesktop && (
+            <View style={styles.kpiRowDesktop}>
+              <View style={styles.kpiCard}>
+                <Text style={styles.kpiLabel}>TOTAL LOTES</Text>
+                <Text style={styles.kpiValue}>{lots.length}</Text>
+                <Text style={styles.kpiSub}>{activeLotsCount} activos en campaña</Text>
+              </View>
+              <View style={styles.kpiCard}>
+                <Text style={styles.kpiLabel}>SUPERFICIE CULTIVADA</Text>
+                <Text style={styles.kpiValue}>{totalAreaHa} Ha</Text>
+                <Text style={styles.kpiSub}>Valle Andarapa (2,850 msnm)</Text>
+              </View>
+              <View style={styles.kpiCard}>
+                <Text style={styles.kpiLabel}>POBLACIÓN BOTÁNICA</Text>
+                <Text style={styles.kpiValue}>{totalTrees} Árboles</Text>
+                <Text style={styles.kpiSub}>Palto Hass s/ Topa Topa</Text>
+              </View>
+              <View style={styles.kpiCard}>
+                <Text style={styles.kpiLabel}>TRAZABILIDAD QR</Text>
+                <Text style={styles.kpiValue}>100%</Text>
+                <Text style={styles.kpiSub}>RN-01 Tokens Inmutables</Text>
+              </View>
+            </View>
+          )}
+
           {/* Listado de Lotes */}
           {lots.length === 0 ? (
             <Card style={styles.emptyCard}>
@@ -190,72 +223,81 @@ export default function LotsScreen() {
               <Text style={styles.emptyText}>No hay lotes registrados.</Text>
             </Card>
           ) : (
-            lots.map((lot) => (
-              <Card
-                key={lot.id}
-                variant={lot.status === 'ELIMINADO_LOGICO' ? 'flat' : 'default'}
-                style={styles.lotCard}
-              >
-                <View style={styles.lotHeader}>
-                  <View style={styles.lotCodeRow}>
-                    <MaterialIcons name="eco" size={20} color={Colors.primary} />
-                    <Text style={styles.lotCode}>{lot.code}</Text>
-                    <Badge size="sm" variant="success" label={`Variedad ${lot.variety}`} />
-                  </View>
-                  <Badge
-                    size="sm"
-                    variant={lot.status === 'ELIMINADO_LOGICO' ? 'danger' : 'harvest'}
-                    iconName={lot.status === 'ELIMINADO_LOGICO' ? 'block' : 'qr-code-scanner'}
-                    label={lot.status}
-                  />
-                </View>
-
-                <View style={styles.metricsRow}>
-                  <View style={styles.metricItem}>
-                    <Text style={styles.metricLabel}>ÁRBOLES</Text>
-                    <Text style={styles.metricVal}>{lot.treeCount}</Text>
-                  </View>
-                  <View style={styles.metricItem}>
-                    <Text style={styles.metricLabel}>PORTAINJERTO</Text>
-                    <Text style={styles.metricVal}>{lot.rootstock}</Text>
-                  </View>
-                  <View style={styles.metricItem}>
-                    <Text style={styles.metricLabel}>SIEMBRA</Text>
-                    <Text style={styles.metricVal}>{lot.yearPlanted}</Text>
-                  </View>
-                  <View style={styles.metricItem}>
-                    <Text style={styles.metricLabel}>ÁREA</Text>
-                    <Text style={styles.metricVal}>{lot.areaM2} m²</Text>
-                  </View>
-                </View>
-
-                <View style={styles.qrRow}>
-                  <MaterialIcons name="vpn-key" size={13} color={Colors.textMuted} style={{ marginRight: 4 }} />
-                  <Text style={styles.qrText} numberOfLines={1}>
-                    QR Token: {lot.qrToken}
-                  </Text>
-                </View>
-
-                <View style={styles.actionsRow}>
-                  <Button
-                    title="Ver Ficha QR Pública"
-                    variant="outline"
-                    size="sm"
-                    iconName="open-in-new"
-                    onPress={() => router.push(`/trace/${lot.qrToken}` as any)}
-                  />
-                  {lot.status !== 'ELIMINADO_LOGICO' && (
-                    <Button
-                      title="Baja Lógica (RN-05)"
-                      variant="danger"
+            <View style={isDesktop ? styles.desktopLotGrid : styles.mobileLotList}>
+              {lots.map((lot) => (
+                <Card
+                  key={lot.id}
+                  variant={lot.status === 'ELIMINADO_LOGICO' ? 'flat' : 'default'}
+                  style={[styles.lotCard, isDesktop && styles.lotCardDesktop]}
+                >
+                  <View style={styles.lotHeader}>
+                    <View style={styles.lotCodeRow}>
+                      <MaterialIcons name="eco" size={20} color={Colors.primary} />
+                      <Text style={styles.lotCode}>{lot.code}</Text>
+                      <Badge size="sm" variant="success" label={`Variedad ${lot.variety}`} />
+                    </View>
+                    <Badge
                       size="sm"
-                      iconName="delete-outline"
-                      onPress={() => handleLogicalDelete(lot.id, lot.code)}
+                      variant={lot.status === 'ELIMINADO_LOGICO' ? 'danger' : 'harvest'}
+                      iconName={lot.status === 'ELIMINADO_LOGICO' ? 'block' : 'qr-code-scanner'}
+                      label={lot.status}
                     />
-                  )}
-                </View>
-              </Card>
-            ))
+                  </View>
+
+                  <View style={styles.metricsRow}>
+                    <View style={styles.metricItem}>
+                      <Text style={styles.metricLabel}>ÁRBOLES</Text>
+                      <Text style={styles.metricVal}>{lot.treeCount}</Text>
+                    </View>
+                    <View style={styles.metricItem}>
+                      <Text style={styles.metricLabel}>PORTAINJERTO</Text>
+                      <Text style={styles.metricVal}>{lot.rootstock}</Text>
+                    </View>
+                    <View style={styles.metricItem}>
+                      <Text style={styles.metricLabel}>SIEMBRA</Text>
+                      <Text style={styles.metricVal}>{lot.yearPlanted}</Text>
+                    </View>
+                    <View style={styles.metricItem}>
+                      <Text style={styles.metricLabel}>ÁREA</Text>
+                      <Text style={styles.metricVal}>{lot.areaM2} m²</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.qrRow}>
+                    <MaterialIcons name="vpn-key" size={13} color={Colors.textMuted} style={{ marginRight: 4 }} />
+                    <Text style={styles.qrText} numberOfLines={1}>
+                      QR Token: {lot.qrToken}
+                    </Text>
+                  </View>
+
+                  <View style={styles.actionsRow}>
+                    <Button
+                      title="Pasaporte & Ficha"
+                      variant="primary"
+                      size="sm"
+                      iconName="verified"
+                      onPress={() => router.push(`/(productor)/lot/${lot.id}` as any)}
+                    />
+                    <Button
+                      title="Trace Web"
+                      variant="outline"
+                      size="sm"
+                      iconName="open-in-new"
+                      onPress={() => router.push(`/trace/${lot.qrToken}` as any)}
+                    />
+                    {lot.status !== 'ELIMINADO_LOGICO' && (
+                      <Button
+                        title="Baja"
+                        variant="danger"
+                        size="sm"
+                        iconName="delete-outline"
+                        onPress={() => handleLogicalDelete(lot.id, lot.code)}
+                      />
+                    )}
+                  </View>
+                </Card>
+              ))}
+            </View>
           )}
         </View>
       </ScrollView>
@@ -278,7 +320,7 @@ const styles = StyleSheet.create({
   },
   webWrapper: {
     width: '100%',
-    maxWidth: 720,
+    maxWidth: 1100,
     gap: Spacing.md,
   },
   topActionBar: {
@@ -423,5 +465,48 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 13,
     color: '#6F7A6F',
+  },
+  kpiRowDesktop: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  kpiCard: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8E4',
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+    ...Shadows.card,
+  },
+  kpiLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#6F7A6F',
+    letterSpacing: 0.5,
+  },
+  kpiValue: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#062011',
+    marginVertical: 2,
+  },
+  kpiSub: {
+    fontSize: 11,
+    color: '#005F2F',
+    fontWeight: '600',
+  },
+  desktopLotGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.md,
+  },
+  mobileLotList: {
+    gap: Spacing.sm,
+  },
+  lotCardDesktop: {
+    width: '48.9%',
+    marginBottom: 0,
   },
 });

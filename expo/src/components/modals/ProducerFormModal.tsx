@@ -1,0 +1,835 @@
+// expo/src/components/modals/ProducerFormModal.tsx
+// Modal de Alta y Edición de Productores en el Padrón Oficial de Andarapa
+// Patrón: Offline-First Radical • 0 ms de latencia • REGLA: Cero Emojis (MaterialIcons)
+
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  Modal,
+  StyleSheet,
+  TouchableOpacity,
+  TextInput,
+  ScrollView,
+  TouchableWithoutFeedback,
+  Alert,
+  useWindowDimensions,
+} from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { Colors } from '../../theme/colors';
+import { Radius, Spacing, Typography, Shadows } from '../../theme/tokens';
+import { useApp } from '../../context/AppProvider';
+import type { ClientAction, Producer } from '../../../../packages/contracts/src';
+
+const COMMUNITIES = [
+  'Huancas',
+  'Chuspi',
+  'Andarapa Centro',
+  'Tullpay',
+  'Illanya',
+] as const;
+
+interface ProducerFormModalProps {
+  visible: boolean;
+  onClose: () => void;
+  producerToEdit?: Producer;
+}
+
+export function ProducerFormModal({
+  visible,
+  onClose,
+  producerToEdit,
+}: ProducerFormModalProps) {
+  const { snapshot, dispatch } = useApp();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 768;
+
+  const [dni, setDni] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [community, setCommunity] = useState<string>('Huancas');
+  const [sector, setSector] = useState('');
+  const [status, setStatus] = useState<'ACTIVO' | 'INACTIVO'>('ACTIVO');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const generateRandomPassword = () => {
+    const randomDigits = Math.floor(1000 + Math.random() * 9000);
+    const suggested = `Andarapa${randomDigits}!`;
+    setPassword(suggested);
+    setShowPassword(true);
+  };
+
+  // Inicializar campos al abrir el modal o cambiar el productor
+  useEffect(() => {
+    if (producerToEdit) {
+      setDni(producerToEdit.dni);
+      setFullName(producerToEdit.fullName);
+      setPhone(producerToEdit.phone);
+      setCommunity(producerToEdit.community || 'Huancas');
+      setSector(producerToEdit.sector || '');
+      setStatus(producerToEdit.status || 'ACTIVO');
+      setPassword('');
+      setShowPassword(false);
+      setErrorMsg(null);
+    } else {
+      setDni('');
+      setFullName('');
+      setPhone('');
+      setCommunity('Huancas');
+      setSector('');
+      setStatus('ACTIVO');
+      setPassword('agronex2026');
+      setShowPassword(false);
+      setErrorMsg(null);
+    }
+  }, [producerToEdit, visible]);
+
+  const handleSave = async () => {
+    setErrorMsg(null);
+
+    const cleanDni = dni.trim();
+    const cleanName = fullName.trim();
+    const cleanPhone = phone.trim();
+    const cleanSector = sector.trim();
+
+    if (!cleanDni || cleanDni.length !== 8 || !/^\d{8}$/.test(cleanDni)) {
+      setErrorMsg('El DNI debe tener exactamente 8 dígitos numéricos.');
+      return;
+    }
+
+    if (!cleanName || cleanName.length < 3) {
+      setErrorMsg('El nombre completo debe tener al menos 3 caracteres.');
+      return;
+    }
+
+    if (!cleanPhone || cleanPhone.length < 6) {
+      setErrorMsg('Ingrese un número de teléfono de contacto válido.');
+      return;
+    }
+
+    if (!cleanSector) {
+      setErrorMsg('Ingrese el sector o anexo de residencia en Andarapa.');
+      return;
+    }
+
+    const cleanPassword = password.trim();
+    if (!producerToEdit && cleanPassword && cleanPassword.length < 4) {
+      setErrorMsg('La contraseña debe tener al menos 4 caracteres.');
+      return;
+    }
+    if (producerToEdit && cleanPassword && cleanPassword.length < 4) {
+      setErrorMsg('La nueva contraseña debe tener al menos 4 caracteres.');
+      return;
+    }
+
+    // Si es creación, verificar que el DNI no esté duplicado en el padrón
+    if (!producerToEdit) {
+      const existingProducers = snapshot?.producers || [];
+      const alreadyExists = existingProducers.some((p) => p.dni === cleanDni);
+      if (alreadyExists) {
+        setErrorMsg(`Ya existe un productor registrado con el DNI ${cleanDni} en el padrón.`);
+        return;
+      }
+    }
+
+    try {
+      if (producerToEdit) {
+        // EDICIÓN
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PRODUCER_UPDATE',
+          payload: {
+            id: producerToEdit.id,
+            changes: {
+              fullName: cleanName,
+              phone: cleanPhone,
+              community,
+              sector: cleanSector,
+              status,
+              ...(cleanPassword ? { password: cleanPassword } : {}),
+            },
+          },
+        };
+        await dispatch(action);
+        Alert.alert(
+          'Productor Actualizado',
+          '0 ms de latencia: Cambios guardados en SQLite local y despachados a la cola de sincronización.'
+        );
+      } else {
+        // CREACIÓN
+        const newProducerId = crypto.randomUUID();
+        const newUserId = crypto.randomUUID();
+        const action: ClientAction = {
+          id: newProducerId,
+          type: 'PRODUCER_CREATE',
+          payload: {
+            userId: newUserId,
+            dni: cleanDni,
+            fullName: cleanName,
+            phone: cleanPhone,
+            community,
+            sector: cleanSector,
+            totalParcels: 0,
+            status,
+            password: cleanPassword || 'agronex2026',
+          },
+        };
+        await dispatch(action);
+        Alert.alert(
+          'Productor Registrado',
+          '0 ms de latencia: Nuevo productor agregado al padrón local y despachado a la outbox.'
+        );
+      }
+      onClose();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Error al guardar el productor');
+    }
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="fade"
+      transparent
+      onRequestClose={onClose}
+    >
+      <TouchableWithoutFeedback onPress={onClose}>
+        <View style={styles.modalOverlay}>
+          <TouchableWithoutFeedback>
+            <View style={[styles.modalCard, isDesktop && styles.modalCardDesktop]}>
+              {/* Header */}
+              <View style={styles.header}>
+                <View style={styles.headerLeft}>
+                  <View style={styles.headerIconBox}>
+                    <MaterialIcons
+                      name={producerToEdit ? 'edit' : 'person-add'}
+                      size={22}
+                      color={Colors.primary}
+                    />
+                  </View>
+                  <View>
+                    <Text style={styles.headerTitle}>
+                      {producerToEdit
+                        ? 'Editar Productor del Padrón'
+                        : 'Registrar Nuevo Productor'}
+                    </Text>
+                    <Text style={styles.headerSubtitle}>
+                      Padrón oficial de Palto Hass • Andarapa, Apurímac
+                    </Text>
+                  </View>
+                </View>
+                <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+                  <MaterialIcons name="close" size={20} color={Colors.textMuted} />
+                </TouchableOpacity>
+              </View>
+
+              {/* Barra Técnica */}
+              <View style={styles.technicalBand}>
+                <MaterialIcons name="verified" size={14} color="#7FDA96" />
+                <Text style={styles.technicalBandText}>
+                  REGISTRO FITOSANITARIO SENASA • VALLE DE ANDARAPA (2,850 MSNM)
+                </Text>
+              </View>
+
+              {/* Mensaje de Error */}
+              {errorMsg && (
+                <View style={styles.errorBanner}>
+                  <MaterialIcons name="error-outline" size={18} color="#BA1A1A" />
+                  <Text style={styles.errorText}>{errorMsg}</Text>
+                </View>
+              )}
+
+              <ScrollView
+                style={styles.formScroll}
+                contentContainerStyle={styles.formContent}
+                showsVerticalScrollIndicator={false}
+              >
+                {/* DNI */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>
+                    DOCUMENTO NACIONAL DE IDENTIDAD (DNI) *
+                  </Text>
+                  <View style={styles.inputWrapper}>
+                    <MaterialIcons
+                      name="badge"
+                      size={18}
+                      color={Colors.textMuted}
+                      style={styles.inputIcon}
+                    />
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        !!producerToEdit && styles.textInputDisabled,
+                      ]}
+                      placeholder="8 dígitos (ej: 20000015)"
+                      placeholderTextColor={Colors.textMuted}
+                      keyboardType="numeric"
+                      maxLength={8}
+                      value={dni}
+                      onChangeText={setDni}
+                      editable={!producerToEdit}
+                    />
+                  </View>
+                  {!!producerToEdit && (
+                    <Text style={styles.helperText}>
+                      El DNI es el identificador criptográfico del usuario y no se puede modificar.
+                    </Text>
+                  )}
+                </View>
+
+                {/* Nombre Completo */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>NOMBRE COMPLETO DEL PRODUCTOR *</Text>
+                  <View style={styles.inputWrapper}>
+                    <MaterialIcons
+                      name="person"
+                      size={18}
+                      color={Colors.textMuted}
+                      style={styles.inputIcon}
+                    />
+                    <TextInput
+                      style={styles.textInput}
+                      placeholder="Nombres y Apellidos (ej: Don Fortunato Quispe)"
+                      placeholderTextColor={Colors.textMuted}
+                      value={fullName}
+                      onChangeText={setFullName}
+                    />
+                  </View>
+                </View>
+
+                {/* Teléfono */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>TELÉFONO DE CONTACTO *</Text>
+                  <View style={styles.inputWrapper}>
+                    <MaterialIcons
+                      name="phone"
+                      size={18}
+                      color={Colors.textMuted}
+                      style={styles.inputIcon}
+                    />
+                    <TextInput
+                      style={styles.textInput}
+                      placeholder="9 dígitos (ej: 984112233)"
+                      placeholderTextColor={Colors.textMuted}
+                      keyboardType="phone-pad"
+                      maxLength={12}
+                      value={phone}
+                      onChangeText={setPhone}
+                    />
+                  </View>
+                </View>
+
+                {/* Selector de Comunidad */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>COMUNIDAD / SECTOR PRINCIPAL *</Text>
+                  <View style={styles.chipsRow}>
+                    {COMMUNITIES.map((c) => (
+                      <TouchableOpacity
+                        key={c}
+                        style={[
+                          styles.chipBtn,
+                          community === c && styles.chipBtnActive,
+                        ]}
+                        onPress={() => setCommunity(c)}
+                      >
+                        <MaterialIcons
+                          name="location-on"
+                          size={14}
+                          color={community === c ? '#FFFFFF' : Colors.primary}
+                        />
+                        <Text
+                          style={[
+                            styles.chipBtnText,
+                            community === c && styles.chipBtnTextActive,
+                          ]}
+                        >
+                          {c}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+
+                {/* Sector específico */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>SECTOR / PARAJE ESPECÍFICO *</Text>
+                  <View style={styles.inputWrapper}>
+                    <MaterialIcons
+                      name="place"
+                      size={18}
+                      color={Colors.textMuted}
+                      style={styles.inputIcon}
+                    />
+                    <TextInput
+                      style={styles.textInput}
+                      placeholder="Ej: Chuspi Alto, Pampa, San Martín, Valle"
+                      placeholderTextColor={Colors.textMuted}
+                      value={sector}
+                      onChangeText={setSector}
+                    />
+                  </View>
+                </View>
+
+                {/* Credenciales de Acceso */}
+                <View style={styles.credentialsBox}>
+                  <View style={styles.credentialsHeader}>
+                    <View style={styles.credentialsTitleRow}>
+                      <MaterialIcons name="vpn-key" size={16} color={Colors.primary} />
+                      <Text style={styles.credentialsTitle}>
+                        CREDENCIALES DE ACCESO AL SISTEMA
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.genPassBtn}
+                      onPress={generateRandomPassword}
+                      activeOpacity={0.7}
+                    >
+                      <MaterialIcons name="auto-fix-high" size={14} color={Colors.primary} />
+                      <Text style={styles.genPassBtnText}>Generar Segura</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>
+                      {producerToEdit
+                        ? 'ACTUALIZAR CONTRASEÑA (OPCIONAL)'
+                        : 'CONTRASEÑA DE ACCESO *'}
+                    </Text>
+                    <View style={styles.inputWrapper}>
+                      <MaterialIcons
+                        name="lock"
+                        size={18}
+                        color={Colors.textMuted}
+                        style={styles.inputIcon}
+                      />
+                      <TextInput
+                        style={[styles.textInput, { paddingRight: 42 }]}
+                        placeholder={
+                          producerToEdit
+                            ? 'Dejar en blanco para mantener la actual'
+                            : 'Contraseña (ej: agronex2026)'
+                        }
+                        placeholderTextColor={Colors.textMuted}
+                        secureTextEntry={!showPassword}
+                        value={password}
+                        onChangeText={setPassword}
+                      />
+                      <TouchableOpacity
+                        style={styles.inputActionIcon}
+                        onPress={() => setShowPassword(!showPassword)}
+                      >
+                        <MaterialIcons
+                          name={showPassword ? 'visibility-off' : 'visibility'}
+                          size={18}
+                          color={Colors.textMuted}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={styles.helperText}>
+                      {producerToEdit
+                        ? 'Ingrese una nueva clave si el productor la olvidó o requiere restablecimiento.'
+                        : 'El productor usará su DNI (' + (dni || '8 dígitos') + ') y esta contraseña para ingresar.'}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Estado de Acceso (Habilitar / Deshabilitar) */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>
+                    ESTADO DE ACCESO DEL USUARIO (HABILITACIÓN)
+                  </Text>
+                  <View style={styles.statusOptionsRow}>
+                    <TouchableOpacity
+                      style={[
+                        styles.statusOptionCard,
+                        status === 'ACTIVO' && styles.statusOptionCardActive,
+                      ]}
+                      onPress={() => setStatus('ACTIVO')}
+                    >
+                      <View style={styles.statusOptionHeader}>
+                        <MaterialIcons
+                          name="check-circle"
+                          size={18}
+                          color={status === 'ACTIVO' ? '#187A41' : Colors.textMuted}
+                        />
+                        <Text
+                          style={[
+                            styles.statusOptionTitle,
+                            status === 'ACTIVO' && styles.statusOptionTitleActive,
+                          ]}
+                        >
+                          ACTIVO
+                        </Text>
+                      </View>
+                      <Text style={styles.statusOptionDesc}>
+                        Acceso habilitado al sistema de campo y captura de labores offline.
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.statusOptionCard,
+                        status === 'INACTIVO' && styles.statusOptionCardInactive,
+                      ]}
+                      onPress={() => setStatus('INACTIVO')}
+                    >
+                      <View style={styles.statusOptionHeader}>
+                        <MaterialIcons
+                          name="block"
+                          size={18}
+                          color={status === 'INACTIVO' ? '#BA1A1A' : Colors.textMuted}
+                        />
+                        <Text
+                          style={[
+                            styles.statusOptionTitle,
+                            status === 'INACTIVO' && styles.statusOptionTitleInactive,
+                          ]}
+                        >
+                          INACTIVO
+                        </Text>
+                      </View>
+                      <Text style={styles.statusOptionDesc}>
+                        Acceso bloqueado. El productor no podrá iniciar sesión en la app.
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </ScrollView>
+
+              {/* Footer Actions */}
+              <View style={styles.footer}>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={onClose}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.cancelBtnText}>Cancelar</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.submitBtn}
+                  onPress={handleSave}
+                  activeOpacity={0.85}
+                >
+                  <MaterialIcons name="save" size={18} color="#FFFFFF" />
+                  <Text style={styles.submitBtnText}>
+                    {producerToEdit ? 'Guardar Cambios' : 'Registrar Productor'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </TouchableWithoutFeedback>
+        </View>
+      </TouchableWithoutFeedback>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 37, 17, 0.65)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.md,
+  },
+  modalCard: {
+    width: '100%',
+    maxHeight: '90%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+    ...Shadows.card,
+  },
+  modalCardDesktop: {
+    maxWidth: 580,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8E4',
+    backgroundColor: '#F7F9F8',
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  headerIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#D7F6DC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    fontSize: 16,
+    fontFamily: Typography.fonts.heading,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  headerSubtitle: {
+    fontSize: 11,
+    fontFamily: Typography.fonts.body,
+    color: Colors.textMuted,
+    marginTop: 2,
+  },
+  closeBtn: {
+    padding: 6,
+    borderRadius: Radius.full,
+    backgroundColor: '#EAEFEA',
+  },
+  technicalBand: {
+    backgroundColor: '#1C3624',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  technicalBandText: {
+    color: '#9AF7B0',
+    fontSize: 9,
+    fontFamily: Typography.fonts.mono,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  errorBanner: {
+    backgroundColor: '#FFDAD6',
+    borderWidth: 1,
+    borderColor: '#BA1A1A',
+    borderRadius: Radius.sm,
+    padding: 10,
+    marginHorizontal: Spacing.md,
+    marginTop: Spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  errorText: {
+    fontSize: 12,
+    fontFamily: Typography.fonts.body,
+    color: '#93000A',
+    flex: 1,
+  },
+  formScroll: {
+    maxHeight: 480,
+  },
+  formContent: {
+    padding: Spacing.md,
+    gap: Spacing.md,
+  },
+  inputGroup: {
+    gap: 6,
+  },
+  inputLabel: {
+    fontSize: 10,
+    fontFamily: Typography.fonts.mono,
+    fontWeight: '700',
+    color: Colors.onSurfaceVariant,
+    letterSpacing: 0.5,
+  },
+  inputWrapper: {
+    position: 'relative',
+    width: '100%',
+  },
+  inputIcon: {
+    position: 'absolute',
+    left: 12,
+    top: 13,
+    zIndex: 1,
+  },
+  textInput: {
+    width: '100%',
+    height: 44,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#BECABD',
+    borderRadius: Radius.md,
+    paddingLeft: 38,
+    paddingRight: 12,
+    fontSize: 13,
+    fontFamily: Typography.fonts.body,
+    color: Colors.text,
+  },
+  textInputDisabled: {
+    backgroundColor: '#EAEFEA',
+    borderColor: '#CCD5CD',
+    color: Colors.textMuted,
+  },
+  helperText: {
+    fontSize: 10,
+    fontFamily: Typography.fonts.body,
+    color: Colors.textMuted,
+    fontStyle: 'italic',
+  },
+  inputActionIcon: {
+    position: 'absolute',
+    right: 10,
+    top: 10,
+    zIndex: 2,
+    padding: 4,
+  },
+  credentialsBox: {
+    backgroundColor: '#F0F9F2',
+    borderWidth: 1.5,
+    borderColor: '#C3E8CC',
+    borderRadius: Radius.md,
+    padding: Spacing.sm + 4,
+    gap: 10,
+  },
+  credentialsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  credentialsTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  credentialsTitle: {
+    fontSize: 10,
+    fontFamily: Typography.fonts.mono,
+    fontWeight: '700',
+    color: Colors.primary,
+    letterSpacing: 0.5,
+  },
+  genPassBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radius.sm,
+    backgroundColor: '#D7F6DC',
+    borderWidth: 1,
+    borderColor: '#A8E3B4',
+  },
+  genPassBtnText: {
+    fontSize: 10,
+    fontFamily: Typography.fonts.heading,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chipBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: '#BECABD',
+    backgroundColor: '#F7F9F8',
+  },
+  chipBtnActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  chipBtnText: {
+    fontSize: 11,
+    fontFamily: Typography.fonts.heading,
+    fontWeight: '600',
+    color: Colors.text,
+  },
+  chipBtnTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  statusOptionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  statusOptionCard: {
+    flex: 1,
+    backgroundColor: '#F7F9F8',
+    borderWidth: 1.5,
+    borderColor: '#BECABD',
+    borderRadius: Radius.md,
+    padding: 10,
+    gap: 4,
+  },
+  statusOptionCardActive: {
+    borderColor: '#187A41',
+    backgroundColor: '#EFFBF2',
+  },
+  statusOptionCardInactive: {
+    borderColor: '#BA1A1A',
+    backgroundColor: '#FFF0EE',
+  },
+  statusOptionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  statusOptionTitle: {
+    fontSize: 12,
+    fontFamily: Typography.fonts.heading,
+    fontWeight: '700',
+    color: Colors.textMuted,
+  },
+  statusOptionTitleActive: {
+    color: '#187A41',
+  },
+  statusOptionTitleInactive: {
+    color: '#BA1A1A',
+  },
+  statusOptionDesc: {
+    fontSize: 10,
+    fontFamily: Typography.fonts.body,
+    color: Colors.onSurfaceVariant,
+    lineHeight: 14,
+  },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 12,
+    padding: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8E4',
+    backgroundColor: '#F7F9F8',
+  },
+  cancelBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: '#BECABD',
+    backgroundColor: '#FFFFFF',
+  },
+  cancelBtnText: {
+    fontSize: 13,
+    fontFamily: Typography.fonts.heading,
+    fontWeight: '600',
+    color: Colors.text,
+  },
+  submitBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.primary,
+    boxShadow: '0 2px 0 0 #005227',
+  },
+  submitBtnText: {
+    fontSize: 13,
+    fontFamily: Typography.fonts.heading,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+});

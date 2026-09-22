@@ -3,27 +3,41 @@
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform, useWindowDimensions } from 'react-native';
 import { Slot, useRouter, usePathname } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography } from '../../src/theme/tokens';
 import { Badge } from '../../src/components/Badge';
+import { DesktopSidebar } from '../../src/components/DesktopSidebar';
 
 export default function AdminLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const { user, isOnline, syncNow, logout } = useApp();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
 
   const handleLogout = async () => {
     await logout();
     router.replace('/(auth)/login');
   };
 
+  if (isDesktop) {
+    return (
+      <View style={styles.desktopLayoutContainer}>
+        <DesktopSidebar forcedRole="admin" />
+        <View style={styles.desktopMainContent}>
+          <Slot />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
-      {/* Barra Superior */}
+      {/* Barra Superior Móvil */}
       <View style={styles.topBar}>
         <View style={styles.topBarLeft}>
           <View style={styles.brandRow}>
@@ -63,7 +77,7 @@ export default function AdminLayout() {
         </View>
       </View>
 
-      {/* Navegación Horizontal de Módulos */}
+      {/* Navegación Horizontal Móvil de Módulos */}
       <View style={styles.navBar}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.navScroll}>
           <TouchableOpacity
@@ -95,6 +109,22 @@ export default function AdminLayout() {
             />
             <Text style={[styles.navBtnText, pathname.includes('producers') && styles.navBtnTextActive]}>
               Padrón (N=14)
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            style={[styles.navBtn, pathname.includes('users') && styles.navBtnActive]}
+            onPress={() => router.push('/(admin)/users')}
+          >
+            <MaterialIcons
+              name="manage-accounts"
+              size={15}
+              color={pathname.includes('users') ? '#FFFFFF' : Colors.textSecondary}
+              style={{ marginRight: 4 }}
+            />
+            <Text style={[styles.navBtnText, pathname.includes('users') && styles.navBtnTextActive]}>
+              Usuarios
             </Text>
           </TouchableOpacity>
 
@@ -148,7 +178,7 @@ export default function AdminLayout() {
         </ScrollView>
       </View>
 
-      {/* Contenido Principal */}
+      {/* Contenido Principal Móvil */}
       <View style={styles.content}>
         <Slot />
       </View>
@@ -156,7 +186,27 @@ export default function AdminLayout() {
   );
 }
 
+
 const styles = StyleSheet.create({
+  desktopLayoutContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    backgroundColor: Colors.background,
+    ...Platform.select({
+      web: {
+        height: '100vh',
+        overflow: 'hidden',
+      } as any,
+      default: {
+        height: '100%',
+      },
+    }),
+  },
+  desktopMainContent: {
+    flex: 1,
+    height: '100%',
+    backgroundColor: Colors.background,
+  },
   container: {
     flex: 1,
     backgroundColor: Colors.background,

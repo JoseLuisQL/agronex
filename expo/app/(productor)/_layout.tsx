@@ -1,142 +1,128 @@
 // expo/app/(productor)/_layout.tsx
-// Layout para el Módulo de Productor Agrícola (Andean Agritech Field OS)
+// Layout Oficial del Productor Agrícola — Andean Agritech Field OS (Stitch MCP)
+// Incluye barra de navegación inferior de 5 pestañas de 64px con soporte ergonómico para guantes de campo
 
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { Slot, useRouter, usePathname } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography } from '../../src/theme/tokens';
-import { Badge } from '../../src/components/Badge';
+import { DesktopSidebar } from '../../src/components/DesktopSidebar';
 
 export default function ProductorLayout() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, outbox, isOnline, isSyncing, syncNow, logout } = useApp();
-
-  const handleLogout = async () => {
-    await logout();
-    router.replace('/(auth)/login');
-  };
+  const { user, outbox } = useApp();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
 
   const pendingCount = outbox.length;
 
-  return (
-    <View style={styles.container}>
-      {/* Barra Superior con Identidad y Estado de Sincronización */}
-      <View style={styles.topBar}>
-        <View style={styles.topBarLeft}>
-          <View style={styles.brandRow}>
-            <MaterialIcons name="eco" size={18} color={Colors.primary} />
-            <Text style={styles.brandTitle}>AGRONEX</Text>
-            <View style={styles.valleyBadge}>
-              <Text style={styles.valleyBadgeText}>ANDARAPA</Text>
-            </View>
-          </View>
-          <Text style={styles.userName}>{user?.name || 'Don Fortunato Quispe'}</Text>
-        </View>
+  const isInicio = pathname === '/(productor)' || pathname === '/';
+  const isParcelas = pathname.includes('/lot/');
+  const isCuaderno = pathname.includes('register-activity');
+  const isAlertas = pathname.includes('offline-queue');
 
-        <View style={styles.topBarRight}>
-          {/* Badge de Outbox */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.outboxTouchable}
-            onPress={() => router.push('/(productor)/offline-queue')}
-          >
-            {pendingCount > 0 ? (
-              <Badge size="sm" variant="offline" iconName="sync" label={`${pendingCount} pend.`} />
-            ) : isOnline ? (
-              <Badge size="sm" variant="online" iconName="cloud-done" label="Al día" />
-            ) : (
-              <Badge size="sm" variant="neutral" iconName="cloud-off" label="Offline" />
-            )}
-          </TouchableOpacity>
-
-          {/* Botón Sincronizar Rápido */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={[styles.syncBtn, isSyncing && styles.syncBtnActive]}
-            onPress={syncNow}
-            disabled={isSyncing}
-          >
-            <MaterialIcons
-              name="sync"
-              size={18}
-              color={isSyncing ? Colors.primary : Colors.textSecondary}
-              style={isSyncing ? { transform: [{ rotate: '45deg' }] } : undefined}
-            />
-          </TouchableOpacity>
-
-          {/* Cerrar Sesión */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={styles.logoutBtn}
-            onPress={handleLogout}
-            accessibilityLabel="Salir"
-          >
-            <MaterialIcons name="logout" size={13} color={Colors.textSecondary} style={{ marginRight: 2 }} />
-            <Text style={styles.logoutBtnText}>Salir</Text>
-          </TouchableOpacity>
+  if (isDesktop) {
+    return (
+      <View style={styles.desktopLayoutContainer}>
+        <DesktopSidebar forcedRole="productor" />
+        <View style={styles.desktopMainContent}>
+          <Slot />
         </View>
       </View>
+    );
+  }
 
-      {/* Contenido Principal */}
+  return (
+    <View style={styles.container}>
+      {/* Contenedor Central de Contenido */}
       <View style={styles.content}>
         <Slot />
       </View>
 
-      {/* Barra de Navegación Inferior (Móvil y Web) */}
+      {/* Barra de Navegación Inferior (Shared Bottom Navigation Bar - Stitch MCP) */}
       <View style={styles.bottomNav}>
+        {/* Tab 1: Inicio */}
         <TouchableOpacity
-          activeOpacity={0.8}
-          style={[styles.navItem, pathname === '/(productor)' && styles.navItemActive]}
+          activeOpacity={0.7}
+          style={[styles.tabButton, isInicio && styles.tabButtonActive]}
           onPress={() => router.push('/(productor)')}
+          accessibilityLabel="Inicio"
         >
           <MaterialIcons
             name="home"
             size={24}
-            color={pathname === '/(productor)' ? Colors.primaryDark : Colors.textMuted}
+            color={isInicio ? Colors.onSecondaryContainer : Colors.onSurfaceVariant}
           />
-          <Text style={[styles.navLabel, pathname === '/(productor)' && styles.navLabelActive]}>
-            Inicio
-          </Text>
+          <Text style={[styles.tabLabel, isInicio && styles.tabLabelActive]}>Inicio</Text>
         </TouchableOpacity>
 
+        {/* Tab 2: Parcelas */}
         <TouchableOpacity
-          activeOpacity={0.8}
-          style={[
-            styles.navItem,
-            pathname.includes('register-activity') && styles.navItemActive,
-          ]}
+          activeOpacity={0.7}
+          style={[styles.tabButton, isParcelas && styles.tabButtonActive]}
+          onPress={() => router.push('/(productor)/lot/1')}
+          accessibilityLabel="Parcelas"
+        >
+          <MaterialIcons
+            name="grid-view"
+            size={24}
+            color={isParcelas ? Colors.onSecondaryContainer : Colors.onSurfaceVariant}
+          />
+          <Text style={[styles.tabLabel, isParcelas && styles.tabLabelActive]}>Parcelas</Text>
+        </TouchableOpacity>
+
+        {/* Tab 3: Cuaderno */}
+        <TouchableOpacity
+          activeOpacity={0.7}
+          style={[styles.tabButton, isCuaderno && styles.tabButtonActive]}
           onPress={() => router.push('/(productor)/register-activity')}
+          accessibilityLabel="Cuaderno"
         >
           <MaterialIcons
-            name="edit-note"
+            name="menu-book"
             size={24}
-            color={pathname.includes('register-activity') ? Colors.primaryDark : Colors.textMuted}
+            color={isCuaderno ? Colors.onSecondaryContainer : Colors.onSurfaceVariant}
           />
-          <Text style={[styles.navLabel, pathname.includes('register-activity') && styles.navLabelActive]}>
-            Cuaderno
-          </Text>
+          <Text style={[styles.tabLabel, isCuaderno && styles.tabLabelActive]}>Cuaderno</Text>
         </TouchableOpacity>
 
+        {/* Tab 4: Alertas (Cola Offline) */}
         <TouchableOpacity
-          activeOpacity={0.8}
-          style={[
-            styles.navItem,
-            pathname.includes('offline-queue') && styles.navItemActive,
-          ]}
+          activeOpacity={0.7}
+          style={[styles.tabButton, isAlertas && styles.tabButtonActive]}
           onPress={() => router.push('/(productor)/offline-queue')}
+          accessibilityLabel="Alertas y Sincronización"
         >
-          <MaterialIcons
-            name="sync-alt"
-            size={24}
-            color={pathname.includes('offline-queue') ? Colors.primaryDark : Colors.textMuted}
-          />
-          <Text style={[styles.navLabel, pathname.includes('offline-queue') && styles.navLabelActive]}>
-            Cola {pendingCount > 0 ? `(${pendingCount})` : ''}
-          </Text>
+          <View style={styles.alertIconWrapper}>
+            <MaterialIcons
+              name="notifications"
+              size={24}
+              color={isAlertas ? Colors.onSecondaryContainer : Colors.onSurfaceVariant}
+            />
+            {pendingCount > 0 ? (
+              <View style={styles.alertCounterBadge}>
+                <Text style={styles.alertCounterText}>{pendingCount}</Text>
+              </View>
+            ) : (
+              <View style={styles.alertPip} />
+            )}
+          </View>
+          <Text style={[styles.tabLabel, isAlertas && styles.tabLabelActive]}>Alertas</Text>
+        </TouchableOpacity>
+
+        {/* Tab 5: Perfil */}
+        <TouchableOpacity
+          activeOpacity={0.7}
+          style={styles.tabButton}
+          onPress={() => router.push('/(auth)/login')}
+          accessibilityLabel="Perfil"
+        >
+          <MaterialIcons name="person" size={24} color={Colors.onSurfaceVariant} />
+          <Text style={styles.tabLabel}>Perfil</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -144,123 +130,103 @@ export default function ProductorLayout() {
 }
 
 const styles = StyleSheet.create({
+  desktopLayoutContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    backgroundColor: Colors.background,
+    ...Platform.select({
+      web: {
+        height: '100vh',
+        overflow: 'hidden',
+      } as any,
+      default: {
+        height: '100%',
+      },
+    }),
+  },
+  desktopMainContent: {
+    flex: 1,
+    height: '100%',
+    backgroundColor: Colors.background,
+  },
   container: {
     flex: 1,
     backgroundColor: Colors.background,
-  },
-  topBar: {
-    backgroundColor: Colors.surface,
-    paddingTop: Platform.OS === 'web' ? Spacing.sm : Spacing.xl + 8,
-    paddingBottom: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  topBarLeft: {
-    flex: 1,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  brandTitle: {
-    color: Colors.primary,
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  valleyBadge: {
-    backgroundColor: Colors.primaryDark,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: Radius.sm,
-  },
-  valleyBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '800',
-  },
-  userName: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 1,
-  },
-  topBarRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs + 2,
-  },
-  outboxTouchable: {
-    marginRight: 2,
-  },
-  syncBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  syncBtnActive: {
-    backgroundColor: Colors.syncingSoft,
-    borderColor: Colors.syncing,
-  },
-  syncBtnText: {
-    fontSize: 14,
-  },
-  logoutBtn: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 5,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  logoutBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textSecondary,
   },
   content: {
     flex: 1,
   },
   bottomNav: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surface,
+    height: 64,
+    backgroundColor: Colors.surfaceContainerLowest,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    paddingVertical: Spacing.xs + 2,
-    paddingHorizontal: Spacing.md,
-    justifyContent: 'space-around',
-  },
-  navItem: {
+    borderTopColor: Colors.outlineVariant,
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Spacing.xs,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.md,
-    minWidth: 80,
+    justifyContent: 'space-around',
+    paddingHorizontal: Spacing.xs,
+    paddingBottom: Platform.OS === 'web' ? 0 : 4,
+    ...Platform.select({
+      web: {
+        boxShadow: '0 -2px 10px rgba(0,0,0,0.05)',
+        position: 'sticky',
+        bottom: 0,
+        zIndex: 50,
+        width: '100%',
+      } as any,
+    }),
   },
-  navItemActive: {
-    backgroundColor: Colors.primarySoft,
+  tabButton: {
+    minWidth: 56,
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radius.DEFAULT,
   },
-  navIcon: {
-    fontSize: 20,
-    marginBottom: 2,
+  tabButtonActive: {
+    backgroundColor: Colors.secondaryContainer,
   },
-  navLabel: {
-    fontSize: 11,
+  tabLabel: {
+    ...Typography.labelMicro,
+    color: Colors.onSurfaceVariant,
+    fontSize: 10,
     fontWeight: '600',
-    color: Colors.textMuted,
+    marginTop: 2,
   },
-  navLabelActive: {
-    color: Colors.primaryDark,
+  tabLabelActive: {
+    color: Colors.onSecondaryContainer,
+    fontWeight: '700',
+  },
+  alertIconWrapper: {
+    position: 'relative',
+  },
+  alertPip: {
+    position: 'absolute',
+    top: 0,
+    right: 2,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.tertiary,
+  },
+  alertCounterBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -6,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: Colors.tertiary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  alertCounterText: {
+    ...Typography.labelMicro,
+    color: '#FFFFFF',
+    fontSize: 9,
     fontWeight: '800',
   },
 });

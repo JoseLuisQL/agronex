@@ -14,6 +14,54 @@ import type {
 export type ClientAction =
   | {
       id: string;
+      type: 'PRODUCER_CREATE';
+      payload: Omit<Producer, 'id' | 'createdAt'> & { password?: string };
+    }
+  | {
+      id: string;
+      type: 'PRODUCER_UPDATE';
+      payload: { id: string; changes: Partial<Producer> & { password?: string } };
+    }
+  | {
+      id: string;
+      type: 'PRODUCER_DELETE';
+      payload: { id: string };
+    }
+  | {
+      id: string;
+      type: 'USER_CREATE';
+      payload: {
+        dni: string;
+        name: string;
+        phone?: string;
+        role: 'admin' | 'productor';
+        password?: string;
+        isActive?: boolean;
+        community?: string;
+        sector?: string;
+      };
+    }
+  | {
+      id: string;
+      type: 'USER_UPDATE';
+      payload: {
+        id: string;
+        changes: {
+          name?: string;
+          phone?: string;
+          role?: 'admin' | 'productor';
+          password?: string;
+          isActive?: boolean;
+        };
+      };
+    }
+  | {
+      id: string;
+      type: 'USER_DELETE';
+      payload: { id: string };
+    }
+  | {
+      id: string;
       type: 'PARCEL_CREATE';
       payload: Omit<Parcel, 'id' | 'createdAt'>;
     }
@@ -62,6 +110,8 @@ export interface ActionResult {
 }
 
 export interface SnapshotConfig {
+  minAltitudeAndarapa?: number;
+  maxAltitudeAndarapa?: number;
   minDryMatterHass: number;    // 21.5%
   publicTraceUrlBase: string; // https://agronex.pe/trace/
   spssExportVersion: string;
@@ -77,6 +127,7 @@ export interface Snapshot {
   serverTimeISO: string;
   todayKey: string; // YYYY-MM-DD en hora de Andarapa (America/Lima)
   me: User;
+  users?: User[];
   producers: Producer[];
   parcels: Parcel[];
   lots: Lot[];
@@ -114,6 +165,21 @@ export function applyOutbox(
     return snapshot;
   }
 
+  let users: User[] = snapshot.users
+    ? [...snapshot.users]
+    : [
+        snapshot.me,
+        ...snapshot.producers.map((p) => ({
+          id: p.userId,
+          dni: p.dni,
+          name: p.fullName,
+          phone: p.phone,
+          role: 'productor' as const,
+          isActive: p.status === 'ACTIVO',
+          createdAt: p.createdAt,
+        })),
+      ];
+  let producers = [...snapshot.producers];
   let activities = [...snapshot.activities];
   let parcels = [...snapshot.parcels];
   let lots = [...snapshot.lots];
@@ -122,6 +188,152 @@ export function applyOutbox(
 
   for (const act of outbox) {
     switch (act.type) {
+      case 'USER_CREATE': {
+        const tempUser: User = {
+          id: act.id,
+          dni: act.payload.dni,
+          name: act.payload.name,
+          phone: act.payload.phone,
+          role: act.payload.role,
+          isActive: act.payload.isActive ?? true,
+          createdAt: new Date().toISOString(),
+        };
+        users = [tempUser, ...users.filter((u) => u.dni !== tempUser.dni)];
+
+        if (act.payload.role === 'productor') {
+          const tempProd: Producer = {
+            id: 'prod-' + act.id,
+            userId: act.id,
+            dni: act.payload.dni,
+            fullName: act.payload.name,
+            phone: act.payload.phone || '',
+            community: act.payload.community || 'Huancas',
+            sector: act.payload.sector || 'Centro',
+            totalParcels: 0,
+            status: (act.payload.isActive ?? true) ? 'ACTIVO' : 'INACTIVO',
+            createdAt: new Date().toISOString(),
+          };
+          producers = [tempProd, ...producers.filter((p) => p.dni !== tempProd.dni)];
+        }
+        break;
+      }
+
+      case 'USER_UPDATE': {
+        const { id, changes } = act.payload;
+        users = users.map((u) =>
+          u.id === id || u.dni === id ? { ...u, ...changes } : u
+        );
+
+        if (snapshot.me && (snapshot.me.id === id || snapshot.me.dni === id)) {
+          snapshot = {
+            ...snapshot,
+            me: { ...snapshot.me, ...changes },
+          };
+        }
+
+        if (
+          changes.name !== undefined ||
+          changes.phone !== undefined ||
+          changes.isActive !== undefined
+        ) {
+          producers = producers.map((p) => {
+            if (p.userId === id || p.dni === id || p.id === id) {
+              return {
+                ...p,
+                fullName: changes.name ?? p.fullName,
+                phone: changes.phone ?? p.phone,
+                status:
+                  changes.isActive !== undefined
+                    ? changes.isActive
+                      ? 'ACTIVO'
+                      : 'INACTIVO'
+                    : p.status,
+              };
+            }
+            return p;
+          });
+        }
+        break;
+      }
+
+      case 'USER_DELETE': {
+        users = users.filter((u) => u.id !== act.payload.id && u.dni !== act.payload.id);
+        producers = producers.filter((p) => p.userId !== act.payload.id && p.dni !== act.payload.id && p.id !== act.payload.id);
+        break;
+      }
+
+      case 'PRODUCER_CREATE': {
+        const tempProducer: Producer = {
+          ...act.payload,
+          id: act.id,
+          createdAt: new Date().toISOString(),
+        };
+        producers = [tempProducer, ...producers.filter((p) => p.dni !== tempProducer.dni)];
+
+        const existingUser = users.find((u) => u.dni === act.payload.dni || u.id === act.payload.userId);
+        if (!existingUser) {
+          const newUser: User = {
+            id: act.payload.userId,
+            dni: act.payload.dni,
+            name: act.payload.fullName,
+            phone: act.payload.phone,
+            role: 'productor',
+            isActive: act.payload.status === 'ACTIVO',
+            createdAt: new Date().toISOString(),
+          };
+          users = [newUser, ...users];
+        } else {
+          users = users.map((u) =>
+            u.dni === act.payload.dni || u.id === act.payload.userId
+              ? { ...u, name: act.payload.fullName, phone: act.payload.phone, isActive: act.payload.status === 'ACTIVO' }
+              : u
+          );
+        }
+        break;
+      }
+
+      case 'PRODUCER_UPDATE': {
+        const { id, changes } = act.payload;
+        producers = producers.map((p) =>
+          p.id === id || p.userId === id || p.dni === id ? { ...p, ...changes } : p
+        );
+
+        if (changes.fullName || changes.phone || changes.status) {
+          users = users.map((u) => {
+            const matches =
+              u.id === id ||
+              u.dni === id ||
+              producers.some(
+                (p) =>
+                  (p.id === id || p.userId === id || p.dni === id) &&
+                  (u.id === p.userId || u.dni === p.dni)
+              );
+            if (matches) {
+              return {
+                ...u,
+                name: changes.fullName ?? u.name,
+                phone: changes.phone ?? u.phone,
+                isActive:
+                  changes.status !== undefined
+                    ? changes.status === 'ACTIVO'
+                    : u.isActive,
+              };
+            }
+            return u;
+          });
+        }
+        break;
+      }
+
+      case 'PRODUCER_DELETE': {
+        const target = producers.find((p) => p.id === act.payload.id);
+        producers = producers.filter((p) => p.id !== act.payload.id);
+        if (target) {
+          users = users.filter((u) => u.id !== target.userId && u.dni !== target.dni);
+        }
+        break;
+      }
+
       case 'ACTIVITY_CREATE': {
         const tempActivity: Activity = {
           ...act.payload,
@@ -215,6 +427,8 @@ export function applyOutbox(
 
   return {
     ...snapshot,
+    users,
+    producers,
     activities,
     parcels,
     lots,

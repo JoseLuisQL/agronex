@@ -1,0 +1,678 @@
+// expo/src/components/DesktopSidebar.tsx
+// Barra Lateral de Escritorio (Desktop Sidebar) — Andean Agritech Enterprise OS
+// Diseñado para pantallas de escritorio (width >= 1024px)
+// REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
+
+import React from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, ScrollView } from 'react-native';
+import { useRouter, usePathname } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { useApp } from '../context/AppProvider';
+import { Colors } from '../theme/colors';
+import { Radius, Spacing, Typography } from '../theme/tokens';
+import { Badge } from './Badge';
+
+interface DesktopSidebarProps {
+  forcedRole?: 'admin' | 'productor';
+  onNewParcelLotPress?: () => void;
+  onNewAssessmentPress?: () => void;
+}
+
+interface NavItem {
+  label: string;
+  subtitle: string;
+  icon: keyof typeof MaterialIcons.glyphMap;
+  route: string;
+  isActive: boolean;
+  badgeCount?: number;
+}
+
+export function DesktopSidebar({
+  forcedRole,
+  onNewParcelLotPress,
+  onNewAssessmentPress,
+}: DesktopSidebarProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { user, isOnline, isSyncing, outbox, syncNow, logout } = useApp();
+
+  const role = forcedRole || user?.role || (pathname.includes('/(admin)') ? 'admin' : 'productor');
+  const pendingCount = outbox.length;
+
+  const handleLogout = async () => {
+    await logout();
+    router.replace('/(auth)/login');
+  };
+
+  const adminNavItems: NavItem[] = [
+    {
+      label: 'Consola General',
+      subtitle: 'Supervisión y KPIs',
+      icon: 'dashboard' as const,
+      route: '/(admin)',
+      isActive: pathname === '/(admin)',
+    },
+    {
+      label: 'Padrón de Productores',
+      subtitle: 'Muestra Oficial N=14',
+      icon: 'people' as const,
+      route: '/(admin)/producers',
+      isActive: pathname.includes('producers'),
+    },
+    {
+      label: 'Usuarios y Credenciales',
+      subtitle: 'Roles RBAC y Accesos',
+      icon: 'manage-accounts' as const,
+      route: '/(admin)/users',
+      isActive: pathname.includes('users'),
+    },
+    {
+      label: 'Parcelas Georreferenciadas',
+      subtitle: 'Altitud RN-04 (2000-3800m)',
+      icon: 'map' as const,
+      route: '/(admin)/parcels',
+      isActive: pathname.includes('parcels'),
+    },
+    {
+      label: 'Lotes Hass & Pasaporte QR',
+      subtitle: 'Trazabilidad y Calidad MS',
+      icon: 'qr-code-2' as const,
+      route: '/(admin)/lots',
+      isActive: pathname.includes('lots'),
+    },
+    {
+      label: 'Módulo Científico SPSS',
+      subtitle: 'Contrastación Pre/Postest',
+      icon: 'science' as const,
+      route: '/(admin)/research',
+      isActive: pathname.includes('research'),
+    },
+  ];
+
+  const productorNavItems: NavItem[] = [
+    {
+      label: 'Panel de Campo',
+      subtitle: 'Resumen de Lotes y Clima',
+      icon: 'home' as const,
+      route: '/(productor)',
+      isActive: pathname === '/(productor)' || pathname === '/',
+    },
+    {
+      label: 'Lotes & Pasaporte QR',
+      subtitle: 'Identidad Digital Inmutable',
+      icon: 'grid-view' as const,
+      route: '/(productor)/lot/1',
+      isActive: pathname.includes('/lot/'),
+    },
+    {
+      label: 'Cuaderno de Campo',
+      subtitle: '7 Labores (0ms Red)',
+      icon: 'menu-book' as const,
+      route: '/(productor)/register-activity',
+      isActive: pathname.includes('register-activity'),
+    },
+    {
+      label: 'Alertas & Cola Offline',
+      subtitle: pendingCount > 0 ? `${pendingCount} acción(es) pendiente(s)` : 'Sincronizado al 100%',
+      icon: 'notifications' as const,
+      route: '/(productor)/offline-queue',
+      isActive: pathname.includes('offline-queue'),
+      badgeCount: pendingCount,
+    },
+  ];
+
+  const navItems = role === 'admin' ? adminNavItems : productorNavItems;
+
+  return (
+    <View style={styles.sidebar}>
+      {/* 1. Header de Marca / OS */}
+      <View style={styles.brandContainer}>
+        <View style={styles.brandIconWrapper}>
+          <MaterialIcons name="eco" size={22} color="#FFFFFF" />
+        </View>
+        <View style={styles.brandTextWrapper}>
+          <View style={styles.brandRow}>
+            <Text style={styles.brandName}>AGRONEX</Text>
+            <View style={styles.versionBadge}>
+              <Text style={styles.versionText}>V2</Text>
+            </View>
+          </View>
+          <Text style={styles.brandTagline}>Andean Agritech Field OS</Text>
+        </View>
+      </View>
+
+      {/* 2. Badge Agroclimático de Territorio */}
+      <View style={styles.altitudeCard}>
+        <MaterialIcons name="terrain" size={16} color={Colors.primary} />
+        <View style={styles.altitudeTextCol}>
+          <Text style={styles.altitudeTitle}>VALLE ANDARAPA</Text>
+          <Text style={styles.altitudeSub}>2,850 m s.n.m. • Apurímac</Text>
+        </View>
+      </View>
+
+      {/* 3. Tarjeta de Usuario y Rol */}
+      <View style={styles.userCard}>
+        <View style={styles.userAvatar}>
+          <Text style={styles.userAvatarInitial}>
+            {(user?.name || (role === 'admin' ? 'A' : 'F')).charAt(0).toUpperCase()}
+          </Text>
+        </View>
+        <View style={styles.userInfo}>
+          <Text style={styles.userName} numberOfLines={1}>
+            {user?.name || (role === 'admin' ? 'Ing. Administrador Agrícola' : 'Don Fortunato Quispe')}
+          </Text>
+          <View style={styles.userRoleRow}>
+            <View style={[styles.rolePill, role === 'admin' ? styles.rolePillAdmin : styles.rolePillProductor]}>
+              <Text style={styles.rolePillText}>
+                {role === 'admin' ? 'ADMINISTRADOR' : 'PRODUCTOR HASS'}
+              </Text>
+            </View>
+            <Text style={styles.userDniText}>DNI: {user?.dni || (role === 'admin' ? '10000001' : '20000002')}</Text>
+          </View>
+        </View>
+      </View>
+
+      {/* 4. Menú de Navegación Vertical */}
+      <View style={styles.navSection}>
+        <Text style={styles.navSectionTitle}>MÓDULOS DEL SISTEMA</Text>
+        <ScrollView style={styles.navList} showsVerticalScrollIndicator={false}>
+          {navItems.map((item) => {
+            const active = item.isActive;
+            return (
+              <TouchableOpacity
+                key={item.route}
+                activeOpacity={0.8}
+                style={[styles.navItem, active && styles.navItemActive]}
+                onPress={() => router.push(item.route as any)}
+                accessibilityLabel={item.label}
+              >
+                <View style={[styles.navIconBox, active && styles.navIconBoxActive]}>
+                  <MaterialIcons
+                    name={item.icon}
+                    size={20}
+                    color={active ? '#FFFFFF' : Colors.onSurfaceVariant}
+                  />
+                </View>
+                <View style={styles.navItemTexts}>
+                  <Text style={[styles.navItemLabel, active && styles.navItemLabelActive]}>
+                    {item.label}
+                  </Text>
+                  <Text style={[styles.navItemSub, active && styles.navItemSubActive]}>
+                    {item.subtitle}
+                  </Text>
+                </View>
+                {item.badgeCount && item.badgeCount > 0 ? (
+                  <View style={styles.itemBadge}>
+                    <Text style={styles.itemBadgeText}>{item.badgeCount}</Text>
+                  </View>
+                ) : null}
+                {active && <View style={styles.activeIndicatorBar} />}
+              </TouchableOpacity>
+            );
+          })}
+
+          {/* Botones de Acción Rápida en Sidebar */}
+          {role === 'admin' && (
+            <View style={styles.quickActionsContainer}>
+              <Text style={styles.quickActionsTitle}>ACCIONES DIRECTAS</Text>
+              {onNewParcelLotPress && (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  style={styles.quickActionBtn}
+                  onPress={onNewParcelLotPress}
+                >
+                  <MaterialIcons name="add-location-alt" size={16} color={Colors.primary} />
+                  <Text style={styles.quickActionText}>+ Nueva Parcela / Lote</Text>
+                </TouchableOpacity>
+              )}
+              {onNewAssessmentPress && (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  style={styles.quickActionBtnSec}
+                  onPress={onNewAssessmentPress}
+                >
+                  <MaterialIcons name="science" size={16} color={Colors.secondary} />
+                  <Text style={styles.quickActionTextSec}>+ Evaluación SPSS</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+
+          {role === 'productor' && (
+            <View style={styles.quickActionsContainer}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={styles.producerActionQuickBtn}
+                onPress={() => router.push('/(productor)/register-activity')}
+              >
+                <MaterialIcons name="add-circle" size={18} color="#FFFFFF" />
+                <Text style={styles.producerActionQuickText}>Registrar Labor</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </ScrollView>
+      </View>
+
+      {/* 5. Pie del Sidebar: Telemetría y Sincronización */}
+      <View style={styles.footer}>
+        {/* Estado de Conectividad & Sincronización */}
+        <View style={styles.telemetryCard}>
+          <View style={styles.telemetryHeader}>
+            <View style={styles.telemetryStatusRow}>
+              <View style={[styles.telemetryDot, isOnline ? styles.dotOnline : styles.dotOffline]} />
+              <Text style={styles.telemetryStatusText}>
+                {isOnline ? 'CANAL EN LÍNEA' : 'MODO LOCAL OFFLINE'}
+              </Text>
+            </View>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              style={styles.telemetrySyncBtn}
+              onPress={syncNow}
+              disabled={isSyncing}
+              accessibilityLabel="Sincronizar ahora"
+            >
+              <MaterialIcons
+                name="sync"
+                size={16}
+                color={isSyncing ? Colors.primary : Colors.textSecondary}
+              />
+            </TouchableOpacity>
+          </View>
+          <View style={styles.telemetryDetails}>
+            <Text style={styles.telemetrySubText}>
+              {pendingCount > 0
+                ? `${pendingCount} pendiente(s) en Outbox`
+                : 'Base de datos sincronizada'}
+            </Text>
+          </View>
+        </View>
+
+        {/* Botón Salir / Logout */}
+        <TouchableOpacity
+          activeOpacity={0.7}
+          style={styles.logoutBtn}
+          onPress={handleLogout}
+          accessibilityLabel="Cerrar sesión"
+        >
+          <MaterialIcons name="logout" size={16} color={Colors.error} />
+          <Text style={styles.logoutText}>Cerrar Sesión</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sidebar: {
+    width: 280,
+    backgroundColor: '#FFFFFF',
+    borderRightWidth: 1,
+    borderRightColor: '#E2E8E4',
+    flexDirection: 'column',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.md,
+    ...Platform.select({
+      web: {
+        height: '100vh',
+        position: 'sticky',
+        top: 0,
+        zIndex: 100,
+      } as any,
+      default: {
+        height: '100%',
+      },
+    }),
+  },
+  brandContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingBottom: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F5F1',
+  },
+  brandIconWrapper: {
+    width: 38,
+    height: 38,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandTextWrapper: {
+    flex: 1,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  brandName: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: Colors.primary,
+    letterSpacing: 0.8,
+  },
+  versionBadge: {
+    backgroundColor: Colors.primaryDark,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: Radius.xs,
+  },
+  versionText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '800',
+  },
+  brandTagline: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+    marginTop: 1,
+  },
+  altitudeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    backgroundColor: '#F0F7F2',
+    borderWidth: 1,
+    borderColor: '#D4E8D8',
+    borderRadius: Radius.sm,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 6,
+    marginTop: Spacing.xs + 2,
+    marginBottom: Spacing.sm,
+  },
+  altitudeTextCol: {
+    flex: 1,
+  },
+  altitudeTitle: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: Colors.primary,
+    letterSpacing: 0.5,
+  },
+  altitudeSub: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+  },
+  userCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: '#FAFBF9',
+    borderWidth: 1,
+    borderColor: '#E8EDE9',
+    borderRadius: Radius.md,
+    padding: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  userAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: Colors.primaryDark,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  userAvatarInitial: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  userInfo: {
+    flex: 1,
+  },
+  userName: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  userRoleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 3,
+  },
+  rolePill: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: Radius.xs,
+  },
+  rolePillAdmin: {
+    backgroundColor: '#E8F5E9',
+  },
+  rolePillProductor: {
+    backgroundColor: '#E0F2FE',
+  },
+  rolePillText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: Colors.primary,
+  },
+  userDniText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: Colors.textMuted,
+  },
+  navSection: {
+    flex: 1,
+    marginTop: Spacing.xs,
+  },
+  navSectionTitle: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: Colors.textMuted,
+    letterSpacing: 0.8,
+    marginBottom: Spacing.xs + 2,
+    paddingHorizontal: 4,
+  },
+  navList: {
+    flex: 1,
+  },
+  navItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.md,
+    marginBottom: 4,
+    position: 'relative',
+  },
+  navItemActive: {
+    backgroundColor: '#EBF6EE',
+  },
+  navIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: Radius.sm,
+    backgroundColor: '#F3F6F4',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.sm,
+  },
+  navIconBoxActive: {
+    backgroundColor: Colors.primary,
+  },
+  navItemTexts: {
+    flex: 1,
+  },
+  navItemLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.onSurfaceVariant,
+  },
+  navItemLabelActive: {
+    color: Colors.primary,
+    fontWeight: '800',
+  },
+  navItemSub: {
+    fontSize: 10,
+    fontWeight: '500',
+    color: Colors.textMuted,
+    marginTop: 1,
+  },
+  navItemSubActive: {
+    color: Colors.primaryDark,
+    fontWeight: '600',
+  },
+  activeIndicatorBar: {
+    position: 'absolute',
+    right: 0,
+    top: 6,
+    bottom: 6,
+    width: 4,
+    borderRadius: 2,
+    backgroundColor: Colors.primary,
+  },
+  itemBadge: {
+    backgroundColor: Colors.tertiary,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
+    marginRight: 4,
+  },
+  itemBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  quickActionsContainer: {
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: '#F0F5F1',
+    gap: 6,
+  },
+  quickActionsTitle: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: Colors.textMuted,
+    letterSpacing: 0.8,
+    marginBottom: 2,
+    paddingHorizontal: 4,
+  },
+  quickActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 7,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.sm,
+    backgroundColor: '#F2F9F4',
+    borderWidth: 1,
+    borderColor: '#D4E8D8',
+  },
+  quickActionText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  quickActionBtnSec: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 7,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.sm,
+    backgroundColor: '#F7F9F8',
+    borderWidth: 1,
+    borderColor: '#E2E8E4',
+  },
+  quickActionTextSec: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.secondary,
+  },
+  producerActionQuickBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.primary,
+  },
+  producerActionQuickText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  footer: {
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: '#F0F5F1',
+    gap: Spacing.xs + 2,
+  },
+  telemetryCard: {
+    backgroundColor: '#F8FAF9',
+    borderWidth: 1,
+    borderColor: '#E4ECE6',
+    borderRadius: Radius.sm,
+    padding: Spacing.xs + 4,
+  },
+  telemetryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  telemetryStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  telemetryDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  dotOnline: {
+    backgroundColor: '#187A41',
+  },
+  dotOffline: {
+    backgroundColor: Colors.warning,
+  },
+  telemetryStatusText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: Colors.text,
+  },
+  telemetrySyncBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8E4',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  telemetryDetails: {
+    marginTop: 2,
+  },
+  telemetrySubText: {
+    fontSize: 10,
+    fontWeight: '500',
+    color: Colors.textMuted,
+  },
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: Radius.sm,
+    backgroundColor: '#FFF5F5',
+    borderWidth: 1,
+    borderColor: '#FED7D7',
+  },
+  logoutText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.error,
+  },
+});

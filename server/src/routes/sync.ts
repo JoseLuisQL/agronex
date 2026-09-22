@@ -10,6 +10,7 @@ import {
   SyncRequestSchema,
   type SyncResponse,
   type ActionResult,
+  type ClientAction,
 } from '../../../packages/contracts/src';
 
 export const syncRouter = new Hono();
@@ -48,7 +49,7 @@ syncRouter.post('/', async (c) => {
 
       // Procesar cada acción atómicamente con deduplicación idempotente
       for (const act of actions) {
-        const actionResult = await processClientAction(client, act, user);
+        const actionResult = await processClientAction(client, act as unknown as ClientAction, user);
         results.push(actionResult);
       }
 

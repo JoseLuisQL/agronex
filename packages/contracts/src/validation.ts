@@ -277,6 +277,65 @@ export const ResearchAssessmentSchema = z.object({
 export const ClientActionSchema = z.discriminatedUnion('type', [
   z.object({
     id: z.string().uuid(),
+    type: z.literal('PRODUCER_CREATE'),
+    payload: ProducerSchema.omit({ id: true, createdAt: true }).extend({
+      password: z.string().min(4, 'La contraseña debe tener al menos 4 caracteres').optional(),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('PRODUCER_UPDATE'),
+    payload: z.object({
+      id: z.string().uuid(),
+      changes: ProducerSchema.partial().extend({
+        password: z.string().min(4, 'La contraseña debe tener al menos 4 caracteres').optional(),
+      }),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('PRODUCER_DELETE'),
+    payload: z.object({
+      id: z.string().uuid(),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('USER_CREATE'),
+    payload: z.object({
+      dni: z.string().regex(/^\d{8}$/, 'El DNI debe tener exactamente 8 dígitos'),
+      name: z.string().min(2, 'El nombre debe tener al menos 2 caracteres'),
+      phone: z.string().optional(),
+      role: UserRoleSchema,
+      password: z.string().min(4, 'La contraseña debe tener al menos 4 caracteres').optional(),
+      isActive: z.boolean().optional(),
+      community: z.string().optional(),
+      sector: z.string().optional(),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('USER_UPDATE'),
+    payload: z.object({
+      id: z.string().uuid(),
+      changes: z.object({
+        name: z.string().min(2).optional(),
+        phone: z.string().optional(),
+        role: UserRoleSchema.optional(),
+        password: z.string().min(4).optional(),
+        isActive: z.boolean().optional(),
+      }),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('USER_DELETE'),
+    payload: z.object({
+      id: z.string().uuid(),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
     type: z.literal('PARCEL_CREATE'),
     payload: ParcelSchema.omit({ id: true, createdAt: true }),
   }),

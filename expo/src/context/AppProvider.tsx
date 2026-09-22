@@ -18,6 +18,7 @@ import {
   addNetworkListener,
   syncNow as runEngineSync,
 } from '../sync/engine';
+import { getInitialSeedSnapshot } from '../sync/initialSeed';
 import type {
   User,
   Snapshot,
@@ -30,6 +31,7 @@ export interface AppContextValue {
   token: string | null;
   snapshot: Snapshot | null;
   outbox: ClientAction[];
+  pendingSyncCount: number;
   isOnline: boolean;
   isSyncing: boolean;
   lastSyncTime: string | null;
@@ -159,7 +161,15 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
         }
 
         // Si falla por falta de red, intentar cargar sesión offline previa desde AsyncStorage
-        const cachedSnap = await loadCachedSnapshot(dni);
+        let cachedSnap = await loadCachedSnapshot(dni);
+        if (!cachedSnap) {
+          const seed = getInitialSeedSnapshot(dni);
+          if (seed) {
+            cachedSnap = seed;
+            await saveCachedSnapshot(dni, seed);
+          }
+        }
+
         if (cachedSnap && cachedSnap.me) {
           setUser(cachedSnap.me);
           setCachedSnapshot(cachedSnap);
@@ -199,6 +209,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
     token,
     snapshot,
     outbox,
+    pendingSyncCount: outbox.length,
     isOnline,
     isSyncing,
     lastSyncTime,
