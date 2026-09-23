@@ -7,6 +7,8 @@ import { setCustomWithTx, type IDbClient } from '../src/db';
 import { processClientAction } from '../src/sync/actions';
 import { buildSnapshot } from '../src/sync/snapshot';
 import { SPSS_SYNTAX_CONTENT } from '../src/routes/export';
+import { clearAllRateLimits } from '../src/auth/rateLimit';
+import { hashPassword } from '../src/auth/password';
 import type { User, ClientAction } from '../../packages/contracts/src';
 import { getTodayLimaKey } from '../../packages/contracts/src';
 
@@ -435,6 +437,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
   };
 
   beforeEach(() => {
+    clearAllRateLimits();
     mockDb = new MockPgDatabase();
     setCustomWithTx(async (cb) => cb(mockDb));
 
@@ -670,18 +673,144 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(json.system).toContain('AGRONEX');
     });
 
-    it('POST /api/auth/login debe autenticar con DNI y devolver Snapshot inicial', async () => {
-      const res = await app.request('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dni: '20000002', password: 'agronex2026' }),
+    describe('Seguridad y Autenticación en POST /api/auth/login', () => {
+      it('POST /api/auth/login debe autenticar con DNI y devolver Snapshot inicial', async () => {
+        const res = await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: '20000002', password: 'agronex2026' }),
+        });
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.token).toBeDefined();
+        expect(json.user.role).toBe('productor');
+        expect(json.snapshot).toBeDefined();
       });
-      expect(res.status).toBe(200);
-      const json = await res.json();
-      expect(json.ok).toBe(true);
-      expect(json.token).toBeDefined();
-      expect(json.user.role).toBe('productor');
-      expect(json.snapshot).toBeDefined();
+
+      it('POST /api/auth/login rechaza login sin contraseña con código 400', async () => {
+        const res = await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: '10000001' }),
+        });
+        expect(res.status).toBe(400);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toBe('Credenciales requeridas');
+      });
+
+      it('POST /api/auth/login rechaza login con contraseña vacía con código 400', async () => {
+        const res = await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: '10000001', password: '' }),
+        });
+        expect(res.status).toBe(400);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toBe('Credenciales requeridas');
+      });
+
+      it('POST /api/auth/login rechaza DNI con formato inválido con código 400', async () => {
+        const res = await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: '123', password: 'agronex2026' }),
+        });
+        expect(res.status).toBe(400);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toBe('Credenciales requeridas');
+      });
+
+      it('POST /api/auth/login rechaza contraseña errónea con 401 y mensaje genérico', async () => {
+        const res = await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: '10000001', password: 'password_erroneo_999' }),
+        });
+        expect(res.status).toBe(401);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toBe('Credenciales incorrectas');
+      });
+
+      it('POST /api/auth/login rechaza DNI inexistente con 401 y mensaje genérico (anti-enumeración)', async () => {
+        const res = await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: '99999999', password: 'cualquierPassword123' }),
+        });
+        expect(res.status).toBe(401);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toBe('Credenciales incorrectas');
+      });
+
+      it('POST /api/auth/login elimina el valor de bypass y no permite agronex2026 si la clave es otra', async () => {
+        const customDni = '30000003';
+        const customPass = 'MiClaveSecreta#2026';
+        const customHash = await hashPassword(customPass);
+
+        mockDb.users.push({
+          id: 'dddd0000-0000-4000-8000-000000000004',
+          dni: customDni,
+          password_hash: customHash,
+          name: 'Productor Con Clave Única',
+          phone: '987000111',
+          role: 'productor',
+          is_active: true,
+          created_at: new Date().toISOString(),
+        });
+
+        // Intento con el antiguo bypass agronex2026 -> debe fallar con 401
+        const bypassRes = await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: customDni, password: 'agronex2026' }),
+        });
+        expect(bypassRes.status).toBe(401);
+        const bypassJson = await bypassRes.json();
+        expect(bypassJson.ok).toBe(false);
+        expect(bypassJson.error).toBe('Credenciales incorrectas');
+
+        // Intento con la clave correcta hasheada con bcrypt -> debe autenticar con 200
+        const okRes = await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: customDni, password: customPass }),
+        });
+        expect(okRes.status).toBe(200);
+        const okJson = await okRes.json();
+        expect(okJson.ok).toBe(true);
+        expect(okJson.user.dni).toBe(customDni);
+      });
+
+      it('POST /api/auth/login aplica limitación de tasa (429) tras 5 intentos fallidos consecutivos', async () => {
+        const targetDni = '10000001';
+
+        // 5 intentos fallidos
+        for (let i = 0; i < 5; i++) {
+          const res = await app.request('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ dni: targetDni, password: `clave_fallida_${i}` }),
+          });
+          expect(res.status).toBe(401);
+        }
+
+        // 6to intento -> bloqueado por rate limit (429)
+        const blockedRes = await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: targetDni, password: 'agronex2026' }),
+        });
+        expect(blockedRes.status).toBe(429);
+        const blockedJson = await blockedRes.json();
+        expect(blockedJson.ok).toBe(false);
+        expect(blockedJson.error).toContain('Demasiados intentos fallidos');
+      });
     });
 
     it('GET /api/trace/:token debe ser público y devolver trazabilidad completa con métricas', async () => {

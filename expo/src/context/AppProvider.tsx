@@ -169,7 +169,11 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
   const login = useCallback(
     async (dni: string, password?: string): Promise<{ ok: boolean; error?: string; user?: User }> => {
       try {
-        // Intentar autenticación remota
+        if (!password || !password.trim()) {
+          return { ok: false, error: 'Contraseña requerida' };
+        }
+
+        // 1. Intentar autenticación remota con validación estricta
         const res = await apiRequest<{
           ok: boolean;
           token: string;
@@ -177,7 +181,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
           snapshot: Snapshot;
         }>('/api/auth/login', {
           method: 'POST',
-          body: JSON.stringify({ dni, password: password || 'agronex2026' }),
+          body: JSON.stringify({ dni, password: password.trim() }),
         });
 
         if (res.ok && res.data) {
@@ -193,23 +197,33 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
           return { ok: true, user: newUser };
         }
 
-        // Si falla por falta de red, intentar cargar sesión offline previa desde AsyncStorage
-        let cachedSnap = await loadCachedSnapshot(dni);
-        if (!cachedSnap) {
-          const seed = getInitialSeedSnapshot(dni);
-          if (seed) {
-            cachedSnap = seed;
-            await saveCachedSnapshot(dni, seed);
-          }
+        // Si el servidor rechazó explícitamente las credenciales (400, 401, 429), NO realizar fallback offline
+        if (res.status === 400 || res.status === 401 || res.status === 429) {
+          return {
+            ok: false,
+            error: res.error || 'Credenciales incorrectas',
+          };
         }
 
-        if (cachedSnap && cachedSnap.me) {
-          setUser(cachedSnap.me);
-          setCachedSnapshot(cachedSnap);
-          await saveAuthSession(cachedSnap.me, null);
-          const currentOutbox = await loadOutbox(dni);
-          setOutbox(currentOutbox);
-          return { ok: true, user: cachedSnap.me };
+        // 2. Solo ante fallo de red genuino (status 0 o sin internet), permitir sesión offline previa
+        if (res.status === 0 || !isOnline) {
+          let cachedSnap = await loadCachedSnapshot(dni);
+          if (!cachedSnap) {
+            const seed = getInitialSeedSnapshot(dni);
+            if (seed) {
+              cachedSnap = seed;
+              await saveCachedSnapshot(dni, seed);
+            }
+          }
+
+          if (cachedSnap && cachedSnap.me) {
+            setUser(cachedSnap.me);
+            setCachedSnapshot(cachedSnap);
+            await saveAuthSession(cachedSnap.me, null);
+            const currentOutbox = await loadOutbox(dni);
+            setOutbox(currentOutbox);
+            return { ok: true, user: cachedSnap.me };
+          }
         }
 
         return {
@@ -220,7 +234,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
         return { ok: false, error: err.message };
       }
     },
-    []
+    [isOnline]
   );
 
   // 7. Cierre de Sesión

@@ -32,6 +32,13 @@ export const UserSchema = z.object({
   createdAt: z.string().datetime(),
 });
 
+export const LoginRequestSchema = z.object({
+  dni: z.string().regex(/^\d{8}$/, 'DNI inválido (debe tener exactamente 8 dígitos)'),
+  password: z.string().min(1, 'Contraseña requerida'),
+});
+
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
 // -------------------------------------------------------------
 // Padrón Oficial de Productores
 // -------------------------------------------------------------

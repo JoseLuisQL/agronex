@@ -12,6 +12,7 @@ import {
   validateNonFutureDate,
   CosechaDataSchema,
 } from '../../../packages/contracts/src';
+import { hashPassword } from '../auth/password';
 
 export async function processClientAction(
   client: IDbClient,
@@ -214,12 +215,13 @@ export async function processClientAction(
         }
         const p = action.payload;
         const isActive = p.status === 'ACTIVO';
-        const password = p.password || 'agronex2026';
+        const rawPassword = p.password || 'agronex2026';
+        const passwordHash = await hashPassword(rawPassword);
         await client.query(
           `INSERT INTO users (id, dni, password_hash, name, phone, role, is_active, created_at)
            VALUES ($1, $2, $3, $4, $5, 'productor', $6, NOW())
-           ON CONFLICT (dni) DO UPDATE SET name = EXCLUDED.name, phone = EXCLUDED.phone, is_active = EXCLUDED.is_active, password_hash = CASE WHEN $3 != 'agronex2026' THEN $3 ELSE users.password_hash END`,
-          [p.userId, p.dni, password, p.fullName, p.phone, isActive]
+           ON CONFLICT (dni) DO UPDATE SET name = EXCLUDED.name, phone = EXCLUDED.phone, is_active = EXCLUDED.is_active, password_hash = CASE WHEN $7 = TRUE THEN $3 ELSE users.password_hash END`,
+          [p.userId, p.dni, passwordHash, p.fullName, p.phone, isActive, Boolean(p.password)]
         );
 
         await client.query(
@@ -289,8 +291,9 @@ export async function processClientAction(
           ]);
         }
         if (changes.password) {
+          const passwordHash = await hashPassword(changes.password);
           await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [
-            changes.password,
+            passwordHash,
             prodUserId,
           ]);
         }
@@ -337,19 +340,20 @@ export async function processClientAction(
         }
         const p = action.payload;
         const isActive = p.isActive !== false;
-        const password = p.password || 'agronex2026';
+        const rawPassword = p.password || 'agronex2026';
+        const passwordHash = await hashPassword(rawPassword);
         const userId = action.id;
 
         await client.query(
           `INSERT INTO users (id, dni, password_hash, name, phone, role, is_active, created_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
-           ON CONFLICT (dni) DO UPDATE SET 
-             name = EXCLUDED.name, 
-             phone = EXCLUDED.phone, 
-             role = EXCLUDED.role, 
-             is_active = EXCLUDED.is_active, 
-             password_hash = EXCLUDED.password_hash`,
-          [userId, p.dni, password, p.name, p.phone || null, p.role, isActive]
+           ON CONFLICT (dni) DO UPDATE SET
+             name = EXCLUDED.name,
+             phone = EXCLUDED.phone,
+             role = EXCLUDED.role,
+             is_active = EXCLUDED.is_active,
+             password_hash = CASE WHEN $8 = TRUE THEN $3 ELSE users.password_hash END`,
+          [userId, p.dni, passwordHash, p.name, p.phone || null, p.role, isActive, Boolean(p.password)]
         );
 
         if (p.role === 'productor') {
@@ -400,7 +404,8 @@ export async function processClientAction(
           await client.query('UPDATE users SET role = $1 WHERE id = $2', [changes.role, realUserId]);
         }
         if (changes.password) {
-          await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [changes.password, realUserId]);
+          const passwordHash = await hashPassword(changes.password);
+          await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [passwordHash, realUserId]);
         }
         if (changes.isActive !== undefined) {
           await client.query('UPDATE users SET is_active = $1 WHERE id = $2', [changes.isActive, realUserId]);

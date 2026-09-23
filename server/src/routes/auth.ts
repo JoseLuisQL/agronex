@@ -4,7 +4,13 @@
 import { Hono } from 'hono';
 import { withTx } from '../db';
 import { buildSnapshot } from '../sync/snapshot';
-import type { User } from '../../../packages/contracts/src';
+import { LoginRequestSchema, type User } from '../../../packages/contracts/src';
+import { verifyPassword } from '../auth/password';
+import {
+  checkLoginRateLimit,
+  recordFailedLogin,
+  resetLoginAttempts,
+} from '../auth/rateLimit';
 
 export const authRouter = new Hono();
 
@@ -28,11 +34,26 @@ export async function authenticateToken(
 
 authRouter.post('/login', async (c) => {
   try {
-    const body = await c.req.json();
-    const { dni, password } = body;
+    const rawBody = await c.req.json().catch(() => null);
+    const parsed = LoginRequestSchema.safeParse(rawBody);
 
-    if (!dni || dni.length !== 8) {
-      return c.json({ ok: false, error: 'DNI inválido (debe tener 8 dígitos)' }, 400);
+    if (!parsed.success) {
+      return c.json({ ok: false, error: 'Credenciales requeridas' }, 400);
+    }
+
+    const { dni, password } = parsed.data;
+
+    // Control de tasa de intentos fallidos (Rate Limiting)
+    const rateCheck = checkLoginRateLimit(dni);
+    if (!rateCheck.allowed) {
+      return c.json(
+        {
+          ok: false,
+          error: 'Demasiados intentos fallidos. Intente nuevamente en 15 minutos.',
+          retryAfterSeconds: rateCheck.retryAfterSeconds,
+        },
+        429
+      );
     }
 
     return withTx(async (client) => {
@@ -43,19 +64,23 @@ authRouter.post('/login', async (c) => {
         [dni]
       );
 
+      // Prevención de enumeración de usuarios: mismo mensaje genérico para usuario no encontrado
       if (!userRes.rowCount || userRes.rowCount === 0) {
-        return c.json({ ok: false, error: 'Usuario no encontrado o inactivo' }, 401);
+        recordFailedLogin(dni);
+        return c.json({ ok: false, error: 'Credenciales incorrectas' }, 401);
       }
 
       const userRow = userRes.rows[0];
-      // Verificación de credencial (soporte password o bypass para entorno de campo/demo)
-      if (
-        password &&
-        password !== 'agronex2026' &&
-        userRow.password_hash !== password
-      ) {
+
+      // Verificación estricta de contraseña con bcrypt (sin bypasses en código)
+      const isPasswordValid = await verifyPassword(password, userRow.password_hash);
+      if (!isPasswordValid) {
+        recordFailedLogin(dni);
         return c.json({ ok: false, error: 'Credenciales incorrectas' }, 401);
       }
+
+      // Restablecer intentos fallidos tras autenticación exitosa
+      resetLoginAttempts(dni);
 
       const user: User = {
         id: userRow.id,

@@ -66,6 +66,13 @@ export default function LoginScreen() {
       return;
     }
 
+    if (!finalPass) {
+      const msg = 'Por favor ingrese su contraseña de acceso';
+      setErrorMsg(msg);
+      toast.warning('Contraseña Requerida', msg);
+      return;
+    }
+
     setLoading(true);
     setErrorMsg(null);
 
