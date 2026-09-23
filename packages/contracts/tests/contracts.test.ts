@@ -431,15 +431,71 @@ describe('FASE 1: Contratos y Reglas de Negocio Agronómico (Andarapa)', () => {
       const updated = applyOutbox(snapshotWithActivity, [updateAction], mockUser);
       expect(updated.activities[0].description).toBe('Poda de formación actualizada');
 
-      // Eliminación
+      // Eliminación lógica con productor (oculta de vista activa, preserva evidencias)
+      const evidenceItem = {
+        id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+        activityId: actId,
+        lotId: dummyLotId,
+        remoteUrl: 'https://agronex.pe/evidences/photo.jpg',
+        capturedAt: new Date().toISOString(),
+      };
+      const snapshotWithEvidence: Snapshot = {
+        ...snapshotWithActivity,
+        evidences: [evidenceItem],
+      };
+
       const deleteAction: ClientAction = {
         id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
         type: 'ACTIVITY_DELETE',
         payload: { id: actId, reason: 'Error de digitación en campo' },
       };
 
-      const deleted = applyOutbox(snapshotWithActivity, [deleteAction], mockUser);
-      expect(deleted.activities.length).toBe(0);
+      const deletedProd = applyOutbox(snapshotWithEvidence, [deleteAction], mockUser);
+      expect(deletedProd.activities.length).toBe(0);
+      expect(deletedProd.evidences.length).toBe(1); // Evidencias no se purgan físicamente
+
+      // Para administrador, applyOutbox marca la labor con metadatos de auditoría
+      const adminUser: User = { ...mockUser, role: 'admin' };
+      const deletedAdmin = applyOutbox(snapshotWithEvidence, [deleteAction], adminUser);
+      expect(deletedAdmin.activities.length).toBe(1);
+      expect(deletedAdmin.activities[0].deletedAt).toBeDefined();
+      expect(deletedAdmin.activities[0].deletedBy).toBe(adminUser.id);
+      expect(deletedAdmin.activities[0].deleteReason).toBe('Error de digitación en campo');
+    });
+
+    it('debe validar el esquema de ClientAction para ACTIVITY_DELETE exigiendo motivo >= 5 caracteres', () => {
+      const validAction = {
+        id: '12345678-1234-4234-8234-123456789012',
+        type: 'ACTIVITY_DELETE',
+        payload: {
+          id: '87654321-4321-4321-8321-210987654321',
+          reason: 'Labor duplicada en cuaderno de campo',
+        },
+      };
+      const parseValid = ClientActionSchema.safeParse(validAction);
+      expect(parseValid.success).toBe(true);
+
+      const invalidActionTooShort = {
+        id: '12345678-1234-4234-8234-123456789012',
+        type: 'ACTIVITY_DELETE',
+        payload: {
+          id: '87654321-4321-4321-8321-210987654321',
+          reason: 'abcd', // Menos de 5 caracteres
+        },
+      };
+      const parseInvalid = ClientActionSchema.safeParse(invalidActionTooShort);
+      expect(parseInvalid.success).toBe(false);
+
+      const invalidActionEmpty = {
+        id: '12345678-1234-4234-8234-123456789012',
+        type: 'ACTIVITY_DELETE',
+        payload: {
+          id: '87654321-4321-4321-8321-210987654321',
+          reason: '   ', // Vacío tras trim
+        },
+      };
+      const parseEmpty = ClientActionSchema.safeParse(invalidActionEmpty);
+      expect(parseEmpty.success).toBe(false);
     });
 
     it('debe crear, actualizar y dar de baja productores optimistamente con applyOutbox', () => {

@@ -207,18 +207,36 @@ export async function processClientAction(
       }
 
       case 'ACTIVITY_DELETE': {
+        const p = action.payload;
+        if (!p.reason || p.reason.trim().length < 5) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'REASON_REQUIRED',
+            errorKind: 'REJECTED',
+            errorCode: 'REASON_REQUIRED',
+          };
+        }
+
         const actRes = await client.query(
-          'SELECT producer_id FROM activities WHERE id = $1',
-          [action.payload.id]
+          'SELECT id, producer_id, is_audited, deleted_at FROM activities WHERE id = $1',
+          [p.id]
         );
         if (!actRes.rowCount || actRes.rowCount === 0) {
           return {
             id: action.id,
             ok: false,
-            error: 'Actividad no encontrada',
+            error: 'NOT_FOUND',
             errorKind: 'REJECTED',
             errorCode: 'NOT_FOUND',
           };
+        }
+
+        const act = actRes.rows[0];
+
+        // Idempotencia: si la actividad ya fue eliminada lógicamente, retornar ok: true
+        if (act.deleted_at) {
+          return { id: action.id, ok: true };
         }
 
         if (user.role === 'productor') {
@@ -228,21 +246,34 @@ export async function processClientAction(
           );
           if (
             !prodCheck.rowCount ||
-            prodCheck.rows[0].id !== actRes.rows[0].producer_id
+            prodCheck.rows[0].id !== act.producer_id
           ) {
             return {
               id: action.id,
               ok: false,
-              error: 'No autorizado para eliminar esta actividad',
+              error: 'FORBIDDEN',
               errorKind: 'REJECTED',
               errorCode: 'FORBIDDEN',
             };
           }
+
+          // Protección de labores auditadas por administradores o auditores técnicos
+          if (act.is_audited) {
+            return {
+              id: action.id,
+              ok: false,
+              error: 'AUDITED_LOCKED',
+              errorKind: 'REJECTED',
+              errorCode: 'AUDITED_LOCKED',
+            };
+          }
         }
 
-        await client.query('DELETE FROM activities WHERE id = $1', [
-          action.payload.id,
-        ]);
+        // Eliminación lógica agronómica con trazabilidad y auditoría
+        await client.query(
+          'UPDATE activities SET deleted_at = NOW(), deleted_by = $2, delete_reason = $3 WHERE id = $1',
+          [p.id, user.id, p.reason.trim()]
+        );
         break;
       }
 

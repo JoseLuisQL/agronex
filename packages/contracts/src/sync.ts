@@ -83,7 +83,16 @@ export type ClientAction =
   | {
       id: string;
       type: 'ACTIVITY_CREATE';
-      payload: Omit<Activity, 'id' | 'createdAt' | 'evidenceCount' | 'isAudited'>;
+      payload: Omit<
+        Activity,
+        | 'id'
+        | 'createdAt'
+        | 'evidenceCount'
+        | 'isAudited'
+        | 'deletedAt'
+        | 'deletedBy'
+        | 'deleteReason'
+      >;
       localEvidence?: { id: string; base64OrUri: string; caption?: string }[];
     }
   | {
@@ -378,9 +387,22 @@ export function applyOutbox(
       }
 
       case 'ACTIVITY_DELETE': {
-        // En UI optimista se filtra de inmediato
-        activities = activities.filter((a) => a.id !== act.payload.id);
-        evidences = evidences.filter((e) => e.activityId !== act.payload.id);
+        if (user?.role === 'admin') {
+          activities = activities.map((a) =>
+            a.id === act.payload.id
+              ? {
+                  ...a,
+                  deletedAt: a.deletedAt || new Date().toISOString(),
+                  deletedBy: a.deletedBy || user?.id,
+                  deleteReason: act.payload.reason,
+                }
+              : a
+          );
+        } else {
+          // Para productor en UI optimista se oculta de la lista activa (0 ms latencia visual)
+          // Las evidencias nunca se purgan para preservar la trazabilidad agronómica
+          activities = activities.filter((a) => a.id !== act.payload.id);
+        }
         break;
       }
 
