@@ -4,7 +4,7 @@
 import { describe, expect, it, beforeEach } from 'bun:test';
 import { app } from '../src/index';
 import { setCustomWithTx, type IDbClient } from '../src/db';
-import { processClientAction } from '../src/sync/actions';
+import { processClientAction, toSafeMessage } from '../src/sync/actions';
 import { buildSnapshot } from '../src/sync/snapshot';
 import { SPSS_SYNTAX_CONTENT } from '../src/routes/export';
 import { clearAllRateLimits } from '../src/auth/rateLimit';
@@ -31,12 +31,71 @@ class MockPgDatabase implements IDbClient {
   evidences: any[] = [];
   researchAssessments: any[] = [];
 
+  savepoints = new Map<string, any>();
+  isAborted = false;
+
+  private captureSnapshot() {
+    return {
+      appliedActions: new Set(this.appliedActions),
+      users: JSON.parse(JSON.stringify(this.users)),
+      sessions: JSON.parse(JSON.stringify(this.sessions)),
+      producers: JSON.parse(JSON.stringify(this.producers)),
+      parcels: JSON.parse(JSON.stringify(this.parcels)),
+      lots: JSON.parse(JSON.stringify(this.lots)),
+      activities: JSON.parse(JSON.stringify(this.activities)),
+      evidences: JSON.parse(JSON.stringify(this.evidences)),
+      researchAssessments: JSON.parse(JSON.stringify(this.researchAssessments)),
+    };
+  }
+
+  private restoreSnapshot(snap: any) {
+    this.appliedActions = new Set(snap.appliedActions);
+    this.users = JSON.parse(JSON.stringify(snap.users));
+    this.sessions = JSON.parse(JSON.stringify(snap.sessions));
+    this.producers = JSON.parse(JSON.stringify(snap.producers));
+    this.parcels = JSON.parse(JSON.stringify(snap.parcels));
+    this.lots = JSON.parse(JSON.stringify(snap.lots));
+    this.activities = JSON.parse(JSON.stringify(snap.activities));
+    this.evidences = JSON.parse(JSON.stringify(snap.evidences));
+    this.researchAssessments = JSON.parse(JSON.stringify(snap.researchAssessments));
+  }
+
   async query(queryText: string, values: any[] = []): Promise<any> {
     const q = queryText.replace(/\s+/g, ' ').trim().toUpperCase();
 
-    // 1. Transaction markers
-    if (q === 'BEGIN' || q === 'COMMIT' || q === 'ROLLBACK') {
+    // 1. Transaction markers and Savepoints
+    if (q === 'BEGIN' || q === 'COMMIT') {
+      this.isAborted = false;
+      this.savepoints.clear();
       return { rowCount: 0, rows: [] };
+    }
+    if (q === 'ROLLBACK') {
+      this.isAborted = false;
+      this.savepoints.clear();
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.startsWith('SAVEPOINT ')) {
+      const spName = q.replace('SAVEPOINT ', '').trim();
+      this.savepoints.set(spName, this.captureSnapshot());
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.startsWith('RELEASE SAVEPOINT ')) {
+      const spName = q.replace('RELEASE SAVEPOINT ', '').trim();
+      this.savepoints.delete(spName);
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.startsWith('ROLLBACK TO SAVEPOINT ')) {
+      const spName = q.replace('ROLLBACK TO SAVEPOINT ', '').trim();
+      const snap = this.savepoints.get(spName);
+      if (snap) {
+        this.restoreSnapshot(snap);
+      }
+      this.isAborted = false;
+      return { rowCount: 0, rows: [] };
+    }
+
+    if (this.isAborted) {
+      throw new Error('current transaction is aborted, commands ignored until end of transaction block');
     }
 
     // 2. APPLIED_ACTIONS
@@ -306,6 +365,12 @@ class MockPgDatabase implements IDbClient {
 
     // 6. PARCELS
     if (q.includes('INSERT INTO PARCELS')) {
+      const producerId = values[1];
+      const producerExists = this.producers.some((p) => p.id === producerId);
+      if (!producerExists) {
+        this.isAborted = true;
+        throw new Error('insert or update on table "parcels" violates foreign key constraint "fk_parcels_producer"');
+      }
       this.parcels.push({
         id: values[0],
         producer_id: values[1],
@@ -454,6 +519,30 @@ class MockPgDatabase implements IDbClient {
     }
 
     // 8. ACTIVITIES
+    if (q.includes('SELECT PRODUCER_ID FROM ACTIVITIES WHERE ID = $1')) {
+      const act = this.activities.find((a) => a.id === values[0]);
+      return { rowCount: act ? 1 : 0, rows: act ? [{ producer_id: act.producer_id }] : [] };
+    }
+    if (q.includes('UPDATE ACTIVITIES SET DESCRIPTION = $1 WHERE ID = $2')) {
+      const act = this.activities.find((a) => a.id === values[1]);
+      if (act) act.description = values[0];
+      return { rowCount: act ? 1 : 0, rows: [] };
+    }
+    if (q.includes('UPDATE ACTIVITIES SET DATE = $1 WHERE ID = $2')) {
+      const act = this.activities.find((a) => a.id === values[1]);
+      if (act) act.date = values[0];
+      return { rowCount: act ? 1 : 0, rows: [] };
+    }
+    if (q.includes('UPDATE ACTIVITIES SET SPECIFIC_DATA = $1 WHERE ID = $2')) {
+      const act = this.activities.find((a) => a.id === values[1]);
+      if (act) act.specific_data = JSON.parse(values[0]);
+      return { rowCount: act ? 1 : 0, rows: [] };
+    }
+    if (q.includes('DELETE FROM ACTIVITIES WHERE ID = $1')) {
+      const initialLength = this.activities.length;
+      this.activities = this.activities.filter((a) => a.id !== values[0]);
+      return { rowCount: initialLength - this.activities.length, rows: [] };
+    }
     if (q.includes('INSERT INTO ACTIVITIES')) {
       this.activities.push({
         id: values[0],
@@ -572,12 +661,12 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
   const prodUserId = 'bbbb0000-0000-4000-8000-000000000002';
   const otherProdUserId = 'cccc0000-0000-4000-8000-000000000003';
 
-  const producer1Id = 'prod0000-0000-4000-8000-000000000001';
-  const otherProducerId = 'prod0000-0000-4000-8000-000000000002';
+  const producer1Id = '11110000-0000-4000-8000-000000000001';
+  const otherProducerId = '22220000-0000-4000-8000-000000000002';
 
-  const parcel1Id = 'parc0000-0000-4000-8000-000000000001';
-  const lot1Id = 'lot00000-0000-4000-8000-000000000001';
-  const qrToken1 = 'qr000000-0000-4000-8000-000000000001';
+  const parcel1Id = '33330000-0000-4000-8000-000000000001';
+  const lot1Id = '44440000-0000-4000-8000-000000000001';
+  const qrToken1 = '55550000-0000-4000-8000-000000000001';
 
   const adminUser: User = {
     id: adminUserId,
@@ -1679,6 +1768,310 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
             delete process.env.CORS_ORIGINS;
           }
         }
+      });
+    });
+
+    describe('Aislamiento Transaccional con SAVEPOINT (POST /api/sync)', () => {
+      it('toSafeMessage sanitiza errores SQL internos y devuelve DB_ERROR sin exponer el esquema', () => {
+        const sqlError = new Error('insert or update on table "parcels" violates foreign key constraint "fk_parcels_producer"');
+        const safe = toSafeMessage(sqlError);
+        expect(safe).toBe('DB_ERROR');
+        expect(safe).not.toContain('parcels');
+        expect(safe).not.toContain('foreign key');
+      });
+
+      it('Lote [válida, inválida-FK, válida] responde 200, results = [ok, DB_ERROR, ok], persiste las válidas y entrega snapshot', async () => {
+        const token = crypto.randomUUID();
+        mockDb.sessions.push({
+          token,
+          user_id: adminUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+
+        // Configurar lote mixto:
+        // 1. ACTIVITY_CREATE válida
+        const actValid1Id = crypto.randomUUID();
+        const action1: ClientAction = {
+          id: actValid1Id,
+          type: 'ACTIVITY_CREATE',
+          payload: {
+            lotId: lot1Id,
+            producerId: producer1Id,
+            type: 'RIEGO',
+            date: getTodayLimaKey(),
+            description: 'Labor de riego válida antes de fallo SQL',
+            specificData: {
+              method: 'GOTEO',
+              durationHours: 3,
+            },
+          },
+        };
+
+        // 2. PARCEL_CREATE con producerId inexistente (viola FK)
+        const actInvalidFkId = crypto.randomUUID();
+        const nonExistentProducerId = crypto.randomUUID();
+        const action2: ClientAction = {
+          id: actInvalidFkId,
+          type: 'PARCEL_CREATE',
+          payload: {
+            producerId: nonExistentProducerId,
+            name: 'Parcela Invalida FK',
+            latitude: -13.5,
+            longitude: -73.3,
+            altitudeMsnm: 2500,
+            totalAreaM2: 5000,
+            irrigationType: 'GOTEO',
+            status: 'ACTIVA',
+          },
+        };
+
+        // 3. ACTIVITY_CREATE válida
+        const actValid2Id = crypto.randomUUID();
+        const action3: ClientAction = {
+          id: actValid2Id,
+          type: 'ACTIVITY_CREATE',
+          payload: {
+            lotId: lot1Id,
+            producerId: producer1Id,
+            type: 'PODA',
+            date: getTodayLimaKey(),
+            description: 'Labor de poda válida después de fallo SQL',
+            specificData: {
+              pruningType: 'SANITARIA',
+              toolsDisinfected: true,
+              wasteTreated: true,
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': token,
+          },
+          body: JSON.stringify({ actions: [action1, action2, action3] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results.length).toBe(3);
+
+        // Acción 1: exitosa
+        expect(json.results[0].id).toBe(actValid1Id);
+        expect(json.results[0].ok).toBe(true);
+
+        // Acción 2: rechazada por DB_ERROR sanitizado
+        expect(json.results[1].id).toBe(actInvalidFkId);
+        expect(json.results[1].ok).toBe(false);
+        expect(json.results[1].error).toBe('DB_ERROR');
+        expect(json.results[1].error).not.toContain('violates foreign key');
+
+        // Acción 3: exitosa a pesar del error en la acción previa
+        expect(json.results[2].id).toBe(actValid2Id);
+        expect(json.results[2].ok).toBe(true);
+
+        // Verificar persistencia en base de datos: las 2 válidas se guardaron
+        const storedAct1 = mockDb.activities.find((a) => a.id === actValid1Id);
+        const storedAct2 = mockDb.activities.find((a) => a.id === actValid2Id);
+        expect(storedAct1).toBeDefined();
+        expect(storedAct2).toBeDefined();
+
+        // La parcela con FK inválida no se guardó
+        const storedParcel = mockDb.parcels.find((p) => p.id === actInvalidFkId);
+        expect(storedParcel).toBeUndefined();
+
+        // El snapshot canónico siempre se incluye y está sano
+        expect(json.snapshot).toBeDefined();
+        expect(json.snapshot.activities).toBeDefined();
+        const snapAct1 = json.snapshot.activities.find((a: any) => a.id === actValid1Id);
+        const snapAct2 = json.snapshot.activities.find((a: any) => a.id === actValid2Id);
+        expect(snapAct1).toBeDefined();
+        expect(snapAct2).toBeDefined();
+      });
+
+      it('ACTIVITY_UPDATE con description válida y date futura revierte mutación parcial mediante ROLLBACK TO SAVEPOINT', async () => {
+        const token = crypto.randomUUID();
+        mockDb.sessions.push({
+          token,
+          user_id: adminUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+
+        // Crear una labor inicial en la base de datos
+        const actId = crypto.randomUUID();
+        mockDb.activities.push({
+          id: actId,
+          lot_id: lot1Id,
+          producer_id: producer1Id,
+          type: 'PODA',
+          date: getTodayLimaKey(),
+          description: 'Descripción Original Intacta',
+          specific_data: {},
+          is_audited: false,
+          created_at: new Date().toISOString(),
+        });
+
+        // Enviar ACTIVITY_UPDATE cambiando descripción pero con fecha futura inválida (RN-02)
+        const updateActionId = crypto.randomUUID();
+        const updateAction: ClientAction = {
+          id: updateActionId,
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actId,
+            changes: {
+              description: 'Descripción Modificada Que Debe Revertirse',
+              date: '2099-12-31', // Fecha futura inválida
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': token,
+          },
+          body: JSON.stringify({ actions: [updateAction] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results.length).toBe(1);
+        expect(json.results[0].id).toBe(updateActionId);
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].error).toContain('RN-02');
+
+        // Verificar que en la base de datos la descripción NO cambió
+        const storedAct = mockDb.activities.find((a) => a.id === actId);
+        expect(storedAct).toBeDefined();
+        expect(storedAct.description).toBe('Descripción Original Intacta');
+        expect(storedAct.description).not.toBe('Descripción Modificada Que Debe Revertirse');
+      });
+
+      it('Lote complejo con fallos mixtos (SQL y RN-02) persiste acciones válidas y genera snapshot limpio', async () => {
+        const token = crypto.randomUUID();
+        mockDb.sessions.push({
+          token,
+          user_id: adminUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+
+        // 1. Labor existente
+        const existingActId = crypto.randomUUID();
+        mockDb.activities.push({
+          id: existingActId,
+          lot_id: lot1Id,
+          producer_id: producer1Id,
+          type: 'FERTILIZACION',
+          date: getTodayLimaKey(),
+          description: 'Fertilización base',
+          specific_data: {},
+          is_audited: false,
+          created_at: new Date().toISOString(),
+        });
+
+        // Lote de 4 acciones:
+        // A. Válida: Crear labor de riego
+        const actAId = crypto.randomUUID();
+        const actionA: ClientAction = {
+          id: actAId,
+          type: 'ACTIVITY_CREATE',
+          payload: {
+            lotId: lot1Id,
+            producerId: producer1Id,
+            type: 'RIEGO',
+            date: getTodayLimaKey(),
+            description: 'Riego matutino',
+            specificData: { method: 'GOTEO', durationHours: 2 },
+          },
+        };
+
+        // B. Inválida por SQL: Crear parcela con producerId inexistente (error FK)
+        const actBId = crypto.randomUUID();
+        const actionB: ClientAction = {
+          id: actBId,
+          type: 'PARCEL_CREATE',
+          payload: {
+            producerId: crypto.randomUUID(), // No existe en BD
+            name: 'Parcela Fallida',
+            latitude: -13.5,
+            longitude: -73.3,
+            altitudeMsnm: 2500,
+            totalAreaM2: 2000,
+            irrigationType: 'GOTEO',
+            status: 'ACTIVA',
+          },
+        };
+
+        // C. Inválida por negocio (RN-02): Actualizar labor existente con fecha futura
+        const actCId = crypto.randomUUID();
+        const actionC: ClientAction = {
+          id: actCId,
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: existingActId,
+            changes: {
+              description: 'Descripción que no debe guardarse',
+              date: '2099-01-01',
+            },
+          },
+        };
+
+        // D. Válida: Crear labor de poda
+        const actDId = crypto.randomUUID();
+        const actionD: ClientAction = {
+          id: actDId,
+          type: 'ACTIVITY_CREATE',
+          payload: {
+            lotId: lot1Id,
+            producerId: producer1Id,
+            type: 'PODA',
+            date: getTodayLimaKey(),
+            description: 'Poda de formación vespertina',
+            specificData: { pruningType: 'FORMACION', toolsDisinfected: true, wasteTreated: true },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': token,
+          },
+          body: JSON.stringify({ actions: [actionA, actionB, actionC, actionD] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results.length).toBe(4);
+
+        // Verificación de resultados
+        expect(json.results[0].ok).toBe(true);
+        expect(json.results[1].ok).toBe(false);
+        expect(json.results[1].error).toBe('DB_ERROR');
+        expect(json.results[2].ok).toBe(false);
+        expect(json.results[2].error).toContain('RN-02');
+        expect(json.results[3].ok).toBe(true);
+
+        // Verificación en base de datos: las acciones válidas A y D se persistieron
+        expect(mockDb.activities.some((a) => a.id === actAId)).toBe(true);
+        expect(mockDb.activities.some((a) => a.id === actDId)).toBe(true);
+
+        // La parcela B no se persistió
+        expect(mockDb.parcels.some((p) => p.id === actBId)).toBe(false);
+
+        // La labor existente no sufrió mutaciones parciales de C
+        const currentExisting = mockDb.activities.find((a) => a.id === existingActId);
+        expect(currentExisting.description).toBe('Fertilización base');
+
+        // El snapshot se reconstruyó con las labores sanas
+        expect(json.snapshot).toBeDefined();
+        expect(json.snapshot.activities.some((a: any) => a.id === actAId)).toBe(true);
+        expect(json.snapshot.activities.some((a: any) => a.id === actDId)).toBe(true);
       });
     });
   });

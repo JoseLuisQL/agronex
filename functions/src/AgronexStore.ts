@@ -330,6 +330,11 @@ export class AgronexStore {
               }
             }
 
+            if (act.payload.changes.date && !validateNonFutureDate(act.payload.changes.date)) {
+              results.push({ id: act.id, ok: false, error: 'Fecha futura inválida (RN-02)' });
+              continue;
+            }
+
             const updated = { ...actRecord, ...act.payload.changes };
             await this.storage.put(`activity_${act.payload.id}`, updated);
             break;
@@ -545,6 +550,13 @@ export class AgronexStore {
             const existingParcel = await this.storage.get<Parcel>(`parcel_${act.payload.id}`);
             if (!existingParcel) {
               results.push({ id: act.id, ok: false, error: 'Parcela no encontrada' });
+              continue;
+            }
+            if (
+              act.payload.changes.altitudeMsnm !== undefined &&
+              (act.payload.changes.altitudeMsnm < 2000 || act.payload.changes.altitudeMsnm > 3800)
+            ) {
+              results.push({ id: act.id, ok: false, error: 'Altitud fuera de rango para Andarapa (RN-04)' });
               continue;
             }
             await this.storage.put(`parcel_${act.payload.id}`, {

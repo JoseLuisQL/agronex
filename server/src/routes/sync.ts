@@ -4,7 +4,7 @@
 import { Hono } from 'hono';
 import { withTx } from '../db';
 import { authenticateToken } from './auth';
-import { processClientAction } from '../sync/actions';
+import { processClientAction, toSafeMessage } from '../sync/actions';
 import { buildSnapshot } from '../sync/snapshot';
 import {
   SyncRequestSchema,
@@ -47,13 +47,26 @@ syncRouter.post('/', async (c) => {
     return await withTx(async (client) => {
       const results: ActionResult[] = [];
 
-      // Procesar cada acción atómicamente con deduplicación idempotente
+      // Procesar cada acción aislada mediante SAVEPOINT para evitar abortar la transacción de lote
       for (const act of actions) {
-        const actionResult = await processClientAction(client, act as unknown as ClientAction, user);
-        results.push(actionResult);
+        await client.query('SAVEPOINT sp_action');
+        try {
+          const actionResult = await processClientAction(client, act as unknown as ClientAction, user);
+          if (actionResult.ok) {
+            await client.query('RELEASE SAVEPOINT sp_action');
+          } else {
+            // Rechazo de negocio: deshacer mutaciones parciales de esta acción
+            await client.query('ROLLBACK TO SAVEPOINT sp_action');
+          }
+          results.push(actionResult);
+        } catch (err) {
+          // Error SQL o excepción inesperada: deshacer y restaurar la transacción sana
+          await client.query('ROLLBACK TO SAVEPOINT sp_action');
+          results.push({ id: act.id, ok: false, error: toSafeMessage(err) });
+        }
       }
 
-      // Reconstruir el Snapshot canónico consolidado para el rol del usuario
+      // Reconstruir el Snapshot canónico consolidado para el rol del usuario con la transacción sana
       const snapshot = await buildSnapshot(client, user);
 
       const response: SyncResponse = {

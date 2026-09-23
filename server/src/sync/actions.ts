@@ -14,6 +14,16 @@ import {
 } from '../../../packages/contracts/src';
 import { hashPassword, generateTemporaryPassword } from '../security/password';
 
+/**
+ * Sanitiza excepciones internas y errores SQL de PostgreSQL para no filtrar detalles
+ * del esquema interno al cliente (mitigación CWE-209 / OWASP Information Exposure).
+ */
+export function toSafeMessage(err: unknown): string {
+  const errMsg = err instanceof Error ? err.message : String(err);
+  console.error(`[SYNC_ACTION_ERROR] Error transaccional en acción: ${errMsg}`);
+  return 'DB_ERROR';
+}
+
 export async function processClientAction(
   client: IDbClient,
   action: ClientAction,
@@ -31,8 +41,7 @@ export async function processClientAction(
   let actionTemporaryPassword: string | undefined = undefined;
 
   // 2. Control de Permisos (RBAC) y Ejecución Transaccional según tipo de acción
-  try {
-    switch (action.type) {
+  switch (action.type) {
       case 'ACTIVITY_CREATE': {
         const p = action.payload;
 
@@ -769,7 +778,4 @@ export async function processClientAction(
       ok: true,
       ...(actionTemporaryPassword ? { temporaryPassword: actionTemporaryPassword } : {}),
     };
-  } catch (err: any) {
-    return { id: action.id, ok: false, error: err.message };
   }
-}

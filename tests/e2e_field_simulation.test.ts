@@ -45,7 +45,14 @@ class MockE2EDatabase implements IDbClient {
   async query(queryText: string, values: any[] = []): Promise<any> {
     const q = queryText.replace(/\s+/g, ' ').trim().toUpperCase();
 
-    if (q === 'BEGIN' || q === 'COMMIT' || q === 'ROLLBACK') {
+    if (
+      q === 'BEGIN' ||
+      q === 'COMMIT' ||
+      q === 'ROLLBACK' ||
+      q.startsWith('SAVEPOINT') ||
+      q.startsWith('RELEASE SAVEPOINT') ||
+      q.startsWith('ROLLBACK TO SAVEPOINT')
+    ) {
       return { rowCount: 0, rows: [] };
     }
 
