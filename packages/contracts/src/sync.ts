@@ -107,6 +107,7 @@ export interface ActionResult {
   ok: boolean;
   error?: string;
   affectedId?: string;
+  temporaryPassword?: string;
 }
 
 export interface SnapshotConfig {

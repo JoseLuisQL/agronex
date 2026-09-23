@@ -29,6 +29,7 @@ export const UserSchema = z.object({
   phone: z.string().regex(/^9\d{8}$/, 'Número de teléfono celular peruano inválido').optional(),
   role: UserRoleSchema,
   isActive: z.boolean().default(true),
+  mustChangePassword: z.boolean().optional(),
   createdAt: z.string().datetime(),
 });
 
@@ -286,7 +287,7 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
     id: z.string().uuid(),
     type: z.literal('PRODUCER_CREATE'),
     payload: ProducerSchema.omit({ id: true, createdAt: true }).extend({
-      password: z.string().min(4, 'La contraseña debe tener al menos 4 caracteres').optional(),
+      password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').optional(),
     }),
   }),
   z.object({
@@ -295,7 +296,7 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
     payload: z.object({
       id: z.string().uuid(),
       changes: ProducerSchema.partial().extend({
-        password: z.string().min(4, 'La contraseña debe tener al menos 4 caracteres').optional(),
+        password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').optional(),
       }),
     }),
   }),
@@ -314,7 +315,7 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
       name: z.string().min(2, 'El nombre debe tener al menos 2 caracteres'),
       phone: z.string().optional(),
       role: UserRoleSchema,
-      password: z.string().min(4, 'La contraseña debe tener al menos 4 caracteres').optional(),
+      password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').optional(),
       isActive: z.boolean().optional(),
       community: z.string().optional(),
       sector: z.string().optional(),
@@ -329,7 +330,7 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
         name: z.string().min(2).optional(),
         phone: z.string().optional(),
         role: UserRoleSchema.optional(),
-        password: z.string().min(4).optional(),
+        password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').optional(),
         isActive: z.boolean().optional(),
       }),
     }),

@@ -32,7 +32,7 @@ export async function buildSnapshot(
   if (isAdmin) {
     // 1. Administrador: Visión global de toda la cadena de valor
     const userRows = await client.query(`
-      SELECT id, dni, name, COALESCE(phone, '') as phone, role, is_active as "isActive", created_at as "createdAt"
+      SELECT id, dni, name, COALESCE(phone, '') as phone, role, is_active as "isActive", must_change_password as "mustChangePassword", created_at as "createdAt"
       FROM users
       ORDER BY created_at DESC
     `);

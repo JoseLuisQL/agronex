@@ -3,11 +3,11 @@
 -- Distrito de Andarapa, Apurímac, Perú
 -- ====================================================================
 
--- 1. Usuarios demo (Admin y Productor)
+-- 1. Usuarios demo (Admin y Productor con hash bcrypt de 12 rondas)
 INSERT INTO users (id, dni, password_hash, name, phone, role, is_active)
-VALUES 
-    ('aaaa0000-0000-4000-8000-000000000001', '10000001', 'agronex2026', 'Ing. Administrador Agrícola', '987654321', 'admin', TRUE),
-    ('bbbb0000-0000-4000-8000-000000000002', '20000002', 'agronex2026', 'Don Fortunato Quispe', '984112233', 'productor', TRUE)
+VALUES
+    ('aaaa0000-0000-4000-8000-000000000001', '10000001', '$2b$12$rvRbzWocodQZynN/T78ExuEOxBzPWaTvBmX/0mzbfAKw1EIRER2bO', 'Ing. Administrador Agrícola', '987654321', 'admin', TRUE),
+    ('bbbb0000-0000-4000-8000-000000000002', '20000002', '$2b$12$rvRbzWocodQZynN/T78ExuEOxBzPWaTvBmX/0mzbfAKw1EIRER2bO', 'Don Fortunato Quispe', '984112233', 'productor', TRUE)
 ON CONFLICT (dni) DO UPDATE SET password_hash = EXCLUDED.password_hash;
 
 -- 2. Padrón del Productor

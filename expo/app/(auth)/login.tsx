@@ -99,12 +99,12 @@ export default function LoginScreen() {
   const selectDemoRole = (role: 'productor' | 'admin') => {
     if (role === 'productor') {
       setDni('20000002');
-      setPassword('agronex2026');
-      handleLogin('20000002', 'agronex2026');
+      setPassword('DemoPassword2026');
+      handleLogin('20000002', 'DemoPassword2026');
     } else {
       setDni('10000001');
-      setPassword('agronex2026');
-      handleLogin('10000001', 'agronex2026');
+      setPassword('DemoPassword2026');
+      handleLogin('10000001', 'DemoPassword2026');
     }
   };
 

@@ -81,7 +81,7 @@ export function ProducerFormModal({
       setCommunity('Huancas');
       setSector('');
       setStatus('ACTIVO');
-      setPassword('agronex2026');
+      setPassword('');
       setShowPassword(false);
       setErrorMsg(null);
     }
@@ -124,14 +124,14 @@ export function ProducerFormModal({
     }
 
     const cleanPassword = password.trim();
-    if (!producerToEdit && cleanPassword && cleanPassword.length < 4) {
-      const msg = 'La contraseña debe tener al menos 4 caracteres.';
+    if (!producerToEdit && cleanPassword && cleanPassword.length < 8) {
+      const msg = 'La contraseña debe tener al menos 8 caracteres.';
       setErrorMsg(msg);
       toast.warning('Clave Muy Corta', msg);
       return;
     }
-    if (producerToEdit && cleanPassword && cleanPassword.length < 4) {
-      const msg = 'La nueva contraseña debe tener al menos 4 caracteres.';
+    if (producerToEdit && cleanPassword && cleanPassword.length < 8) {
+      const msg = 'La nueva contraseña debe tener al menos 8 caracteres.';
       setErrorMsg(msg);
       toast.warning('Clave Muy Corta', msg);
       return;
@@ -188,7 +188,7 @@ export function ProducerFormModal({
             sector: cleanSector,
             totalParcels: 0,
             status,
-            password: cleanPassword || 'agronex2026',
+            password: cleanPassword || undefined,
           },
         };
         await dispatch(action);
@@ -426,7 +426,7 @@ export function ProducerFormModal({
                         placeholder={
                           producerToEdit
                             ? 'Dejar en blanco para mantener la actual'
-                            : 'Contraseña (ej: agronex2026)'
+                            : 'Opcional (se generará temporal si se omite)'
                         }
                         placeholderTextColor={Colors.textMuted}
                         secureTextEntry={!showPassword}

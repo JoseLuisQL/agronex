@@ -10,6 +10,7 @@ export interface User {
   phone?: string;
   role: UserRole;
   isActive: boolean;
+  mustChangePassword?: boolean;
   createdAt: string;
 }
 

@@ -8,13 +8,14 @@ import { processClientAction } from '../src/sync/actions';
 import { buildSnapshot } from '../src/sync/snapshot';
 import { SPSS_SYNTAX_CONTENT } from '../src/routes/export';
 import { clearAllRateLimits } from '../src/auth/rateLimit';
-import { hashPassword, verifyPassword } from '../src/security/password';
+import { hashPassword, verifyPassword, generateTemporaryPassword } from '../src/security/password';
 import { migratePasswordHashes } from '../scripts/migrate-password-hashes';
 import bcrypt from 'bcryptjs';
 import type { User, ClientAction } from '../../packages/contracts/src';
 import { getTodayLimaKey } from '../../packages/contracts/src';
 
-const DEFAULT_PASSWORD_HASH = bcrypt.hashSync('agronex2026', 10);
+const DEFAULT_PASSWORD = 'PasswordSeguro2026';
+const DEFAULT_PASSWORD_HASH = bcrypt.hashSync(DEFAULT_PASSWORD, 10);
 
 // ====================================================================
 // Mock In-Memory Database Client Emulating PostgreSQL 17 Tables
@@ -65,6 +66,7 @@ class MockPgDatabase implements IDbClient {
             phone: u.phone,
             role: u.role,
             isActive: u.is_active,
+            mustChangePassword: Boolean(u.must_change_password),
             createdAt: u.created_at,
           },
         ],
@@ -90,36 +92,80 @@ class MockPgDatabase implements IDbClient {
         .map((u) => ({ id: u.id, password_hash: u.password_hash }));
       return { rowCount: rows.length, rows };
     }
-    if (q.includes('UPDATE USERS SET PASSWORD_HASH = $1 WHERE ID = $2')) {
+    if (q.includes('UPDATE USERS SET PASSWORD_HASH = $1 WHERE ID = $2') || q.includes('UPDATE USERS SET PASSWORD_HASH = $1, MUST_CHANGE_PASSWORD = FALSE WHERE ID = $2')) {
       const target = this.users.find((u) => u.id === values[1]);
-      if (target) target.password_hash = values[0];
+      if (target) {
+        target.password_hash = values[0];
+        target.must_change_password = false;
+      }
       return { rowCount: target ? 1 : 0, rows: [] };
     }
-    if (q.includes('FROM USERS WHERE ID::TEXT = $1 OR DNI = $1')) {
+    if (q.includes('UPDATE USERS SET IS_ACTIVE = $1 WHERE ID = $2')) {
+      const target = this.users.find((u) => u.id === values[1]);
+      if (target) target.is_active = values[0];
+      return { rowCount: target ? 1 : 0, rows: [] };
+    }
+    if (q.includes('UPDATE USERS SET NAME = $1 WHERE ID = $2')) {
+      const target = this.users.find((u) => u.id === values[1]);
+      if (target) target.name = values[0];
+      return { rowCount: target ? 1 : 0, rows: [] };
+    }
+    if (q.includes('UPDATE USERS SET PHONE = $1 WHERE ID = $2')) {
+      const target = this.users.find((u) => u.id === values[1]);
+      if (target) target.phone = values[0];
+      return { rowCount: target ? 1 : 0, rows: [] };
+    }
+    if (q.includes('FROM USERS WHERE ID::TEXT = $1 OR DNI = $1') || q.includes('FROM USERS WHERE DNI = $1')) {
       const u = this.users.find((user) => user.id === values[0] || user.dni === values[0]);
       if (!u) return { rowCount: 0, rows: [] };
-      return { rowCount: 1, rows: [{ id: u.id, dni: u.dni }] };
+      return {
+        rowCount: 1,
+        rows: [
+          {
+            id: u.id,
+            dni: u.dni,
+            password_hash: u.password_hash,
+            name: u.name,
+            phone: u.phone,
+            role: u.role,
+            is_active: u.is_active,
+            isActive: u.is_active,
+            must_change_password: u.must_change_password,
+            mustChangePassword: Boolean(u.must_change_password),
+            createdAt: u.created_at,
+          },
+        ],
+      };
     }
     if (q.includes('INSERT INTO USERS')) {
       const dni = values[1];
       const existing = this.users.find((u) => u.dni === dni);
+      let resolvedId = values[0];
       if (existing) {
-        existing.password_hash = values[2];
+        resolvedId = existing.id;
+        // En ON CONFLICT: solo actualiza password_hash si se pasó un hash explícito
+        const explicitHash = values.length >= 8 ? values[values.length - 1] : null;
+        if (explicitHash) {
+          existing.password_hash = explicitHash;
+          existing.must_change_password = false;
+        }
         existing.name = values[3];
         existing.phone = values[4];
       } else {
+        const mustChange = values.length >= 8 ? Boolean(values[values.length - 2]) : false;
         this.users.push({
           id: values[0],
           dni: values[1],
           password_hash: values[2],
           name: values[3],
           phone: values[4],
-          role: values[5] || 'productor',
+          role: typeof values[5] === 'string' && values[5] !== 'productor' ? values[5] : 'productor',
           is_active: values[6] !== false,
+          must_change_password: mustChange,
           created_at: new Date().toISOString(),
         });
       }
-      return { rowCount: 1, rows: [] };
+      return { rowCount: 1, rows: [{ id: resolvedId }] };
     }
     if (q.includes('FROM USERS') && q.includes('ORDER BY CREATED_AT DESC')) {
       const rows = this.users.map((u) => ({
@@ -129,6 +175,7 @@ class MockPgDatabase implements IDbClient {
         phone: u.phone || '',
         role: u.role,
         isActive: u.is_active,
+        mustChangePassword: Boolean(u.must_change_password),
         createdAt: u.created_at,
       }));
       return { rowCount: rows.length, rows };
@@ -148,6 +195,7 @@ class MockPgDatabase implements IDbClient {
             phone: u.phone,
             role: u.role,
             isActive: u.is_active,
+            mustChangePassword: Boolean(u.must_change_password),
             createdAt: u.created_at,
           },
         ],
@@ -161,7 +209,56 @@ class MockPgDatabase implements IDbClient {
       return { rowCount: 1, rows: [{ id: prod.id, userId: prod.user_id }] };
     }
 
-    // 5. PRODUCERS
+    if (q.includes('SELECT P.ID, P.USER_ID FROM PRODUCERS P JOIN USERS U') || q.includes('FROM PRODUCERS P JOIN USERS U WHERE P.ID::TEXT = $1')) {
+      const target = this.producers.find((p) => {
+        const u = this.users.find((user) => user.id === p.user_id);
+        return p.id === values[0] || p.user_id === values[0] || u?.dni === values[0];
+      });
+      if (!target) return { rowCount: 0, rows: [] };
+      return { rowCount: 1, rows: [{ id: target.id, user_id: target.user_id }] };
+    }
+    if (q.includes('UPDATE PRODUCERS SET COMMUNITY = $1, SECTOR = $2, STATUS = $3 WHERE ID = $4')) {
+      const prod = this.producers.find((p) => p.id === values[3]);
+      if (prod) {
+        prod.community = values[0];
+        prod.sector = values[1];
+        prod.status = values[2];
+      }
+      return { rowCount: prod ? 1 : 0, rows: [] };
+    }
+    if (q.includes('UPDATE PRODUCERS SET COMMUNITY = $1 WHERE ID = $2')) {
+      const prod = this.producers.find((p) => p.id === values[1]);
+      if (prod) prod.community = values[0];
+      return { rowCount: prod ? 1 : 0, rows: [] };
+    }
+    if (q.includes('UPDATE PRODUCERS SET SECTOR = $1 WHERE ID = $2')) {
+      const prod = this.producers.find((p) => p.id === values[1]);
+      if (prod) prod.sector = values[0];
+      return { rowCount: prod ? 1 : 0, rows: [] };
+    }
+    if (q.includes('UPDATE PRODUCERS SET STATUS = $1 WHERE ID = $2')) {
+      const prod = this.producers.find((p) => p.id === values[1]);
+      if (prod) prod.status = values[0];
+      return { rowCount: prod ? 1 : 0, rows: [] };
+    }
+    if (q.includes('INSERT INTO PRODUCERS')) {
+      const existing = this.producers.find((p) => p.id === values[0] || p.user_id === values[1]);
+      if (existing) {
+        existing.community = values[2];
+        existing.sector = values[3];
+        existing.status = values[4] || existing.status;
+      } else {
+        this.producers.push({
+          id: values[0],
+          user_id: values[1],
+          community: values[2],
+          sector: values[3],
+          status: values[4] || 'ACTIVO',
+          created_at: new Date().toISOString(),
+        });
+      }
+      return { rowCount: 1, rows: [] };
+    }
     if (q.includes('SELECT ID FROM PRODUCERS WHERE USER_ID = $1')) {
       const prod = this.producers.find((p) => p.user_id === values[0]);
       return { rowCount: prod ? 1 : 0, rows: prod ? [prod] : [] };
@@ -742,7 +839,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         const res = await app.request('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dni: '20000002', password: 'agronex2026' }),
+          body: JSON.stringify({ dni: '20000002', password: DEFAULT_PASSWORD }),
         });
         expect(res.status).toBe(200);
         const json = await res.json();
@@ -780,7 +877,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         const res = await app.request('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dni: '123', password: 'agronex2026' }),
+          body: JSON.stringify({ dni: '123', password: DEFAULT_PASSWORD }),
         });
         expect(res.status).toBe(400);
         const json = await res.json();
@@ -812,7 +909,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(json.error).toBe('Credenciales incorrectas');
       });
 
-      it('POST /api/auth/login elimina el valor de bypass y no permite agronex2026 si la clave es otra', async () => {
+      it('POST /api/auth/login elimina el valor de bypass y no permite contraseñas arbitrarias no configuradas', async () => {
         const customDni = '30000003';
         const customPass = 'MiClaveSecreta#2026';
         const customHash = await hashPassword(customPass);
@@ -828,11 +925,11 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
           created_at: new Date().toISOString(),
         });
 
-        // Intento con el antiguo bypass agronex2026 -> debe fallar con 401
+        // Intento con clave incorrecta -> debe fallar con 401
         const bypassRes = await app.request('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dni: customDni, password: 'agronex2026' }),
+          body: JSON.stringify({ dni: customDni, password: 'ClaveIncorrecta' }),
         });
         expect(bypassRes.status).toBe(401);
         const bypassJson = await bypassRes.json();
@@ -868,7 +965,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         const blockedRes = await app.request('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dni: targetDni, password: 'agronex2026' }),
+          body: JSON.stringify({ dni: targetDni, password: DEFAULT_PASSWORD }),
         });
         expect(blockedRes.status).toBe(429);
         const blockedJson = await blockedRes.json();
@@ -967,8 +1064,8 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       });
 
       it('verifyPassword rechaza estrictamente contraseñas heredadas en texto plano sin prefijo $2', async () => {
-        const plainTextStored = 'agronex2026';
-        const isValid = await verifyPassword('agronex2026', plainTextStored);
+        const plainTextStored = 'PasswordPlanaSinHash';
+        const isValid = await verifyPassword('PasswordPlanaSinHash', plainTextStored);
         expect(isValid).toBe(false);
       });
 
@@ -1084,6 +1181,391 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
           expect((u as any).password_hash).toBeUndefined();
           expect((u as any).password).toBeUndefined();
         }
+      });
+    });
+
+    describe('Remediación: Eliminación de contraseña por defecto fija y soporte de contraseña temporal obligatoria', () => {
+      it('generateTemporaryPassword genera claves de longitud 10 con alta entropía y juego seguro', () => {
+        const pass1 = generateTemporaryPassword();
+        const pass2 = generateTemporaryPassword();
+        expect(pass1.length).toBe(10);
+        expect(pass2.length).toBe(10);
+        expect(pass1).not.toBe(pass2);
+
+        // Longitud personalizada
+        const passCustom = generateTemporaryPassword(16);
+        expect(passCustom.length).toBe(16);
+
+        // Sin caracteres ambiguos como 0, O, 1, I, l
+        const ambiguousChars = ['0', 'O', '1', 'I', 'l'];
+        for (const char of ambiguousChars) {
+          expect(pass1.includes(char)).toBe(false);
+          expect(pass2.includes(char)).toBe(false);
+        }
+      });
+
+      it('USER_CREATE con contraseña explícita (>= 8 caracteres) asigna hash seguro y must_change_password = false', async () => {
+        const actionId = crypto.randomUUID();
+        const dni = '44556677';
+        const explicitPass = 'AdminSeguro#2026';
+
+        const res = await processClientAction(
+          mockDb,
+          {
+            id: actionId,
+            type: 'USER_CREATE',
+            payload: {
+              dni,
+              name: 'Ingeniero Evaluador',
+              role: 'productor',
+              password: explicitPass,
+            },
+          },
+          adminUser
+        );
+
+        expect(res.ok).toBe(true);
+        expect(res.temporaryPassword).toBeUndefined();
+
+        const created = mockDb.users.find((u) => u.dni === dni);
+        expect(created).toBeDefined();
+        expect(created.password_hash.startsWith('$2')).toBe(true);
+        expect(created.must_change_password).toBe(false);
+        expect(await verifyPassword(explicitPass, created.password_hash)).toBe(true);
+      });
+
+      it('USER_CREATE rechaza contraseñas con menos de 8 caracteres', async () => {
+        const actionId = crypto.randomUUID();
+        const dni = '44556688';
+
+        const res = await processClientAction(
+          mockDb,
+          {
+            id: actionId,
+            type: 'USER_CREATE',
+            payload: {
+              dni,
+              name: 'Usuario Invalido',
+              role: 'productor',
+              password: '12345',
+            },
+          },
+          adminUser
+        );
+
+        expect(res.ok).toBe(false);
+        expect(res.error).toContain('al menos 8 caracteres');
+      });
+
+      it('USER_CREATE sin contraseña genera temporaryPassword y marca must_change_password = true', async () => {
+        const actionId = crypto.randomUUID();
+        const dni = '55667788';
+
+        const res = await processClientAction(
+          mockDb,
+          {
+            id: actionId,
+            type: 'USER_CREATE',
+            payload: {
+              dni,
+              name: 'Técnico Sin Clave',
+              role: 'productor',
+            },
+          },
+          adminUser
+        );
+
+        expect(res.ok).toBe(true);
+        expect(res.temporaryPassword).toBeDefined();
+        expect(res.temporaryPassword!.length).toBe(10);
+
+        const created = mockDb.users.find((u) => u.dni === dni);
+        expect(created).toBeDefined();
+        expect(created.password_hash.startsWith('$2')).toBe(true);
+        expect(created.must_change_password).toBe(true);
+        expect(await verifyPassword(res.temporaryPassword!, created.password_hash)).toBe(true);
+      });
+
+      it('PRODUCER_CREATE con contraseña explícita (>= 8 caracteres) asigna hash seguro y must_change_password = false', async () => {
+        const actionId = crypto.randomUUID();
+        const dni = '66778899';
+        const producerPass = 'ProductorSeguro#2026';
+
+        const res = await processClientAction(
+          mockDb,
+          {
+            id: actionId,
+            type: 'PRODUCER_CREATE',
+            payload: {
+              dni,
+              fullName: 'Productor Con Clave',
+              phone: '984556677',
+              community: 'Huancas',
+              sector: 'Chuspi',
+              totalParcels: 0,
+              status: 'ACTIVO',
+              userId: crypto.randomUUID(),
+              password: producerPass,
+            },
+          },
+          adminUser
+        );
+
+        expect(res.ok).toBe(true);
+        expect(res.temporaryPassword).toBeUndefined();
+
+        const created = mockDb.users.find((u) => u.dni === dni);
+        expect(created).toBeDefined();
+        expect(created.password_hash.startsWith('$2')).toBe(true);
+        expect(created.must_change_password).toBe(false);
+        expect(await verifyPassword(producerPass, created.password_hash)).toBe(true);
+      });
+
+      it('PRODUCER_CREATE rechaza contraseñas con menos de 8 caracteres', async () => {
+        const actionId = crypto.randomUUID();
+        const dni = '66778800';
+
+        const res = await processClientAction(
+          mockDb,
+          {
+            id: actionId,
+            type: 'PRODUCER_CREATE',
+            payload: {
+              dni,
+              fullName: 'Productor Invalido',
+              phone: '984556677',
+              community: 'Huancas',
+              sector: 'Chuspi',
+              totalParcels: 0,
+              status: 'ACTIVO',
+              userId: crypto.randomUUID(),
+              password: 'corta',
+            },
+          },
+          adminUser
+        );
+
+        expect(res.ok).toBe(false);
+        expect(res.error).toContain('al menos 8 caracteres');
+      });
+
+      it('PRODUCER_CREATE sin contraseña genera temporaryPassword y marca must_change_password = true', async () => {
+        const actionId = crypto.randomUUID();
+        const dni = '77889900';
+
+        const res = await processClientAction(
+          mockDb,
+          {
+            id: actionId,
+            type: 'PRODUCER_CREATE',
+            payload: {
+              dni,
+              fullName: 'Productor Con Clave Temporal',
+              phone: '984112244',
+              community: 'Huancas',
+              sector: 'Chuspi',
+              totalParcels: 0,
+              status: 'ACTIVO',
+              userId: crypto.randomUUID(),
+            },
+          },
+          adminUser
+        );
+
+        expect(res.ok).toBe(true);
+        expect(res.temporaryPassword).toBeDefined();
+        expect(res.temporaryPassword!.length).toBe(10);
+
+        const created = mockDb.users.find((u) => u.dni === dni);
+        expect(created).toBeDefined();
+        expect(created.password_hash.startsWith('$2')).toBe(true);
+        expect(created.must_change_password).toBe(true);
+        expect(await verifyPassword(res.temporaryPassword!, created.password_hash)).toBe(true);
+      });
+
+      it('Dos usuarios creados sin contraseña tienen hashes y contraseñas temporales distintos', async () => {
+        const resA = await processClientAction(
+          mockDb,
+          {
+            id: crypto.randomUUID(),
+            type: 'PRODUCER_CREATE',
+            payload: {
+              dni: '81112233',
+              fullName: 'Productor A',
+              phone: '984111111',
+              community: 'Huancas',
+              sector: 'Chuspi',
+              totalParcels: 0,
+              status: 'ACTIVO',
+              userId: crypto.randomUUID(),
+            },
+          },
+          adminUser
+        );
+
+        const resB = await processClientAction(
+          mockDb,
+          {
+            id: crypto.randomUUID(),
+            type: 'PRODUCER_CREATE',
+            payload: {
+              dni: '82223344',
+              fullName: 'Productor B',
+              phone: '984222222',
+              community: 'Huancas',
+              sector: 'Chuspi',
+              totalParcels: 0,
+              status: 'ACTIVO',
+              userId: crypto.randomUUID(),
+            },
+          },
+          adminUser
+        );
+
+        expect(resA.ok).toBe(true);
+        expect(resB.ok).toBe(true);
+        expect(resA.temporaryPassword).toBeDefined();
+        expect(resB.temporaryPassword).toBeDefined();
+
+        // Contraseñas temporales generadas distintas
+        expect(resA.temporaryPassword).not.toBe(resB.temporaryPassword);
+
+        // Hashes en base de datos distintos
+        const userA = mockDb.users.find((u) => u.dni === '81112233');
+        const userB = mockDb.users.find((u) => u.dni === '82223344');
+        expect(userA.password_hash).not.toBe(userB.password_hash);
+      });
+
+      it('Reenviar un PRODUCER_CREATE con DNI existente y sin contraseña no cambia la contraseña actual', async () => {
+        const dni = '83334455';
+        const originalPass = 'ClaveOriginalSegura123';
+        const userId = crypto.randomUUID();
+
+        // 1. Alta inicial con contraseña explícita
+        const initialRes = await processClientAction(
+          mockDb,
+          {
+            id: crypto.randomUUID(),
+            type: 'PRODUCER_CREATE',
+            payload: {
+              dni,
+              fullName: 'Productor Preexistente',
+              phone: '984333333',
+              community: 'Huancas',
+              sector: 'Chuspi',
+              totalParcels: 0,
+              status: 'ACTIVO',
+              userId,
+              password: originalPass,
+            },
+          },
+          adminUser
+        );
+        expect(initialRes.ok).toBe(true);
+
+        const user = mockDb.users.find((u) => u.dni === dni);
+        expect(user).toBeDefined();
+        const originalHash = user.password_hash;
+        expect(originalHash.startsWith('$2')).toBe(true);
+
+        // 2. Reenvío posterior del mismo DNI sin contraseña (ej. sincronización offline repetida)
+        const resendRes = await processClientAction(
+          mockDb,
+          {
+            id: crypto.randomUUID(),
+            type: 'PRODUCER_CREATE',
+            payload: {
+              dni,
+              fullName: 'Productor Preexistente Nombre Editado',
+              phone: '984333999',
+              community: 'Huancas',
+              sector: 'Chuspi',
+              totalParcels: 0,
+              status: 'ACTIVO',
+              userId: crypto.randomUUID(),
+            },
+          },
+          adminUser
+        );
+        expect(resendRes.ok).toBe(true);
+        expect(resendRes.temporaryPassword).toBeUndefined();
+
+        // 3. Verificar que el hash NO se modificó y la contraseña original sigue funcionando
+        const updatedUser = mockDb.users.find((u) => u.dni === dni);
+        expect(updatedUser.password_hash).toBe(originalHash);
+        expect(await verifyPassword(originalPass, updatedUser.password_hash)).toBe(true);
+        expect(updatedUser.name).toBe('Productor Preexistente Nombre Editado');
+      });
+
+      it('POST /api/auth/login devuelve mustChangePassword: true cuando el usuario tiene contraseña temporal', async () => {
+        // Crear usuario con contraseña temporal
+        const dni = '84445566';
+        const createRes = await processClientAction(
+          mockDb,
+          {
+            id: crypto.randomUUID(),
+            type: 'USER_CREATE',
+            payload: {
+              dni,
+              name: 'Usuario Primer Acceso',
+              role: 'productor',
+            },
+          },
+          adminUser
+        );
+        expect(createRes.ok).toBe(true);
+        const tempPass = createRes.temporaryPassword!;
+
+        // Login con la clave temporal
+        const res = await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni, password: tempPass }),
+        });
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.mustChangePassword).toBe(true);
+        expect(json.user.mustChangePassword).toBe(true);
+      });
+
+      it('USER_UPDATE y PRODUCER_UPDATE resetean must_change_password a false al definir una contraseña explícita', async () => {
+        // Crear usuario con contraseña temporal
+        const dni = '85556677';
+        const createRes = await processClientAction(
+          mockDb,
+          {
+            id: crypto.randomUUID(),
+            type: 'USER_CREATE',
+            payload: {
+              dni,
+              name: 'Usuario Clave Temporal',
+              role: 'productor',
+            },
+          },
+          adminUser
+        );
+        const targetUser = mockDb.users.find((u) => u.dni === dni);
+        expect(targetUser.must_change_password).toBe(true);
+
+        // Actualizar contraseña mediante USER_UPDATE
+        const updateRes = await processClientAction(
+          mockDb,
+          {
+            id: crypto.randomUUID(),
+            type: 'USER_UPDATE',
+            payload: {
+              id: targetUser.id,
+              changes: {
+                password: 'NuevaClavePermanente2026*',
+              },
+            },
+          },
+          adminUser
+        );
+        expect(updateRes.ok).toBe(true);
+        expect(targetUser.must_change_password).toBe(false);
+        expect(await verifyPassword('NuevaClavePermanente2026*', targetUser.password_hash)).toBe(true);
       });
     });
   });

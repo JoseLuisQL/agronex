@@ -6,6 +6,22 @@ import bcrypt from 'bcryptjs';
 const ROUNDS = 12;
 
 /**
+ * Caracteres alfanuméricos seguros para generación de contraseñas temporales,
+ * omitiendo caracteres visualmente ambiguos (0, O, 1, I, l) para facilitar
+ * su transcripción física en campo por productores y administradores.
+ */
+const SECURE_CHARSET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz';
+
+/**
+ * Genera una contraseña temporal aleatoria criptográficamente segura.
+ */
+export function generateTemporaryPassword(length: number = 10): string {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => SECURE_CHARSET[byte % SECURE_CHARSET.length]).join('');
+}
+
+/**
  * Genera un hash seguro utilizando bcrypt con 12 rondas de salting.
  */
 export async function hashPassword(plain: string): Promise<string> {

@@ -91,7 +91,7 @@ export function UserFormModal({
       setCommunity('Huancas');
       setSector('');
       setIsActive(true);
-      setPassword('agronex2026');
+      setPassword('');
       setShowPassword(false);
       setErrorMsg(null);
     }
@@ -117,6 +117,13 @@ export function UserFormModal({
       const msg = 'El nombre completo debe tener al menos 2 caracteres.';
       setErrorMsg(msg);
       toast.warning('Nombre Inválido', msg);
+      return;
+    }
+
+    if (cleanPassword && cleanPassword.length < 8) {
+      const msg = 'La contraseña debe tener al menos 8 caracteres.';
+      setErrorMsg(msg);
+      toast.warning('Contraseña Débil', msg);
       return;
     }
 
@@ -214,7 +221,7 @@ export function UserFormModal({
             name: cleanName,
             phone: cleanPhone || undefined,
             role,
-            password: cleanPassword || 'agronex2026',
+            password: cleanPassword || undefined,
             isActive,
             community: role === 'productor' ? community : undefined,
             sector: role === 'productor' ? cleanSector : undefined,
@@ -524,7 +531,7 @@ export function UserFormModal({
                         placeholder={
                           userToEdit
                             ? 'Dejar en blanco para mantener la actual'
-                            : 'Contraseña (ej: agronex2026)'
+                            : 'Opcional (se generará temporal si se omite)'
                         }
                         placeholderTextColor={Colors.textMuted}
                         secureTextEntry={!showPassword}

@@ -12,7 +12,7 @@ import {
   validateNonFutureDate,
   CosechaDataSchema,
 } from '../../../packages/contracts/src';
-import { hashPassword } from '../security/password';
+import { hashPassword, generateTemporaryPassword } from '../security/password';
 
 export async function processClientAction(
   client: IDbClient,
@@ -27,6 +27,8 @@ export async function processClientAction(
   if (existing.rowCount && existing.rowCount > 0) {
     return { id: action.id, ok: true };
   }
+
+  let actionTemporaryPassword: string | undefined = undefined;
 
   // 2. Control de Permisos (RBAC) y Ejecución Transaccional según tipo de acción
   try {
@@ -215,21 +217,82 @@ export async function processClientAction(
         }
         const p = action.payload;
         const isActive = p.status === 'ACTIVO';
-        const rawPassword = p.password || 'agronex2026';
-        const passwordHash = await hashPassword(rawPassword);
-        await client.query(
-          `INSERT INTO users (id, dni, password_hash, name, phone, role, is_active, created_at)
-           VALUES ($1, $2, $3, $4, $5, 'productor', $6, NOW())
-           ON CONFLICT (dni) DO UPDATE SET name = EXCLUDED.name, phone = EXCLUDED.phone, is_active = EXCLUDED.is_active, password_hash = CASE WHEN $7 = TRUE THEN $3 ELSE users.password_hash END`,
-          [p.userId, p.dni, passwordHash, p.fullName, p.phone, isActive, Boolean(p.password)]
+
+        if (p.password && p.password.length < 8) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'La contraseña debe tener al menos 8 caracteres',
+          };
+        }
+
+        const existingUserRes = await client.query<{ id: string; password_hash: string }>(
+          'SELECT id, password_hash FROM users WHERE dni = $1',
+          [p.dni]
         );
+        const userExists = Boolean(existingUserRes.rowCount && existingUserRes.rowCount > 0);
+        const effectiveUserId = userExists ? existingUserRes.rows[0].id : p.userId;
+
+        let passwordHashToInsert: string;
+        let mustChangeToInsert: boolean;
+        let explicitHashToUpdate: string | null = null;
+
+        if (p.password) {
+          const hashed = await hashPassword(p.password);
+          passwordHashToInsert = hashed;
+          mustChangeToInsert = false;
+          explicitHashToUpdate = hashed;
+        } else if (userExists) {
+          passwordHashToInsert = existingUserRes.rows[0].password_hash;
+          mustChangeToInsert = false;
+          explicitHashToUpdate = null;
+        } else {
+          const tempPass = generateTemporaryPassword(10);
+          const hashed = await hashPassword(tempPass);
+          passwordHashToInsert = hashed;
+          mustChangeToInsert = true;
+          actionTemporaryPassword = tempPass;
+          explicitHashToUpdate = null;
+        }
 
         await client.query(
-          `INSERT INTO producers (id, user_id, community, sector, status, created_at)
-           VALUES ($1, $2, $3, $4, $5, NOW())
-           ON CONFLICT (id) DO UPDATE SET community = EXCLUDED.community, sector = EXCLUDED.sector, status = EXCLUDED.status`,
-          [action.id, p.userId, p.community, p.sector, p.status || 'ACTIVO']
+          `INSERT INTO users (id, dni, password_hash, name, phone, role, is_active, must_change_password, created_at)
+           VALUES ($1, $2, $3, $4, $5, 'productor', $6, $7, NOW())
+           ON CONFLICT (dni) DO UPDATE SET
+             name = EXCLUDED.name,
+             phone = EXCLUDED.phone,
+             is_active = EXCLUDED.is_active,
+             password_hash = COALESCE($8, users.password_hash),
+             must_change_password = CASE WHEN $8 IS NOT NULL THEN EXCLUDED.must_change_password ELSE users.must_change_password END`,
+          [
+            effectiveUserId,
+            p.dni,
+            passwordHashToInsert,
+            p.fullName,
+            p.phone,
+            isActive,
+            mustChangeToInsert,
+            explicitHashToUpdate,
+          ]
         );
+
+        const existingProdRes = await client.query(
+          'SELECT id FROM producers WHERE user_id = $1',
+          [effectiveUserId]
+        );
+        if (existingProdRes.rowCount && existingProdRes.rowCount > 0) {
+          await client.query(
+            'UPDATE producers SET community = $1, sector = $2, status = $3 WHERE id = $4',
+            [p.community, p.sector, p.status || 'ACTIVO', existingProdRes.rows[0].id]
+          );
+        } else {
+          await client.query(
+            `INSERT INTO producers (id, user_id, community, sector, status, created_at)
+             VALUES ($1, $2, $3, $4, $5, NOW())
+             ON CONFLICT (id) DO UPDATE SET community = EXCLUDED.community, sector = EXCLUDED.sector, status = EXCLUDED.status`,
+            [action.id, effectiveUserId, p.community, p.sector, p.status || 'ACTIVO']
+          );
+        }
         break;
       }
 
@@ -291,8 +354,15 @@ export async function processClientAction(
           ]);
         }
         if (changes.password) {
+          if (changes.password.length < 8) {
+            return {
+              id: action.id,
+              ok: false,
+              error: 'La contraseña debe tener al menos 8 caracteres',
+            };
+          }
           const passwordHash = await hashPassword(changes.password);
-          await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [
+          await client.query('UPDATE users SET password_hash = $1, must_change_password = FALSE WHERE id = $2', [
             passwordHash,
             prodUserId,
           ]);
@@ -340,29 +410,75 @@ export async function processClientAction(
         }
         const p = action.payload;
         const isActive = p.isActive !== false;
-        const rawPassword = p.password || 'agronex2026';
-        const passwordHash = await hashPassword(rawPassword);
+
+        if (p.password && p.password.length < 8) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'La contraseña debe tener al menos 8 caracteres',
+          };
+        }
+
+        const existingUserRes = await client.query<{ id: string; password_hash: string }>(
+          'SELECT id, password_hash FROM users WHERE dni = $1',
+          [p.dni]
+        );
+        const userExists = Boolean(existingUserRes.rowCount && existingUserRes.rowCount > 0);
+
+        let passwordHashToInsert: string;
+        let mustChangeToInsert: boolean;
+        let explicitHashToUpdate: string | null = null;
+
+        if (p.password) {
+          const hashed = await hashPassword(p.password);
+          passwordHashToInsert = hashed;
+          mustChangeToInsert = false;
+          explicitHashToUpdate = hashed;
+        } else if (userExists) {
+          passwordHashToInsert = existingUserRes.rows[0].password_hash;
+          mustChangeToInsert = false;
+          explicitHashToUpdate = null;
+        } else {
+          const tempPass = generateTemporaryPassword(10);
+          const hashed = await hashPassword(tempPass);
+          passwordHashToInsert = hashed;
+          mustChangeToInsert = true;
+          actionTemporaryPassword = tempPass;
+          explicitHashToUpdate = null;
+        }
+
         const userId = action.id;
 
         await client.query(
-          `INSERT INTO users (id, dni, password_hash, name, phone, role, is_active, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+          `INSERT INTO users (id, dni, password_hash, name, phone, role, is_active, must_change_password, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
            ON CONFLICT (dni) DO UPDATE SET
              name = EXCLUDED.name,
              phone = EXCLUDED.phone,
              role = EXCLUDED.role,
              is_active = EXCLUDED.is_active,
-             password_hash = CASE WHEN $8 = TRUE THEN $3 ELSE users.password_hash END`,
-          [userId, p.dni, passwordHash, p.name, p.phone || null, p.role, isActive, Boolean(p.password)]
+             password_hash = COALESCE($9, users.password_hash),
+             must_change_password = CASE WHEN $9 IS NOT NULL THEN EXCLUDED.must_change_password ELSE users.must_change_password END`,
+          [
+            userId,
+            p.dni,
+            passwordHashToInsert,
+            p.name,
+            p.phone || null,
+            p.role,
+            isActive,
+            mustChangeToInsert,
+            explicitHashToUpdate,
+          ]
         );
 
         if (p.role === 'productor') {
           await client.query(
             `INSERT INTO producers (id, user_id, community, sector, status, created_at)
              VALUES ($1, $2, $3, $4, $5, NOW())
-             ON CONFLICT (user_id) DO UPDATE SET 
-               community = EXCLUDED.community, 
-               sector = EXCLUDED.sector, 
+             ON CONFLICT (user_id) DO UPDATE SET
+               community = EXCLUDED.community,
+               sector = EXCLUDED.sector,
                status = EXCLUDED.status`,
             [
               crypto.randomUUID(),
@@ -404,8 +520,15 @@ export async function processClientAction(
           await client.query('UPDATE users SET role = $1 WHERE id = $2', [changes.role, realUserId]);
         }
         if (changes.password) {
+          if (changes.password.length < 8) {
+            return {
+              id: action.id,
+              ok: false,
+              error: 'La contraseña debe tener al menos 8 caracteres',
+            };
+          }
           const passwordHash = await hashPassword(changes.password);
-          await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [passwordHash, realUserId]);
+          await client.query('UPDATE users SET password_hash = $1, must_change_password = FALSE WHERE id = $2', [passwordHash, realUserId]);
         }
         if (changes.isActive !== undefined) {
           await client.query('UPDATE users SET is_active = $1 WHERE id = $2', [changes.isActive, realUserId]);
@@ -641,7 +764,11 @@ export async function processClientAction(
       [action.id, user.id, action.type]
     );
 
-    return { id: action.id, ok: true };
+    return {
+      id: action.id,
+      ok: true,
+      ...(actionTemporaryPassword ? { temporaryPassword: actionTemporaryPassword } : {}),
+    };
   } catch (err: any) {
     return { id: action.id, ok: false, error: err.message };
   }

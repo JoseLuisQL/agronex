@@ -21,7 +21,7 @@ export async function authenticateToken(
   if (!token) return null;
   return withTx(async (client) => {
     const res = await client.query(
-      `SELECT u.id, u.dni, u.name, u.phone, u.role, u.is_active as "isActive", u.created_at as "createdAt"
+      `SELECT u.id, u.dni, u.name, u.phone, u.role, u.is_active as "isActive", u.must_change_password as "mustChangePassword", u.created_at as "createdAt"
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token = $1 AND s.expires_at > NOW() AND u.is_active = TRUE`,
@@ -58,7 +58,7 @@ authRouter.post('/login', async (c) => {
 
     return withTx(async (client) => {
       const userRes = await client.query(
-        `SELECT id, dni, password_hash, name, phone, role, is_active as "isActive", created_at as "createdAt"
+        `SELECT id, dni, password_hash, name, phone, role, is_active as "isActive", must_change_password as "mustChangePassword", created_at as "createdAt"
          FROM users
          WHERE dni = $1 AND is_active = TRUE`,
         [dni]
@@ -82,6 +82,8 @@ authRouter.post('/login', async (c) => {
       // Restablecer intentos fallidos tras autenticación exitosa
       resetLoginAttempts(dni);
 
+      const mustChangePassword = Boolean(userRow.mustChangePassword);
+
       const user: User = {
         id: userRow.id,
         dni: userRow.dni,
@@ -89,6 +91,7 @@ authRouter.post('/login', async (c) => {
         phone: userRow.phone,
         role: userRow.role,
         isActive: userRow.isActive,
+        mustChangePassword,
         createdAt: userRow.createdAt,
       };
 
@@ -108,6 +111,7 @@ authRouter.post('/login', async (c) => {
         ok: true,
         token: sessionToken,
         user,
+        mustChangePassword,
         snapshot,
       });
     });

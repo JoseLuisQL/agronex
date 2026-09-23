@@ -23,8 +23,12 @@ CREATE TABLE IF NOT EXISTS users (
     phone VARCHAR(15),
     role VARCHAR(16) NOT NULL CHECK (role IN ('admin', 'productor')),
     is_active BOOLEAN DEFAULT TRUE,
+    must_change_password BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Migración idempotente para entornos preexistentes
+ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE;
 
 -- 3. Sesiones activas del sistema (X-AGRO-Token)
 CREATE TABLE IF NOT EXISTS sessions (

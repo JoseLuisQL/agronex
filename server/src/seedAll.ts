@@ -3,23 +3,26 @@
 // Distrito de Andarapa, Andahuaylas, Apurímac, Perú
 
 import { pool } from './db';
+import { hashPassword } from './security/password';
 
 export async function seedDatabase() {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
-    console.log('🌱 Sembrando datos reales en PostgreSQL (agronex_v2)...');
+    console.log('Sembrando datos reales en PostgreSQL (agronex_v2)...');
+
+    const seedHash = await hashPassword('AndarapaHass2026*');
 
     // 1. Administrador Inicial
     await client.query(`
       INSERT INTO users (id, dni, password_hash, name, phone, role, is_active)
-      VALUES ('aaaa0000-0000-4000-8000-000000000001', '10000001', 'agronex2026', 'Ing. Administrador Agrícola', '987654321', 'admin', TRUE)
-      ON CONFLICT (dni) DO UPDATE SET 
+      VALUES ('aaaa0000-0000-4000-8000-000000000001', '10000001', $1, 'Ing. Administrador Agrícola', '987654321', 'admin', TRUE)
+      ON CONFLICT (dni) DO UPDATE SET
         name = EXCLUDED.name,
         role = EXCLUDED.role,
         is_active = EXCLUDED.is_active;
-    `);
+    `, [seedHash]);
 
     // 2. Los 14 Productores Oficiales de Andarapa
     const producersData = [
@@ -43,12 +46,12 @@ export async function seedDatabase() {
       // 2.1 Usuario
       await client.query(`
         INSERT INTO users (id, dni, password_hash, name, phone, role, is_active)
-        VALUES ($1, $2, 'agronex2026', $3, $4, 'productor', TRUE)
-        ON CONFLICT (dni) DO UPDATE SET 
-          name = EXCLUDED.name, 
+        VALUES ($1, $2, $3, $4, $5, 'productor', TRUE)
+        ON CONFLICT (dni) DO UPDATE SET
+          name = EXCLUDED.name,
           phone = EXCLUDED.phone,
           is_active = EXCLUDED.is_active;
-      `, [p.userId, p.dni, p.name, p.phone]);
+      `, [p.userId, p.dni, seedHash, p.name, p.phone]);
 
       // 2.2 Productor
       await client.query(`
