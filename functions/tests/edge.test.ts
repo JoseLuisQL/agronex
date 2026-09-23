@@ -658,4 +658,142 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
       expect(json.ok).toBe(false);
     });
   });
+
+  describe('Seguridad CORS en Edge: Restricción de Orígenes Cruzados (c.env.CORS_ORIGINS y Trace)', () => {
+    it('Petición a /api/sync desde origen no permitido (https://evil.example) no incluye cabecera Access-Control-Allow-Origin', async () => {
+      const res = await app.request(
+        '/api/sync',
+        {
+          method: 'POST',
+          headers: {
+            'Origin': 'https://evil.example',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ actions: [] }),
+        },
+        mockEnv
+      );
+
+      expect(res.headers.get('access-control-allow-origin')).toBeNull();
+    });
+
+    it('Preflight OPTIONS a /api/sync desde origen no permitido no incluye cabecera Access-Control-Allow-Origin', async () => {
+      const res = await app.request(
+        '/api/sync',
+        {
+          method: 'OPTIONS',
+          headers: {
+            'Origin': 'https://evil.example',
+            'Access-Control-Request-Method': 'POST',
+            'Access-Control-Request-Headers': 'X-AGRO-Token,Content-Type',
+          },
+        },
+        mockEnv
+      );
+
+      expect(res.status).toBe(204);
+      expect(res.headers.get('access-control-allow-origin')).toBeNull();
+    });
+
+    it('Preflight OPTIONS a /api/sync desde origen permitido por defecto (http://localhost:8080) incluye cabeceras CORS correctas', async () => {
+      const res = await app.request(
+        '/api/sync',
+        {
+          method: 'OPTIONS',
+          headers: {
+            'Origin': 'http://localhost:8080',
+            'Access-Control-Request-Method': 'POST',
+            'Access-Control-Request-Headers': 'X-AGRO-Token,Content-Type',
+          },
+        },
+        mockEnv
+      );
+
+      expect(res.status).toBe(204);
+      expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:8080');
+      expect(res.headers.get('access-control-allow-methods')).toBe('GET,POST,OPTIONS');
+      expect(res.headers.get('access-control-max-age')).toBe('600');
+      expect(res.headers.get('access-control-allow-headers')).toContain('X-AGRO-Token');
+      expect(res.headers.get('access-control-expose-headers')).toBe('Content-Disposition');
+    });
+
+    it('Petición normal desde origen permitido (http://localhost:8081) recibe cabecera Access-Control-Allow-Origin', async () => {
+      const res = await app.request(
+        '/api/health',
+        {
+          method: 'GET',
+          headers: {
+            'Origin': 'http://localhost:8081',
+          },
+        },
+        mockEnv
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:8081');
+    });
+
+    it('GET /api/trace/:token mantiene origin * accesible desde cualquier origen público', async () => {
+      const res = await app.request(
+        '/api/trace/55555555-5555-4555-8555-555555555555',
+        {
+          method: 'GET',
+          headers: {
+            'Origin': 'https://scanner-app-externo.pe',
+          },
+        },
+        mockEnv
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get('access-control-allow-origin')).toBe('*');
+    });
+
+    it('Preflight OPTIONS a /api/trace/:token devuelve status 204 y origin *', async () => {
+      const res = await app.request(
+        '/api/trace/55555555-5555-4555-8555-555555555555',
+        {
+          method: 'OPTIONS',
+          headers: {
+            'Origin': 'https://cliente-cualquiera.com',
+            'Access-Control-Request-Method': 'GET',
+          },
+        },
+        mockEnv
+      );
+
+      expect(res.status).toBe(204);
+      expect(res.headers.get('access-control-allow-origin')).toBe('*');
+      expect(res.headers.get('access-control-allow-methods')).toContain('GET');
+    });
+
+    it('Variable de entorno personalizada c.env.CORS_ORIGINS en Bindings es respetada', async () => {
+      const customEnv = {
+        ...mockEnv,
+        CORS_ORIGINS: 'https://agronex.pe,https://admin.agronex.pe',
+      };
+
+      // Origen en la nueva lista blanca
+      const resAllowed = await app.request(
+        '/api/health',
+        {
+          method: 'GET',
+          headers: { 'Origin': 'https://agronex.pe' },
+        },
+        customEnv
+      );
+      expect(resAllowed.headers.get('access-control-allow-origin')).toBe('https://agronex.pe');
+
+      // Origen por defecto anterior ya no está en la lista blanca
+      const resDenied = await app.request(
+        '/api/health',
+        {
+          method: 'GET',
+          headers: { 'Origin': 'http://localhost:8080' },
+        },
+        customEnv
+      );
+      expect(resDenied.headers.get('access-control-allow-origin')).toBeNull();
+    });
+  });
 });

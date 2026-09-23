@@ -4,6 +4,9 @@
   "main": "src/index.ts",
   "compatibility_date": "2025-02-14",
   "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "CORS_ORIGINS": "http://localhost:8080,http://localhost:8081"
+  },
   "durable_objects": {
     "bindings": [
       {

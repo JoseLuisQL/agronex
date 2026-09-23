@@ -1568,5 +1568,118 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(await verifyPassword('NuevaClavePermanente2026*', targetUser.password_hash)).toBe(true);
       });
     });
+
+    describe('Seguridad CORS: Restricción de Orígenes Cruzados (CORS_ORIGINS y Excepción de Trace)', () => {
+      const originalCorsEnv = process.env.CORS_ORIGINS;
+
+      it('Petición con Origin: https://evil.example a /api/sync no incluye cabecera Access-Control-Allow-Origin', async () => {
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Origin': 'https://evil.example',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ actions: [] }),
+        });
+
+        expect(res.headers.get('access-control-allow-origin')).toBeNull();
+      });
+
+      it('Preflight OPTIONS con Origin: https://evil.example a /api/sync no incluye cabecera Access-Control-Allow-Origin', async () => {
+        const res = await app.request('/api/sync', {
+          method: 'OPTIONS',
+          headers: {
+            'Origin': 'https://evil.example',
+            'Access-Control-Request-Method': 'POST',
+            'Access-Control-Request-Headers': 'X-AGRO-Token,Content-Type',
+          },
+        });
+
+        expect(res.status).toBe(204);
+        expect(res.headers.get('access-control-allow-origin')).toBeNull();
+      });
+
+      it('Preflight OPTIONS desde origen permitido por defecto (http://localhost:8080) incluye cabeceras CORS correctas', async () => {
+        const res = await app.request('/api/sync', {
+          method: 'OPTIONS',
+          headers: {
+            'Origin': 'http://localhost:8080',
+            'Access-Control-Request-Method': 'POST',
+            'Access-Control-Request-Headers': 'X-AGRO-Token,Content-Type',
+          },
+        });
+
+        expect(res.status).toBe(204);
+        expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:8080');
+        expect(res.headers.get('access-control-allow-methods')).toBe('GET,POST,OPTIONS');
+        expect(res.headers.get('access-control-max-age')).toBe('600');
+        expect(res.headers.get('access-control-allow-headers')).toContain('X-AGRO-Token');
+        expect(res.headers.get('access-control-expose-headers')).toBe('Content-Disposition');
+      });
+
+      it('Petición normal desde origen permitido (http://localhost:8081) recibe cabecera Access-Control-Allow-Origin', async () => {
+        const res = await app.request('/api/health', {
+          method: 'GET',
+          headers: {
+            'Origin': 'http://localhost:8081',
+          },
+        });
+
+        expect(res.status).toBe(200);
+        expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:8081');
+      });
+
+      it('GET /api/trace/:token mantiene origin * accesible desde cualquier origen (incluso https://evil.example)', async () => {
+        const res = await app.request(`/api/trace/${qrToken1}`, {
+          method: 'GET',
+          headers: {
+            'Origin': 'https://evil.example',
+          },
+        });
+
+        expect(res.status).toBe(200);
+        expect(res.headers.get('access-control-allow-origin')).toBe('*');
+      });
+
+      it('Preflight OPTIONS a /api/trace/:token responde con origin * y status 204', async () => {
+        const res = await app.request(`/api/trace/${qrToken1}`, {
+          method: 'OPTIONS',
+          headers: {
+            'Origin': 'https://sitio-externo-ciudadano.org',
+            'Access-Control-Request-Method': 'GET',
+          },
+        });
+
+        expect(res.status).toBe(204);
+        expect(res.headers.get('access-control-allow-origin')).toBe('*');
+        expect(res.headers.get('access-control-allow-methods')).toContain('GET');
+      });
+
+      it('Variable de entorno personalizada CORS_ORIGINS es respetada dinámicamente', async () => {
+        try {
+          process.env.CORS_ORIGINS = 'https://agronex.pe,https://cooperativa-andarapa.pe';
+
+          // Origen en la nueva lista blanca
+          const resAllowed = await app.request('/api/health', {
+            method: 'GET',
+            headers: { 'Origin': 'https://agronex.pe' },
+          });
+          expect(resAllowed.headers.get('access-control-allow-origin')).toBe('https://agronex.pe');
+
+          // Origen anterior ya no está en la lista blanca
+          const resDenied = await app.request('/api/health', {
+            method: 'GET',
+            headers: { 'Origin': 'http://localhost:8080' },
+          });
+          expect(resDenied.headers.get('access-control-allow-origin')).toBeNull();
+        } finally {
+          if (originalCorsEnv !== undefined) {
+            process.env.CORS_ORIGINS = originalCorsEnv;
+          } else {
+            delete process.env.CORS_ORIGINS;
+          }
+        }
+      });
+    });
   });
 });

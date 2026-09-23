@@ -31,6 +31,7 @@ services:
       NODE_ENV: development
       DATABASE_URL: postgresql://agronex:agronex_pass@agronex-db:5432/agronex_db
       PORT: 3000
+      CORS_ORIGINS: http://localhost:8080,http://localhost:8081
     ports:
       - "3000:3000"
     depends_on:

@@ -38,6 +38,17 @@ bun run migrate:passwords
 
 El script localiza todos los registros donde `password_hash NOT LIKE '$2%'`, calcula su hash con bcrypt y los actualiza de forma atómica dentro de una transacción PostgreSQL (`withTx`).
 
+### Política de Restricción de Orígenes Cruzados (CORS)
+Para prevenir ataques entre sitios (CSRF, invocaciones no autorizadas y robo de tokens desde navegadores web en el cliente Web SPA), ambos backends (`server` VPS y `functions` Serverless Edge) restringen estrictamente los orígenes permitidos mediante la variable de entorno `CORS_ORIGINS`.
+
+- **Variable de Entorno**: `CORS_ORIGINS` (lista de orígenes permitidos separados por comas, ej: `https://agronex.pe,http://localhost:8080,http://localhost:8081`).
+- **Valores por Defecto (Desarrollo)**: `http://localhost:8080,http://localhost:8081` (permite la ejecución local de la Web SPA tanto en servidor estático como en Expo Metro web).
+- **Métodos HTTP Permitidos**: `['GET', 'POST', 'OPTIONS']` (reducción de superficie de ataque; el canal único de mutación opera exclusivamente por `POST /api/sync`).
+- **Cabeceras Permitidas**: `['Content-Type', 'Authorization', 'X-AGRO-Token']`.
+- **Cabeceras Expuestas**: `['Content-Disposition']` (para descargas de archivos exportados).
+- **Caché Preflight**: `maxAge: 600` (10 minutos para optimizar peticiones OPTIONS).
+- **Excepción de Trazabilidad Pública**: La ruta pública de consulta y certificado de trazabilidad (`/api/trace/*`) mantiene `origin: '*'` para permitir la visualización ciudadana y escaneo de códigos QR desde cualquier navegador o dominio público.
+
 ---
 
 ## 3. Comandos de Desarrollo y Pruebas

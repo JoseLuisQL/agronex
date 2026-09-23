@@ -11,18 +11,43 @@ import {
 
 export interface Env {
   AGRONEX_STORE: DurableObjectNamespace<AgronexStore>;
+  CORS_ORIGINS?: string;
 }
 
 export { AgronexStore };
 
 export const app = new Hono<{ Bindings: Env }>();
 
+// CORS permisivo específico para el endpoint público de trazabilidad por QR
+app.use(
+  '/api/trace/*',
+  cors({
+    origin: '*',
+    allowMethods: ['GET', 'POST', 'OPTIONS'],
+    maxAge: 600,
+  })
+);
+
+// CORS restringido por lista blanca para el resto de la API
 app.use(
   '*',
   cors({
-    origin: '*',
+    origin: (origin, c) => {
+      if (c.req.path.startsWith('/api/trace')) {
+        return null;
+      }
+      const originsStr =
+        c.env?.CORS_ORIGINS ?? 'http://localhost:8080,http://localhost:8081';
+      const allowed = originsStr
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      return origin && allowed.includes(origin) ? origin : null;
+    },
     allowHeaders: ['Content-Type', 'Authorization', 'X-AGRO-Token'],
-    allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowMethods: ['GET', 'POST', 'OPTIONS'],
+    exposeHeaders: ['Content-Disposition'],
+    maxAge: 600,
   })
 );
 
