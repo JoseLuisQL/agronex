@@ -6,3 +6,4 @@ export * from './SelectLotModal';
 export * from './ProducerFormModal';
 export * from './UserFormModal';
 export * from './PasswordResetModal';
+export * from './DeleteActivityModal';

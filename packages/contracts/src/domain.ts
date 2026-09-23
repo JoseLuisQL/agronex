@@ -140,6 +140,9 @@ export interface Activity {
   isAudited: boolean;
   auditedBy?: string;
   createdAt: string;
+  deletedAt?: string;
+  deletedBy?: string;
+  deleteReason?: string;
 }
 
 // Evidencia Fotográfica de Campo

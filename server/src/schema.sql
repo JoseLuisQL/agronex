@@ -86,13 +86,22 @@ CREATE TABLE IF NOT EXISTS activities (
     specific_data JSONB NOT NULL,
     is_audited BOOLEAN DEFAULT FALSE,
     audited_by UUID REFERENCES users(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP WITH TIME ZONE,
+    deleted_by UUID REFERENCES users(id),
+    delete_reason TEXT
 );
 
+-- Migración segura para bases de datos existentes
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS deleted_by UUID REFERENCES users(id);
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS delete_reason TEXT;
+
 -- 8. Evidencias Fotográficas de Campo
+-- Red de seguridad: ON DELETE RESTRICT en activity_id para rechazar borrado físico si existen evidencias
 CREATE TABLE IF NOT EXISTS evidences (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    activity_id UUID NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+    activity_id UUID NOT NULL REFERENCES activities(id) ON DELETE RESTRICT,
     lot_id UUID NOT NULL REFERENCES lots(id) ON DELETE CASCADE,
     remote_url TEXT NOT NULL,
     caption TEXT,
@@ -115,6 +124,7 @@ CREATE TABLE IF NOT EXISTS research_assessments (
 -- Índices de alto rendimiento
 CREATE INDEX IF NOT EXISTS idx_applied_actions_user ON applied_actions(user_id);
 CREATE INDEX IF NOT EXISTS idx_activities_lot_date ON activities(lot_id, date DESC);
+CREATE INDEX IF NOT EXISTS idx_activities_not_deleted ON activities(lot_id, date DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_lots_qr_token ON lots(qr_token);
 CREATE INDEX IF NOT EXISTS idx_evidences_activity ON evidences(activity_id);
 CREATE INDEX IF NOT EXISTS idx_parcels_producer ON parcels(producer_id);

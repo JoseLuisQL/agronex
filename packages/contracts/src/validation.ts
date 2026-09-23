@@ -211,6 +211,9 @@ export const ActivitySchema = z
     isAudited: z.boolean().default(false),
     auditedBy: z.string().uuid().optional(),
     createdAt: z.string().datetime(),
+    deletedAt: z.string().datetime().optional(),
+    deletedBy: z.string().uuid().optional(),
+    deleteReason: z.string().optional(),
   })
   .refine(
     (data) => {
@@ -431,7 +434,10 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
     type: z.literal('ACTIVITY_DELETE'),
     payload: z.object({
       id: z.string().uuid(),
-      reason: z.string().min(3, 'Motivo de anulación requerido'),
+      reason: z
+        .string()
+        .trim()
+        .min(5, 'El motivo de anulación debe tener al menos 5 caracteres'),
     }),
   }),
   z.object({

@@ -302,8 +302,50 @@ class MockPgDatabase implements IDbClient {
         specific_data: JSON.parse(values[6]),
         is_audited: false,
         created_at: new Date().toISOString(),
+        deleted_at: null,
+        deleted_by: null,
+        delete_reason: null,
       });
       return { rowCount: 1, rows: [] };
+    }
+    if (q.includes('UPDATE ACTIVITIES SET DELETED_AT = NOW()')) {
+      const act = this.activities.find((a) => a.id === values[0]);
+      if (act) {
+        act.deleted_at = new Date().toISOString();
+        act.deleted_by = values[1];
+        act.delete_reason = values[2];
+        return { rowCount: 1, rows: [act] };
+      }
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.includes('SELECT ID, PRODUCER_ID, IS_AUDITED, DELETED_AT FROM ACTIVITIES WHERE ID = $1')) {
+      const act = this.activities.find((a) => a.id === values[0]);
+      if (!act) return { rowCount: 0, rows: [] };
+      return {
+        rowCount: 1,
+        rows: [
+          {
+            id: act.id,
+            producer_id: act.producer_id,
+            is_audited: act.is_audited,
+            deleted_at: act.deleted_at,
+          },
+        ],
+      };
+    }
+    if (q.includes('FROM ACTIVITIES') && q.includes('LOT_ID = $1') && q.includes('DELETED_AT IS NULL')) {
+      const rows = this.activities
+        .filter((a) => a.lot_id === values[0] && !a.deleted_at)
+        .map((a) => ({
+          id: a.id,
+          type: a.type,
+          date: a.date,
+          description: a.description,
+          specificData: a.specific_data,
+          isAudited: a.is_audited,
+          createdAt: a.created_at,
+        }));
+      return { rowCount: rows.length, rows };
     }
     if (q.includes('FROM ACTIVITIES WHERE LOT_ID = $1')) {
       const rows = this.activities
@@ -321,7 +363,7 @@ class MockPgDatabase implements IDbClient {
     }
     if (q.includes('FROM ACTIVITIES A') && q.includes('WHERE A.PRODUCER_ID = $1')) {
       const rows = this.activities
-        .filter((a) => a.producer_id === values[0])
+        .filter((a) => a.producer_id === values[0] && !a.deleted_at)
         .map((a) => ({
           id: a.id,
           lotId: a.lot_id,
@@ -348,6 +390,9 @@ class MockPgDatabase implements IDbClient {
         evidenceCount: this.evidences.filter((e) => e.activity_id === a.id).length,
         isAudited: a.is_audited,
         createdAt: a.created_at,
+        deletedAt: a.deleted_at || undefined,
+        deletedBy: a.deleted_by || undefined,
+        deleteReason: a.delete_reason || undefined,
       }));
       return { rowCount: rows.length, rows };
     }
@@ -363,6 +408,25 @@ class MockPgDatabase implements IDbClient {
         captured_at: new Date().toISOString(),
       });
       return { rowCount: 1, rows: [] };
+    }
+    if (q.includes('FROM EVIDENCES') && q.includes('JOIN ACTIVITIES A')) {
+      const rows = this.evidences
+        .filter((e) => {
+          const act = this.activities.find((a) => a.id === e.activity_id);
+          const actActive = act && !act.deleted_at;
+          const matchLot = q.includes('E.LOT_ID = $1') ? e.lot_id === values[0] : true;
+          const matchProd = q.includes('A.PRODUCER_ID = $1') ? act?.producer_id === values[0] : true;
+          return actActive && matchLot && matchProd;
+        })
+        .map((e) => ({
+          id: e.id,
+          activityId: e.activity_id,
+          lotId: e.lot_id,
+          remoteUrl: e.remote_url,
+          caption: e.caption,
+          capturedAt: e.captured_at,
+        }));
+      return { rowCount: rows.length, rows };
     }
     if (q.includes('FROM EVIDENCES') && q.includes('WHERE LOT_ID = $1')) {
       const rows = this.evidences
@@ -622,6 +686,234 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       const res = await processClientAction(mockDb, actionParcel, productorUser);
       expect(res.ok).toBe(false);
       expect(res.error).toContain('Solo administradores');
+    });
+  });
+
+  describe('ACTIVITY_DELETE: Eliminación Lógica y Trazabilidad Agronómica (Issue #1)', () => {
+    const actId = 'act-test-0000-0000-0000-000000000001';
+    const evidenceId = 'ev-test-0000-0000-0000-000000000001';
+
+    beforeEach(() => {
+      // Registrar una labor agronómica base con evidencia fotográfica
+      mockDb.activities.push({
+        id: actId,
+        lot_id: lot1Id,
+        producer_id: producer1Id,
+        type: 'RIEGO',
+        date: getTodayLimaKey(),
+        description: 'Riego por goteo en sector Chuspi',
+        specific_data: { method: 'GOTEO', durationHours: 3, volumeM3: 30 },
+        is_audited: false,
+        created_at: new Date().toISOString(),
+        deleted_at: null,
+        deleted_by: null,
+        delete_reason: null,
+      });
+
+      mockDb.evidences.push({
+        id: evidenceId,
+        activity_id: actId,
+        lot_id: lot1Id,
+        remote_url: 'https://agronex.pe/evidences/riego_01.jpg',
+        caption: 'Goteros operativos en bulbo húmedo',
+        captured_at: new Date().toISOString(),
+      });
+    });
+
+    it('Criterio 1: Motivo obligatorio (>= 5 caracteres, REASON_REQUIRED)', async () => {
+      // Sin motivo
+      const emptyAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: '' },
+      };
+      const resEmpty = await processClientAction(mockDb, emptyAction, productorUser);
+      expect(resEmpty.ok).toBe(false);
+      expect(resEmpty.error).toBe('REASON_REQUIRED');
+
+      // Motivo menor a 5 caracteres
+      const shortAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: 'abc' },
+      };
+      const resShort = await processClientAction(mockDb, shortAction, productorUser);
+      expect(resShort.ok).toBe(false);
+      expect(resShort.error).toBe('REASON_REQUIRED');
+
+      // Motivo de solo espacios
+      const whitespaceAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: '    ' },
+      };
+      const resWs = await processClientAction(mockDb, whitespaceAction, productorUser);
+      expect(resWs.ok).toBe(false);
+      expect(resWs.error).toBe('REASON_REQUIRED');
+    });
+
+    it('Criterio 2: Persistencia de fila en activities con deleted_at, deleted_by y delete_reason', async () => {
+      const validReason = 'Error en digitación de horas de riego';
+      const action: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: validReason },
+      };
+
+      const res = await processClientAction(mockDb, action, productorUser);
+      expect(res.ok).toBe(true);
+
+      // La labor NO se borra físicamente
+      expect(mockDb.activities.length).toBe(1);
+      const row = mockDb.activities.find((a) => a.id === actId);
+      expect(row).toBeDefined();
+      expect(row.deleted_at).toBeDefined();
+      expect(row.deleted_at).not.toBeNull();
+      expect(row.deleted_by).toBe(productorUser.id);
+      expect(row.delete_reason).toBe(validReason);
+    });
+
+    it('Criterio 3: Respuesta idempotente en reintento ({ ok: true })', async () => {
+      const action: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: 'Labor duplicada en campo' },
+      };
+
+      // Primera ejecución
+      const res1 = await processClientAction(mockDb, action, productorUser);
+      expect(res1.ok).toBe(true);
+
+      // Segunda ejecución (idempotencia)
+      const retryAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: 'Labor duplicada en campo' },
+      };
+      const res2 = await processClientAction(mockDb, retryAction, productorUser);
+      expect(res2.ok).toBe(true);
+    });
+
+    it('Criterio 4: Retención de evidencias asociadas en tabla evidences (no ON DELETE CASCADE)', async () => {
+      const action: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: 'Registro erróneo de riego' },
+      };
+
+      await processClientAction(mockDb, action, productorUser);
+
+      // La evidencia fotográfica permanece intacta en la base de datos
+      expect(mockDb.evidences.length).toBe(1);
+      const ev = mockDb.evidences.find((e) => e.activity_id === actId);
+      expect(ev).toBeDefined();
+      expect(ev.remote_url).toBe('https://agronex.pe/evidences/riego_01.jpg');
+    });
+
+    it('Criterio 5: Bloqueo de eliminación de labores auditadas por productores (AUDITED_LOCKED)', async () => {
+      // Marcar la actividad como auditada
+      const act = mockDb.activities.find((a) => a.id === actId);
+      act.is_audited = true;
+
+      const action: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: 'Intento de anulación de labor auditada' },
+      };
+
+      // Productor debe ser bloqueado con AUDITED_LOCKED
+      const resProd = await processClientAction(mockDb, action, productorUser);
+      expect(resProd.ok).toBe(false);
+      expect(resProd.error).toBe('AUDITED_LOCKED');
+      expect(act.deleted_at).toBeNull();
+
+      // Administrador sí tiene privilegios para anular labor auditada
+      const resAdmin = await processClientAction(mockDb, action, adminUser);
+      expect(resAdmin.ok).toBe(true);
+      expect(act.deleted_at).not.toBeNull();
+      expect(act.deleted_by).toBe(adminUser.id);
+    });
+
+    it('Criterio 6: Omisión en snapshots de productor y en ruta pública /api/trace/:token, e inclusión en snapshot de admin', async () => {
+      // Anular lógicamente la labor
+      const action: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: 'Anulación para verificación de filtrado' },
+      };
+      await processClientAction(mockDb, action, productorUser);
+
+      // 6.1 Snapshot de Productor
+      const prodSnapshot = await buildSnapshot(mockDb, productorUser);
+      expect(prodSnapshot.activities.length).toBe(0); // Omitida de labores activas
+      expect(prodSnapshot.evidences.length).toBe(0); // Evidencias de labores anuladas omitidas de vista activa
+
+      // 6.2 Snapshot de Administrador
+      const adminSnapshot = await buildSnapshot(mockDb, adminUser);
+      expect(adminSnapshot.activities.length).toBe(1);
+      const adminAct = adminSnapshot.activities.find((a) => a.id === actId);
+      expect(adminAct).toBeDefined();
+      expect(adminAct?.deletedAt).toBeDefined();
+      expect(adminAct?.deletedBy).toBe(productorUser.id);
+      expect(adminAct?.deleteReason).toBe('Anulación para verificación de filtrado');
+      expect(adminSnapshot.evidences.length).toBe(1); // Evidencias accesibles para auditoría
+
+      // 6.3 Ruta pública de trazabilidad /api/trace/:token
+      const traceRes = await app.request(`/api/trace/${qrToken1}`);
+      expect(traceRes.status).toBe(200);
+      const traceJson = await traceRes.json();
+      expect(traceJson.ok).toBe(true);
+      expect(traceJson.traceData.activities.length).toBe(0); // Excluida de la ficha pública
+      expect(traceJson.traceData.evidences.length).toBe(0); // Evidencias excluidas de la ficha pública
+    });
+
+    it('Casos límite: NOT_FOUND si la actividad no existe y FORBIDDEN si es de otro productor', async () => {
+      // NOT_FOUND
+      const notFoundAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_DELETE',
+        payload: { id: crypto.randomUUID(), reason: 'Motivo válido de prueba' },
+      };
+      const resNotFound = await processClientAction(mockDb, notFoundAction, productorUser);
+      expect(resNotFound.ok).toBe(false);
+      expect(resNotFound.error).toBe('NOT_FOUND');
+
+      // FORBIDDEN (productor intentando borrar actividad de otro productor)
+      const otherUser: User = {
+        id: otherProdUserId,
+        dni: '30000003',
+        name: 'Otro Productor',
+        role: 'productor',
+        isActive: true,
+        createdAt: new Date().toISOString(),
+      };
+      mockDb.users.push({
+        id: otherProdUserId,
+        dni: '30000003',
+        password_hash: 'hash',
+        name: 'Otro Productor',
+        phone: '987000111',
+        role: 'productor',
+        is_active: true,
+        created_at: new Date().toISOString(),
+      });
+      mockDb.producers.push({
+        id: otherProducerId,
+        user_id: otherProdUserId,
+        community: 'Huancas',
+        sector: 'Bajo',
+        status: 'ACTIVO',
+        created_at: new Date().toISOString(),
+      });
+
+      const forbiddenAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: 'Intento de anulación no autorizada' },
+      };
+      const resForbidden = await processClientAction(mockDb, forbiddenAction, otherUser);
+      expect(resForbidden.ok).toBe(false);
+      expect(resForbidden.error).toBe('FORBIDDEN');
     });
   });
 

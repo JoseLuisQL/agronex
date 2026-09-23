@@ -44,24 +44,25 @@ traceRouter.get('/:token', async (c) => {
 
       const lotData = lotRes.rows[0];
 
-      // 2. Obtener la línea de tiempo de labores agrícolas verificadas
+      // 2. Obtener la línea de tiempo de labores agrícolas verificadas (excluyendo eliminadas lógicamente)
       const actRes = await client.query(
         `SELECT id, type, TO_CHAR(date, 'YYYY-MM-DD') as date, description,
                 specific_data as "specificData", is_audited as "isAudited",
                 created_at as "createdAt"
          FROM activities
-         WHERE lot_id = $1
+         WHERE lot_id = $1 AND deleted_at IS NULL
          ORDER BY date ASC, created_at ASC`,
         [lotData.id]
       );
 
-      // 3. Obtener evidencias fotográficas
+      // 3. Obtener evidencias fotográficas (excluyendo labores anuladas)
       const evRes = await client.query(
-        `SELECT id, activity_id as "activityId", remote_url as "remoteUrl",
-                caption, captured_at as "capturedAt"
-         FROM evidences
-         WHERE lot_id = $1
-         ORDER BY captured_at ASC`,
+        `SELECT e.id, e.activity_id as "activityId", e.remote_url as "remoteUrl",
+                caption, e.captured_at as "capturedAt"
+         FROM evidences e
+         JOIN activities a ON a.id = e.activity_id
+         WHERE e.lot_id = $1 AND a.deleted_at IS NULL
+         ORDER BY e.captured_at ASC`,
         [lotData.id]
       );
 

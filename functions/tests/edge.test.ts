@@ -229,4 +229,127 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects)', () => {
       expect(trace).toBeNull();
     });
   });
+
+  describe('ACTIVITY_DELETE en Cloudflare Edge (Simetría Dual-Backend con VPS)', () => {
+    const actId = 'act-edge-delete-test';
+    const evId = 'ev-edge-delete-test';
+
+    beforeEach(async () => {
+      // Registrar labor previa con evidencia
+      const createAction: ClientAction = {
+        id: actId,
+        type: 'ACTIVITY_CREATE',
+        payload: {
+          lotId: mockLotEntity.id,
+          producerId: mockProducerEntity.id,
+          type: 'RIEGO',
+          date: getTodayLimaKey(),
+          description: 'Riego por goteo en lote Chuspi',
+          specificData: { method: 'GOTEO', durationHours: 2 },
+        },
+        localEvidence: [
+          {
+            id: evId,
+            base64OrUri: 'https://agronex.pe/evidences/edge_01.jpg',
+            caption: 'Foto de riego',
+          },
+        ],
+      };
+      await store.sync([createAction], mockProductor);
+    });
+
+    it('exige motivo mínimo de 5 caracteres (REASON_REQUIRED)', async () => {
+      const emptyAction: ClientAction = {
+        id: 'del-edge-empty',
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: '123' },
+      };
+      const res = await store.sync([emptyAction], mockProductor);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].error).toBe('REASON_REQUIRED');
+    });
+
+    it('realiza eliminación lógica preservando fila y evidencias', async () => {
+      const deleteAction: ClientAction = {
+        id: 'del-edge-valid',
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: 'Error en digitación de riego' },
+      };
+      const res = await store.sync([deleteAction], mockProductor);
+      expect(res.results[0].ok).toBe(true);
+
+      // La actividad sigue en storage con deletedAt, deletedBy, deleteReason
+      const saved = await storage.get<any>(`activity_${actId}`);
+      expect(saved).toBeDefined();
+      expect(saved.deletedAt).toBeDefined();
+      expect(saved.deletedBy).toBe(mockProductor.id);
+      expect(saved.deleteReason).toBe('Error en digitación de riego');
+
+      // Evidencias permanecen en storage
+      const savedEv = await storage.get<any>(`evidence_${evId}`);
+      expect(savedEv).toBeDefined();
+    });
+
+    it('es idempotente en llamadas repetidas ({ ok: true })', async () => {
+      const deleteAction: ClientAction = {
+        id: 'del-edge-1',
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: 'Motivo válido de prueba' },
+      };
+      await store.sync([deleteAction], mockProductor);
+
+      const retryAction: ClientAction = {
+        id: 'del-edge-2',
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: 'Motivo válido de prueba' },
+      };
+      const res = await store.sync([retryAction], mockProductor);
+      expect(res.results[0].ok).toBe(true);
+    });
+
+    it('bloquea anulación de labores auditadas para productor (AUDITED_LOCKED)', async () => {
+      const actRecord = await storage.get<any>(`activity_${actId}`);
+      actRecord.isAudited = true;
+      await storage.put(`activity_${actId}`, actRecord);
+
+      const deleteAction: ClientAction = {
+        id: 'del-edge-audited',
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: 'Intento de anulación' },
+      };
+      const res = await store.sync([deleteAction], mockProductor);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].error).toBe('AUDITED_LOCKED');
+
+      // Administrador sí puede
+      const resAdmin = await store.sync([deleteAction], mockAdmin);
+      expect(resAdmin.results[0].ok).toBe(true);
+    });
+
+    it('omite actividades anuladas en snapshot de productor y getTrace, pero las incluye en admin', async () => {
+      const deleteAction: ClientAction = {
+        id: 'del-edge-filter',
+        type: 'ACTIVITY_DELETE',
+        payload: { id: actId, reason: 'Anulación para verificar filtros' },
+      };
+      await store.sync([deleteAction], mockProductor);
+
+      // Productor Snapshot
+      const prodSnap = await store.buildSnapshot(mockProductor);
+      expect(prodSnap.activities.length).toBe(0);
+      expect(prodSnap.evidences.length).toBe(0);
+
+      // Admin Snapshot
+      const adminSnap = await store.buildSnapshot(mockAdmin);
+      expect(adminSnap.activities.length).toBe(1);
+      expect(adminSnap.activities[0].deletedAt).toBeDefined();
+      expect(adminSnap.activities[0].deleteReason).toBe('Anulación para verificar filtros');
+      expect(adminSnap.evidences.length).toBe(1);
+
+      // Trace Público
+      const trace = await store.getTrace('qr-edge-token-001');
+      expect(trace.activities.length).toBe(0);
+      expect(trace.evidences.length).toBe(0);
+    });
+  });
 });

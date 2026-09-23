@@ -146,21 +146,45 @@ export class AgronexStore {
           }
 
           case 'ACTIVITY_DELETE': {
-            const actRecord = await this.storage.get<Activity>(`activity_${act.payload.id}`);
-            if (!actRecord) {
-              results.push({ id: act.id, ok: false, error: 'Actividad no encontrada' });
+            if (!act.payload.reason || act.payload.reason.trim().length < 5) {
+              results.push({ id: act.id, ok: false, error: 'REASON_REQUIRED' });
               continue;
             }
+
+            const actRecord = await this.storage.get<Activity>(`activity_${act.payload.id}`);
+            if (!actRecord) {
+              results.push({ id: act.id, ok: false, error: 'NOT_FOUND' });
+              continue;
+            }
+
+            // Idempotencia: si ya está eliminada lógicamente, retornar ok: true
+            if (actRecord.deletedAt) {
+              results.push({ id: act.id, ok: true });
+              continue;
+            }
+
             if (user.role === 'productor') {
               const myProds = await this.storage.list<Producer>({ prefix: 'producer_' });
               const myProd = Array.from(myProds.values()).find((p) => p.userId === user.id);
               if (!myProd || actRecord.producerId !== myProd.id) {
-                results.push({ id: act.id, ok: false, error: 'No autorizado' });
+                results.push({ id: act.id, ok: false, error: 'FORBIDDEN' });
+                continue;
+              }
+
+              // Protección contra borrado de labores auditadas
+              if (actRecord.isAudited) {
+                results.push({ id: act.id, ok: false, error: 'AUDITED_LOCKED' });
                 continue;
               }
             }
 
-            await this.storage.delete(`activity_${act.payload.id}`);
+            // Eliminación lógica agronómica con trazabilidad
+            await this.storage.put(`activity_${act.payload.id}`, {
+              ...actRecord,
+              deletedAt: new Date().toISOString(),
+              deletedBy: user.id,
+              deleteReason: act.payload.reason.trim(),
+            });
             break;
           }
 
@@ -395,7 +419,7 @@ export class AgronexStore {
         producers = [myProducer];
         parcels = parcels.filter((p) => p.producerId === myProducer.id);
         lots = lots.filter((l) => l.producerId === myProducer.id);
-        activities = activities.filter((a) => a.producerId === myProducer.id);
+        activities = activities.filter((a) => a.producerId === myProducer.id && !a.deletedAt);
         const myActIds = new Set(activities.map((a) => a.id));
         evidences = evidences.filter((e) => myActIds.has(e.activityId));
       } else {
@@ -441,11 +465,14 @@ export class AgronexStore {
 
     const actsMap = await this.storage.list<Activity>({ prefix: 'activity_' });
     const activities = Array.from(actsMap.values())
-      .filter((a) => a.lotId === lot.id)
+      .filter((a) => a.lotId === lot.id && !a.deletedAt)
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
+    const activeActIds = new Set(activities.map((a) => a.id));
     const evMap = await this.storage.list<Evidence>({ prefix: 'evidence_' });
-    const evidences = Array.from(evMap.values()).filter((e) => e.lotId === lot.id);
+    const evidences = Array.from(evMap.values()).filter(
+      (e) => e.lotId === lot.id && activeActIds.has(e.activityId)
+    );
 
     let maxDryMatter: number | null = null;
     let meetsExportStandard = false;

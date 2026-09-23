@@ -75,7 +75,10 @@ export async function buildSnapshot(
              a.specific_data as "specificData",
              (SELECT count(*)::int FROM evidences WHERE activity_id = a.id) as "evidenceCount",
              a.is_audited as "isAudited", a.audited_by as "auditedBy",
-             a.created_at as "createdAt"
+             a.created_at as "createdAt",
+             a.deleted_at as "deletedAt",
+             a.deleted_by as "deletedBy",
+             a.delete_reason as "deleteReason"
       FROM activities a
       ORDER BY a.date DESC, a.created_at DESC
     `);
@@ -147,7 +150,7 @@ export async function buildSnapshot(
                 a.is_audited as "isAudited", a.audited_by as "auditedBy",
                 a.created_at as "createdAt"
          FROM activities a
-         WHERE a.producer_id = $1
+         WHERE a.producer_id = $1 AND a.deleted_at IS NULL
          ORDER BY a.date DESC, a.created_at DESC`,
         [myProducer.id]
       );
@@ -159,7 +162,7 @@ export async function buildSnapshot(
                 e.captured_at as "capturedAt", e.uploaded_at as "uploadedAt"
          FROM evidences e
          JOIN activities a ON a.id = e.activity_id
-         WHERE a.producer_id = $1
+         WHERE a.producer_id = $1 AND a.deleted_at IS NULL
          ORDER BY e.captured_at DESC`,
         [myProducer.id]
       );

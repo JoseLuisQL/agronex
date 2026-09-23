@@ -22,7 +22,8 @@ import { Badge } from '../../../src/components/Badge';
 import { UserAvatar } from '../../../src/components/UserAvatar';
 import { LaborThumbnail } from '../../../src/components/LaborThumbnail';
 import { QrCodeRenderer } from '../../../src/components/QrCodeRenderer';
-import type { ActivityType, CosechaData } from '../../../../packages/contracts/src';
+import { DeleteActivityModal } from '../../../src/components/modals/DeleteActivityModal';
+import type { Activity, ActivityType, CosechaData } from '../../../../packages/contracts/src';
 
 type FilterType = 'TODAS' | ActivityType;
 
@@ -43,6 +44,7 @@ export default function LotDetailScreen() {
   const isDesktop = width >= 1024;
 
   const [activeFilter, setActiveFilter] = useState<FilterType>('TODAS');
+  const [activityToDelete, setActivityToDelete] = useState<Activity | null>(null);
 
   // Lote actual o primer lote disponible
   const lot = useMemo(() => {
@@ -484,21 +486,44 @@ export default function LotDetailScreen() {
 
                 <View style={styles.activityContent}>
                   <View style={styles.activityMetaRow}>
-                    <Text style={styles.activityTypeTitle}>{formatActivityTypeName(act.type)}</Text>
-                    <View
-                      style={[
-                        styles.activityStatusTag,
-                        isPendingSync ? styles.activityStatusTagPending : styles.activityStatusTagSynced,
-                      ]}
-                    >
-                      <Text
+                    <View style={styles.activityTypeGroup}>
+                      <Text style={styles.activityTypeTitle}>{formatActivityTypeName(act.type)}</Text>
+                      {act.isAudited && (
+                        <View style={styles.auditedBadge}>
+                          <MaterialIcons name="verified" size={11} color="#00522B" style={{ marginRight: 2 }} />
+                          <Text style={styles.auditedBadgeText}>AUDITADA</Text>
+                        </View>
+                      )}
+                    </View>
+                    <View style={styles.activityActionsGroup}>
+                      <View
                         style={[
-                          styles.activityStatusTagText,
-                          isPendingSync ? styles.activityStatusTagTextPending : styles.activityStatusTagTextSynced,
+                          styles.activityStatusTag,
+                          isPendingSync ? styles.activityStatusTagPending : styles.activityStatusTagSynced,
                         ]}
                       >
-                        {isPendingSync ? 'PENDIENTE SYNC' : 'SINCRONIZADO'}
-                      </Text>
+                        <Text
+                          style={[
+                            styles.activityStatusTagText,
+                            isPendingSync ? styles.activityStatusTagTextPending : styles.activityStatusTagTextSynced,
+                          ]}
+                        >
+                          {isPendingSync ? 'PENDIENTE SYNC' : 'SINCRONIZADO'}
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.deleteActivityBtn}
+                        onPress={() => setActivityToDelete(act)}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        accessibilityLabel="Anular labor agronómica"
+                      >
+                        <MaterialIcons
+                          name="delete-outline"
+                          size={16}
+                          color={act.isAudited ? Colors.outline : '#BA1A1A'}
+                        />
+                      </TouchableOpacity>
                     </View>
                   </View>
 
@@ -569,6 +594,13 @@ export default function LotDetailScreen() {
           )}
         </View>
       </ScrollView>
+
+      <DeleteActivityModal
+        visible={!!activityToDelete}
+        onClose={() => setActivityToDelete(null)}
+        activity={activityToDelete}
+        lotCode={lot?.code}
+      />
     </View>
   );
 }
@@ -964,11 +996,44 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
+  },
+  activityTypeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+    flexWrap: 'wrap',
   },
   activityTypeTitle: {
     fontSize: 13,
     fontWeight: '700',
     color: '#062011',
+  },
+  auditedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E8F5E9',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: Radius.xs,
+    borderWidth: 1,
+    borderColor: '#C8E6C9',
+  },
+  auditedBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#00522B',
+  },
+  activityActionsGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  deleteActivityBtn: {
+    padding: 4,
+    borderRadius: Radius.xs,
+    backgroundColor: '#FBEBEB',
   },
   activityStatusTag: {
     paddingHorizontal: 6,

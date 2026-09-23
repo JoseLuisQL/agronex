@@ -185,27 +185,37 @@ class MockE2EDatabase implements IDbClient {
       };
     }
 
-    if (q.includes('FROM ACTIVITIES WHERE LOT_ID = $1')) {
-      const rows = this.activities.map((a) => ({
-        id: a.id,
-        type: a.type,
-        date: a.date,
-        description: a.description,
-        specificData: a.specific_data,
-        isAudited: false,
-        createdAt: a.created_at,
-      }));
+    if (q.includes('FROM ACTIVITIES') && q.includes('LOT_ID = $1')) {
+      const rows = this.activities
+        .filter((a) => !q.includes('DELETED_AT IS NULL') || !a.deleted_at)
+        .map((a) => ({
+          id: a.id,
+          type: a.type,
+          date: a.date,
+          description: a.description,
+          specificData: a.specific_data,
+          isAudited: false,
+          createdAt: a.created_at,
+        }));
       return { rowCount: rows.length, rows };
     }
 
-    if (q.includes('FROM EVIDENCES WHERE LOT_ID = $1')) {
-      const rows = this.evidences.map((e) => ({
-        id: e.id,
-        activityId: e.activity_id,
-        remoteUrl: e.remote_url,
-        caption: e.caption,
-        capturedAt: e.captured_at,
-      }));
+    if (q.includes('FROM EVIDENCES') && q.includes('LOT_ID = $1')) {
+      const rows = this.evidences
+        .filter((e) => {
+          if (q.includes('A.DELETED_AT IS NULL')) {
+            const act = this.activities.find((a) => a.id === e.activity_id);
+            return act && !act.deleted_at;
+          }
+          return true;
+        })
+        .map((e) => ({
+          id: e.id,
+          activityId: e.activity_id,
+          remoteUrl: e.remote_url,
+          caption: e.caption,
+          capturedAt: e.captured_at,
+        }));
       return { rowCount: rows.length, rows };
     }
 
