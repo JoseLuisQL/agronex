@@ -1,8 +1,9 @@
 // functions/tests/edge.test.ts
-// Pruebas Unitarias para Backend Serverless Edge (Cloudflare Durable Object AgronexStore)
+// Pruebas Unitarias e Integración para Backend Serverless Edge (Cloudflare Durable Object AgronexStore)
 
 import { describe, expect, it, beforeEach } from 'bun:test';
-import { AgronexStore, type IDurableStorage } from '../src/AgronexStore';
+import { AgronexStore, type IDurableStorage, type UserRecord } from '../src/AgronexStore';
+import { app, type Env } from '../src/index';
 import type {
   User,
   Producer,
@@ -39,30 +40,44 @@ class MockDurableStorage implements IDurableStorage {
   }
 }
 
-describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects)', () => {
+const TEST_PASSWORD = 'DemoPassword2026';
+const TEST_PASSWORD_HASH = '$2b$12$r9VqZA3hfCXyU2sau.5Fx.GYjyJo7nXzsK4oFYxHpr02/DfZS.Zlm';
+
+describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers Router)', () => {
   let storage: MockDurableStorage;
   let store: AgronexStore;
+  let mockEnv: Env;
 
-  const mockAdmin: User = {
-    id: 'user-admin-edge',
+  const adminUserId = 'aaaa0000-0000-4000-8000-000000000001';
+  const prodUserId = 'bbbb0000-0000-4000-8000-000000000002';
+  const producerEntityId = 'c0000000-0000-4000-8000-000000000001';
+  const parcelEntityId = 'd0000000-0000-4000-8000-000000000001';
+  const lotEntityId = 'e0000000-0000-4000-8000-000000000001';
+
+  const mockAdmin: UserRecord = {
+    id: adminUserId,
     dni: '10000001',
     name: 'Admin Edge',
     role: 'admin',
     isActive: true,
+    mustChangePassword: false,
+    passwordHash: TEST_PASSWORD_HASH,
     createdAt: new Date().toISOString(),
   };
 
-  const mockProductor: User = {
-    id: 'user-prod-edge',
+  const mockProductor: UserRecord = {
+    id: prodUserId,
     dni: '20000002',
     name: 'Fortunato Quispe',
     role: 'productor',
     isActive: true,
+    mustChangePassword: false,
+    passwordHash: TEST_PASSWORD_HASH,
     createdAt: new Date().toISOString(),
   };
 
   const mockProducerEntity: Producer = {
-    id: 'prod-edge-1',
+    id: producerEntityId,
     userId: mockProductor.id,
     dni: mockProductor.dni,
     fullName: mockProductor.name,
@@ -75,7 +90,7 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects)', () => {
   };
 
   const mockParcelEntity: Parcel = {
-    id: 'parc-edge-1',
+    id: parcelEntityId,
     producerId: mockProducerEntity.id,
     name: 'Parcela Edge Andarapa',
     latitude: -13.582,
@@ -88,7 +103,7 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects)', () => {
   };
 
   const mockLotEntity: Lot = {
-    id: 'lot-edge-1',
+    id: lotEntityId,
     parcelId: mockParcelEntity.id,
     producerId: mockProducerEntity.id,
     code: 'LOTE-AND-001',
@@ -97,7 +112,7 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects)', () => {
     treeCount: 160,
     yearPlanted: 2020,
     areaM2: 4500,
-    qrToken: 'qr-edge-token-001',
+    qrToken: '55555555-5555-4555-8555-555555555555',
     isPublicTraceActive: true,
     status: 'ACTIVO',
     createdAt: new Date().toISOString(),
@@ -108,10 +123,412 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects)', () => {
     store = new AgronexStore({ storage });
 
     await storage.put(`user_${mockAdmin.id}`, mockAdmin);
+    await storage.put(`user_by_dni_${mockAdmin.dni}`, mockAdmin.id);
+
     await storage.put(`user_${mockProductor.id}`, mockProductor);
+    await storage.put(`user_by_dni_${mockProductor.dni}`, mockProductor.id);
+
     await storage.put(`producer_${mockProducerEntity.id}`, mockProducerEntity);
     await storage.put(`parcel_${mockParcelEntity.id}`, mockParcelEntity);
     await storage.put(`lot_${mockLotEntity.id}`, mockLotEntity);
+
+    mockEnv = {
+      AGRONEX_STORE: {
+        idFromName: () => ({ toString: () => 'main' } as any),
+        get: () => store as any,
+      } as any,
+    };
+  });
+
+  describe('Gestión de Sesiones y Autenticación en AgronexStore', () => {
+    it('login autentica con DNI y contraseña válida, emitiendo token y Snapshot', async () => {
+      const res = await store.login('20000002', TEST_PASSWORD);
+      expect(res.ok).toBe(true);
+      if (res.ok) {
+        expect(res.token).toBeDefined();
+        expect(res.user.dni).toBe('20000002');
+        expect(res.user.role).toBe('productor');
+        expect((res.user as any).passwordHash).toBeUndefined();
+        expect(res.snapshot).toBeDefined();
+        expect(res.snapshot.me.dni).toBe('20000002');
+      }
+    });
+
+    it('login rechaza con error ante contraseña incorrecta', async () => {
+      const res = await store.login('20000002', 'ContrasenaErronea123');
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.error).toBe('Credenciales incorrectas');
+      }
+    });
+
+    it('login rechaza con error ante DNI inexistente', async () => {
+      const res = await store.login('99999999', TEST_PASSWORD);
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.error).toBe('Credenciales incorrectas');
+      }
+    });
+
+    it('authenticate retorna el usuario para un token de sesión activo', async () => {
+      const loginRes = await store.login('10000001', TEST_PASSWORD);
+      expect(loginRes.ok).toBe(true);
+      if (loginRes.ok) {
+        const user = await store.authenticate(loginRes.token);
+        expect(user).not.toBeNull();
+        expect(user?.dni).toBe('10000001');
+        expect(user?.role).toBe('admin');
+        expect((user as any)?.passwordHash).toBeUndefined();
+      }
+    });
+
+    it('authenticate retorna null para tokens inexistentes o expirados', async () => {
+      const nonExistent = await store.authenticate('token-inexistente');
+      expect(nonExistent).toBeNull();
+
+      const loginRes = await store.login('20000002', TEST_PASSWORD);
+      if (loginRes.ok) {
+        // Simular expiración forzada
+        await storage.put(`session_${loginRes.token}`, {
+          token: loginRes.token,
+          userId: mockProductor.id,
+          expiresAt: new Date(Date.now() - 1000).toISOString(),
+        });
+        const expired = await store.authenticate(loginRes.token);
+        expect(expired).toBeNull();
+      }
+    });
+
+    it('logout revoca la sesión y posteriores autenticaciones fallan', async () => {
+      const loginRes = await store.login('20000002', TEST_PASSWORD);
+      expect(loginRes.ok).toBe(true);
+      if (loginRes.ok) {
+        const userBefore = await store.authenticate(loginRes.token);
+        expect(userBefore).not.toBeNull();
+
+        const logoutRes = await store.logout(loginRes.token);
+        expect(logoutRes).toBe(true);
+
+        const userAfter = await store.authenticate(loginRes.token);
+        expect(userAfter).toBeNull();
+      }
+    });
+  });
+
+  describe('Endpoints HTTP de Autenticación y Sesión en Edge Router', () => {
+    it('POST /api/auth/login devuelve 200 y sesión para credenciales válidas', async () => {
+      const res = await app.request(
+        '/api/auth/login',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: '10000001', password: TEST_PASSWORD }),
+        },
+        mockEnv
+      );
+
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.ok).toBe(true);
+      expect(json.token).toBeDefined();
+      expect(json.user.role).toBe('admin');
+      expect(json.snapshot).toBeDefined();
+    });
+
+    it('POST /api/auth/login devuelve 400 cuando falta la contraseña', async () => {
+      const res = await app.request(
+        '/api/auth/login',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: '10000001' }),
+        },
+        mockEnv
+      );
+
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.ok).toBe(false);
+      expect(json.error).toBe('Credenciales requeridas');
+    });
+
+    it('POST /api/auth/login devuelve 401 para contraseña errónea', async () => {
+      const res = await app.request(
+        '/api/auth/login',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: '10000001', password: 'ContrasenaInvalida!' }),
+        },
+        mockEnv
+      );
+
+      expect(res.status).toBe(401);
+      const json = await res.json();
+      expect(json.ok).toBe(false);
+      expect(json.error).toBe('Credenciales incorrectas');
+    });
+
+    it('GET /api/auth/me devuelve 200 con X-AGRO-Token válido', async () => {
+      const loginRes = await store.login('20000002', TEST_PASSWORD);
+      expect(loginRes.ok).toBe(true);
+      if (loginRes.ok) {
+        const res = await app.request(
+          '/api/auth/me',
+          {
+            method: 'GET',
+            headers: { 'X-AGRO-Token': loginRes.token },
+          },
+          mockEnv
+        );
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.user.dni).toBe('20000002');
+        expect(json.snapshot).toBeDefined();
+      }
+    });
+
+    it('GET /api/auth/me devuelve 401 si no hay token o es inválido', async () => {
+      const resNoToken = await app.request('/api/auth/me', { method: 'GET' }, mockEnv);
+      expect(resNoToken.status).toBe(401);
+
+      const resBadToken = await app.request(
+        '/api/auth/me',
+        {
+          method: 'GET',
+          headers: { 'X-AGRO-Token': 'token-falso-1234' },
+        },
+        mockEnv
+      );
+      expect(resBadToken.status).toBe(401);
+    });
+
+    it('POST /api/auth/logout invalida la sesión', async () => {
+      const loginRes = await store.login('20000002', TEST_PASSWORD);
+      expect(loginRes.ok).toBe(true);
+      if (loginRes.ok) {
+        const logoutRes = await app.request(
+          '/api/auth/logout',
+          {
+            method: 'POST',
+            headers: { 'X-AGRO-Token': loginRes.token },
+          },
+          mockEnv
+        );
+        expect(logoutRes.status).toBe(200);
+
+        // Ya no debe autenticar
+        const meRes = await app.request(
+          '/api/auth/me',
+          {
+            method: 'GET',
+            headers: { 'X-AGRO-Token': loginRes.token },
+          },
+          mockEnv
+        );
+        expect(meRes.status).toBe(401);
+      }
+    });
+  });
+
+  describe('Validación Estricta de Token y RBAC en POST /api/sync', () => {
+    it('POST /api/sync devuelve 401 si no se envía X-AGRO-Token', async () => {
+      const res = await app.request(
+        '/api/sync',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ actions: [] }),
+        },
+        mockEnv
+      );
+
+      expect(res.status).toBe(401);
+      const json = await res.json();
+      expect(json.ok).toBe(false);
+      expect(json.error).toContain('Token de sincronización requerido');
+    });
+
+    it('POST /api/sync devuelve 401 si el token no existe en el almacén de sesiones', async () => {
+      const res = await app.request(
+        '/api/sync',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': 'token-inventado-que-no-existe',
+          },
+          body: JSON.stringify({ actions: [] }),
+        },
+        mockEnv
+      );
+
+      expect(res.status).toBe(401);
+      const json = await res.json();
+      expect(json.ok).toBe(false);
+      expect(json.error).toBe('No autorizado para sincronizar datos');
+    });
+
+    it('POST /api/sync devuelve 400 si el body no cumple con SyncRequestSchema', async () => {
+      const loginRes = await store.login('20000002', TEST_PASSWORD);
+      expect(loginRes.ok).toBe(true);
+      if (loginRes.ok) {
+        const res = await app.request(
+          '/api/sync',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-AGRO-Token': loginRes.token,
+            },
+            body: JSON.stringify({ cuerpoInvalidoSinAcciones: true }),
+          },
+          mockEnv
+        );
+
+        expect(res.status).toBe(400);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toBe('Estructura de sincronización inválida');
+        expect(json.details).toBeDefined();
+      }
+    });
+
+    it('un productor autenticado en el Edge NO puede crear parcelas ni lotes (simetría RBAC)', async () => {
+      const loginProd = await store.login('20000002', TEST_PASSWORD);
+      expect(loginProd.ok).toBe(true);
+      if (loginProd.ok) {
+        const parcelActionId = '90000000-0000-4000-8000-000000000001';
+        const lotActionId = '90000000-0000-4000-8000-000000000002';
+
+        const parcelAction: ClientAction = {
+          id: parcelActionId,
+          type: 'PARCEL_CREATE',
+          payload: {
+            producerId: mockProducerEntity.id,
+            name: 'Parcela No Autorizada',
+            latitude: -13.58,
+            longitude: -73.34,
+            altitudeMsnm: 2900,
+            totalAreaM2: 5000,
+            irrigationType: 'GOTEO',
+            status: 'ACTIVA',
+          },
+        };
+
+        const lotAction: ClientAction = {
+          id: lotActionId,
+          type: 'LOT_CREATE',
+          payload: {
+            parcelId: mockParcelEntity.id,
+            producerId: mockProducerEntity.id,
+            code: 'LOTE-AND-999',
+            variety: 'HASS',
+            rootstock: 'Topa Topa',
+            treeCount: 100,
+            yearPlanted: 2021,
+            areaM2: 2000,
+            isPublicTraceActive: true,
+            status: 'ACTIVO',
+          },
+        };
+
+        const res = await app.request(
+          '/api/sync',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-AGRO-Token': loginProd.token,
+            },
+            body: JSON.stringify({ actions: [parcelAction, lotAction] }),
+          },
+          mockEnv
+        );
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results.length).toBe(2);
+
+        // Ambas acciones deben haber fallado por falta de permisos de admin
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].error).toContain('Solo administradores');
+
+        expect(json.results[1].ok).toBe(false);
+        expect(json.results[1].error).toContain('Solo administradores');
+      }
+    });
+
+    it('un administrador autenticado en el Edge SÍ puede crear parcelas y lotes', async () => {
+      const loginAdmin = await store.login('10000001', TEST_PASSWORD);
+      expect(loginAdmin.ok).toBe(true);
+      if (loginAdmin.ok) {
+        const parcelActionId = '90000000-0000-4000-8000-000000000003';
+        const lotActionId = '90000000-0000-4000-8000-000000000004';
+
+        const parcelAction: ClientAction = {
+          id: parcelActionId,
+          type: 'PARCEL_CREATE',
+          payload: {
+            producerId: mockProducerEntity.id,
+            name: 'Parcela Nueva Admin',
+            latitude: -13.582,
+            longitude: -73.345,
+            altitudeMsnm: 2800,
+            totalAreaM2: 8000,
+            irrigationType: 'GOTEO',
+            status: 'ACTIVA',
+          },
+        };
+
+        const lotAction: ClientAction = {
+          id: lotActionId,
+          type: 'LOT_CREATE',
+          payload: {
+            parcelId: parcelActionId,
+            producerId: mockProducerEntity.id,
+            code: 'LOTE-AND-002',
+            variety: 'HASS',
+            rootstock: 'Topa Topa',
+            treeCount: 150,
+            yearPlanted: 2022,
+            areaM2: 3000,
+            isPublicTraceActive: true,
+            status: 'ACTIVO',
+          },
+        };
+
+        const res = await app.request(
+          '/api/sync',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-AGRO-Token': loginAdmin.token,
+            },
+            body: JSON.stringify({ actions: [parcelAction, lotAction] }),
+          },
+          mockEnv
+        );
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(true);
+        expect(json.results[1].ok).toBe(true);
+
+        const createdParcel = await storage.get(`parcel_${parcelAction.id}`);
+        expect(createdParcel).toBeDefined();
+        expect(createdParcel.name).toBe('Parcela Nueva Admin');
+
+        const createdLot = await storage.get(`lot_${lotAction.id}`);
+        expect(createdLot).toBeDefined();
+        expect(createdLot.code).toBe('LOTE-AND-002');
+      }
+    });
   });
 
   describe('Serialización Concurrente e Idempotencia en AgronexStore', () => {
@@ -133,7 +550,6 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects)', () => {
         },
       };
 
-      // Disparar sincronización concurrente simultánea
       const [resA, resB] = await Promise.all([
         store.sync([action], mockProductor),
         store.sync([action], mockProductor),
@@ -142,7 +558,6 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects)', () => {
       expect(resA.results[0].ok).toBe(true);
       expect(resB.results[0].ok).toBe(true);
 
-      // Debe haberse creado exactamente 1 actividad en almacenamiento KV
       const actsMap = await storage.list({ prefix: 'activity_' });
       expect(actsMap.size).toBe(1);
     });
@@ -197,7 +612,6 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects)', () => {
 
   describe('Portal Público de Trazabilidad en Edge', () => {
     it('obtiene la ficha de trazabilidad por QR Token con datos de lote, parcela y métricas', async () => {
-      // Registrar labor de cosecha válida
       const cosechaValida: ClientAction = {
         id: 'act-edge-cosecha-ok',
         type: 'ACTIVITY_CREATE',
@@ -217,7 +631,7 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects)', () => {
       };
       await store.sync([cosechaValida], mockProductor);
 
-      const trace = await store.getTrace('qr-edge-token-001');
+      const trace = await store.getTrace('55555555-5555-4555-8555-555555555555');
       expect(trace).not.toBeNull();
       expect(trace.lot.code).toBe('LOTE-AND-001');
       expect(trace.metrics.meetsExportStandard).toBe(true);
@@ -227,6 +641,21 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects)', () => {
     it('retorna null para tokens QR inexistentes o inactivos', async () => {
       const trace = await store.getTrace('qr-inexistente');
       expect(trace).toBeNull();
+    });
+
+    it('GET /api/trace/:token devuelve 200 si el QR existe', async () => {
+      const res = await app.request('/api/trace/55555555-5555-4555-8555-555555555555', { method: 'GET' }, mockEnv);
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.ok).toBe(true);
+      expect(json.traceData.lot.code).toBe('LOTE-AND-001');
+    });
+
+    it('GET /api/trace/:token devuelve 404 si el QR no existe', async () => {
+      const res = await app.request('/api/trace/qr-inexistente-1234', { method: 'GET' }, mockEnv);
+      expect(res.status).toBe(404);
+      const json = await res.json();
+      expect(json.ok).toBe(false);
     });
   });
 });

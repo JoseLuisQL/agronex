@@ -4,7 +4,10 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { AgronexStore } from './AgronexStore';
-import type { User, SyncRequest } from '../../packages/contracts/src';
+import {
+  LoginRequestSchema,
+  SyncRequestSchema,
+} from '../../packages/contracts/src';
 
 export interface Env {
   AGRONEX_STORE: DurableObjectNamespace<AgronexStore>;
@@ -33,35 +36,114 @@ app.get('/api/health', (c) => {
 });
 
 // Helper para obtener el Actor singleton 'main' de AgronexStore
-function getStore(env: Env): DurableObjectStub<AgronexStore> {
+export function getStore(env: Env): DurableObjectStub<AgronexStore> {
   const id = env.AGRONEX_STORE.idFromName('main');
   return env.AGRONEX_STORE.get(id);
 }
 
-// POST /api/sync en el Edge
-app.post('/api/sync', async (c) => {
-  const token = c.req.header('X-AGRO-Token');
+// POST /api/auth/login en el Edge
+app.post('/api/auth/login', async (c) => {
+  try {
+    const rawBody = await c.req.json().catch(() => null);
+    const parsed = LoginRequestSchema.safeParse(rawBody);
+
+    if (!parsed.success) {
+      return c.json({ ok: false, error: 'Credenciales requeridas' }, 400);
+    }
+
+    const { dni, password } = parsed.data;
+    const store = getStore(c.env);
+    const loginResult = await store.login(dni, password);
+
+    if (!loginResult.ok) {
+      return c.json({ ok: false, error: loginResult.error }, 401);
+    }
+
+    return c.json({
+      ok: true,
+      token: loginResult.token,
+      user: loginResult.user,
+      mustChangePassword: loginResult.mustChangePassword,
+      snapshot: loginResult.snapshot,
+    });
+  } catch (err: any) {
+    return c.json({ ok: false, error: err.message }, 500);
+  }
+});
+
+// GET /api/auth/me en el Edge
+app.get('/api/auth/me', async (c) => {
+  const token =
+    c.req.header('X-AGRO-Token') ||
+    c.req.header('Authorization')?.replace('Bearer ', '');
+
   if (!token) {
-    return c.json({ ok: false, error: 'Token de sesión requerido' }, 401);
+    return c.json({ ok: false, error: 'Sesión no autorizada o expirada' }, 401);
   }
-
-  const body = (await c.req.json()) as SyncRequest;
-  if (!body || !body.actions) {
-    return c.json({ ok: false, error: 'Cuerpo de sync inválido' }, 400);
-  }
-
-  // En un entorno de producción, el token se valida contra el estado de la sesión
-  const mockUser: User = {
-    id: 'user-edge-demo',
-    dni: '20000002',
-    name: 'Productor Edge',
-    role: 'productor',
-    isActive: true,
-    createdAt: new Date().toISOString(),
-  };
 
   const store = getStore(c.env);
-  const syncResult = await store.sync(body.actions, mockUser);
+  const user = await store.authenticate(token);
+
+  if (!user) {
+    return c.json({ ok: false, error: 'Sesión no autorizada o expirada' }, 401);
+  }
+
+  const snapshot = await store.buildSnapshot(user);
+  return c.json({ ok: true, user, snapshot });
+});
+
+// POST /api/auth/logout en el Edge
+app.post('/api/auth/logout', async (c) => {
+  const token =
+    c.req.header('X-AGRO-Token') ||
+    c.req.header('Authorization')?.replace('Bearer ', '');
+
+  if (token) {
+    const store = getStore(c.env);
+    await store.logout(token);
+  }
+
+  return c.json({ ok: true });
+});
+
+// POST /api/sync en el Edge con autenticación real de sesión
+app.post('/api/sync', async (c) => {
+  const token =
+    c.req.header('X-AGRO-Token') ||
+    c.req.header('Authorization')?.replace('Bearer ', '');
+
+  if (!token) {
+    return c.json(
+      { ok: false, error: 'Token de sincronización requerido (X-AGRO-Token)' },
+      401
+    );
+  }
+
+  const store = getStore(c.env);
+  const user = await store.authenticate(token);
+
+  if (!user) {
+    return c.json(
+      { ok: false, error: 'No autorizado para sincronizar datos' },
+      401
+    );
+  }
+
+  const rawBody = await c.req.json().catch(() => null);
+  const parseResult = SyncRequestSchema.safeParse(rawBody);
+
+  if (!parseResult.success) {
+    return c.json(
+      {
+        ok: false,
+        error: 'Estructura de sincronización inválida',
+        details: parseResult.error.issues,
+      },
+      400
+    );
+  }
+
+  const syncResult = await store.sync(parseResult.data.actions, user);
 
   return c.json({
     ok: true,

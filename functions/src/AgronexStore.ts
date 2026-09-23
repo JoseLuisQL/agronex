@@ -1,6 +1,7 @@
 // functions/src/AgronexStore.ts
 // Durable Object Actor: AgronexStore (Persistencia Transaccional y Serialización en Cloudflare Edge)
 
+import bcrypt from 'bcryptjs';
 import type {
   ClientAction,
   ActionResult,
@@ -26,6 +27,55 @@ export interface IDurableStorage {
   list<T = any>(options?: { prefix?: string }): Promise<Map<string, T>>;
 }
 
+export interface UserRecord extends User {
+  passwordHash?: string;
+}
+
+export interface SessionRecord {
+  token: string;
+  userId: string;
+  expiresAt: string;
+}
+
+export type LoginResult =
+  | {
+      ok: true;
+      token: string;
+      user: User;
+      mustChangePassword: boolean;
+      snapshot: Snapshot;
+    }
+  | {
+      ok: false;
+      error: string;
+      status?: number;
+    };
+
+const BCRYPT_ROUNDS = 12;
+
+export async function hashPassword(plain: string): Promise<string> {
+  return bcrypt.hash(plain, BCRYPT_ROUNDS);
+}
+
+export async function verifyPassword(plain: string, hash: string | undefined): Promise<boolean> {
+  if (!hash || !hash.startsWith('$2')) return false;
+  return bcrypt.compare(plain, hash);
+}
+
+export function generateTemporaryPassword(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';
+  const randomBytes = new Uint8Array(12);
+  crypto.getRandomValues(randomBytes);
+  let pwd = '';
+  for (let i = 0; i < 12; i++) {
+    pwd += chars[randomBytes[i] % chars.length];
+  }
+  return pwd;
+}
+
+// Hash bcrypt precomputado (12 rondas) para contraseña demo 'DemoPassword2026'
+const DEFAULT_DEMO_HASH = '$2b$12$r9VqZA3hfCXyU2sau.5Fx.GYjyJo7nXzsK4oFYxHpr02/DfZS.Zlm';
+
 export class AgronexStore {
   storage: IDurableStorage;
   env: any;
@@ -33,6 +83,146 @@ export class AgronexStore {
   constructor(ctx: { storage: IDurableStorage }, env?: any) {
     this.storage = ctx.storage;
     this.env = env;
+  }
+
+  /**
+   * Inicialización idempotente de usuarios demo con contraseñas hasheadas (bcrypt 12 rondas).
+   */
+  async ensureInitialized(): Promise<void> {
+    const adminUser = await this.storage.get<UserRecord>('user_aaaa0000-0000-4000-8000-000000000001');
+    if (!adminUser) {
+      const admin: UserRecord = {
+        id: 'aaaa0000-0000-4000-8000-000000000001',
+        dni: '10000001',
+        name: 'Ing. Administrador Agrícola',
+        phone: '987654321',
+        role: 'admin',
+        isActive: true,
+        mustChangePassword: false,
+        passwordHash: DEFAULT_DEMO_HASH,
+        createdAt: new Date().toISOString(),
+      };
+      await this.storage.put(`user_${admin.id}`, admin);
+      await this.storage.put(`user_by_dni_${admin.dni}`, admin.id);
+
+      const prodUser: UserRecord = {
+        id: 'bbbb0000-0000-4000-8000-000000000002',
+        dni: '20000002',
+        name: 'Don Fortunato Quispe',
+        phone: '984112233',
+        role: 'productor',
+        isActive: true,
+        mustChangePassword: false,
+        passwordHash: DEFAULT_DEMO_HASH,
+        createdAt: new Date().toISOString(),
+      };
+      await this.storage.put(`user_${prodUser.id}`, prodUser);
+      await this.storage.put(`user_by_dni_${prodUser.dni}`, prodUser.id);
+    }
+  }
+
+  /**
+   * Autenticación con DNI y contraseña en Edge. Emite sesión duradera en storage.
+   */
+  async login(dni: string, password: string): Promise<LoginResult> {
+    await this.ensureInitialized();
+
+    let userId = await this.storage.get<string>(`user_by_dni_${dni}`);
+    let userRecord: UserRecord | undefined;
+
+    if (userId) {
+      userRecord = await this.storage.get<UserRecord>(`user_${userId}`);
+    } else {
+      const usersMap = await this.storage.list<UserRecord>({ prefix: 'user_' });
+      for (const u of usersMap.values()) {
+        if (u && u.dni === dni) {
+          userRecord = u;
+          userId = u.id;
+          await this.storage.put(`user_by_dni_${dni}`, u.id);
+          break;
+        }
+      }
+    }
+
+    if (!userRecord || !userRecord.isActive) {
+      return { ok: false, error: 'Credenciales incorrectas' };
+    }
+
+    const isValid = await verifyPassword(password, userRecord.passwordHash);
+    if (!isValid) {
+      return { ok: false, error: 'Credenciales incorrectas' };
+    }
+
+    const token = crypto.randomUUID();
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+    const session: SessionRecord = {
+      token,
+      userId: userRecord.id,
+      expiresAt,
+    };
+    await this.storage.put(`session_${token}`, session);
+
+    const sanitizedUser: User = {
+      id: userRecord.id,
+      dni: userRecord.dni,
+      name: userRecord.name,
+      phone: userRecord.phone,
+      role: userRecord.role,
+      isActive: userRecord.isActive,
+      mustChangePassword: Boolean(userRecord.mustChangePassword),
+      createdAt: userRecord.createdAt,
+    };
+
+    const snapshot = await this.buildSnapshot(sanitizedUser);
+
+    return {
+      ok: true,
+      token,
+      user: sanitizedUser,
+      mustChangePassword: Boolean(userRecord.mustChangePassword),
+      snapshot,
+    };
+  }
+
+  /**
+   * Validación del token de sesión contra el estado persistido en el Durable Object.
+   */
+  async authenticate(token: string | undefined): Promise<User | null> {
+    if (!token) return null;
+    await this.ensureInitialized();
+
+    const session = await this.storage.get<SessionRecord>(`session_${token}`);
+    if (!session) return null;
+
+    if (new Date(session.expiresAt).getTime() <= Date.now()) {
+      await this.storage.delete(`session_${token}`);
+      return null;
+    }
+
+    const userRecord = await this.storage.get<UserRecord>(`user_${session.userId}`);
+    if (!userRecord || !userRecord.isActive) {
+      return null;
+    }
+
+    return {
+      id: userRecord.id,
+      dni: userRecord.dni,
+      name: userRecord.name,
+      phone: userRecord.phone,
+      role: userRecord.role,
+      isActive: userRecord.isActive,
+      mustChangePassword: Boolean(userRecord.mustChangePassword),
+      createdAt: userRecord.createdAt,
+    };
+  }
+
+  /**
+   * Cierre de sesión e invalidación del token.
+   */
+  async logout(token: string | undefined): Promise<boolean> {
+    if (!token) return false;
+    return this.storage.delete(`session_${token}`);
   }
 
   /**
@@ -176,6 +366,34 @@ export class AgronexStore {
               createdAt: new Date().toISOString(),
             };
             await this.storage.put(`producer_${act.id}`, newProducer);
+
+            // Asegurar creación o actualización de usuario asociado
+            const existingUserId = await this.storage.get<string>(`user_by_dni_${p.dni}`);
+            const targetUserId = existingUserId || p.userId || crypto.randomUUID();
+            const existingUser = await this.storage.get<UserRecord>(`user_${targetUserId}`);
+
+            if (!existingUser) {
+              const rawPass = p.password || generateTemporaryPassword();
+              const mustChange = !p.password;
+              const hashed = await hashPassword(rawPass);
+              const newUserRecord: UserRecord = {
+                id: targetUserId,
+                dni: p.dni,
+                name: p.fullName,
+                phone: p.phone,
+                role: 'productor',
+                isActive: p.status !== 'INACTIVO',
+                mustChangePassword: mustChange,
+                passwordHash: hashed,
+                createdAt: new Date().toISOString(),
+              };
+              await this.storage.put(`user_${targetUserId}`, newUserRecord);
+              await this.storage.put(`user_by_dni_${p.dni}`, targetUserId);
+            } else if (p.password) {
+              existingUser.passwordHash = await hashPassword(p.password);
+              existingUser.mustChangePassword = false;
+              await this.storage.put(`user_${targetUserId}`, existingUser);
+            }
             break;
           }
 
@@ -191,6 +409,15 @@ export class AgronexStore {
             }
             const updated = { ...existingProd, ...act.payload.changes };
             await this.storage.put(`producer_${act.payload.id}`, updated);
+
+            if (act.payload.changes.password && existingProd.userId) {
+              const u = await this.storage.get<UserRecord>(`user_${existingProd.userId}`);
+              if (u) {
+                u.passwordHash = await hashPassword(act.payload.changes.password);
+                u.mustChangePassword = false;
+                await this.storage.put(`user_${existingProd.userId}`, u);
+              }
+            }
             break;
           }
 
@@ -215,16 +442,30 @@ export class AgronexStore {
               continue;
             }
             const p = act.payload;
-            const newUser: User = {
+            const existingUserId = await this.storage.get<string>(`user_by_dni_${p.dni}`);
+            if (existingUserId) {
+              results.push({ id: act.id, ok: true });
+              continue;
+            }
+
+            const rawPass = p.password || generateTemporaryPassword();
+            const mustChange = !p.password;
+            const hashed = await hashPassword(rawPass);
+
+            const newUser: UserRecord = {
               id: act.id,
               dni: p.dni,
               name: p.name,
               phone: p.phone,
               role: p.role,
               isActive: p.isActive !== false,
+              mustChangePassword: mustChange,
+              passwordHash: hashed,
               createdAt: new Date().toISOString(),
             };
             await this.storage.put(`user_${act.id}`, newUser);
+            await this.storage.put(`user_by_dni_${p.dni}`, act.id);
+
             if (p.role === 'productor') {
               const newProd: Producer = {
                 id: crypto.randomUUID(),
@@ -248,9 +489,14 @@ export class AgronexStore {
               results.push({ id: act.id, ok: false, error: 'Solo administradores pueden modificar usuarios' });
               continue;
             }
-            const existingUser = await this.storage.get<User>(`user_${act.payload.id}`);
+            const existingUser = await this.storage.get<UserRecord>(`user_${act.payload.id}`);
             if (existingUser) {
-              const updatedUser = { ...existingUser, ...act.payload.changes };
+              const { password, ...otherChanges } = act.payload.changes;
+              const updatedUser: UserRecord = { ...existingUser, ...otherChanges };
+              if (password) {
+                updatedUser.passwordHash = await hashPassword(password);
+                updatedUser.mustChangePassword = false;
+              }
               await this.storage.put(`user_${act.payload.id}`, updatedUser);
             }
             break;
@@ -261,7 +507,7 @@ export class AgronexStore {
               results.push({ id: act.id, ok: false, error: 'Solo administradores pueden dar de baja a usuarios' });
               continue;
             }
-            const existingUser = await this.storage.get<User>(`user_${act.payload.id}`);
+            const existingUser = await this.storage.get<UserRecord>(`user_${act.payload.id}`);
             if (existingUser) {
               await this.storage.put(`user_${act.payload.id}`, {
                 ...existingUser,
@@ -273,7 +519,7 @@ export class AgronexStore {
 
           case 'PARCEL_CREATE': {
             if (user.role !== 'admin') {
-              results.push({ id: act.id, ok: false, error: 'Solo administradores' });
+              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden crear parcelas' });
               continue;
             }
             const p = act.payload;
@@ -291,9 +537,26 @@ export class AgronexStore {
             break;
           }
 
-          case 'LOT_CREATE': {
+          case 'PARCEL_UPDATE': {
             if (user.role !== 'admin') {
               results.push({ id: act.id, ok: false, error: 'Solo administradores' });
+              continue;
+            }
+            const existingParcel = await this.storage.get<Parcel>(`parcel_${act.payload.id}`);
+            if (!existingParcel) {
+              results.push({ id: act.id, ok: false, error: 'Parcela no encontrada' });
+              continue;
+            }
+            await this.storage.put(`parcel_${act.payload.id}`, {
+              ...existingParcel,
+              ...act.payload.changes,
+            });
+            break;
+          }
+
+          case 'LOT_CREATE': {
+            if (user.role !== 'admin') {
+              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden crear lotes' });
               continue;
             }
             const p = act.payload;
@@ -364,6 +627,7 @@ export class AgronexStore {
 
   /**
    * Generación de Snapshot canónico en Edge con filtrado por rol RBAC.
+   * Garantiza la total confidencialidad de passwordHash.
    */
   async buildSnapshot(user: User): Promise<Snapshot> {
     const isAdmin = user.role === 'admin';
@@ -387,8 +651,17 @@ export class AgronexStore {
     if (isAdmin) {
       const assMap = await this.storage.list<ResearchAssessment>({ prefix: 'assessment_' });
       assessments = Array.from(assMap.values());
-      const usersMap = await this.storage.list<User>({ prefix: 'user_' });
-      users = Array.from(usersMap.values());
+      const usersMap = await this.storage.list<UserRecord>({ prefix: 'user_' });
+      users = Array.from(usersMap.values()).map((u) => ({
+        id: u.id,
+        dni: u.dni,
+        name: u.name,
+        phone: u.phone,
+        role: u.role,
+        isActive: u.isActive,
+        mustChangePassword: u.mustChangePassword,
+        createdAt: u.createdAt,
+      }));
     } else {
       const myProducer = producers.find((p) => p.userId === user.id);
       if (myProducer) {
