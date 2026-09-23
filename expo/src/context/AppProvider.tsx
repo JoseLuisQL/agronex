@@ -9,6 +9,8 @@ import {
   saveCachedSnapshot,
   loadOutbox,
   saveOutbox,
+  loadRejected,
+  discardRejected,
   enqueueAction,
   purgeConfirmedActions,
   applyOutbox,
@@ -26,6 +28,7 @@ import type {
   User,
   Snapshot,
   ClientAction,
+  RejectedAction,
   SyncResponse,
 } from '../../../packages/contracts/src';
 
@@ -36,10 +39,14 @@ export interface AppContextValue {
   snapshot: Snapshot | null;
   outbox: ClientAction[];
   pendingSyncCount: number;
+  rejectedActions: RejectedAction[];
+  rejectedCount: number;
   isOnline: boolean;
   isSyncing: boolean;
   lastSyncTime: string | null;
   dispatch: (action: ClientAction) => Promise<void>;
+  discardRejectedAction: (actionId: string) => Promise<void>;
+  retryRejectedAction: (rejected: RejectedAction, modifiedPayload?: any) => Promise<void>;
   syncNow: () => Promise<void>;
   login: (dni: string, password?: string) => Promise<{ ok: boolean; error?: string; user?: User }>;
   logout: () => Promise<void>;
@@ -51,6 +58,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
   const [isLoadingSession, setIsLoadingSession] = useState<boolean>(true);
   const [cachedSnapshot, setCachedSnapshot] = useState<Snapshot | null>(null);
   const [outbox, setOutbox] = useState<ClientAction[]>([]);
+  const [rejectedActions, setRejectedActions] = useState<RejectedAction[]>([]);
   const [isOnline, setIsOnline] = useState<boolean>(isDeviceOnline());
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
@@ -94,23 +102,26 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
     return unsubscribe;
   }, [user]);
 
-  // 2. Cargar snapshot y outbox desde caché local particionada al establecer usuario
+  // 2. Cargar snapshot, outbox y rechazados desde caché local particionada al establecer usuario
   useEffect(() => {
     if (!user) {
       setCachedSnapshot(null);
       setOutbox([]);
+      setRejectedActions([]);
       return;
     }
 
     let isMounted = true;
     (async () => {
-      const [localSnap, localOutbox] = await Promise.all([
+      const [localSnap, localOutbox, localRejected] = await Promise.all([
         loadCachedSnapshot(user.dni),
         loadOutbox(user.dni),
+        loadRejected(user.dni),
       ]);
       if (isMounted) {
         if (localSnap) setCachedSnapshot(localSnap);
         if (localOutbox) setOutbox(localOutbox);
+        if (localRejected) setRejectedActions(localRejected);
       }
     })();
 
@@ -135,6 +146,9 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
         if (result.ok && result.snapshot) {
           setCachedSnapshot(result.snapshot);
           setOutbox(result.remainingOutbox || []);
+          if (result.rejected) {
+            setRejectedActions(result.rejected);
+          }
           setLastSyncTime(new Date().toLocaleTimeString('es-PE'));
         }
       } catch (err) {
@@ -165,6 +179,33 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
     [user, isOnline, triggerSync]
   );
 
+  const discardRejectedAction = useCallback(
+    async (actionId: string) => {
+      if (!user) return;
+      const updated = await discardRejected(user.dni, actionId);
+      setRejectedActions(updated);
+    },
+    [user]
+  );
+
+  const retryRejectedAction = useCallback(
+    async (rejected: RejectedAction, modifiedPayload?: any) => {
+      if (!user) return;
+      await discardRejected(user.dni, rejected.action.id);
+      const updatedRejected = await loadRejected(user.dni);
+      setRejectedActions(updatedRejected);
+
+      const newAction: ClientAction = {
+        ...rejected.action,
+        id: crypto.randomUUID(),
+        payload: (modifiedPayload || rejected.action.payload) as any,
+      };
+
+      await dispatch(newAction);
+    },
+    [user, dispatch]
+  );
+
   // 6. Autenticación con soporte Offline
   const login = useCallback(
     async (dni: string, password?: string): Promise<{ ok: boolean; error?: string; user?: User }> => {
@@ -192,8 +233,12 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
           setCachedSnapshot(initialSnap);
           await saveCachedSnapshot(newUser.dni, initialSnap);
           await saveAuthSession(newUser, newToken);
-          const currentOutbox = await loadOutbox(newUser.dni);
+          const [currentOutbox, currentRejected] = await Promise.all([
+            loadOutbox(newUser.dni),
+            loadRejected(newUser.dni),
+          ]);
           setOutbox(currentOutbox);
+          setRejectedActions(currentRejected);
           return { ok: true, user: newUser };
         }
 
@@ -220,8 +265,12 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
             setUser(cachedSnap.me);
             setCachedSnapshot(cachedSnap);
             await saveAuthSession(cachedSnap.me, null);
-            const currentOutbox = await loadOutbox(dni);
+            const [currentOutbox, currentRejected] = await Promise.all([
+              loadOutbox(dni),
+              loadRejected(dni),
+            ]);
             setOutbox(currentOutbox);
+            setRejectedActions(currentRejected);
             return { ok: true, user: cachedSnap.me };
           }
         }
@@ -249,6 +298,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
     setUser(null);
     setCachedSnapshot(null);
     setOutbox([]);
+    setRejectedActions([]);
   }, []);
 
   const manualSync = useCallback(async () => {
@@ -264,10 +314,14 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
     snapshot,
     outbox,
     pendingSyncCount: outbox.length,
+    rejectedActions,
+    rejectedCount: rejectedActions.length,
     isOnline,
     isSyncing,
     lastSyncTime,
     dispatch,
+    discardRejectedAction,
+    retryRejectedAction,
     syncNow: manualSync,
     login,
     logout,

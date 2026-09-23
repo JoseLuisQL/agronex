@@ -106,8 +106,18 @@ export interface ActionResult {
   id: string; // Mismo UUID de la acción
   ok: boolean;
   error?: string;
+  /** 'REJECTED' = error de negocio/permiso/validación, no reintentar. 'RETRYABLE' = error transitorio de infraestructura. */
+  errorKind?: 'REJECTED' | 'RETRYABLE';
+  errorCode?: string; // ej: 'RN-01' | 'RN-02' | 'RN-03' | 'RN-04' | 'FORBIDDEN' | 'NOT_FOUND' | 'DB_ERROR' | 'EDGE_ERROR' | 'VALIDATION_ERROR' | 'DUPLICATE_DNI' | 'UNSUPPORTED_ACTION'
   affectedId?: string;
   temporaryPassword?: string;
+}
+
+export interface RejectedAction {
+  action: ClientAction;
+  error?: string;
+  code?: string;
+  at: string;
 }
 
 export interface SnapshotConfig {

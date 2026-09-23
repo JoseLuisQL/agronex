@@ -51,6 +51,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'No se permiten labores con fechas futuras (RN-02)',
+            errorKind: 'REJECTED',
+            errorCode: 'RN-02',
           };
         }
 
@@ -62,6 +64,8 @@ export async function processClientAction(
               id: action.id,
               ok: false,
               error: cosechaCheck.error.issues[0]?.message || 'Datos de cosecha inválidos',
+              errorKind: 'REJECTED',
+              errorCode: 'RN-03',
             };
           }
         }
@@ -72,7 +76,13 @@ export async function processClientAction(
           [p.lotId]
         );
         if (!lotRes.rowCount || lotRes.rowCount === 0) {
-          return { id: action.id, ok: false, error: 'Lote no encontrado' };
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Lote no encontrado',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
         }
         const lotProducerId = lotRes.rows[0].producer_id;
 
@@ -91,6 +101,8 @@ export async function processClientAction(
               id: action.id,
               ok: false,
               error: 'No autorizado para registrar labores en este lote',
+              errorKind: 'REJECTED',
+              errorCode: 'FORBIDDEN',
             };
           }
         }
@@ -136,7 +148,13 @@ export async function processClientAction(
           [p.id]
         );
         if (!actRes.rowCount || actRes.rowCount === 0) {
-          return { id: action.id, ok: false, error: 'Actividad no encontrada' };
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Actividad no encontrada',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
         }
 
         if (user.role === 'productor') {
@@ -152,6 +170,8 @@ export async function processClientAction(
               id: action.id,
               ok: false,
               error: 'No autorizado para modificar esta actividad',
+              errorKind: 'REJECTED',
+              errorCode: 'FORBIDDEN',
             };
           }
         }
@@ -168,6 +188,8 @@ export async function processClientAction(
               id: action.id,
               ok: false,
               error: 'Fecha futura inválida (RN-02)',
+              errorKind: 'REJECTED',
+              errorCode: 'RN-02',
             };
           }
           await client.query(
@@ -190,7 +212,13 @@ export async function processClientAction(
           [action.payload.id]
         );
         if (!actRes.rowCount || actRes.rowCount === 0) {
-          return { id: action.id, ok: false, error: 'Actividad no encontrada' };
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Actividad no encontrada',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
         }
 
         if (user.role === 'productor') {
@@ -206,6 +234,8 @@ export async function processClientAction(
               id: action.id,
               ok: false,
               error: 'No autorizado para eliminar esta actividad',
+              errorKind: 'REJECTED',
+              errorCode: 'FORBIDDEN',
             };
           }
         }
@@ -222,6 +252,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'Solo administradores pueden registrar productores en el padrón',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
           };
         }
         const p = action.payload;
@@ -232,6 +264,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'La contraseña debe tener al menos 8 caracteres',
+            errorKind: 'REJECTED',
+            errorCode: 'VALIDATION_ERROR',
           };
         }
 
@@ -311,18 +345,26 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'Solo administradores pueden modificar productores',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
           };
         }
         const { id, changes } = action.payload;
         const prodRes = await client.query(
-          `SELECT p.id, p.user_id 
-           FROM producers p 
-           JOIN users u ON u.id = p.user_id 
+          `SELECT p.id, p.user_id
+           FROM producers p
+           JOIN users u ON u.id = p.user_id
            WHERE p.id::text = $1 OR p.user_id::text = $1 OR u.dni = $1`,
           [id]
         );
         if (!prodRes.rowCount || prodRes.rowCount === 0) {
-          return { id: action.id, ok: false, error: 'Productor no encontrado' };
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Productor no encontrado',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
         }
         const realProdId = prodRes.rows[0].id;
         const prodUserId = prodRes.rows[0].user_id;
@@ -368,6 +410,8 @@ export async function processClientAction(
               id: action.id,
               ok: false,
               error: 'La contraseña debe tener al menos 8 caracteres',
+              errorKind: 'REJECTED',
+              errorCode: 'VALIDATION_ERROR',
             };
           }
           const passwordHash = await hashPassword(changes.password);
@@ -385,6 +429,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'Solo administradores pueden dar de baja a productores',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
           };
         }
         const prodId = action.payload.id;
@@ -415,6 +461,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'Solo administradores pueden crear usuarios y credenciales',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
           };
         }
         const p = action.payload;
@@ -425,6 +473,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'La contraseña debe tener al menos 8 caracteres',
+            errorKind: 'REJECTED',
+            errorCode: 'VALIDATION_ERROR',
           };
         }
 
@@ -507,6 +557,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'Solo administradores pueden modificar usuarios',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
           };
         }
         const { id, changes } = action.payload;
@@ -515,7 +567,13 @@ export async function processClientAction(
           [id]
         );
         if (!userRes.rowCount || userRes.rowCount === 0) {
-          return { id: action.id, ok: false, error: 'Usuario no encontrado' };
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Usuario no encontrado',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
         }
         const realUserId = userRes.rows[0].id;
 
@@ -534,6 +592,8 @@ export async function processClientAction(
               id: action.id,
               ok: false,
               error: 'La contraseña debe tener al menos 8 caracteres',
+              errorKind: 'REJECTED',
+              errorCode: 'VALIDATION_ERROR',
             };
           }
           const passwordHash = await hashPassword(changes.password);
@@ -555,6 +615,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'Solo administradores pueden dar de baja a usuarios',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
           };
         }
         const targetId = action.payload.id;
@@ -576,6 +638,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'Solo administradores pueden registrar parcelas',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
           };
         }
         const p = action.payload;
@@ -584,6 +648,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'Altitud fuera de rango para Andarapa (RN-04)',
+            errorKind: 'REJECTED',
+            errorCode: 'RN-04',
           };
         }
 
@@ -611,6 +677,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'Solo administradores pueden actualizar parcelas',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
           };
         }
         const { id, changes } = action.payload;
@@ -626,6 +694,8 @@ export async function processClientAction(
               id: action.id,
               ok: false,
               error: 'Altitud fuera de rango para Andarapa (RN-04)',
+              errorKind: 'REJECTED',
+              errorCode: 'RN-04',
             };
           }
           await client.query(
@@ -648,6 +718,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'Solo administradores pueden crear lotes',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
           };
         }
         const p = action.payload;
@@ -656,6 +728,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'Formato de código de lote inválido (RN-01)',
+            errorKind: 'REJECTED',
+            errorCode: 'RN-01',
           };
         }
 
@@ -688,6 +762,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'Solo administradores pueden modificar lotes',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
           };
         }
         const { id, changes } = action.payload;
@@ -698,6 +774,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'El código de lote y el token QR son inmutables (RN-01)',
+            errorKind: 'REJECTED',
+            errorCode: 'RN-01',
           };
         }
 
@@ -728,6 +806,8 @@ export async function processClientAction(
             id: action.id,
             ok: false,
             error: 'Solo administradores pueden registrar evaluaciones de investigación',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
           };
         }
         const p = action.payload;
@@ -764,6 +844,8 @@ export async function processClientAction(
           id: (action as any).id,
           ok: false,
           error: 'Acción no soportada',
+          errorKind: 'REJECTED',
+          errorCode: 'UNSUPPORTED_ACTION',
         };
     }
 

@@ -582,6 +582,8 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
 
       const res = await store.sync([futureAction], mockProductor);
       expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('RN-02');
       expect(res.results[0].error).toContain('RN-02');
     });
 
@@ -606,7 +608,69 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
 
       const res = await store.sync([cosechaInvalida], mockProductor);
       expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('RN-03');
       expect(res.results[0].error).toContain('21.5%');
+    });
+
+    it('respeta la regla RN-04 de altitud de parcela con errorKind REJECTED y errorCode RN-04', async () => {
+      const parcelaInvalida: ClientAction = {
+        id: 'act-edge-parcela-rn04',
+        type: 'PARCEL_CREATE',
+        payload: {
+          producerId: mockProducerEntity.id,
+          name: 'Parcela Costa',
+          latitude: -13.5,
+          longitude: -73.3,
+          altitudeMsnm: 1500, // < 2000
+          totalAreaM2: 5000,
+          irrigationType: 'GOTEO',
+        },
+      };
+
+      const res = await store.sync([parcelaInvalida], mockAdmin);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('RN-04');
+    });
+
+    it('respeta la regla RN-01 de inmutabilidad de lote con errorKind REJECTED y errorCode RN-01', async () => {
+      const loteInvalido: ClientAction = {
+        id: 'act-edge-lote-rn01',
+        type: 'LOT_UPDATE',
+        payload: {
+          id: mockLotEntity.id,
+          changes: {
+            code: 'LOTE-AND-MUTADO',
+          },
+        },
+      };
+
+      const res = await store.sync([loteInvalido], mockAdmin);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('RN-01');
+    });
+
+    it('restringe operaciones administrativas a productores con errorKind REJECTED y errorCode FORBIDDEN', async () => {
+      const accionNoPermitida: ClientAction = {
+        id: 'act-edge-forbidden',
+        type: 'PARCEL_CREATE',
+        payload: {
+          producerId: mockProducerEntity.id,
+          name: 'Parcela Creada por Productor',
+          latitude: -13.5,
+          longitude: -73.3,
+          altitudeMsnm: 2800,
+          totalAreaM2: 5000,
+          irrigationType: 'GOTEO',
+        },
+      };
+
+      const res = await store.sync([accionNoPermitida], mockProductor);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('FORBIDDEN');
     });
   });
 

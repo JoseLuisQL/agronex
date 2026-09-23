@@ -253,6 +253,8 @@ export class AgronexStore {
                 id: act.id,
                 ok: false,
                 error: 'Fecha futura no permitida en Andarapa (RN-02)',
+                errorKind: 'REJECTED',
+                errorCode: 'RN-02',
               });
               continue;
             }
@@ -264,6 +266,8 @@ export class AgronexStore {
                   id: act.id,
                   ok: false,
                   error: chk.error.issues[0]?.message || 'Datos de cosecha inválidos',
+                  errorKind: 'REJECTED',
+                  errorCode: 'RN-03',
                 });
                 continue;
               }
@@ -271,7 +275,13 @@ export class AgronexStore {
 
             const lot = await this.storage.get<Lot>(`lot_${p.lotId}`);
             if (!lot) {
-              results.push({ id: act.id, ok: false, error: 'Lote no encontrado' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Lote no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
               continue;
             }
 
@@ -280,6 +290,8 @@ export class AgronexStore {
                 id: act.id,
                 ok: false,
                 error: 'No autorizado para registrar labores en este lote',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
               });
               continue;
             }
@@ -318,20 +330,38 @@ export class AgronexStore {
           case 'ACTIVITY_UPDATE': {
             const actRecord = await this.storage.get<Activity>(`activity_${act.payload.id}`);
             if (!actRecord) {
-              results.push({ id: act.id, ok: false, error: 'Actividad no encontrada' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Actividad no encontrada',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
               continue;
             }
             if (user.role === 'productor') {
               const myProds = await this.storage.list<Producer>({ prefix: 'producer_' });
               const myProd = Array.from(myProds.values()).find((p) => p.userId === user.id);
               if (!myProd || actRecord.producerId !== myProd.id) {
-                results.push({ id: act.id, ok: false, error: 'No autorizado' });
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'No autorizado',
+                  errorKind: 'REJECTED',
+                  errorCode: 'FORBIDDEN',
+                });
                 continue;
               }
             }
 
             if (act.payload.changes.date && !validateNonFutureDate(act.payload.changes.date)) {
-              results.push({ id: act.id, ok: false, error: 'Fecha futura inválida (RN-02)' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Fecha futura inválida (RN-02)',
+                errorKind: 'REJECTED',
+                errorCode: 'RN-02',
+              });
               continue;
             }
 
@@ -343,14 +373,26 @@ export class AgronexStore {
           case 'ACTIVITY_DELETE': {
             const actRecord = await this.storage.get<Activity>(`activity_${act.payload.id}`);
             if (!actRecord) {
-              results.push({ id: act.id, ok: false, error: 'Actividad no encontrada' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Actividad no encontrada',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
               continue;
             }
             if (user.role === 'productor') {
               const myProds = await this.storage.list<Producer>({ prefix: 'producer_' });
               const myProd = Array.from(myProds.values()).find((p) => p.userId === user.id);
               if (!myProd || actRecord.producerId !== myProd.id) {
-                results.push({ id: act.id, ok: false, error: 'No autorizado' });
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'No autorizado',
+                  errorKind: 'REJECTED',
+                  errorCode: 'FORBIDDEN',
+                });
                 continue;
               }
             }
@@ -361,7 +403,13 @@ export class AgronexStore {
 
           case 'PRODUCER_CREATE': {
             if (user.role !== 'admin') {
-              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden registrar productores' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden registrar productores',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
               continue;
             }
             const p = act.payload;
@@ -404,12 +452,24 @@ export class AgronexStore {
 
           case 'PRODUCER_UPDATE': {
             if (user.role !== 'admin') {
-              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden modificar productores' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden modificar productores',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
               continue;
             }
             const existingProd = await this.storage.get<Producer>(`producer_${act.payload.id}`);
             if (!existingProd) {
-              results.push({ id: act.id, ok: false, error: 'Productor no encontrado' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Productor no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
               continue;
             }
             const updated = { ...existingProd, ...act.payload.changes };
@@ -428,7 +488,13 @@ export class AgronexStore {
 
           case 'PRODUCER_DELETE': {
             if (user.role !== 'admin') {
-              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden dar de baja a productores' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden dar de baja a productores',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
               continue;
             }
             const existingProd = await this.storage.get<Producer>(`producer_${act.payload.id}`);
@@ -443,7 +509,13 @@ export class AgronexStore {
 
           case 'USER_CREATE': {
             if (user.role !== 'admin') {
-              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden crear usuarios' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden crear usuarios',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
               continue;
             }
             const p = act.payload;
@@ -491,7 +563,13 @@ export class AgronexStore {
 
           case 'USER_UPDATE': {
             if (user.role !== 'admin') {
-              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden modificar usuarios' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden modificar usuarios',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
               continue;
             }
             const existingUser = await this.storage.get<UserRecord>(`user_${act.payload.id}`);
@@ -509,7 +587,13 @@ export class AgronexStore {
 
           case 'USER_DELETE': {
             if (user.role !== 'admin') {
-              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden dar de baja a usuarios' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden dar de baja a usuarios',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
               continue;
             }
             const existingUser = await this.storage.get<UserRecord>(`user_${act.payload.id}`);
@@ -524,12 +608,24 @@ export class AgronexStore {
 
           case 'PARCEL_CREATE': {
             if (user.role !== 'admin') {
-              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden crear parcelas' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden crear parcelas',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
               continue;
             }
             const p = act.payload;
             if (p.altitudeMsnm < 2000 || p.altitudeMsnm > 3800) {
-              results.push({ id: act.id, ok: false, error: 'Altitud fuera de rango (RN-04)' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Altitud fuera de rango para Andarapa (RN-04)',
+                errorKind: 'REJECTED',
+                errorCode: 'RN-04',
+              });
               continue;
             }
             const newParcel: Parcel = {
@@ -544,19 +640,37 @@ export class AgronexStore {
 
           case 'PARCEL_UPDATE': {
             if (user.role !== 'admin') {
-              results.push({ id: act.id, ok: false, error: 'Solo administradores' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden modificar parcelas',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
               continue;
             }
             const existingParcel = await this.storage.get<Parcel>(`parcel_${act.payload.id}`);
             if (!existingParcel) {
-              results.push({ id: act.id, ok: false, error: 'Parcela no encontrada' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Parcela no encontrada',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
               continue;
             }
             if (
               act.payload.changes.altitudeMsnm !== undefined &&
               (act.payload.changes.altitudeMsnm < 2000 || act.payload.changes.altitudeMsnm > 3800)
             ) {
-              results.push({ id: act.id, ok: false, error: 'Altitud fuera de rango para Andarapa (RN-04)' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Altitud fuera de rango para Andarapa (RN-04)',
+                errorKind: 'REJECTED',
+                errorCode: 'RN-04',
+              });
               continue;
             }
             await this.storage.put(`parcel_${act.payload.id}`, {
@@ -568,10 +682,26 @@ export class AgronexStore {
 
           case 'LOT_CREATE': {
             if (user.role !== 'admin') {
-              results.push({ id: act.id, ok: false, error: 'Solo administradores pueden crear lotes' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden crear lotes',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
               continue;
             }
             const p = act.payload;
+            if (!/^LOTE-[A-Z]{3,4}-\d{3,4}$/.test(p.code)) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Formato de código de lote inválido (RN-01)',
+                errorKind: 'REJECTED',
+                errorCode: 'RN-01',
+              });
+              continue;
+            }
             const newLot: Lot = {
               ...p,
               id: act.id,
@@ -586,16 +716,34 @@ export class AgronexStore {
 
           case 'LOT_UPDATE': {
             if (user.role !== 'admin') {
-              results.push({ id: act.id, ok: false, error: 'Solo administradores' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden modificar lotes',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
               continue;
             }
             if (act.payload.changes.code || act.payload.changes.qrToken) {
-              results.push({ id: act.id, ok: false, error: 'Código y QR son inmutables (RN-01)' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'El código de lote y el token QR son inmutables (RN-01)',
+                errorKind: 'REJECTED',
+                errorCode: 'RN-01',
+              });
               continue;
             }
             const existingLot = await this.storage.get<Lot>(`lot_${act.payload.id}`);
             if (!existingLot) {
-              results.push({ id: act.id, ok: false, error: 'Lote no encontrado' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Lote no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
               continue;
             }
             await this.storage.put(`lot_${act.payload.id}`, {
@@ -607,7 +755,13 @@ export class AgronexStore {
 
           case 'ASSESSMENT_RECORD': {
             if (user.role !== 'admin') {
-              results.push({ id: act.id, ok: false, error: 'Solo administradores' });
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden registrar evaluaciones',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
               continue;
             }
             const p = act.payload;
@@ -621,7 +775,13 @@ export class AgronexStore {
           }
 
           default:
-            results.push({ id: (act as any).id, ok: false, error: 'Acción no soportada' });
+            results.push({
+              id: (act as any).id,
+              ok: false,
+              error: 'Acción no soportada',
+              errorKind: 'REJECTED',
+              errorCode: 'UNSUPPORTED_ACTION',
+            });
             continue;
         }
 
@@ -629,7 +789,13 @@ export class AgronexStore {
         await this.storage.put(`applied_${act.id}`, true);
         results.push({ id: act.id, ok: true });
       } catch (err: any) {
-        results.push({ id: act.id, ok: false, error: err.message });
+        results.push({
+          id: act.id,
+          ok: false,
+          error: err.message,
+          errorKind: 'RETRYABLE',
+          errorCode: 'EDGE_ERROR',
+        });
       }
     }
 

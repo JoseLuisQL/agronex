@@ -13,9 +13,11 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
+  Modal,
+  TextInput,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
@@ -26,19 +28,47 @@ import { UserAvatar } from '../../src/components/UserAvatar';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
 import { apiRequest } from '../../src/api/client';
-import type { Evidence, ClientAction } from '../../../packages/contracts/src';
+import {
+  getTodayLimaKey,
+  type Evidence,
+  type ClientAction,
+  type RejectedAction,
+} from '../../../packages/contracts/src';
 
 export default function OfflineQueueScreen() {
   const router = useRouter();
-  const { user, outbox, isOnline, isSyncing, syncNow, lastSyncTime, snapshot } = useApp();
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const {
+    user,
+    outbox,
+    rejectedActions,
+    rejectedCount,
+    discardRejectedAction,
+    retryRejectedAction,
+    isOnline,
+    isSyncing,
+    syncNow,
+    lastSyncTime,
+    snapshot,
+  } = useApp();
   const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
+  const [activeTab, setActiveTab] = useState<'pending' | 'rejected'>(
+    tab === 'rejected' ? 'rejected' : 'pending'
+  );
   const [handshakeStatus, setHandshakeStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle');
   const [realLatency, setRealLatency] = useState<number | null>(null);
   const [inspectModalVisible, setInspectModalVisible] = useState(false);
   const [inspectEvidence, setInspectEvidence] = useState<Evidence | null>(null);
+
+  // Estados para corrección de registros rechazados
+  const [correctingItem, setCorrectingItem] = useState<RejectedAction | null>(null);
+  const [correctedDate, setCorrectedDate] = useState<string>('');
+  const [correctedDescription, setCorrectedDescription] = useState<string>('');
+  const [correctedDryMatter, setCorrectedDryMatter] = useState<string>('');
+  const [isSavingCorrection, setIsSavingCorrection] = useState<boolean>(false);
 
   const pendingCount = outbox.length;
 
@@ -56,6 +86,59 @@ export default function OfflineQueueScreen() {
       toast.success('Sincronización Exitosa', 'Cola de acciones procesada y datos actualizados.');
     } catch {
       toast.error('Error de Sincronización', 'No se pudo completar el ciclo con el servidor.');
+    }
+  };
+
+  const handleOpenCorrectModal = (item: RejectedAction) => {
+    setCorrectingItem(item);
+    const p = item.action.payload as any;
+    setCorrectedDate(p?.date || getTodayLimaKey());
+    setCorrectedDescription(p?.description || '');
+    if (p?.specificData?.dryMatterPercentage !== undefined) {
+      setCorrectedDryMatter(String(p.specificData.dryMatterPercentage));
+    } else {
+      setCorrectedDryMatter('');
+    }
+  };
+
+  const handleSaveCorrection = async () => {
+    if (!correctingItem) return;
+    setIsSavingCorrection(true);
+    try {
+      const p = correctingItem.action.payload as any;
+      const newPayload: any = { ...p };
+      if (correctedDate) {
+        newPayload.date = correctedDate;
+      }
+      if (correctedDescription !== undefined) {
+        newPayload.description = correctedDescription;
+      }
+      if (p?.type === 'COSECHA' && correctedDryMatter) {
+        newPayload.specificData = {
+          ...p.specificData,
+          dryMatterPercentage: parseFloat(correctedDryMatter),
+        };
+      }
+      await retryRejectedAction(correctingItem, newPayload);
+      setCorrectingItem(null);
+      toast.success(
+        'Labor Corregida y Reencolada',
+        'El registro se actualizó y se guardó en la cola pendiente con un nuevo identificador.'
+      );
+      setActiveTab('pending');
+    } catch {
+      toast.error('Error de Corrección', 'No se pudo generar la nueva acción.');
+    } finally {
+      setIsSavingCorrection(false);
+    }
+  };
+
+  const handleDiscard = async (actionId: string) => {
+    try {
+      await discardRejectedAction(actionId);
+      toast.info('Acción Descartada', 'El registro rechazado ha sido eliminado del dispositivo.');
+    } catch {
+      toast.error('Error', 'No se pudo descartar el registro.');
     }
   };
 
@@ -338,132 +421,415 @@ export default function OfflineQueueScreen() {
           {/* COLUMNA 2 (En Móvil: Abajo | En Escritorio: Derecha)     */}
           {/* ======================================================= */}
           <View style={[styles.columnWrapper, isDesktop && styles.columnRightDesktop]}>
-            {/* Hero Card de Cola de Salida */}
-            <View style={styles.card}>
-              <View style={styles.cardHeaderRow}>
-                <View style={styles.flexRow}>
-                  <MaterialIcons name="outbox" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
-                  <Text style={styles.cardTitle}>Cola de Despacho (Outbox)</Text>
-                </View>
-                <View style={styles.pendingCounterPill}>
-                  <Text style={styles.pendingCounterText}>{pendingCount} Pendientes</Text>
-                </View>
-              </View>
+            {/* Selector de Pestañas: Pendientes / Rechazados */}
+            <View style={styles.tabsContainer}>
+              <TouchableOpacity
+                style={[styles.tabButton, activeTab === 'pending' && styles.tabButtonActive]}
+                activeOpacity={0.8}
+                onPress={() => setActiveTab('pending')}
+              >
+                <MaterialIcons
+                  name="outbox"
+                  size={18}
+                  color={activeTab === 'pending' ? Colors.primary : Colors.onSurfaceVariant}
+                  style={{ marginRight: 6 }}
+                />
+                <Text style={[styles.tabButtonText, activeTab === 'pending' && styles.tabButtonTextActive]}>
+                  Pendientes ({pendingCount})
+                </Text>
+              </TouchableOpacity>
 
-              <Text style={styles.cardDescription}>
-                {pendingCount === 0
-                  ? 'No hay registros pendientes. Todos los datos están sincronizados con el servidor.'
-                  : `Hay ${pendingCount} registro(s) guardado(s) en su dispositivo esperando ser transmitidos.`}
-              </Text>
-
-              {/* Botón de Sincronización Manual */}
               <TouchableOpacity
                 style={[
-                  styles.syncAllButton,
-                  (isSyncing || pendingCount === 0) && styles.syncAllButtonDisabled,
+                  styles.tabButton,
+                  activeTab === 'rejected' && styles.tabButtonActive,
+                  rejectedCount > 0 && styles.tabButtonAlert,
                 ]}
-                activeOpacity={0.85}
-                onPress={handleManualSync}
-                disabled={isSyncing || pendingCount === 0}
+                activeOpacity={0.8}
+                onPress={() => setActiveTab('rejected')}
               >
-                {isSyncing ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: 8 }} />
-                ) : (
-                  <MaterialIcons name="cloud-upload" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
-                )}
-                <Text style={styles.syncAllButtonText}>
-                  {isSyncing
-                    ? 'Sincronizando...'
-                    : pendingCount === 0
-                    ? 'Todo Sincronizado'
-                    : 'Sincronizar Todo Ahora'}
+                <MaterialIcons
+                  name="report-problem"
+                  size={18}
+                  color={rejectedCount > 0 ? '#B91C1C' : activeTab === 'rejected' ? Colors.primary : Colors.onSurfaceVariant}
+                  style={{ marginRight: 6 }}
+                />
+                <Text
+                  style={[
+                    styles.tabButtonText,
+                    activeTab === 'rejected' && styles.tabButtonTextActive,
+                    rejectedCount > 0 && { color: '#B91C1C', fontWeight: '800' },
+                  ]}
+                >
+                  Rechazados ({rejectedCount})
                 </Text>
               </TouchableOpacity>
             </View>
 
-            {/* Listado de Acciones en Cola */}
-            <View style={styles.card}>
-              <View style={styles.cardHeaderRow}>
-                <Text style={styles.cardTitle}>Registros en Cola Local</Text>
-                <Text style={styles.queueOrderNote}>Orden de captura (FIFO)</Text>
-              </View>
+            {activeTab === 'pending' ? (
+              <>
+                {/* Hero Card de Cola de Salida */}
+                <View style={styles.card}>
+                  <View style={styles.cardHeaderRow}>
+                    <View style={styles.flexRow}>
+                      <MaterialIcons name="outbox" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
+                      <Text style={styles.cardTitle}>Cola de Despacho (Outbox)</Text>
+                    </View>
+                    <View style={styles.pendingCounterPill}>
+                      <Text style={styles.pendingCounterText}>{pendingCount} Pendientes</Text>
+                    </View>
+                  </View>
 
-              {pendingCount === 0 ? (
-                <View style={styles.emptyQueueCard}>
-                  <MaterialIcons name="check-circle" size={36} color={Colors.primary} />
-                  <Text style={styles.emptyQueueTitle}>Bandeja Limpia</Text>
-                  <Text style={styles.emptyQueueDesc}>
-                    Todas las labores, parcelas y lotes están guardados y reconciliados con el servidor.
+                  <Text style={styles.cardDescription}>
+                    {pendingCount === 0
+                      ? 'No hay registros pendientes. Todos los datos están sincronizados con el servidor.'
+                      : `Hay ${pendingCount} registro(s) guardado(s) en su dispositivo esperando ser transmitidos.`}
+                  </Text>
+
+                  {/* Botón de Sincronización Manual */}
+                  <TouchableOpacity
+                    style={[
+                      styles.syncAllButton,
+                      (isSyncing || pendingCount === 0) && styles.syncAllButtonDisabled,
+                    ]}
+                    activeOpacity={0.85}
+                    onPress={handleManualSync}
+                    disabled={isSyncing || pendingCount === 0}
+                  >
+                    {isSyncing ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: 8 }} />
+                    ) : (
+                      <MaterialIcons name="cloud-upload" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
+                    )}
+                    <Text style={styles.syncAllButtonText}>
+                      {isSyncing
+                        ? 'Sincronizando...'
+                        : pendingCount === 0
+                        ? 'Todo Sincronizado'
+                        : 'Sincronizar Todo Ahora'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Listado de Acciones en Cola */}
+                <View style={styles.card}>
+                  <View style={styles.cardHeaderRow}>
+                    <Text style={styles.cardTitle}>Registros en Cola Local</Text>
+                    <Text style={styles.queueOrderNote}>Orden de captura (FIFO)</Text>
+                  </View>
+
+                  {pendingCount === 0 ? (
+                    <View style={styles.emptyQueueCard}>
+                      <MaterialIcons name="check-circle" size={36} color={Colors.primary} />
+                      <Text style={styles.emptyQueueTitle}>Bandeja Limpia</Text>
+                      <Text style={styles.emptyQueueDesc}>
+                        Todas las labores, parcelas y lotes están guardados y reconciliados con el servidor.
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={styles.queueItemsList}>
+                      {outbox.map((item, index) => {
+                        const localEvidence = 'localEvidence' in item ? item.localEvidence : undefined;
+                        const hasEvidence = localEvidence && localEvidence.length > 0;
+                        return (
+                          <View key={item.id || index} style={styles.queueItemCard}>
+                            <View style={styles.queueItemTop}>
+                              <View style={styles.flexRow}>
+                                <View style={styles.queueIconBox}>
+                                  <MaterialIcons
+                                    name={getActionIcon(item.type)}
+                                    size={18}
+                                    color={Colors.primary}
+                                  />
+                                </View>
+                                <View style={{ marginLeft: 8, flex: 1 }}>
+                                  <Text style={styles.queueItemTitle} numberOfLines={1}>
+                                    {getActionTitle(item)}
+                                  </Text>
+                                  <Text style={styles.queueItemSub} numberOfLines={2}>
+                                    {getActionSubtitle(item)}
+                                  </Text>
+                                </View>
+                              </View>
+                              <View style={styles.queueStatusBadge}>
+                                <Text style={styles.queueStatusBadgeText}>Pendiente</Text>
+                              </View>
+                            </View>
+
+                            {/* Evidencia Fotográfica adjunta si existe */}
+                            {hasEvidence && (
+                              <View style={styles.queueEvidenceRow}>
+                                <LaborThumbnail
+                                  photoUri={localEvidence?.[0]?.base64OrUri || null}
+                                  type={(item.payload as any)?.type || 'COSECHA'}
+                                  size={40}
+                                  borderRadius={Radius.xs}
+                                />
+                                <View style={styles.queueEvidenceMeta}>
+                                  <Text style={styles.queueEvidenceTitle}>Evidencia Fotográfica de Campo</Text>
+                                  <Text style={styles.queueEvidenceSub}>Adjunto en almacenamiento local</Text>
+                                </View>
+                                <TouchableOpacity
+                                  style={styles.inspectEvidenceBtn}
+                                  onPress={() => handleInspectItem(item)}
+                                >
+                                  <MaterialIcons name="zoom-in" size={16} color={Colors.primary} style={{ marginRight: 2 }} />
+                                  <Text style={styles.inspectEvidenceBtnText}>Ver</Text>
+                                </TouchableOpacity>
+                              </View>
+                            )}
+
+                            <View style={styles.queueItemFooter}>
+                              <Text style={styles.queueItemUuid}>
+                                ID: {item.id ? item.id.substring(0, 13) : '---'}...
+                              </Text>
+                              <Text style={styles.queueItemTypeBadge}>{item.type}</Text>
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
+                </View>
+              </>
+            ) : (
+              <>
+                {/* Hero Card de Rechazados */}
+                <View style={[styles.card, rejectedCount > 0 && styles.cardRejectedBorder]}>
+                  <View style={styles.cardHeaderRow}>
+                    <View style={styles.flexRow}>
+                      <MaterialIcons name="report-problem" size={20} color={rejectedCount > 0 ? '#BA1A1A' : Colors.primary} style={{ marginRight: 6 }} />
+                      <Text style={styles.cardTitle}>Registros Rechazados</Text>
+                    </View>
+                    <View style={[styles.rejectedCounterPill, rejectedCount === 0 && styles.pendingCounterPill]}>
+                      <Text style={[styles.rejectedCounterText, rejectedCount === 0 && styles.pendingCounterText]}>
+                        {rejectedCount} Rechazado{rejectedCount > 1 ? 's' : ''}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.cardDescription}>
+                    {rejectedCount === 0
+                      ? 'No hay registros rechazados. Todas las labores enviadas cumplieron con las reglas agronómicas y de validación.'
+                      : 'Estas acciones fueron rechazadas por reglas agronómicas (RN-02 fecha futura, RN-03 materia seca, RN-04 altitud), falta de permisos o validación. No se reenviarán automáticamente. Puede corregir sus datos o descartarlas.'}
                   </Text>
                 </View>
-              ) : (
-                <View style={styles.queueItemsList}>
-                  {outbox.map((item, index) => {
-                    const localEvidence = 'localEvidence' in item ? item.localEvidence : undefined;
-                    const hasEvidence = localEvidence && localEvidence.length > 0;
-                    return (
-                      <View key={item.id || index} style={styles.queueItemCard}>
-                        <View style={styles.queueItemTop}>
-                          <View style={styles.flexRow}>
-                            <View style={styles.queueIconBox}>
-                              <MaterialIcons
-                                name={getActionIcon(item.type)}
-                                size={18}
-                                color={Colors.primary}
-                              />
-                            </View>
-                            <View style={{ marginLeft: 8, flex: 1 }}>
-                              <Text style={styles.queueItemTitle} numberOfLines={1}>
-                                {getActionTitle(item)}
-                              </Text>
-                              <Text style={styles.queueItemSub} numberOfLines={2}>
-                                {getActionSubtitle(item)}
-                              </Text>
-                            </View>
-                          </View>
-                          <View style={styles.queueStatusBadge}>
-                            <Text style={styles.queueStatusBadgeText}>Pendiente</Text>
-                          </View>
-                        </View>
 
-                        {/* Evidencia Fotográfica adjunta si existe */}
-                        {hasEvidence && (
-                          <View style={styles.queueEvidenceRow}>
-                            <LaborThumbnail
-                              photoUri={localEvidence?.[0]?.base64OrUri || null}
-                              type={(item.payload as any)?.type || 'COSECHA'}
-                              size={40}
-                              borderRadius={Radius.xs}
-                            />
-                            <View style={styles.queueEvidenceMeta}>
-                              <Text style={styles.queueEvidenceTitle}>Evidencia Fotográfica de Campo</Text>
-                              <Text style={styles.queueEvidenceSub}>Adjunto en almacenamiento local</Text>
-                            </View>
-                            <TouchableOpacity
-                              style={styles.inspectEvidenceBtn}
-                              onPress={() => handleInspectItem(item)}
-                            >
-                              <MaterialIcons name="zoom-in" size={16} color={Colors.primary} style={{ marginRight: 2 }} />
-                              <Text style={styles.inspectEvidenceBtnText}>Ver</Text>
-                            </TouchableOpacity>
-                          </View>
-                        )}
+                {/* Listado de Rechazados */}
+                <View style={styles.card}>
+                  <View style={styles.cardHeaderRow}>
+                    <Text style={styles.cardTitle}>Detalle de Rechazos</Text>
+                    <Text style={styles.queueOrderNote}>Intervención requerida</Text>
+                  </View>
 
-                        <View style={styles.queueItemFooter}>
-                          <Text style={styles.queueItemUuid}>
-                            ID: {item.id ? item.id.substring(0, 13) : '---'}...
-                          </Text>
-                          <Text style={styles.queueItemTypeBadge}>{item.type}</Text>
-                        </View>
-                      </View>
-                    );
-                  })}
+                  {rejectedCount === 0 ? (
+                    <View style={styles.emptyQueueCard}>
+                      <MaterialIcons name="check-circle" size={36} color={Colors.primary} />
+                      <Text style={styles.emptyQueueTitle}>Sin Registros Rechazados</Text>
+                      <Text style={styles.emptyQueueDesc}>
+                        No hay errores pendientes de corrección en este dispositivo.
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={styles.queueItemsList}>
+                      {rejectedActions.map((rej, index) => {
+                        const item = rej.action;
+                        return (
+                          <View key={item.id || index} style={[styles.queueItemCard, styles.rejectedItemCard]}>
+                            <View style={styles.queueItemTop}>
+                              <View style={styles.flexRow}>
+                                <View style={[styles.queueIconBox, styles.rejectedIconBox]}>
+                                  <MaterialIcons
+                                    name={getActionIcon(item.type)}
+                                    size={18}
+                                    color="#BA1A1A"
+                                  />
+                                </View>
+                                <View style={{ marginLeft: 8, flex: 1 }}>
+                                  <Text style={styles.queueItemTitle} numberOfLines={1}>
+                                    {getActionTitle(item)}
+                                  </Text>
+                                  <Text style={styles.queueItemSub} numberOfLines={2}>
+                                    {getActionSubtitle(item)}
+                                  </Text>
+                                </View>
+                              </View>
+                              <View style={styles.rejectedCodeBadge}>
+                                <Text style={styles.rejectedCodeBadgeText}>
+                                  {rej.code || 'RECHAZADO'}
+                                </Text>
+                              </View>
+                            </View>
+
+                            {/* Caja con el motivo exacto del servidor */}
+                            <View style={styles.rejectedReasonBox}>
+                              <MaterialIcons name="error-outline" size={16} color="#BA1A1A" style={{ marginRight: 6, marginTop: 1 }} />
+                              <View style={{ flex: 1 }}>
+                                <Text style={styles.rejectedReasonLabel}>MOTIVO DEL RECHAZO:</Text>
+                                <Text style={styles.rejectedReasonText}>{rej.error || 'Acción rechazada por el servidor'}</Text>
+                              </View>
+                            </View>
+
+                            <View style={styles.queueItemFooter}>
+                              <Text style={styles.queueItemUuid}>
+                                Hora: {new Date(rej.at).toLocaleTimeString('es-PE')}
+                              </Text>
+                              <View style={styles.actionButtonsRow}>
+                                <TouchableOpacity
+                                  style={styles.discardButton}
+                                  activeOpacity={0.8}
+                                  onPress={() => handleDiscard(item.id)}
+                                >
+                                  <MaterialIcons name="delete-outline" size={16} color="#BA1A1A" style={{ marginRight: 4 }} />
+                                  <Text style={styles.discardButtonText}>Descartar</Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                  style={styles.correctButton}
+                                  activeOpacity={0.8}
+                                  onPress={() => handleOpenCorrectModal(rej)}
+                                >
+                                  <MaterialIcons name="edit" size={16} color="#FFFFFF" style={{ marginRight: 4 }} />
+                                  <Text style={styles.correctButtonText}>Corregir</Text>
+                                </TouchableOpacity>
+                              </View>
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
                 </View>
-              )}
-            </View>
+              </>
+            )}
           </View>
         </View>
       </ScrollView>
+
+      {/* MODAL DE CORRECCIÓN DE ACCIÓN RECHAZADA */}
+      <Modal
+        visible={Boolean(correctingItem)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCorrectingItem(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, isDesktop && styles.modalCardDesktop]}>
+            <View style={styles.modalHeaderRow}>
+              <View style={styles.flexRow}>
+                <MaterialIcons name="edit-note" size={24} color={Colors.primary} style={{ marginRight: 8 }} />
+                <Text style={styles.modalTitle}>Corregir Registro Rechazado</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setCorrectingItem(null)}
+                style={styles.modalCloseBtn}
+              >
+                <MaterialIcons name="close" size={20} color={Colors.onSurfaceVariant} />
+              </TouchableOpacity>
+            </View>
+
+            {correctingItem && (
+              <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+                {/* Caja de error original */}
+                <View style={styles.rejectedReasonBox}>
+                  <MaterialIcons name="error-outline" size={18} color="#BA1A1A" style={{ marginRight: 8, marginTop: 1 }} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.rejectedReasonLabel}>
+                      RECHAZADO POR [{correctingItem.code || 'VALIDACIÓN'}]:
+                    </Text>
+                    <Text style={styles.rejectedReasonText}>
+                      {correctingItem.error || 'Infracción de reglas de negocio'}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={styles.modalSectionLabel}>Registro: {getActionTitle(correctingItem.action)}</Text>
+
+                {/* Campo Fecha (con opción de asignar fecha actual de Andarapa) */}
+                <View style={styles.inputGroup}>
+                  <View style={styles.inputLabelRow}>
+                    <Text style={styles.inputLabel}>Fecha de Labor (YYYY-MM-DD)</Text>
+                    <TouchableOpacity
+                      onPress={() => setCorrectedDate(getTodayLimaKey())}
+                      style={styles.todayButton}
+                    >
+                      <MaterialIcons name="today" size={14} color={Colors.primary} style={{ marginRight: 4 }} />
+                      <Text style={styles.todayButtonText}>Fecha de Hoy</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <TextInput
+                    style={styles.textInput}
+                    value={correctedDate}
+                    onChangeText={setCorrectedDate}
+                    placeholder="YYYY-MM-DD"
+                    placeholderTextColor={Colors.outline}
+                  />
+                  <Text style={styles.inputHelper}>
+                    Regla RN-02: Ninguna labor puede registrarse con fecha futura.
+                  </Text>
+                </View>
+
+                {/* Campo Materia Seca si es COSECHA */}
+                {(correctingItem.action.payload as any)?.type === 'COSECHA' && (
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Porcentaje de Materia Seca (% MS)</Text>
+                    <TextInput
+                      style={styles.textInput}
+                      value={correctedDryMatter}
+                      onChangeText={setCorrectedDryMatter}
+                      placeholder="Ej: 22.0"
+                      keyboardType="numeric"
+                      placeholderTextColor={Colors.outline}
+                    />
+                    <Text style={styles.inputHelper}>
+                      Regla RN-03: Para exportación de palta Hass se exige un mínimo de 21.5% MS.
+                    </Text>
+                  </View>
+                )}
+
+                {/* Campo Descripción */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Observaciones o Descripción</Text>
+                  <TextInput
+                    style={[styles.textInput, styles.textArea]}
+                    value={correctedDescription}
+                    onChangeText={setCorrectedDescription}
+                    multiline
+                    numberOfLines={3}
+                    placeholder="Detalles corregidos de la labor realizada en campo..."
+                    placeholderTextColor={Colors.outline}
+                  />
+                </View>
+              </ScrollView>
+            )}
+
+            <View style={styles.modalFooter}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setCorrectingItem(null)}
+                disabled={isSavingCorrection}
+              >
+                <Text style={styles.cancelBtnText}>Cancelar</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.saveCorrectionBtn}
+                onPress={handleSaveCorrection}
+                disabled={isSavingCorrection}
+              >
+                {isSavingCorrection ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: 6 }} />
+                ) : (
+                  <MaterialIcons name="send" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+                )}
+                <Text style={styles.saveCorrectionBtnText}>
+                  {isSavingCorrection ? 'Guardando...' : 'Guardar y Reenviar'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* MODAL DE INSPECCIÓN DE EVIDENCIA */}
       <EvidenceInspectModal
@@ -865,5 +1231,264 @@ const styles = StyleSheet.create({
   flexRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+
+  // Tabs: Pendientes / Rechazados
+  tabsContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#E2E8F0',
+    borderRadius: Radius.sm,
+    padding: 3,
+    gap: 4,
+  },
+  tabButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    borderRadius: Radius.xs,
+  },
+  tabButtonActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  tabButtonAlert: {
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+  },
+  tabButtonText: {
+    ...Typography.labelSmall,
+    color: Colors.onSurfaceVariant,
+    fontWeight: '600',
+  },
+  tabButtonTextActive: {
+    color: Colors.primary,
+    fontWeight: '800',
+  },
+
+  // Rechazados
+  cardRejectedBorder: {
+    borderLeftWidth: 4,
+    borderLeftColor: '#BA1A1A',
+  },
+  rejectedCounterPill: {
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+  },
+  rejectedCounterText: {
+    ...Typography.labelMicro,
+    color: '#B91C1C',
+    fontWeight: '800',
+  },
+  rejectedItemCard: {
+    borderColor: '#FECACA',
+    backgroundColor: '#FFF5F5',
+  },
+  rejectedIconBox: {
+    backgroundColor: '#FEE2E2',
+  },
+  rejectedCodeBadge: {
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Radius.xs,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+  },
+  rejectedCodeBadgeText: {
+    ...Typography.labelMicro,
+    color: '#B91C1C',
+    fontFamily: Typography.fonts.mono,
+    fontWeight: '800',
+  },
+  rejectedReasonBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: Radius.xs,
+    padding: 8,
+    marginVertical: 4,
+  },
+  rejectedReasonLabel: {
+    ...Typography.labelMicro,
+    color: '#B91C1C',
+    fontWeight: '800',
+    marginBottom: 2,
+  },
+  rejectedReasonText: {
+    ...Typography.bodySmall,
+    color: '#7F1D1D',
+    fontSize: 12,
+  },
+  actionButtonsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  discardButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEE2E2',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.xs,
+  },
+  discardButtonText: {
+    ...Typography.labelMicro,
+    color: '#BA1A1A',
+    fontWeight: '700',
+  },
+  correctButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: Radius.xs,
+  },
+  correctButtonText: {
+    ...Typography.labelMicro,
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+
+  // Modal de Corrección
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.md,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 520,
+    backgroundColor: '#FFFFFF',
+    borderRadius: Radius.md,
+    maxHeight: '90%',
+    overflow: 'hidden',
+  },
+  modalCardDesktop: {
+    maxWidth: 600,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 4,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.outlineVariant,
+  },
+  modalTitle: {
+    ...Typography.titleSmall,
+    color: Colors.onSurface,
+    fontWeight: '800',
+  },
+  modalCloseBtn: {
+    padding: 4,
+  },
+  modalBody: {
+    padding: Spacing.md,
+  },
+  modalSectionLabel: {
+    ...Typography.labelMedium,
+    color: Colors.onSurface,
+    fontWeight: '800',
+    marginTop: 10,
+    marginBottom: 6,
+  },
+  inputGroup: {
+    marginVertical: 6,
+    gap: 4,
+  },
+  inputLabelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  inputLabel: {
+    ...Typography.labelSmall,
+    color: Colors.onSurface,
+    fontWeight: '700',
+  },
+  todayButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Radius.xs,
+    backgroundColor: '#E8F5E9',
+  },
+  todayButtonText: {
+    ...Typography.labelMicro,
+    color: Colors.primary,
+    fontWeight: '700',
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: Colors.outlineVariant,
+    borderRadius: Radius.xs,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 14,
+    color: Colors.onSurface,
+    backgroundColor: Colors.surfaceContainerLowest,
+  },
+  textArea: {
+    minHeight: 64,
+    textAlignVertical: 'top',
+  },
+  inputHelper: {
+    ...Typography.labelMicro,
+    color: Colors.onSurfaceVariant,
+    fontSize: 11,
+  },
+  modalFooter: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    borderTopWidth: 1,
+    borderTopColor: Colors.outlineVariant,
+    backgroundColor: '#F8FAFC',
+  },
+  cancelBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Radius.xs,
+  },
+  cancelBtnText: {
+    ...Typography.labelSmall,
+    color: Colors.onSurfaceVariant,
+    fontWeight: '700',
+  },
+  saveCorrectionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: Radius.xs,
+  },
+  saveCorrectionBtnText: {
+    ...Typography.labelSmall,
+    color: '#FFFFFF',
+    fontWeight: '800',
   },
 });

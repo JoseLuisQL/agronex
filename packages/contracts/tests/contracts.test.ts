@@ -15,6 +15,7 @@ import {
   AplicacionInsumosDataSchema,
   ClientActionSchema,
   SyncRequestSchema,
+  ActionResultSchema,
   getTodayLimaKey,
   validateNonFutureDate,
   applyOutbox,
@@ -514,6 +515,41 @@ describe('FASE 1: Contratos y Reglas de Negocio Agronómico (Andarapa)', () => {
       };
 
       const res = SyncRequestSchema.safeParse(syncReq);
+      expect(res.success).toBe(true);
+    });
+  });
+
+  describe('ActionResultSchema: Clasificación Semántica de Respuestas (Issue P1)', () => {
+    it('valida un resultado exitoso (ok: true)', () => {
+      const okResult = {
+        id: '12345678-1234-4234-8234-123456789012',
+        ok: true,
+      };
+      const res = ActionResultSchema.safeParse(okResult);
+      expect(res.success).toBe(true);
+    });
+
+    it('valida un rechazo permanente por regla de negocio con errorKind REJECTED y errorCode', () => {
+      const rejectedResult = {
+        id: '12345678-1234-4234-8234-123456789012',
+        ok: false,
+        error: 'Regla RN-02: Ninguna labor en activities puede tener fecha futura.',
+        errorKind: 'REJECTED' as const,
+        errorCode: 'RN-02',
+      };
+      const res = ActionResultSchema.safeParse(rejectedResult);
+      expect(res.success).toBe(true);
+    });
+
+    it('valida un fallo transitorio de infraestructura con errorKind RETRYABLE y errorCode DB_ERROR', () => {
+      const retryableResult = {
+        id: '12345678-1234-4234-8234-123456789012',
+        ok: false,
+        error: 'Socket timeout en PostgreSQL',
+        errorKind: 'RETRYABLE' as const,
+        errorCode: 'DB_ERROR',
+      };
+      const res = ActionResultSchema.safeParse(retryableResult);
       expect(res.success).toBe(true);
     });
   });

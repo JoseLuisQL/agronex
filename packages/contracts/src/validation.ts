@@ -345,14 +345,18 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
   z.object({
     id: z.string().uuid(),
     type: z.literal('PARCEL_CREATE'),
-    payload: ParcelSchema.omit({ id: true, createdAt: true }),
+    payload: ParcelSchema.omit({ id: true, createdAt: true }).extend({
+      altitudeMsnm: z.number(),
+    }),
   }),
   z.object({
     id: z.string().uuid(),
     type: z.literal('PARCEL_UPDATE'),
     payload: z.object({
       id: z.string().uuid(),
-      changes: ParcelSchema.partial(),
+      changes: ParcelSchema.partial().extend({
+        altitudeMsnm: z.number().optional(),
+      }),
     }),
   }),
   z.object({
@@ -365,53 +369,23 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
     type: z.literal('LOT_UPDATE'),
     payload: z.object({
       id: z.string().uuid(),
-      changes: LotSchema.partial(),
+      changes: LotSchema.partial().extend({
+        code: z.string().optional(),
+        qrToken: z.string().optional(),
+      }),
     }),
   }),
   z.object({
     id: z.string().uuid(),
     type: z.literal('ACTIVITY_CREATE'),
-    payload: z
-      .object({
-        lotId: z.string().uuid(),
-        producerId: z.string().uuid(),
-        type: ActivityTypeSchema,
-        date: z
-          .string()
-          .regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD requerido')
-          .refine(
-            (val) => validateNonFutureDate(val),
-            'No se permiten labores con fechas futuras (RN-02)'
-          ),
-        description: z.string().max(500).optional(),
-        specificData: z.any(),
-      })
-      .refine(
-        (data) => {
-          switch (data.type) {
-            case 'RIEGO':
-              return RiegoDataSchema.safeParse(data.specificData).success;
-            case 'FERTILIZACION':
-              return FertilizacionDataSchema.safeParse(data.specificData).success;
-            case 'PODA':
-              return PodaDataSchema.safeParse(data.specificData).success;
-            case 'SANIDAD':
-              return SanidadDataSchema.safeParse(data.specificData).success;
-            case 'COSECHA':
-              return CosechaDataSchema.safeParse(data.specificData).success;
-            case 'POSTCOSECHA':
-              return PostcosechaDataSchema.safeParse(data.specificData).success;
-            case 'APLICACION_INSUMOS':
-              return AplicacionInsumosDataSchema.safeParse(data.specificData).success;
-            default:
-              return false;
-          }
-        },
-        {
-          message: 'Datos específicos incompatibles con el tipo de labor',
-          path: ['specificData'],
-        }
-      ),
+    payload: z.object({
+      lotId: z.string().uuid(),
+      producerId: z.string().uuid(),
+      type: ActivityTypeSchema,
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD requerido'),
+      description: z.string().max(500).optional(),
+      specificData: z.any(),
+    }),
     localEvidence: z
       .array(
         z.object({
@@ -456,4 +430,14 @@ export const SyncRequestSchema = z.object({
       currentLotId: z.string().uuid().optional(),
     })
     .optional(),
+});
+
+export const ActionResultSchema = z.object({
+  id: z.string().uuid(),
+  ok: z.boolean(),
+  error: z.string().optional(),
+  errorKind: z.enum(['REJECTED', 'RETRYABLE']).optional(),
+  errorCode: z.string().optional(),
+  affectedId: z.string().optional(),
+  temporaryPassword: z.string().optional(),
 });

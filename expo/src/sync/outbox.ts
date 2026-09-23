@@ -4,6 +4,7 @@
 import type {
   ClientAction,
   ActionResult,
+  RejectedAction,
   Snapshot,
 } from '../../../packages/contracts/src';
 export { applyOutbox } from '../../../packages/contracts/src';
@@ -58,6 +59,10 @@ export function getSnapshotStorageKey(dni: string): string {
 
 export function getOutboxStorageKey(dni: string): string {
   return `agro_outbox_v1_${dni}`;
+}
+
+export function getRejectedStorageKey(dni: string): string {
+  return `agro_rejected_v1_${dni}`;
 }
 
 export const AUTH_SESSION_STORAGE_KEY = 'agro_auth_session_v1';
@@ -127,6 +132,46 @@ export async function saveOutbox(
   await setItem(getOutboxStorageKey(dni), JSON.stringify(outbox));
 }
 
+export async function loadRejected(dni: string): Promise<RejectedAction[]> {
+  const raw = await getItem(getRejectedStorageKey(dni));
+  if (!raw) return [];
+  try {
+    return JSON.parse(raw) as RejectedAction[];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveRejected(
+  dni: string,
+  rejected: RejectedAction[]
+): Promise<void> {
+  await setItem(getRejectedStorageKey(dni), JSON.stringify(rejected));
+}
+
+export async function appendRejected(
+  dni: string,
+  newItems: RejectedAction[]
+): Promise<void> {
+  if (newItems.length === 0) return;
+  const current = await loadRejected(dni);
+  await saveRejected(dni, [...newItems, ...current]);
+}
+
+export async function discardRejected(
+  dni: string,
+  actionId: string
+): Promise<RejectedAction[]> {
+  const current = await loadRejected(dni);
+  const updated = current.filter((r) => r.action.id !== actionId);
+  await saveRejected(dni, updated);
+  return updated;
+}
+
+export async function clearRejected(dni: string): Promise<void> {
+  await removeItem(getRejectedStorageKey(dni));
+}
+
 /**
  * Encola una nueva acción en la outbox del usuario con latencia de 0 ms.
  */
@@ -141,27 +186,69 @@ export async function enqueueAction(
 }
 
 /**
- * Purga de la outbox local únicamente las acciones que el servidor confirmó con ok: true.
- * Aquellas acciones con ok: false o no confirmadas permanecen en la cola para reintento.
+ * Reconcilia los resultados del servidor con la cola local outbox:
+ * - Acciones con ok: true se purgan de outbox.
+ * - Acciones con errorKind === 'REJECTED' (o legacy sin errorKind) se extraen de outbox
+ *   y se guardan en el almacén de rechazados (agro_rejected_v1_{dni}).
+ * - Acciones con errorKind === 'RETRYABLE' (error transitorio de infraestructura) se conservan en outbox.
+ * - Acciones no respondidas se mantienen en outbox.
+ */
+export async function reconcileResults(
+  dni: string,
+  results: ActionResult[]
+): Promise<{ remaining: ClientAction[]; rejected: RejectedAction[] }> {
+  const current = await loadOutbox(dni);
+  const byId = new Map(results.map((r) => [r.id, r]));
+  const remaining: ClientAction[] = [];
+  const newlyRejected: RejectedAction[] = [];
+
+  for (const act of current) {
+    const r = byId.get(act.id);
+    if (!r) {
+      // No procesada aún en este lote de sync
+      remaining.push(act);
+      continue;
+    }
+    if (r.ok) {
+      // Confirmada exitosamente: purgar de outbox
+      continue;
+    }
+    if (r.errorKind === 'REJECTED' || !r.errorKind) {
+      // Rechazo permanente de negocio/validación o servidor legacy: aislar en rechazados
+      newlyRejected.push({
+        action: act,
+        error: r.error || 'Acción rechazada por el servidor',
+        code: r.errorCode,
+        at: new Date().toISOString(),
+      });
+    } else {
+      // errorKind === 'RETRYABLE': error transitorio de infraestructura, reintentar
+      remaining.push(act);
+    }
+  }
+
+  await saveOutbox(dni, remaining);
+  if (newlyRejected.length > 0) {
+    await appendRejected(dni, newlyRejected);
+  }
+  const allRejected = await loadRejected(dni);
+  return { remaining, rejected: allRejected };
+}
+
+/**
+ * Purga de la outbox local las acciones confirmadas o rechazadas definitivamente.
+ * Mantiene compatibilidad hacia atrás delegando en reconcileResults.
  */
 export async function purgeConfirmedActions(
   dni: string,
   results: ActionResult[]
 ): Promise<ClientAction[]> {
-  const confirmedIds = new Set(
-    results.filter((r) => r.ok).map((r) => r.id)
-  );
-  if (confirmedIds.size === 0) {
-    return await loadOutbox(dni);
-  }
-
-  const current = await loadOutbox(dni);
-  const remaining = current.filter((act) => !confirmedIds.has(act.id));
-  await saveOutbox(dni, remaining);
+  const { remaining } = await reconcileResults(dni, results);
   return remaining;
 }
 
 export async function clearLocalData(dni: string): Promise<void> {
   await removeItem(getSnapshotStorageKey(dni));
   await removeItem(getOutboxStorageKey(dni));
+  await removeItem(getRejectedStorageKey(dni));
 }

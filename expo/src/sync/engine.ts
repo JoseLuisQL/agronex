@@ -6,13 +6,15 @@ import { apiRequest } from '../api/client';
 import {
   loadOutbox,
   saveCachedSnapshot,
-  purgeConfirmedActions,
+  reconcileResults,
+  loadRejected,
 } from './outbox';
 import type {
   User,
   Snapshot,
   SyncResponse,
   ClientAction,
+  RejectedAction,
 } from '../../../packages/contracts/src';
 
 export const queryClient = new QueryClient({
@@ -67,6 +69,7 @@ export async function syncNow(
   ok: boolean;
   snapshot?: Snapshot;
   remainingOutbox?: ClientAction[];
+  rejected?: RejectedAction[];
   error?: string;
 }> {
   if (!isDeviceOnline()) {
@@ -95,8 +98,8 @@ export async function syncNow(
 
   const { results, snapshot } = response.data;
 
-  // 1. Purgar acciones confirmadas por el servidor
-  const remainingOutbox = await purgeConfirmedActions(user.dni, results);
+  // 1. Reconciliar resultados: purgar confirmadas, aislar rechazadas definitivas y retener reintentables
+  const { remaining: remainingOutbox, rejected } = await reconcileResults(user.dni, results);
 
   // 2. Guardar en almacenamiento particionado el nuevo snapshot canónico
   await saveCachedSnapshot(user.dni, snapshot);
@@ -104,10 +107,12 @@ export async function syncNow(
   // 3. Notificar a TanStack Query para invalidar y refrescar
   queryClient.setQueryData(['snapshot', user.dni], snapshot);
   queryClient.setQueryData(['outbox', user.dni], remainingOutbox);
+  queryClient.setQueryData(['rejected', user.dni], rejected);
 
   return {
     ok: true,
     snapshot,
     remainingOutbox,
+    rejected,
   };
 }

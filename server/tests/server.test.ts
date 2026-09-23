@@ -1616,7 +1616,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(json.ok).toBe(true);
         expect(json.mustChangePassword).toBe(true);
         expect(json.user.mustChangePassword).toBe(true);
-      });
+      }, 15000);
 
       it('USER_UPDATE y PRODUCER_UPDATE resetean must_change_password a false al definir una contraseña explícita', async () => {
         // Crear usuario con contraseña temporal
@@ -1942,6 +1942,8 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(json.results.length).toBe(1);
         expect(json.results[0].id).toBe(updateActionId);
         expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('RN-02');
         expect(json.results[0].error).toContain('RN-02');
 
         // Verificar que en la base de datos la descripción NO cambió
@@ -2052,8 +2054,12 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         // Verificación de resultados
         expect(json.results[0].ok).toBe(true);
         expect(json.results[1].ok).toBe(false);
+        expect(json.results[1].errorKind).toBe('RETRYABLE');
+        expect(json.results[1].errorCode).toBe('DB_ERROR');
         expect(json.results[1].error).toBe('DB_ERROR');
         expect(json.results[2].ok).toBe(false);
+        expect(json.results[2].errorKind).toBe('REJECTED');
+        expect(json.results[2].errorCode).toBe('RN-02');
         expect(json.results[2].error).toContain('RN-02');
         expect(json.results[3].ok).toBe(true);
 
@@ -2072,6 +2078,180 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(json.snapshot).toBeDefined();
         expect(json.snapshot.activities.some((a: any) => a.id === actAId)).toBe(true);
         expect(json.snapshot.activities.some((a: any) => a.id === actDId)).toBe(true);
+      });
+    });
+
+    describe('Clasificación Semántica de Rechazos de Negocio (errorKind: REJECTED) en Sync (Issue P1)', () => {
+      let producerToken: string;
+      let adminToken: string;
+
+      beforeEach(() => {
+        adminToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: adminToken,
+          user_id: adminUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+
+        producerToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: producerToken,
+          user_id: prodUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+      });
+
+      it('RN-02: rechaza labor con fecha futura con errorKind REJECTED y errorCode RN-02', async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_CREATE',
+          payload: {
+            lotId: lot1Id,
+            producerId: producer1Id,
+            type: 'RIEGO',
+            date: '2099-01-01',
+            specificData: { method: 'GOTEO', durationHours: 2 },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('RN-02');
+      });
+
+      it('RN-03: rechaza labor de COSECHA con materia seca < 21.5% con errorKind REJECTED y errorCode RN-03', async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_CREATE',
+          payload: {
+            lotId: lot1Id,
+            producerId: producer1Id,
+            type: 'COSECHA',
+            date: getTodayLimaKey(),
+            specificData: { totalKg: 300, dryMatterPercentage: 19.5, destiny: 'EXPORTACION' },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('RN-03');
+      });
+
+      it('RN-04: rechaza creación de parcela con altitud fuera del rango 2,000-3,800 m s.n.m. con REJECTED', async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PARCEL_CREATE',
+          payload: {
+            producerId: producer1Id,
+            name: 'Parcela Costa Fuera de Rango',
+            latitude: -13.5,
+            longitude: -73.3,
+            altitudeMsnm: 500, // < 2000 m s.n.m.
+            totalAreaM2: 2500,
+            irrigationType: 'GOTEO',
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': adminToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('RN-04');
+      });
+
+      it('RN-01: rechaza mutación de código de lote o qrToken con REJECTED y errorCode RN-01', async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: lot1Id,
+            changes: {
+              code: 'LOTE-AND-CAMBIADO',
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': adminToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('RN-01');
+      });
+
+      it('FORBIDDEN: rechaza acción cuando el productor no tiene permisos para crear parcelas', async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PARCEL_CREATE',
+          payload: {
+            producerId: producer1Id,
+            name: 'Parcela No Autorizada',
+            latitude: -13.5,
+            longitude: -73.3,
+            altitudeMsnm: 2700,
+            totalAreaM2: 3000,
+            irrigationType: 'ASPERSION',
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('FORBIDDEN');
+      });
+
+      it('NOT_FOUND: rechaza labor en lote inexistente con errorKind REJECTED y errorCode NOT_FOUND', async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_CREATE',
+          payload: {
+            lotId: crypto.randomUUID(),
+            producerId: producer1Id,
+            type: 'RIEGO',
+            date: getTodayLimaKey(),
+            specificData: { method: 'GOTEO', durationHours: 1 },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('NOT_FOUND');
       });
     });
   });

@@ -11,9 +11,39 @@ import { useApp } from '../context/AppProvider';
 
 export function OfflineBanner() {
   const router = useRouter();
-  const { isOnline, pendingSyncCount, syncNow, isSyncing, user } = useApp();
+  const { isOnline, pendingSyncCount, rejectedCount, syncNow, isSyncing, user } = useApp();
 
   if (!user) return null;
+
+  // Estado 0: Acciones rechazadas por el servidor (prioridad máxima de atención)
+  if (rejectedCount > 0) {
+    return (
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => {
+          if (user.role === 'productor') {
+            router.push('/(productor)/offline-queue' as any);
+          }
+        }}
+        style={[styles.banner, styles.rejectedBanner]}
+      >
+        <View style={styles.content}>
+          <MaterialIcons name="report-problem" size={20} color={Colors.error} style={styles.icon} />
+          <View style={styles.textContainer}>
+            <Text style={styles.rejectedTitle}>
+              ATENCIÓN: {rejectedCount} registro{rejectedCount > 1 ? 's' : ''} no se {rejectedCount > 1 ? 'pudieron' : 'pudo'} guardar
+            </Text>
+            <Text style={styles.rejectedSubtext}>
+              Toca para revisar el motivo del rechazo y corregir los datos.
+            </Text>
+          </View>
+        </View>
+        <View style={styles.rejectedButton}>
+          <Text style={styles.rejectedButtonText}>Revisar</Text>
+        </View>
+      </TouchableOpacity>
+    );
+  }
 
   // Estado 1: Modo Local / Acciones Pendientes en Outbox
   if (pendingSyncCount > 0) {
@@ -77,6 +107,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  rejectedBanner: {
+    backgroundColor: '#FEE2E2',
+    borderBottomColor: '#EF4444',
+  },
   warningBanner: {
     backgroundColor: Colors.offlineWarningSoft,
     borderBottomColor: Colors.offlineWarning,
@@ -97,6 +131,26 @@ const styles = StyleSheet.create({
   },
   textContainer: {
     flex: 1,
+  },
+  rejectedTitle: {
+    ...Typography.bodySmall,
+    fontWeight: '700',
+    color: '#B91C1C',
+  },
+  rejectedSubtext: {
+    fontSize: 11,
+    color: '#7F1D1D',
+  },
+  rejectedButton: {
+    backgroundColor: '#DC2626',
+    paddingHorizontal: Spacing.sm + 4,
+    paddingVertical: Spacing.xs + 2,
+    borderRadius: Radius.sm,
+  },
+  rejectedButtonText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
   },
   warningTitle: {
     ...Typography.bodySmall,

@@ -62,7 +62,13 @@ syncRouter.post('/', async (c) => {
         } catch (err) {
           // Error SQL o excepción inesperada: deshacer y restaurar la transacción sana
           await client.query('ROLLBACK TO SAVEPOINT sp_action');
-          results.push({ id: act.id, ok: false, error: toSafeMessage(err) });
+          results.push({
+            id: act.id,
+            ok: false,
+            error: toSafeMessage(err),
+            errorKind: 'RETRYABLE',
+            errorCode: 'DB_ERROR',
+          });
         }
       }
 
