@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 import { withTx } from '../db';
 import { buildSnapshot } from '../sync/snapshot';
 import { LoginRequestSchema, type User } from '../../../packages/contracts/src';
-import { verifyPassword } from '../auth/password';
+import { verifyPassword } from '../security/password';
 import {
   checkLoginRateLimit,
   recordFailedLogin,

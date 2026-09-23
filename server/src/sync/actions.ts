@@ -12,7 +12,7 @@ import {
   validateNonFutureDate,
   CosechaDataSchema,
 } from '../../../packages/contracts/src';
-import { hashPassword } from '../auth/password';
+import { hashPassword } from '../security/password';
 
 export async function processClientAction(
   client: IDbClient,

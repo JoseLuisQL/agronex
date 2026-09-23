@@ -19,7 +19,8 @@
     "test:contracts": "bun test packages/contracts",
     "test:server": "bun test server",
     "test:functions": "bun test functions",
-    "test:expo": "bun test expo"
+    "test:expo": "bun test expo",
+    "migrate:passwords": "bun run --cwd server migrate:passwords"
   },
   "devDependencies": {
     "@types/node": "^22.13.0",

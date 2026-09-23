@@ -8,9 +8,13 @@ import { processClientAction } from '../src/sync/actions';
 import { buildSnapshot } from '../src/sync/snapshot';
 import { SPSS_SYNTAX_CONTENT } from '../src/routes/export';
 import { clearAllRateLimits } from '../src/auth/rateLimit';
-import { hashPassword } from '../src/auth/password';
+import { hashPassword, verifyPassword } from '../src/security/password';
+import { migratePasswordHashes } from '../scripts/migrate-password-hashes';
+import bcrypt from 'bcryptjs';
 import type { User, ClientAction } from '../../packages/contracts/src';
 import { getTodayLimaKey } from '../../packages/contracts/src';
+
+const DEFAULT_PASSWORD_HASH = bcrypt.hashSync('agronex2026', 10);
 
 // ====================================================================
 // Mock In-Memory Database Client Emulating PostgreSQL 17 Tables
@@ -76,6 +80,59 @@ class MockPgDatabase implements IDbClient {
     }
 
     // 4. USERS
+    if (q.includes('COUNT(*)') && q.includes('FROM USERS') && q.includes('PASSWORD_HASH NOT LIKE')) {
+      const count = this.users.filter((u) => !u.password_hash || !u.password_hash.startsWith('$2')).length;
+      return { rowCount: 1, rows: [{ count }] };
+    }
+    if (q.includes('FROM USERS WHERE PASSWORD_HASH NOT LIKE')) {
+      const rows = this.users
+        .filter((u) => !u.password_hash || !u.password_hash.startsWith('$2'))
+        .map((u) => ({ id: u.id, password_hash: u.password_hash }));
+      return { rowCount: rows.length, rows };
+    }
+    if (q.includes('UPDATE USERS SET PASSWORD_HASH = $1 WHERE ID = $2')) {
+      const target = this.users.find((u) => u.id === values[1]);
+      if (target) target.password_hash = values[0];
+      return { rowCount: target ? 1 : 0, rows: [] };
+    }
+    if (q.includes('FROM USERS WHERE ID::TEXT = $1 OR DNI = $1')) {
+      const u = this.users.find((user) => user.id === values[0] || user.dni === values[0]);
+      if (!u) return { rowCount: 0, rows: [] };
+      return { rowCount: 1, rows: [{ id: u.id, dni: u.dni }] };
+    }
+    if (q.includes('INSERT INTO USERS')) {
+      const dni = values[1];
+      const existing = this.users.find((u) => u.dni === dni);
+      if (existing) {
+        existing.password_hash = values[2];
+        existing.name = values[3];
+        existing.phone = values[4];
+      } else {
+        this.users.push({
+          id: values[0],
+          dni: values[1],
+          password_hash: values[2],
+          name: values[3],
+          phone: values[4],
+          role: values[5] || 'productor',
+          is_active: values[6] !== false,
+          created_at: new Date().toISOString(),
+        });
+      }
+      return { rowCount: 1, rows: [] };
+    }
+    if (q.includes('FROM USERS') && q.includes('ORDER BY CREATED_AT DESC')) {
+      const rows = this.users.map((u) => ({
+        id: u.id,
+        dni: u.dni,
+        name: u.name,
+        phone: u.phone || '',
+        role: u.role,
+        isActive: u.is_active,
+        createdAt: u.created_at,
+      }));
+      return { rowCount: rows.length, rows };
+    }
     if (q.includes('SELECT ID, DNI, PASSWORD_HASH')) {
       const dni = values[0];
       const u = this.users.find((user) => user.dni === dni && user.is_active);
@@ -95,6 +152,13 @@ class MockPgDatabase implements IDbClient {
           },
         ],
       };
+    }
+
+    // 5. PRODUCERS
+    if (q.includes('FROM PRODUCERS WHERE ID = $1')) {
+      const prod = this.producers.find((p) => p.id === values[0]);
+      if (!prod) return { rowCount: 0, rows: [] };
+      return { rowCount: 1, rows: [{ id: prod.id, userId: prod.user_id }] };
     }
 
     // 5. PRODUCERS
@@ -446,7 +510,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       {
         id: adminUserId,
         dni: '10000001',
-        password_hash: 'agronex2026',
+        password_hash: DEFAULT_PASSWORD_HASH,
         name: 'Ing. Administrador Agrícola',
         phone: '987654321',
         role: 'admin',
@@ -456,7 +520,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       {
         id: prodUserId,
         dni: '20000002',
-        password_hash: 'agronex2026',
+        password_hash: DEFAULT_PASSWORD_HASH,
         name: 'Don Fortunato Quispe',
         phone: '984112233',
         role: 'productor',
@@ -878,6 +942,149 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       const json = await res.json();
       expect(json.ok).toBe(true);
       expect(json.activeUsersCount).toBeGreaterThanOrEqual(1);
+    });
+
+    describe('Criptografía, Hasheo con bcryptjs y Migración de Contraseñas', () => {
+      it('hashPassword genera un hash seguro con prefijo $2a$12$ o $2b$12$', async () => {
+        const hash = await hashPassword('claveSegura123');
+        expect(hash).toBeDefined();
+        expect(hash.startsWith('$2')).toBe(true);
+        expect(hash).toMatch(/^\$2[ab]\$12\$/);
+      });
+
+      it('verifyPassword valida correctamente la contraseña original contra el hash', async () => {
+        const plain = 'ContrasenaAgronex2026';
+        const hash = await hashPassword(plain);
+        const isValid = await verifyPassword(plain, hash);
+        expect(isValid).toBe(true);
+      });
+
+      it('verifyPassword rechaza contraseña incorrecta', async () => {
+        const plain = 'ContrasenaCorrecta';
+        const hash = await hashPassword(plain);
+        const isValid = await verifyPassword('ContrasenaErronea', hash);
+        expect(isValid).toBe(false);
+      });
+
+      it('verifyPassword rechaza estrictamente contraseñas heredadas en texto plano sin prefijo $2', async () => {
+        const plainTextStored = 'agronex2026';
+        const isValid = await verifyPassword('agronex2026', plainTextStored);
+        expect(isValid).toBe(false);
+      });
+
+      it('verifyPassword rechaza argumentos vacíos o nulos', async () => {
+        expect(await verifyPassword('', '$2a$12$somevalidhash')).toBe(false);
+        expect(await verifyPassword('clave', '')).toBe(false);
+      });
+
+      it('processClientAction con USER_CREATE y USER_UPDATE almacena password_hash con prefijo $2', async () => {
+        const newDni = '88887777';
+        const newActionId = crypto.randomUUID();
+        const createRes = await processClientAction(
+          mockDb,
+          {
+            id: newActionId,
+            type: 'USER_CREATE',
+            payload: {
+              dni: newDni,
+              name: 'Técnico de Campo',
+              role: 'productor',
+              password: 'MiPassword123',
+            },
+          },
+          adminUser
+        );
+        expect(createRes.ok).toBe(true);
+
+        const createdUser = mockDb.users.find((u) => u.dni === newDni);
+        expect(createdUser).toBeDefined();
+        expect(createdUser.password_hash.startsWith('$2')).toBe(true);
+
+        // Actualizar contraseña con USER_UPDATE
+        const updateActionId = crypto.randomUUID();
+        const updateRes = await processClientAction(
+          mockDb,
+          {
+            id: updateActionId,
+            type: 'USER_UPDATE',
+            payload: {
+              id: createdUser.id,
+              changes: {
+                password: 'NuevaClaveActualizada456',
+              },
+            },
+          },
+          adminUser
+        );
+        expect(updateRes.ok).toBe(true);
+        expect(createdUser.password_hash.startsWith('$2')).toBe(true);
+        expect(await verifyPassword('NuevaClaveActualizada456', createdUser.password_hash)).toBe(true);
+      });
+
+      it('migratePasswordHashes migra todas las contraseñas en texto plano y permite login posterior', async () => {
+        const unmigratedDni = '70000007';
+        const unmigratedPass = 'ClavePlanaParaMigrar';
+        const unmigratedUserId = 'eeee0000-0000-4000-8000-000000000005';
+
+        mockDb.users.push({
+          id: unmigratedUserId,
+          dni: unmigratedDni,
+          password_hash: unmigratedPass, // en texto plano
+          name: 'Productor Sin Migrar',
+          phone: '987111222',
+          role: 'productor',
+          is_active: true,
+          created_at: new Date().toISOString(),
+        });
+
+        // Antes de migrar, el login es rechazado porque el hash no empieza por $2
+        const preLogin = await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: unmigratedDni, password: unmigratedPass }),
+        });
+        expect(preLogin.status).toBe(401);
+
+        // Verificar que hay al menos 1 usuario sin formato $2
+        const checkPre = await mockDb.query("SELECT COUNT(*) FROM users WHERE password_hash NOT LIKE '$2%'");
+        expect(checkPre.rows[0].count).toBeGreaterThanOrEqual(1);
+
+        // Ejecutar script de migración
+        const { migratedCount } = await migratePasswordHashes(mockDb);
+        expect(migratedCount).toBeGreaterThanOrEqual(1);
+
+        // Verificar que ahora SELECT count(*) FROM users WHERE password_hash NOT LIKE '$2%' es 0
+        const checkPost = await mockDb.query("SELECT COUNT(*) FROM users WHERE password_hash NOT LIKE '$2%'");
+        expect(checkPost.rows[0].count).toBe(0);
+
+        // Ahora el login con la contraseña original funciona exitosamente
+        const postLogin = await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: unmigratedDni, password: unmigratedPass }),
+        });
+        expect(postLogin.status).toBe(200);
+        const postJson = await postLogin.json();
+        expect(postJson.ok).toBe(true);
+        expect(postJson.user.dni).toBe(unmigratedDni);
+      });
+
+      it('buildSnapshot nunca expone password_hash ni password en users ni en me', async () => {
+        const snap = await buildSnapshot(mockDb, adminUser);
+        expect(snap).toBeDefined();
+
+        // 1. Verificar objeto me
+        expect((snap.me as any).password_hash).toBeUndefined();
+        expect((snap.me as any).password).toBeUndefined();
+
+        // 2. Verificar lista de usuarios del administrador
+        expect(snap.users).toBeDefined();
+        expect(snap.users!.length).toBeGreaterThan(0);
+        for (const u of snap.users!) {
+          expect((u as any).password_hash).toBeUndefined();
+          expect((u as any).password).toBeUndefined();
+        }
+      });
     });
   });
 });
