@@ -11,12 +11,12 @@ import {
   TouchableOpacity,
   ScrollView,
   TouchableWithoutFeedback,
-  Alert,
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../../theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../theme/tokens';
 import { useApp } from '../../context/AppProvider';
+import { useToast } from '../../context/ToastContext';
 import type { ClientAction, Producer } from '../../../../packages/contracts/src';
 
 interface AssessmentModalProps {
@@ -121,6 +121,7 @@ export function AssessmentModal({
   defaultProducerId,
 }: AssessmentModalProps) {
   const { snapshot, dispatch } = useApp();
+  const toast = useToast();
   const producers: Producer[] = snapshot?.producers || [];
 
   const [selectedProducerId, setSelectedProducerId] = useState(
@@ -176,9 +177,9 @@ export function AssessmentModal({
     };
 
     await dispatch(action);
-    Alert.alert(
+    toast.success(
       'Evaluación Científica Registrada',
-      `Instrumento ${instrumentType} (${phase}) guardado con éxito (${totalScore}/${maxPossible} puntos). Matriz SPSS actualizada.`
+      `Instrumento ${instrumentType} (${phase}) guardado (${totalScore}/${maxPossible} pts). Matriz SPSS actualizada.`
     );
     onClose();
   };

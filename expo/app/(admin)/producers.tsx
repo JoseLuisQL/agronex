@@ -1,6 +1,7 @@
 // expo/app/(admin)/producers.tsx
 // Padrón Oficial de Productores de Palto Hass de Andarapa (Muestra Experimental N=14)
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
+// Diseño adaptativo profesional: Bento Grid, anti-slop, minimalista y ergonómico.
 
 import React, { useState, useMemo } from 'react';
 import {
@@ -10,8 +11,7 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  Image,
-  Alert,
+  Linking,
   useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -19,7 +19,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
-import { Card, Badge, Button, Header } from '../../src/components';
+import { Badge, Header, UserAvatar, useToast } from '../../src/components';
 import { AssessmentModal } from '../../src/components/modals/AssessmentModal';
 import { ProducerFormModal } from '../../src/components/modals/ProducerFormModal';
 import type { Producer, ClientAction } from '../../../packages/contracts/src';
@@ -50,6 +50,7 @@ const COMMUNITIES = ['TODAS', 'Huancas', 'Chuspi', 'Andarapa Centro', 'Tullpay',
 export default function ProducersScreen() {
   const router = useRouter();
   const { snapshot, dispatch } = useApp();
+  const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
@@ -88,12 +89,14 @@ export default function ProducersScreen() {
 
   const filteredList = useMemo(() => {
     return fullList.filter((p) => {
-      const q = filter.toLowerCase();
+      const q = filter.trim().toLowerCase();
       const matchSearch =
+        q === '' ||
         p.fullName.toLowerCase().includes(q) ||
         p.dni.includes(q) ||
         p.community.toLowerCase().includes(q) ||
-        p.sector.toLowerCase().includes(q);
+        p.sector.toLowerCase().includes(q) ||
+        (p.phone && p.phone.includes(q));
 
       if (!matchSearch) return false;
       if (selectedCommunity !== 'TODAS' && p.community.toLowerCase() !== selectedCommunity.toLowerCase()) {
@@ -122,54 +125,73 @@ export default function ProducersScreen() {
   const handleToggleStatus = (prod: Producer) => {
     const nextStatus = prod.status === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
     const verb = nextStatus === 'ACTIVO' ? 'Habilitar' : 'Deshabilitar';
-    Alert.alert(
-      `${verb} Acceso`,
-      `¿Desea ${verb.toLowerCase()} el acceso de ${prod.fullName} (DNI ${prod.dni}) al sistema? ${
+    toast.confirm({
+      title: `${verb} Acceso`,
+      message: `¿Desea ${verb.toLowerCase()} el acceso de ${prod.fullName} (DNI ${prod.dni}) al sistema? ${
         nextStatus === 'INACTIVO'
           ? 'El productor no podrá iniciar sesión en la app móvil.'
           : 'El productor podrá acceder nuevamente al sistema.'
       }`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: verb,
-          style: nextStatus === 'INACTIVO' ? 'destructive' : 'default',
-          onPress: async () => {
-            const action: ClientAction = {
-              id: crypto.randomUUID(),
-              type: 'PRODUCER_UPDATE',
-              payload: {
-                id: prod.id,
-                changes: { status: nextStatus },
-              },
-            };
-            await dispatch(action);
+      variant: nextStatus === 'INACTIVO' ? 'danger' : 'primary',
+      confirmText: verb,
+      iconName: nextStatus === 'INACTIVO' ? 'person-off' : 'person-outline',
+      onConfirm: async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PRODUCER_UPDATE',
+          payload: {
+            id: prod.id,
+            changes: { status: nextStatus },
           },
-        },
-      ]
-    );
+        };
+        await dispatch(action);
+        toast.success(
+          `Productor ${nextStatus === 'ACTIVO' ? 'Habilitado' : 'Deshabilitado'}`,
+          `Se actualizó el estado de ${prod.fullName}.`
+        );
+      },
+    });
   };
 
   const handleDeleteProducer = (prod: Producer) => {
-    Alert.alert(
-      'Dar de Baja a Productor',
-      `¿Está seguro de dar de baja a ${prod.fullName} (DNI ${prod.dni}) del padrón oficial?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Dar de Baja',
-          style: 'destructive',
-          onPress: async () => {
-            const action: ClientAction = {
-              id: crypto.randomUUID(),
-              type: 'PRODUCER_DELETE',
-              payload: { id: prod.id },
-            };
-            await dispatch(action);
-          },
-        },
-      ]
-    );
+    toast.confirm({
+      title: 'Dar de Baja a Productor',
+      message: `¿Está seguro de dar de baja a ${prod.fullName} (DNI ${prod.dni}) del padrón oficial? Esta acción se registrará en la cola de sincronización.`,
+      variant: 'danger',
+      confirmText: 'Dar de Baja',
+      iconName: 'delete-outline',
+      onConfirm: async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PRODUCER_DELETE',
+          payload: { id: prod.id },
+        };
+        await dispatch(action);
+        toast.success(
+          'Baja Registrada',
+          `${prod.fullName} fue retirado del padrón activo.`
+        );
+      },
+    });
+  };
+
+  const handleCallProducer = (prod: Producer) => {
+    if (!prod.phone) {
+      toast.info('Contacto Agrícola', `El productor ${prod.fullName} no cuenta con teléfono registrado.`);
+      return;
+    }
+    const telUrl = `tel:${prod.phone}`;
+    Linking.canOpenURL(telUrl)
+      .then((supported) => {
+        if (supported) {
+          Linking.openURL(telUrl);
+        } else {
+          toast.info('Teléfono de Contacto', `${prod.fullName}: ${prod.phone}`);
+        }
+      })
+      .catch(() => {
+        toast.info('Teléfono de Contacto', `${prod.fullName}: ${prod.phone}`);
+      });
   };
 
   const handleOpenAssessment = (producerId: string) => {
@@ -184,316 +206,435 @@ export default function ProducersScreen() {
     <View style={styles.screen}>
       <Header
         title="Padrón de Productores"
-        subtitle="Muestra oficial de investigación (N=14) • Andarapa, Apurímac"
+        subtitle={`${fullList.length} registrados • N=14 Muestra Andarapa`}
         showBack
-      />
-      <ScrollView style={styles.container} contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}>
-        <View style={[styles.webWrapper, isDesktop && styles.webWrapperDesktop]}>
-          {/* Subheader Desktop Oficial */}
-          {isDesktop && (
-            <View style={styles.desktopSubheader}>
-              <View style={styles.desktopSubheaderLeft}>
-                <View style={styles.breadcrumbRow}>
-                  <Text style={styles.breadcrumbRoot}>ADMINISTRACIÓN</Text>
-                  <MaterialIcons name="chevron-right" size={14} color={Colors.outline} />
-                  <Text style={styles.breadcrumbCurrent}>PADRÓN DE PRODUCTORES</Text>
-                </View>
-                <Text style={styles.desktopPageTitle}>Padrón Oficial de Productores de Palto Hass</Text>
-                <Text style={styles.desktopPageSubtitle}>
-                  Muestra cuasi-experimental N=14 • Registro de buenas prácticas agrícolas SENASA y trazabilidad en el valle de Andarapa
-                </Text>
-              </View>
-              <View style={styles.desktopActionCol}>
-                <TouchableOpacity
-                  style={styles.addProducerBtnDesktop}
-                  onPress={handleOpenCreate}
-                  activeOpacity={0.85}
-                >
-                  <MaterialIcons name="person-add" size={18} color="#FFFFFF" />
-                  <Text style={styles.addProducerBtnText}>Nuevo Productor</Text>
-                </TouchableOpacity>
-                <View style={styles.senasaDesktopBadge}>
-                  <MaterialIcons name="verified" size={14} color="#FFFFFF" style={{ marginRight: 4 }} />
-                  <Text style={styles.senasaDesktopBadgeText}>SENASA BPA VERIFICADO</Text>
-                </View>
-                <Text style={styles.cotaText}>2,850 MSNM • CAMPAÑA 2024-2025</Text>
-              </View>
-            </View>
-          )}
-
-          {/* Botón Móvil para Registrar Nuevo Productor */}
-          {!isDesktop && (
+        rightAction={
+          !isDesktop ? (
             <TouchableOpacity
-              style={styles.addProducerBtnMobile}
+              style={styles.headerActionBtn}
               onPress={handleOpenCreate}
-              activeOpacity={0.85}
+              activeOpacity={0.8}
             >
-              <MaterialIcons name="person-add" size={20} color="#FFFFFF" />
-              <Text style={styles.addProducerBtnText}>Registrar Nuevo Productor al Padrón</Text>
+              <MaterialIcons name="person-add" size={15} color="#FFFFFF" />
+              <Text style={styles.headerActionBtnText}>Nuevo</Text>
             </TouchableOpacity>
-          )}
+          ) : undefined
+        }
+      />
 
-          {/* Métricas Rápidas en Modo Escritorio */}
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.mainWrapper, isDesktop && styles.mainWrapperDesktop]}>
+          {/* Barra Superior Desktop: Título institucional y botón de alta */}
           {isDesktop && (
-            <View style={styles.kpiRowDesktop}>
-              <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>MUESTRA CIENTÍFICA</Text>
-                <Text style={styles.kpiValue}>{fullList.length} Productores</Text>
-                <Text style={styles.kpiSub}>Universo: 60 productores Andarapa</Text>
+            <View style={styles.desktopActionBar}>
+              <View style={styles.desktopTitleCol}>
+                <View style={styles.badgeLine}>
+                  <Text style={styles.badgeLineRoot}>ADMINISTRACIÓN</Text>
+                  <MaterialIcons name="chevron-right" size={13} color={Colors.textMuted} />
+                  <Text style={styles.badgeLineCurrent}>PADRÓN DE PRODUCTORES</Text>
+                  <View style={styles.dotDivider} />
+                  <Text style={styles.badgeLineMeta}>MUESTRA N=14 • VALLE DE ANDARAPA</Text>
+                </View>
+                <Text style={styles.desktopHeading}>Padrón Oficial de Productores de Palto Hass</Text>
               </View>
-              <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>COMUNIDADES CUBIERTAS</Text>
-                <Text style={styles.kpiValue}>5 Sectores</Text>
-                <Text style={styles.kpiSub}>Huancas, Chuspi, Centro, Tullpay, Illanya</Text>
-              </View>
-              <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>CATASTRO PARCELARIO</Text>
-                <Text style={styles.kpiValue}>{totalParcelsCount} Parcelas</Text>
-                <Text style={styles.kpiSub}>~{totalTrees.toLocaleString()} árboles Palto Hass</Text>
-              </View>
-              <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>CERTIFICACIÓN BPA</Text>
-                <Text style={styles.kpiValue}>{activeCount} Habilitados</Text>
-                <Text style={styles.kpiSub}>{inactiveCount} inactivos en padrón</Text>
-              </View>
+
+              <TouchableOpacity
+                style={styles.addProducerBtnDesktop}
+                onPress={handleOpenCreate}
+                activeOpacity={0.85}
+              >
+                <MaterialIcons name="person-add" size={16} color="#FFFFFF" />
+                <Text style={styles.addProducerBtnText}>Nuevo Productor</Text>
+              </TouchableOpacity>
             </View>
           )}
 
-          {/* Barra de Búsqueda y Filtros */}
-          <Card style={styles.searchCard}>
-            <View style={styles.searchHeaderRow}>
-              <Text style={styles.searchLabel}>BUSCADOR RÁPIDO EN PADRÓN</Text>
-              <Text style={styles.totalUniverseText}>Mostrando {filteredList.length} de {fullList.length} productores</Text>
+          {/* Bento Grid de 4 Métricas Territoriales Esenciales */}
+          <View style={[styles.bentoGrid, isDesktop && styles.bentoGridDesktop]}>
+            <View style={styles.bentoCard}>
+              <View style={styles.bentoCardHeader}>
+                <Text style={styles.bentoLabel}>PRODUCTORES</Text>
+                <View style={styles.bentoIconWrapper}>
+                  <MaterialIcons name="people-alt" size={15} color={Colors.primary} />
+                </View>
+              </View>
+              <Text style={styles.bentoValue}>{fullList.length}</Text>
+              <Text style={styles.bentoSubtext}>
+                {activeCount} activos • {inactiveCount} inactivos
+              </Text>
             </View>
+
+            <View style={styles.bentoCard}>
+              <View style={styles.bentoCardHeader}>
+                <Text style={styles.bentoLabel}>COMUNIDADES</Text>
+                <View style={styles.bentoIconWrapper}>
+                  <MaterialIcons name="share-location" size={15} color={Colors.primary} />
+                </View>
+              </View>
+              <Text style={styles.bentoValue}>5 Sectores</Text>
+              <Text style={styles.bentoSubtext}>Huancas, Chuspi, Centro, Tullpay, Illanya</Text>
+            </View>
+
+            <View style={styles.bentoCard}>
+              <View style={styles.bentoCardHeader}>
+                <Text style={styles.bentoLabel}>PARCELAS</Text>
+                <View style={styles.bentoIconWrapper}>
+                  <MaterialIcons name="landscape" size={15} color={Colors.primary} />
+                </View>
+              </View>
+              <Text style={styles.bentoValue}>{totalParcelsCount}</Text>
+              <Text style={styles.bentoSubtext}>~{totalTrees.toLocaleString()} árboles palto Hass</Text>
+            </View>
+
+            <View style={styles.bentoCard}>
+              <View style={styles.bentoCardHeader}>
+                <Text style={styles.bentoLabel}>LOTES Y QR</Text>
+                <View style={styles.bentoIconWrapper}>
+                  <MaterialIcons name="qr-code-2" size={15} color={Colors.primary} />
+                </View>
+              </View>
+              <Text style={styles.bentoValue}>{lots.length || 14}</Text>
+              <Text style={styles.bentoSubtext}>Trazabilidad SENASA activa</Text>
+            </View>
+          </View>
+
+          {/* Barra de Búsqueda y Filtros Compacta */}
+          <View style={styles.filterSection}>
             <View style={styles.searchRow}>
-              <MaterialIcons name="search" size={20} color={Colors.textMuted} style={{ marginRight: 8 }} />
+              <MaterialIcons name="search" size={18} color={Colors.textMuted} style={styles.searchIcon} />
               <TextInput
                 style={styles.searchInput}
-                placeholder="Buscar por DNI, Nombre, Comunidad o Sector..."
+                placeholder="Buscar por DNI, Nombre, Comunidad o Teléfono..."
                 placeholderTextColor={Colors.textMuted}
                 value={filter}
                 onChangeText={setFilter}
+                autoCorrect={false}
               />
               {filter.length > 0 && (
-                <TouchableOpacity onPress={() => setFilter('')} style={{ padding: 4 }}>
-                  <MaterialIcons name="close" size={18} color={Colors.textMuted} />
+                <TouchableOpacity
+                  onPress={() => setFilter('')}
+                  style={styles.clearSearchBtn}
+                  activeOpacity={0.7}
+                  accessibilityLabel="Limpiar búsqueda"
+                >
+                  <MaterialIcons name="close" size={16} color={Colors.textMuted} />
                 </TouchableOpacity>
               )}
             </View>
 
-            {/* Filtro por Estado de Habilitación */}
-            <View style={styles.statusFilterRow}>
-              <Text style={styles.filterGroupLabel}>ESTADO DE ACCESO:</Text>
-              {(['TODOS', 'ACTIVOS', 'INACTIVOS'] as const).map((st) => (
-                <TouchableOpacity
-                  key={st}
-                  onPress={() => setStatusFilter(st)}
-                  style={[
-                    styles.statusFilterChip,
-                    statusFilter === st && styles.statusFilterChipActive,
-                    statusFilter === st && st === 'ACTIVOS' && styles.statusFilterChipActiveGreen,
-                    statusFilter === st && st === 'INACTIVOS' && styles.statusFilterChipActiveRed,
-                  ]}
-                >
-                  <MaterialIcons
-                    name={st === 'TODOS' ? 'people' : st === 'ACTIVOS' ? 'check-circle' : 'block'}
-                    size={13}
-                    color={statusFilter === st ? '#FFFFFF' : Colors.textMuted}
-                  />
-                  <Text
-                    style={[
-                      styles.statusFilterText,
-                      statusFilter === st && styles.statusFilterTextActive,
-                    ]}
-                  >
-                    {st} ({st === 'TODOS' ? fullList.length : st === 'ACTIVOS' ? activeCount : inactiveCount})
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* Chips de Comunidades */}
-            <View style={styles.communityChipsScroll}>
-              <Text style={styles.filterGroupLabel}>COMUNIDAD:</Text>
-              {COMMUNITIES.map((c) => (
-                <TouchableOpacity
-                  key={c}
-                  onPress={() => setSelectedCommunity(c)}
-                  style={[
-                    styles.communityChip,
-                    selectedCommunity === c && styles.communityChipActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.communityChipText,
-                      selectedCommunity === c && styles.communityChipTextActive,
-                    ]}
-                  >
-                    {c}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </Card>
-
-          {/* Listado de Productores: Modo Escritorio en 2 Columnas / Móvil en 1 Columna */}
-          <View style={isDesktop ? styles.desktopGrid : styles.mobileList}>
-            {filteredList.map((prod, idx) => {
-              const isDonFortunato = prod.dni === '20000001';
-              const isInactive = prod.status === 'INACTIVO';
-              const initials = prod.fullName
-                .split(' ')
-                .map((n) => n[0])
-                .slice(0, 2)
-                .join('');
-
-              return (
-                <Card
-                  key={prod.dni}
-                  style={[
-                    styles.producerCard,
-                    isDesktop && styles.producerCardDesktop,
-                    isDonFortunato && styles.producerCardHero,
-                    isInactive && styles.producerCardInactive,
-                  ]}
-                >
-                  <View style={styles.producerHeader}>
-                    {isDonFortunato ? (
-                      <Image source={{ uri: DON_FORTUNATO_AVATAR }} style={styles.avatarImage} />
-                    ) : (
-                      <View style={[styles.indexCircle, isInactive && styles.indexCircleInactive]}>
-                        <Text style={[styles.indexText, isInactive && styles.indexTextInactive]}>
-                          {initials || `#${idx + 1}`}
-                        </Text>
-                      </View>
-                    )}
-                    <View style={styles.producerNameCol}>
-                      <View style={styles.nameRow}>
-                        <Text style={[styles.producerName, isInactive && styles.producerNameInactive]}>
-                          {prod.fullName}
-                        </Text>
-                        {isDonFortunato && (
-                          <Badge size="sm" variant="success" iconName="star" label="LOTE TESTIGO" />
-                        )}
-                      </View>
-                      <View style={styles.dniPhoneRow}>
-                        <MaterialIcons name="badge" size={13} color={Colors.textMuted} style={{ marginRight: 2 }} />
-                        <Text style={styles.producerDni}>DNI: {prod.dni}</Text>
-                        <Text style={styles.dotSeparator}>•</Text>
-                        <MaterialIcons name="phone" size={13} color={Colors.textMuted} style={{ marginRight: 2 }} />
-                        <Text style={styles.producerDni}>{prod.phone}</Text>
-                      </View>
-                    </View>
-
-                    {/* Badge de Estado Reactivo */}
-                    {prod.status === 'ACTIVO' ? (
-                      <View style={styles.activeStatusPill}>
-                        <MaterialIcons name="check-circle" size={13} color="#187A41" />
-                        <Text style={styles.activeStatusText}>ACTIVO • HABILITADO</Text>
-                      </View>
-                    ) : (
-                      <View style={styles.inactiveStatusPill}>
-                        <MaterialIcons name="block" size={13} color="#BA1A1A" />
-                        <Text style={styles.inactiveStatusText}>INACTIVO • BLOQUEADO</Text>
-                      </View>
-                    )}
-                  </View>
-
-                  <View style={styles.geoRow}>
-                    <View style={styles.geoPill}>
-                      <Text style={styles.geoLabel}>COMUNIDAD</Text>
-                      <View style={styles.geoValRow}>
-                        <MaterialIcons name="location-on" size={12} color={Colors.primary} style={{ marginRight: 2 }} />
-                        <Text style={styles.geoVal} numberOfLines={1}>{prod.community}</Text>
-                      </View>
-                    </View>
-                    <View style={styles.geoPill}>
-                      <Text style={styles.geoLabel}>SECTOR</Text>
-                      <View style={styles.geoValRow}>
-                        <MaterialIcons name="place" size={12} color={Colors.primary} style={{ marginRight: 2 }} />
-                        <Text style={styles.geoVal} numberOfLines={1}>{prod.sector}</Text>
-                      </View>
-                    </View>
-                    <View style={styles.geoPill}>
-                      <Text style={styles.geoLabel}>PARCELAS</Text>
-                      <View style={styles.geoValRow}>
-                        <MaterialIcons name="landscape" size={12} color={Colors.primary} style={{ marginRight: 2 }} />
-                        <Text style={styles.geoVal}>{prod.totalParcels} asignada(s)</Text>
-                      </View>
-                    </View>
-                  </View>
-
-                  {/* Barra de Acciones Administrativas CRUD */}
-                  <View style={styles.adminActionRow}>
+            {/* Controles de Filtros: Estado y Comunidades */}
+            <View style={styles.filtersRow}>
+              {/* Filtro por Estado */}
+              <View style={styles.statusGroup}>
+                {(['TODOS', 'ACTIVOS', 'INACTIVOS'] as const).map((st) => {
+                  const isActive = statusFilter === st;
+                  return (
                     <TouchableOpacity
+                      key={st}
+                      onPress={() => setStatusFilter(st)}
                       style={[
-                        styles.statusToggleBtn,
-                        prod.status === 'ACTIVO' ? styles.statusToggleBtnDeactivate : styles.statusToggleBtnActivate,
+                        styles.statusChip,
+                        isActive && styles.statusChipActive,
+                        isActive && st === 'ACTIVOS' && styles.statusChipActiveGreen,
+                        isActive && st === 'INACTIVOS' && styles.statusChipActiveRed,
                       ]}
-                      onPress={() => handleToggleStatus(prod)}
-                      activeOpacity={0.8}
+                      activeOpacity={0.75}
                     >
                       <MaterialIcons
-                        name={prod.status === 'ACTIVO' ? 'person-off' : 'check-circle'}
-                        size={14}
-                        color={prod.status === 'ACTIVO' ? '#BA1A1A' : '#187A41'}
+                        name={st === 'TODOS' ? 'people' : st === 'ACTIVOS' ? 'check-circle' : 'block'}
+                        size={12}
+                        color={
+                          isActive
+                            ? '#FFFFFF'
+                            : st === 'ACTIVOS'
+                            ? '#187A41'
+                            : st === 'INACTIVOS'
+                            ? '#BA1A1A'
+                            : Colors.textSecondary
+                        }
                       />
                       <Text
                         style={[
-                          styles.statusToggleText,
-                          prod.status === 'ACTIVO' ? styles.statusToggleTextDeactivate : styles.statusToggleTextActivate,
+                          styles.statusChipText,
+                          isActive && styles.statusChipTextActive,
                         ]}
                       >
-                        {prod.status === 'ACTIVO' ? 'Deshabilitar' : 'Habilitar'}
+                        {st === 'TODOS'
+                          ? `Todos (${fullList.length})`
+                          : st === 'ACTIVOS'
+                          ? `Activos (${activeCount})`
+                          : `Inactivos (${inactiveCount})`}
                       </Text>
                     </TouchableOpacity>
+                  );
+                })}
+              </View>
 
-                    <TouchableOpacity
-                      style={styles.editCardBtn}
-                      onPress={() => handleOpenEdit(prod)}
-                      activeOpacity={0.8}
-                    >
-                      <MaterialIcons name="edit" size={14} color={Colors.primary} />
-                      <Text style={styles.editCardText}>Editar</Text>
-                    </TouchableOpacity>
+              {/* Conteo de resultados */}
+              <View style={styles.resultCounter}>
+                <Text style={styles.resultCounterText}>
+                  Mostrando <Text style={styles.resultCounterBold}>{filteredList.length}</Text> de {fullList.length}
+                </Text>
+              </View>
+            </View>
 
+            {/* Chips de Comunidades */}
+            <View style={styles.communityScrollWrapper}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.communityChipsContainer}
+              >
+                {COMMUNITIES.map((c) => {
+                  const isSelected = selectedCommunity === c;
+                  return (
                     <TouchableOpacity
-                      style={styles.deleteCardBtn}
-                      onPress={() => handleDeleteProducer(prod)}
-                      activeOpacity={0.8}
+                      key={c}
+                      onPress={() => setSelectedCommunity(c)}
+                      style={[
+                        styles.communityChip,
+                        isSelected && styles.communityChipActive,
+                      ]}
+                      activeOpacity={0.75}
                     >
-                      <MaterialIcons name="delete-outline" size={16} color="#BA1A1A" />
+                      <Text
+                        style={[
+                          styles.communityChipText,
+                          isSelected && styles.communityChipTextActive,
+                        ]}
+                      >
+                        {c}
+                      </Text>
                     </TouchableOpacity>
-                  </View>
-
-                  {/* Acciones de Ficha y Evaluación */}
-                  <View style={styles.actionsRow}>
-                    <Button
-                      title="Evaluar (SPSS)"
-                      variant="primary"
-                      size="sm"
-                      iconName="science"
-                      onPress={() => handleOpenAssessment(prod.id)}
-                    />
-                    <Button
-                      title="Parcelas & Lotes"
-                      variant="outline"
-                      size="sm"
-                      iconName="map"
-                      onPress={() => router.push('/(admin)/parcels' as any)}
-                    />
-                    <TouchableOpacity
-                      style={styles.callIconBtn}
-                      onPress={() => Alert.alert('Contacto Agrícola', `Llamar a ${prod.fullName} al número ${prod.phone}`)}
-                    >
-                      <MaterialIcons name="call" size={16} color={Colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </Card>
-              );
-            })}
+                  );
+                })}
+              </ScrollView>
+            </View>
           </View>
+
+          {/* Listado de Productores: 2 Columnas en Desktop / 1 Columna en Móvil */}
+          {filteredList.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <MaterialIcons name="person-search" size={42} color={Colors.textMuted} />
+              <Text style={styles.emptyTitle}>No se encontraron productores</Text>
+              <Text style={styles.emptySubtitle}>
+                No existen registros que coincidan con los criterios de búsqueda o filtros seleccionados.
+              </Text>
+              <TouchableOpacity
+                style={styles.clearFiltersBtn}
+                onPress={() => {
+                  setFilter('');
+                  setSelectedCommunity('TODAS');
+                  setStatusFilter('TODOS');
+                }}
+                activeOpacity={0.8}
+              >
+                <MaterialIcons name="refresh" size={15} color={Colors.primary} />
+                <Text style={styles.clearFiltersBtnText}>Restablecer Filtros</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={isDesktop ? styles.cardsGridDesktop : styles.cardsListMobile}>
+              {filteredList.map((prod) => {
+                const isDonFortunato = prod.dni === '20000001';
+                const isInactive = prod.status === 'INACTIVO';
+
+                return (
+                  <View
+                    key={prod.dni}
+                    style={[
+                      styles.producerCard,
+                      isDesktop && styles.producerCardDesktop,
+                      isDonFortunato && styles.producerCardWitness,
+                      isInactive && styles.producerCardInactive,
+                    ]}
+                  >
+                    {/* Encabezado de la Tarjeta: Avatar, Datos Principales y Estado */}
+                    <View style={styles.cardHeader}>
+                      <UserAvatar
+                        uri={isDonFortunato ? DON_FORTUNATO_AVATAR : null}
+                        size={40}
+                        role="productor"
+                        name={prod.fullName}
+                        showOnlinePip={false}
+                      />
+
+                      <View style={styles.cardIdentityCol}>
+                        <View style={styles.cardNameRow}>
+                          <Text
+                            style={[
+                              styles.cardProducerName,
+                              isInactive && styles.cardProducerNameInactive,
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {prod.fullName}
+                          </Text>
+                          {isDonFortunato && (
+                            <Badge size="sm" variant="success" iconName="star" label="TESTIGO" />
+                          )}
+                        </View>
+
+                        <View style={styles.cardMetaRow}>
+                          <View style={styles.metaItem}>
+                            <MaterialIcons name="badge" size={12} color={Colors.textMuted} />
+                            <Text style={styles.metaItemText}>DNI {prod.dni}</Text>
+                          </View>
+                          <Text style={styles.metaDot}>•</Text>
+                          <View style={styles.metaItem}>
+                            <MaterialIcons name="phone" size={12} color={Colors.textMuted} />
+                            <Text style={styles.metaItemText}>{prod.phone || 'Sin teléfono'}</Text>
+                          </View>
+                        </View>
+                      </View>
+
+                      {/* Pill de Estado Habilitado / Inactivo */}
+                      <View
+                        style={[
+                          styles.statusPill,
+                          isInactive ? styles.statusPillInactive : styles.statusPillActive,
+                        ]}
+                      >
+                        <MaterialIcons
+                          name={isInactive ? 'block' : 'check-circle'}
+                          size={11}
+                          color={isInactive ? '#BA1A1A' : '#187A41'}
+                        />
+                        <Text
+                          style={[
+                            styles.statusPillText,
+                            isInactive ? styles.statusPillTextInactive : styles.statusPillTextActive,
+                          ]}
+                        >
+                          {isInactive ? 'INACTIVO' : 'HABILITADO'}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Ficha Territorial y Catastral */}
+                    <View style={styles.geoStrip}>
+                      <View style={styles.geoCol}>
+                        <Text style={styles.geoLabel}>COMUNIDAD</Text>
+                        <View style={styles.geoValRow}>
+                          <MaterialIcons name="location-on" size={12} color={Colors.primary} />
+                          <Text style={styles.geoValue} numberOfLines={1}>
+                            {prod.community}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.geoColBordered}>
+                        <Text style={styles.geoLabel}>SECTOR</Text>
+                        <View style={styles.geoValRow}>
+                          <MaterialIcons name="place" size={12} color={Colors.primary} />
+                          <Text style={styles.geoValue} numberOfLines={1}>
+                            {prod.sector}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.geoCol}>
+                        <Text style={styles.geoLabel}>PARCELAS</Text>
+                        <View style={styles.geoValRow}>
+                          <MaterialIcons name="landscape" size={12} color={Colors.primary} />
+                          <Text style={styles.geoValue}>
+                            {prod.totalParcels} {prod.totalParcels === 1 ? 'predio' : 'predios'}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+
+                    {/* Barra de Acciones: Ergonómica, Compacta y Completa */}
+                    <View style={styles.cardActionsBar}>
+                      <View style={styles.actionsLeft}>
+                        {/* Botón Evaluar Tesis SPSS */}
+                        <TouchableOpacity
+                          style={styles.actionBtnPrimary}
+                          onPress={() => handleOpenAssessment(prod.id)}
+                          activeOpacity={0.8}
+                          accessibilityLabel={`Evaluar a ${prod.fullName} en SPSS`}
+                        >
+                          <MaterialIcons name="science" size={14} color="#FFFFFF" />
+                          <Text style={styles.actionBtnPrimaryText}>Evaluar SPSS</Text>
+                        </TouchableOpacity>
+
+                        {/* Botón Ver Parcelas */}
+                        <TouchableOpacity
+                          style={styles.actionBtnSecondary}
+                          onPress={() => router.push('/(admin)/parcels' as any)}
+                          activeOpacity={0.8}
+                          accessibilityLabel="Ver Parcelas"
+                        >
+                          <MaterialIcons name="map" size={14} color={Colors.textSecondary} />
+                          <Text style={styles.actionBtnSecondaryText}>Parcelas</Text>
+                        </TouchableOpacity>
+                      </View>
+
+                      <View style={styles.actionsRight}>
+                        {/* Botón Llamar */}
+                        <TouchableOpacity
+                          style={[
+                            styles.actionIconBtn,
+                            !prod.phone && styles.actionIconBtnDisabled,
+                          ]}
+                          onPress={() => handleCallProducer(prod)}
+                          activeOpacity={0.8}
+                          accessibilityLabel={`Llamar a ${prod.fullName}`}
+                        >
+                          <MaterialIcons
+                            name="call"
+                            size={15}
+                            color={prod.phone ? Colors.primary : Colors.textMuted}
+                          />
+                        </TouchableOpacity>
+
+                        {/* Botón Editar */}
+                        <TouchableOpacity
+                          style={styles.actionIconBtn}
+                          onPress={() => handleOpenEdit(prod)}
+                          activeOpacity={0.8}
+                          accessibilityLabel={`Editar a ${prod.fullName}`}
+                        >
+                          <MaterialIcons name="edit" size={15} color={Colors.primary} />
+                        </TouchableOpacity>
+
+                        {/* Botón Alternar Estado */}
+                        <TouchableOpacity
+                          style={[
+                            styles.actionIconBtn,
+                            isInactive ? styles.actionIconBtnActivate : styles.actionIconBtnDeactivate,
+                          ]}
+                          onPress={() => handleToggleStatus(prod)}
+                          activeOpacity={0.8}
+                          accessibilityLabel={isInactive ? 'Habilitar acceso' : 'Deshabilitar acceso'}
+                        >
+                          <MaterialIcons
+                            name={isInactive ? 'how-to-reg' : 'person-off'}
+                            size={15}
+                            color={isInactive ? '#187A41' : '#BA1A1A'}
+                          />
+                        </TouchableOpacity>
+
+                        {/* Botón Dar de Baja */}
+                        <TouchableOpacity
+                          style={styles.actionIconBtnDanger}
+                          onPress={() => handleDeleteProducer(prod)}
+                          activeOpacity={0.8}
+                          accessibilityLabel={`Dar de baja a ${prod.fullName}`}
+                        >
+                          <MaterialIcons name="delete-outline" size={15} color="#BA1A1A" />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          )}
         </View>
       </ScrollView>
 
@@ -532,512 +673,539 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.md,
     paddingBottom: 60,
   },
-  webWrapper: {
+  mainWrapper: {
     width: '100%',
     maxWidth: 1100,
-    gap: Spacing.md,
+    gap: Spacing.sm + 4,
   },
-  webWrapperDesktop: {
+  mainWrapperDesktop: {
     maxWidth: 1240,
   },
 
-  // Desktop Subheader
-  desktopSubheader: {
+  // Desktop Action Bar
+  desktopActionBar: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    width: '100%',
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
-    borderRadius: Radius.DEFAULT,
-    padding: Spacing.lg,
-    ...Shadows.tactile1,
+    borderColor: '#E2E8E4',
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    ...Shadows.card,
   },
-  desktopSubheaderLeft: {
-    flex: 1,
+  desktopTitleCol: {
+    gap: 3,
+  },
+  badgeLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 4,
   },
-  breadcrumbRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
-  },
-  breadcrumbRoot: {
-    ...Typography.labelMicro,
-    color: Colors.outline,
+  badgeLineRoot: {
+    fontSize: 10,
+    fontFamily: Typography.fonts.mono,
     fontWeight: '800',
+    color: Colors.textMuted,
     letterSpacing: 0.5,
   },
-  breadcrumbCurrent: {
-    ...Typography.labelMicro,
+  badgeLineCurrent: {
+    fontSize: 10,
+    fontFamily: Typography.fonts.mono,
+    fontWeight: '800',
     color: Colors.primary,
-    fontWeight: '800',
     letterSpacing: 0.5,
   },
-  desktopPageTitle: {
-    ...Typography.headlineLg,
-    color: Colors.onSurface,
-    fontWeight: '800',
-    fontSize: 22,
+  dotDivider: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: Colors.textMuted,
+    marginHorizontal: 4,
   },
-  desktopPageSubtitle: {
-    ...Typography.bodySmall,
-    color: Colors.onSurfaceVariant,
-    maxWidth: 720,
-  },
-  desktopBadgesCol: {
-    alignItems: 'flex-end',
-    gap: 6,
-  },
-  desktopActionCol: {
-    alignItems: 'flex-end',
-    gap: 8,
-  },
-  addProducerBtnDesktop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#187A41',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: Radius.sm,
-    boxShadow: '0 2px 0 0 #005227',
-  },
-  addProducerBtnMobile: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#187A41',
-    paddingVertical: 12,
-    borderRadius: Radius.md,
-    boxShadow: '0 2px 0 0 #005227',
-  },
-  addProducerBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontFamily: Typography.fonts.heading,
+  badgeLineMeta: {
+    fontSize: 10,
+    fontFamily: Typography.fonts.mono,
     fontWeight: '700',
+    color: Colors.textSecondary,
+    letterSpacing: 0.4,
   },
-  senasaDesktopBadge: {
+  desktopHeading: {
+    fontSize: 18,
+    fontFamily: Typography.fonts.heading,
+    fontWeight: '800',
+    color: '#062011',
+  },
+  headerActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
     backgroundColor: Colors.primary,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: Radius.sm,
   },
-  senasaDesktopBadgeText: {
-    ...Typography.labelMicro,
+  headerActionBtnText: {
     color: '#FFFFFF',
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    fontSize: 12,
+    fontWeight: '700',
   },
-  cotaText: {
-    ...Typography.labelMicro,
-    color: Colors.outline,
-    fontWeight: '800',
+  addProducerBtnDesktop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: Radius.sm,
+  },
+  addProducerBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
 
-  // KPI Row Desktop
-  kpiRowDesktop: {
+  // Bento Grid de 4 KPIs
+  bentoGrid: {
     flexDirection: 'row',
-    gap: Spacing.md,
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
     width: '100%',
   },
-  kpiCard: {
+  bentoGridDesktop: {
+    flexWrap: 'nowrap',
+  },
+  bentoCard: {
     flex: 1,
+    minWidth: 150,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8E4',
     borderRadius: Radius.md,
-    padding: Spacing.md,
+    padding: Spacing.sm + 4,
     ...Shadows.card,
   },
-  kpiLabel: {
+  bentoCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  bentoLabel: {
     fontSize: 10,
+    fontFamily: Typography.fonts.mono,
     fontWeight: '800',
-    color: '#6F7A6F',
+    color: Colors.textSecondary,
     letterSpacing: 0.5,
   },
-  kpiValue: {
+  bentoIconWrapper: {
+    width: 24,
+    height: 24,
+    borderRadius: Radius.sm,
+    backgroundColor: '#F0F5EF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bentoValue: {
     fontSize: 20,
+    fontFamily: Typography.fonts.heading,
     fontWeight: '800',
     color: '#062011',
-    marginVertical: 2,
+    lineHeight: 24,
   },
-  kpiSub: {
-    fontSize: 11,
-    color: '#005F2F',
-    fontWeight: '600',
+  bentoSubtext: {
+    fontSize: 10,
+    color: Colors.textMuted,
+    fontWeight: '500',
+    marginTop: 2,
   },
 
-  // Search Card & Filter Chips
-  searchCard: {
+  // Sección de Búsqueda y Filtros
+  filterSection: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8E4',
-    padding: Spacing.md,
-  },
-  searchHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Spacing.xs,
-  },
-  searchLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#3F4940',
-    letterSpacing: 0.5,
-  },
-  totalUniverseText: {
-    fontSize: 11,
-    color: '#6F7A6F',
-    fontWeight: '600',
+    borderRadius: Radius.md,
+    padding: Spacing.sm + 2,
+    gap: Spacing.sm,
+    ...Shadows.card,
   },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 46,
-    backgroundColor: '#F0F5EF',
-    borderWidth: 1.5,
-    borderColor: '#CBD5CF',
-    borderRadius: Radius.md,
+    height: 42,
+    backgroundColor: '#F8FAF8',
+    borderWidth: 1,
+    borderColor: '#DDE3DE',
+    borderRadius: Radius.sm,
     paddingHorizontal: Spacing.sm,
-    marginBottom: Spacing.sm,
+  },
+  searchIcon: {
+    marginRight: 6,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 13,
     color: '#062011',
   },
-  communityChipsScroll: {
+  clearSearchBtn: {
+    padding: 4,
+  },
+  filtersRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     flexWrap: 'wrap',
+    gap: 8,
+    paddingTop: 2,
+  },
+  statusGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  statusChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Radius.sm,
+    backgroundColor: '#F0F5EF',
+    borderWidth: 1,
+    borderColor: '#DDE3DE',
+  },
+  statusChipActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  statusChipActiveGreen: {
+    backgroundColor: '#187A41',
+    borderColor: '#187A41',
+  },
+  statusChipActiveRed: {
+    backgroundColor: '#BA1A1A',
+    borderColor: '#BA1A1A',
+  },
+  statusChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  statusChipTextActive: {
+    color: '#FFFFFF',
+  },
+  resultCounter: {
+    paddingHorizontal: 4,
+  },
+  resultCounterText: {
+    fontSize: 11,
+    color: Colors.textMuted,
+  },
+  resultCounterBold: {
+    fontWeight: '700',
+    color: '#062011',
+  },
+  communityScrollWrapper: {
+    width: '100%',
+  },
+  communityChipsContainer: {
+    flexDirection: 'row',
     gap: 6,
   },
   communityChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: Radius.full,
-    backgroundColor: '#F0F5EF',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.sm,
+    backgroundColor: '#F8FAF8',
     borderWidth: 1,
-    borderColor: '#CBD5CF',
+    borderColor: '#DDE3DE',
   },
   communityChipActive: {
     backgroundColor: Colors.primary,
     borderColor: Colors.primary,
   },
   communityChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#3F4940',
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.textSecondary,
   },
   communityChipTextActive: {
     color: '#FFFFFF',
+    fontWeight: '700',
   },
 
-  // Grids
-  desktopGrid: {
+  // Listados y Grids de Productores
+  cardsGridDesktop: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.md,
+    gap: Spacing.sm + 4,
     width: '100%',
   },
-  mobileList: {
+  cardsListMobile: {
     gap: Spacing.sm,
     width: '100%',
   },
-
-  // Producer Cards
   producerCard: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8E4',
+    borderRadius: Radius.md,
+    padding: Spacing.sm + 4,
+    gap: Spacing.sm,
     ...Shadows.card,
   },
   producerCardDesktop: {
-    width: '48.9%',
-    marginBottom: 0,
+    width: '49.1%',
   },
-  producerCardHero: {
-    borderLeftWidth: 4,
+  producerCardWitness: {
+    borderLeftWidth: 3,
     borderLeftColor: Colors.primary,
   },
-  producerHeader: {
+  producerCardInactive: {
+    opacity: 0.88,
+    backgroundColor: '#FAFBFB',
+    borderLeftWidth: 3,
+    borderLeftColor: '#BA1A1A',
+  },
+
+  // Card Header: Avatar, Identidad y Estado
+  cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: Spacing.sm,
+    gap: Spacing.sm,
   },
-  avatarImage: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.full,
-    marginRight: Spacing.sm,
-    borderWidth: 2,
-    borderColor: Colors.primary,
-  },
-  indexCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.full,
-    backgroundColor: '#D7F6DC',
-    borderWidth: 1,
-    borderColor: '#187A41',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: Spacing.sm,
-  },
-  indexText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#005F2F',
-  },
-  producerNameCol: {
+  cardIdentityCol: {
     flex: 1,
+    gap: 2,
   },
-  nameRow: {
+  cardNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  producerName: {
-    fontSize: 15,
+  cardProducerName: {
+    fontSize: 14,
+    fontFamily: Typography.fonts.heading,
     fontWeight: '800',
     color: '#062011',
   },
-  dniPhoneRow: {
+  cardProducerNameInactive: {
+    color: '#555F55',
+  },
+  cardMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 2,
+    gap: 4,
   },
-  producerDni: {
-    fontSize: 11,
-    color: '#6F7A6F',
-  },
-  dotSeparator: {
-    fontSize: 11,
-    color: '#6F7A6F',
-    marginHorizontal: 4,
-  },
-  geoRow: {
+  metaItem: {
     flexDirection: 'row',
-    gap: Spacing.xs,
-    backgroundColor: '#F0F5EF',
-    borderRadius: Radius.sm,
-    padding: Spacing.xs + 2,
+    alignItems: 'center',
+    gap: 2,
   },
-  geoPill: {
+  metaItemText: {
+    fontSize: 11,
+    color: Colors.textMuted,
+  },
+  metaDot: {
+    fontSize: 10,
+    color: Colors.textMuted,
+    marginHorizontal: 2,
+  },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: Radius.xs,
+    borderWidth: 1,
+  },
+  statusPillActive: {
+    backgroundColor: '#D7F6DC',
+    borderColor: '#187A41',
+  },
+  statusPillInactive: {
+    backgroundColor: '#FFDAD6',
+    borderColor: '#BA1A1A',
+  },
+  statusPillText: {
+    fontSize: 9,
+    fontFamily: Typography.fonts.mono,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
+  statusPillTextActive: {
+    color: '#14512C',
+  },
+  statusPillTextInactive: {
+    color: '#93000A',
+  },
+
+  // Ficha Geográfica y Parcelaria
+  geoStrip: {
+    flexDirection: 'row',
+    backgroundColor: '#F8FAF8',
+    borderWidth: 1,
+    borderColor: '#E8EDE9',
+    borderRadius: Radius.sm,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+  },
+  geoCol: {
     flex: 1,
+    gap: 1,
+  },
+  geoColBordered: {
+    flex: 1,
+    gap: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: '#E8EDE9',
+    paddingHorizontal: 6,
   },
   geoLabel: {
     fontSize: 8,
-    color: '#6F7A6F',
+    fontFamily: Typography.fonts.mono,
     fontWeight: '700',
-    textTransform: 'uppercase',
+    color: Colors.textMuted,
+    letterSpacing: 0.4,
   },
   geoValRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 1,
+    gap: 3,
   },
-  geoVal: {
+  geoValue: {
     fontSize: 11,
+    fontWeight: '700',
     color: '#062011',
-    fontWeight: '600',
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
-    paddingTop: Spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8E4',
-  },
-  callIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.sm,
-    backgroundColor: '#F0F5EF',
-    borderWidth: 1,
-    borderColor: '#CBD5CF',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 
-  // Status Filters
-  statusFilterRow: {
+  // Barra de Acciones de la Tarjeta
+  cardActionsBar: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#F0F4F1',
+  },
+  actionsLeft: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: Spacing.xs,
-    paddingBottom: Spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8E4',
   },
-  filterGroupLabel: {
-    fontSize: 9,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '800',
-    color: '#6F7A6F',
-    marginRight: 4,
-  },
-  statusFilterChip: {
+  actionBtnPrimary: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radius.full,
-    backgroundColor: '#F0F5EF',
-    borderWidth: 1,
-    borderColor: '#CBD5CF',
-  },
-  statusFilterChipActive: {
     backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
   },
-  statusFilterChipActiveGreen: {
-    backgroundColor: '#187A41',
-    borderColor: '#187A41',
-  },
-  statusFilterChipActiveRed: {
-    backgroundColor: '#BA1A1A',
-    borderColor: '#BA1A1A',
-  },
-  statusFilterText: {
+  actionBtnPrimaryText: {
+    color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '700',
-    color: '#3F4940',
   },
-  statusFilterTextActive: {
-    color: '#FFFFFF',
-  },
-
-  // Card Inactive & Status Badges
-  producerCardInactive: {
-    opacity: 0.85,
-    backgroundColor: '#FAFBFB',
-    borderLeftWidth: 4,
-    borderLeftColor: '#BA1A1A',
-  },
-  indexCircleInactive: {
-    backgroundColor: '#F0F0F0',
-    borderColor: '#C4C4C4',
-  },
-  indexTextInactive: {
-    color: '#8A8A8A',
-  },
-  producerNameInactive: {
-    color: '#555F55',
-  },
-  activeStatusPill: {
+  actionBtnSecondary: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#D7F6DC',
+    backgroundColor: '#F0F5EF',
     borderWidth: 1,
-    borderColor: '#187A41',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    borderColor: '#DDE3DE',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
     borderRadius: Radius.sm,
   },
-  activeStatusText: {
-    fontSize: 9,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '800',
-    color: '#14512C',
+  actionBtnSecondaryText: {
+    color: Colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
   },
-  inactiveStatusPill: {
+  actionsRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FFDAD6',
-    borderWidth: 1,
-    borderColor: '#BA1A1A',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  },
+  actionIconBtn: {
+    width: 30,
+    height: 30,
     borderRadius: Radius.sm,
-  },
-  inactiveStatusText: {
-    fontSize: 9,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '800',
-    color: '#93000A',
-  },
-
-  // Admin Actions Row (CRUD)
-  adminActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: Spacing.xs,
-    paddingTop: Spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8E4',
-  },
-  statusToggleBtn: {
-    flex: 1,
-    flexDirection: 'row',
+    backgroundColor: '#F8FAF8',
+    borderWidth: 1,
+    borderColor: '#DDE3DE',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
   },
-  statusToggleBtnActivate: {
+  actionIconBtnDisabled: {
+    opacity: 0.45,
+  },
+  actionIconBtnActivate: {
     backgroundColor: '#D7F6DC',
     borderColor: '#187A41',
   },
-  statusToggleBtnDeactivate: {
+  actionIconBtnDeactivate: {
     backgroundColor: '#FFF0EE',
-    borderColor: '#BA1A1A',
+    borderColor: '#FFDAD6',
   },
-  statusToggleText: {
-    fontSize: 11,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
-  },
-  statusToggleTextActivate: {
-    color: '#14512C',
-  },
-  statusToggleTextDeactivate: {
-    color: '#93000A',
-  },
-  editCardBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#F0F5EF',
-    borderWidth: 1,
-    borderColor: '#CBD5CF',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: Radius.sm,
-  },
-  editCardText: {
-    fontSize: 11,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  deleteCardBtn: {
-    width: 32,
-    height: 32,
+  actionIconBtnDanger: {
+    width: 30,
+    height: 30,
     borderRadius: Radius.sm,
     backgroundColor: '#FFF0EE',
     borderWidth: 1,
     borderColor: '#FFDAD6',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  // Estado Vacío
+  emptyContainer: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8E4',
+    borderRadius: Radius.md,
+    padding: Spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginVertical: Spacing.md,
+    ...Shadows.card,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontFamily: Typography.fonts.heading,
+    fontWeight: '800',
+    color: '#062011',
+  },
+  emptySubtitle: {
+    fontSize: 12,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    maxWidth: 420,
+    lineHeight: 18,
+  },
+  clearFiltersBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F0F5EF',
+    borderWidth: 1,
+    borderColor: '#CBD5CF',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radius.sm,
+    marginTop: 4,
+  },
+  clearFiltersBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primary,
   },
 });

@@ -58,7 +58,8 @@ exportRouter.get('/spss/syntax', async (c) => {
 exportRouter.get('/spss/data', async (c) => {
   const token =
     c.req.header('X-AGRO-Token') ||
-    c.req.header('Authorization')?.replace('Bearer ', '');
+    c.req.header('Authorization')?.replace('Bearer ', '') ||
+    c.req.query('token');
   const user = await authenticateToken(token);
   if (!user || user.role !== 'admin') {
     return c.json({ ok: false, error: 'Acceso exclusivo para administradores' }, 403);

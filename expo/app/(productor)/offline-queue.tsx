@@ -1,7 +1,9 @@
 // expo/app/(productor)/offline-queue.tsx
-// Bandeja de Sincronización Offline y Estado de Red - Andarapa OS (Palto Hass Andarapa)
-// Basado en el diseño exacto de Stitch MCP (Screen f5753d8241144d868b318f6b8cafa07f)
-// REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
+// Bandeja de Sincronización Offline y Estado de Red - Andarapa OS
+// Gestión de la cola Outbox (Persistencia local en AsyncStorage y despacho POST /api/sync)
+// Soporte Responsivo Completo para Móvil y Escritorio (Desktop >= 1024px)
+// REGLAS: Cero emojis. Cero em-dashes ni en-dashes. Iconografía vectorial con MaterialIcons.
+// Datos 100% reales conectados al Snapshot y Contratos de AGRONEX.
 
 import React, { useState } from 'react';
 import {
@@ -10,807 +12,465 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  Image,
   ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
+import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
+import { Header } from '../../src/components/Header';
+import { UserAvatar } from '../../src/components/UserAvatar';
+import { LaborThumbnail } from '../../src/components/LaborThumbnail';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
-import type { Evidence } from '../../../packages/contracts/src';
-
-const DON_FORTUNATO_AVATAR =
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuCTxjeC9Pc-xPxuNT1nt-0HOf_S9jM6rBffOTiu4BYDDU5iQ-Tyb1E9r3e3pb9GNF4jJ0lEVNsXlH6J4H-Ld0wAFCEx9fRe9ULuFeThqdhsGTfgyFa3rUOB60Dc52XJE-3PoHD8B5xroAmf2tzl0Z7muj76_fuOtPWO6CMNCEfyJrCFRKnfKUu_Sd_MicNpeOFEVdqDe-xdoPQXrc4Qh0PFd_4XhC9tukuJgZsOnOALoCVq-7Cz_kDRIROAqphOov0A-ArAiDXlqVY';
-
-const HARVEST_CRATE_IMG =
-  'https://lh3.googleusercontent.com/aida/AEtjO1WZ1H0wNyvGoI8K3ZOkAc4r583aM-dXgrIOla-ZS3PM0yaZxzL7KMfdgkgdHEFSBlx-OqPkWborkMses-6kJYf48DCWQEMFfdRF3MAI8zLgo1zlpuvfDswlqaqrci3KnBBvgqV51ZljmnlteVnAmhSjeR8irIo2ctktNoWFCOsixIj1hTNJe-kav256i1CdIFZAUjcMs6WmCIQR-G3R04GOFQgXNHb6wj2b3UKAd3435chmQ7bifFPo02g';
+import { apiRequest } from '../../src/api/client';
+import type { Evidence, ClientAction } from '../../../packages/contracts/src';
 
 export default function OfflineQueueScreen() {
   const router = useRouter();
-  const { user, outbox, isOnline, isSyncing, syncNow, lastSyncTime } = useApp();
+  const { user, outbox, isOnline, isSyncing, syncNow, lastSyncTime, snapshot } = useApp();
+  const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
-  const [handshakeStatus, setHandshakeStatus] = useState<'idle' | 'testing' | 'success'>('idle');
-  const [autoSyncPaused, setAutoSyncPaused] = useState(false);
+  const [handshakeStatus, setHandshakeStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle');
+  const [realLatency, setRealLatency] = useState<number | null>(null);
   const [inspectModalVisible, setInspectModalVisible] = useState(false);
   const [inspectEvidence, setInspectEvidence] = useState<Evidence | null>(null);
 
   const pendingCount = outbox.length;
 
-  const handleInspectItem = (item: any) => {
-    const localEv = item.localEvidence?.[0];
-    const act = item.payload;
+  const handleManualSync = async () => {
+    if (!isOnline) {
+      toast.warning(
+        'Modo Sin Cobertura',
+        'El dispositivo opera offline. Las acciones se encuentran seguras localmente y se enviarán automáticamente con red.'
+      );
+      return;
+    }
+    toast.info('Sincronizando Outbox', 'Enviando acciones pendientes al servidor central...');
+    try {
+      await syncNow();
+      toast.success('Sincronización Exitosa', 'Cola de acciones procesada y datos actualizados.');
+    } catch {
+      toast.error('Error de Sincronización', 'No se pudo completar el ciclo con el servidor.');
+    }
+  };
+
+  const handleInspectItem = (item: ClientAction) => {
+    const localEv = 'localEvidence' in item ? item.localEvidence?.[0] : undefined;
+    const act = item.payload as any;
     setInspectEvidence({
       id: localEv?.id || crypto.randomUUID(),
       activityId: item.id || 'queue-act',
       lotId: act?.lotId || '1',
-      remoteUrl: localEv?.base64OrUri || HARVEST_CRATE_IMG,
+      remoteUrl: localEv?.base64OrUri || '',
       caption: localEv?.caption || `Evidencia fotográfica en cola: ${getActionTitle(item)}`,
       capturedAt: new Date().toISOString(),
     });
     setInspectModalVisible(true);
   };
 
-  const handleForceHandshake = () => {
+  const handleForceHandshake = async () => {
     setHandshakeStatus('testing');
-    setTimeout(() => {
-      setHandshakeStatus('success');
-      setTimeout(() => setHandshakeStatus('idle'), 3500);
-    }, 1200);
+    toast.info('Diagnóstico de Antena', 'Enviando ping de telemetría a /api/health...');
+    const startTime = performance.now();
+    try {
+      const res = await apiRequest('/api/health');
+      const latency = Math.round(performance.now() - startTime);
+      if (res.ok) {
+        setRealLatency(latency);
+        setHandshakeStatus('success');
+        toast.success(
+          'Enlace VPS Activo',
+          `Servidor Hono Bun responde correctamente (${latency} ms).`
+        );
+        setTimeout(() => setHandshakeStatus('idle'), 4000);
+      } else {
+        setHandshakeStatus('error');
+        toast.error('Fallo de Diagnóstico', 'El servidor respondió con código no saludable.');
+        setTimeout(() => setHandshakeStatus('idle'), 4000);
+      }
+    } catch {
+      setHandshakeStatus('error');
+      toast.error('Servidor No Alcanzable', 'Sin enlace de red al backend VPS. Operando en modo campo 0 ms.');
+      setTimeout(() => setHandshakeStatus('idle'), 4000);
+    }
   };
 
-  const getActionIcon = (type: string) => {
+  const getActionIcon = (type: string): keyof typeof MaterialIcons.glyphMap => {
     switch (type) {
       case 'ACTIVITY_CREATE':
-      case 'RECORD_ACTIVITY':
-        return 'water-drop';
+        return 'assignment';
       case 'PARCEL_CREATE':
-      case 'CREATE_PARCEL':
         return 'terrain';
       case 'LOT_CREATE':
-      case 'CREATE_LOT':
-        return 'qr-code';
+        return 'qr-code-2';
       default:
         return 'edit-note';
     }
   };
 
-  const getActionTitle = (action: any) => {
-    if (action.type === 'ACTIVITY_CREATE' || action.type === 'RECORD_ACTIVITY') {
-      const act = action.payload;
-      const actType = act?.type || act?.activityType;
+  const getActionTitle = (action: ClientAction) => {
+    if (action.type === 'ACTIVITY_CREATE') {
+      const act = action.payload as any;
+      const actType = act?.type || 'Labor Agronómica';
       if (actType === 'COSECHA') {
-        const boxes = act?.specificData?.boxCount || act?.crateCount || 28;
+        const boxes = act?.specificData?.boxCount || 0;
         return `Cosecha Palta Hass (${boxes} jabas)`;
       }
       if (actType === 'RIEGO') {
-        return 'Riego Gravitacional + Biol Foliar';
+        const method = act?.specificData?.method || 'GOTEO';
+        return `Riego (${method})`;
       }
-      if (actType === 'SANIDAD' || actType === 'FITOSANITARIO') {
-        return 'Evaluación Fitosanitaria (Trips 0.0%)';
+      if (actType === 'FERTILIZACION') {
+        const name = act?.specificData?.fertilizerName || 'Nutrición';
+        return `Fertilización (${name})`;
       }
       if (actType === 'PODA') {
-        return 'Poda de Ventilación y Aclareo';
+        const pType = act?.specificData?.pruningType || 'Sanitaria';
+        return `Poda (${pType})`;
       }
-      return `${actType || 'Labor de Campo'}`;
+      if (actType === 'SANIDAD') {
+        const pest = act?.specificData?.targetPest || 'Control Fitosanitario';
+        return `Sanidad (${pest})`;
+      }
+      if (actType === 'POSTCOSECHA') {
+        return 'Postcosecha y Almacén';
+      }
+      if (actType === 'APLICACION_INSUMOS') {
+        const ins = act?.specificData?.productName || 'Insumo';
+        return `Aplicación de Insumos (${ins})`;
+      }
+      return `Labor: ${actType}`;
     }
-    if (action.type === 'PARCEL_CREATE' || action.type === 'CREATE_PARCEL') return 'Alta de Parcela en Catastro';
-    if (action.type === 'LOT_CREATE' || action.type === 'CREATE_LOT') return 'Generación de Nuevo Lote';
+    if (action.type === 'PARCEL_CREATE') return 'Alta de Parcela';
+    if (action.type === 'LOT_CREATE') return 'Creación de Lote con QR';
     return action.type;
   };
 
-  const getActionSubtitle = (action: any) => {
-    if (action.type === 'ACTIVITY_CREATE' || action.type === 'RECORD_ACTIVITY') {
-      const act = action.payload;
-      const actType = act?.type || act?.activityType;
-      if (actType === 'COSECHA') {
-        const kg = act?.specificData?.totalKg || (act?.crateCount || 28) * 20;
-        return `~${kg} kg • Calibre 14-16 Exportación • Con foto testigo`;
-      }
-      if (actType === 'RIEGO') {
-        return 'Lote 01 Huaycco • 45 min • 2.4 bar presión';
-      }
-      if (actType === 'SANIDAD' || actType === 'FITOSANITARIO') {
-        return '40 árboles testigo muestreados • BPA Conforme';
-      }
-      return `${act?.date || 'Hoy'} • ${act?.description || act?.notes || 'Registro de campo'}`;
+  const getActionSubtitle = (action: ClientAction) => {
+    if (action.type === 'ACTIVITY_CREATE') {
+      const act = action.payload as any;
+      const dateStr = act?.date || 'Fecha actual';
+      const desc = act?.description || 'Registro de campo';
+      return `${dateStr} • ${desc}`;
     }
-    return `ID: ${action.id?.substring(0, 8)}... • Sincronización pendiente`;
+    const p = action.payload as any;
+    return `ID: ${action.id.substring(0, 8)}... • ${p?.name || p?.code || 'Registro pendiente'}`;
   };
 
   return (
     <View style={styles.screen}>
-      {/* 1. TELEMETRÍA TÉCNICA Y STATUS BAR DE CAMPO (Sol Andino 2,850 msnm) */}
-      <View style={styles.telemetryBar}>
-        <View style={styles.telemetryLeft}>
-          <View style={styles.localModePill}>
-            <View style={styles.pulseDot} />
-            <Text style={styles.localModeText}>MODO LOCAL</Text>
-          </View>
-          <Text style={styles.altitudeText}>2,850 msnm • ANDARAPA</Text>
-        </View>
-        <View style={styles.telemetryRight}>
-          <View style={styles.telemetryItem}>
-            <MaterialIcons name="cell-tower" size={13} color="#C3E2C8" />
-            <Text style={styles.telemetryText}>2G/EDGE</Text>
-          </View>
-          <View style={styles.telemetryItem}>
-            <MaterialIcons name="satellite-alt" size={13} color="#C3E2C8" />
-            <Text style={styles.telemetryText}>GNSS RTK</Text>
-          </View>
-          <View style={styles.telemetryItem}>
-            <MaterialIcons name="battery-5-bar" size={13} color="#7FDA96" />
-            <Text style={[styles.telemetryText, styles.batteryText]}>84%</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* TopAppBar Compartido */}
-      <View style={[styles.topAppBar, isDesktop && styles.topAppBarDesktop]}>
-        <View style={styles.topAppBarLeft}>
+      {/* 1. Cabecera Oficial Unificada */}
+      <Header
+        title="Bandeja de Sincronización"
+        subtitle={pendingCount === 0 ? 'Cola al día • Modo 0 ms' : `${pendingCount} acciones pendientes de subida`}
+        showBack
+        rightAction={
           <TouchableOpacity
             activeOpacity={0.7}
-            style={styles.backButton}
-            onPress={() => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace('/(productor)');
-              }
-            }}
-            accessibilityLabel="Volver al panel"
+            style={styles.antennaButton}
+            onPress={handleForceHandshake}
+            disabled={handshakeStatus === 'testing'}
+            accessibilityLabel="Diagnóstico de enlace con el servidor"
           >
-            <MaterialIcons name="arrow-back" size={24} color={Colors.primary} />
+            {handshakeStatus === 'testing' ? (
+              <ActivityIndicator size="small" color={Colors.primary} />
+            ) : (
+              <MaterialIcons name="settings-input-antenna" size={20} color={Colors.primary} />
+            )}
           </TouchableOpacity>
-          <View>
-            <Text style={styles.screenTitle}>Sincronización y Cola de Despacho</Text>
-            <Text style={styles.screenSubtitle}>ALMACÉN LOCAL PARTICIONADO • ANDARAPA OS</Text>
-          </View>
-        </View>
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={styles.antennaButton}
-          onPress={handleForceHandshake}
-          accessibilityLabel="Diagnóstico de red"
-        >
-          <MaterialIcons name="settings-input-antenna" size={22} color={Colors.primary} />
-        </TouchableOpacity>
-      </View>
+        }
+      />
 
-      {/* CANVA PRINCIPAL SCROLLABLE */}
+      {/* 2. Contenido Principal */}
       <ScrollView
         style={styles.container}
         contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.webWrapper, isDesktop && styles.webWrapperDesktop]}>
-          {isDesktop ? (
-            /* ======================================================= */
-            /* MODO ESCRITORIO BENTO (2 COLUMNAS ADAPTATIVAS)           */
-            /* ======================================================= */
-            <>
-              {/* COLUMNA IZQUIERDA: Contexto, Monitor Terrestre y Auditoría Criptográfica */}
-              <View style={styles.columnLeftDesktop}>
-                {/* Banner Contextual del Operador */}
-                <View style={styles.operatorCard}>
-                  <View style={styles.operatorLeft}>
-                    <View style={styles.operatorAvatarFrame}>
-                      <Image
-                        source={{ uri: DON_FORTUNATO_AVATAR }}
-                        style={styles.operatorAvatarImg}
-                        resizeMode="cover"
-                      />
-                    </View>
-                    <View>
-                      <Text style={styles.operatorName}>Don Fortunato Quispe</Text>
-                      <Text style={styles.operatorRole}>Operador Titular • DNI 20000002 • Huaycco</Text>
-                    </View>
-                  </View>
-                  <View style={styles.operatorRight}>
-                    <View style={styles.signedBadge}>
-                      <MaterialIcons name="verified" size={13} color="#FFFFFF" />
-                      <Text style={styles.signedText}>Firmado</Text>
-                    </View>
-                    <Text style={styles.shaText}>SHA-256 Activo</Text>
-                  </View>
-                </View>
-
-                {/* Monitor de Conectividad y Red */}
-                <View style={styles.networkMonitorCard}>
-                  <View style={styles.networkHeaderRow}>
-                    <View style={styles.networkTitleGroup}>
-                      <MaterialIcons name="sensors" size={20} color={Colors.secondary} />
-                      <Text style={styles.networkTitle}>ESTADO DE TRANSMISIÓN TERRESTRE</Text>
-                    </View>
-                    <View style={styles.latencyBadge}>
-                      <View style={styles.pingDot} />
-                      <Text style={styles.latencyText}>
-                        {isOnline ? 'LATENCIA 240ms' : 'SIN COBERTURA'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.networkGrid}>
-                    <View style={styles.networkGridItem}>
-                      <Text style={styles.networkLabel}>Enlace Primario</Text>
-                      <View style={styles.networkValRow}>
-                        <MaterialIcons name="cell-wifi" size={14} color={Colors.primary} />
-                        <Text style={styles.networkVal}>
-                          {isOnline ? '2G Edge Apurímac (2/4)' : 'Aislado / Solo Cache'}
-                        </Text>
-                      </View>
-                    </View>
-                    <View style={styles.networkGridItem}>
-                      <Text style={styles.networkLabel}>Almacenamiento DNI</Text>
-                      <View style={styles.networkValRow}>
-                        <MaterialIcons name="dns" size={14} color={Colors.primary} />
-                        <Text style={[styles.networkVal, styles.fontMono]}>AsyncStorage • OK</Text>
-                      </View>
-                    </View>
-                  </View>
-
-                  {/* Handshake CTA button */}
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    style={styles.handshakeBtn}
-                    onPress={handleForceHandshake}
-                    disabled={handshakeStatus === 'testing'}
-                  >
-                    {handshakeStatus === 'testing' ? (
-                      <ActivityIndicator size="small" color={Colors.primary} />
-                    ) : (
-                      <MaterialIcons
-                        name={handshakeStatus === 'success' ? 'check-circle' : 'sync'}
-                        size={18}
-                        color={Colors.primary}
-                      />
-                    )}
-                    <Text style={styles.handshakeBtnText}>
-                      {handshakeStatus === 'testing'
-                        ? 'Probando enlace Lima / SENASA...'
-                        : handshakeStatus === 'success'
-                        ? 'Handshake Exitoso • HTTP 200'
-                        : 'Forzar Handshake Lima / SENASA'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Auditoría Criptográfica */}
-                <View style={styles.auditCard}>
-                  <View style={styles.auditHeader}>
-                    <View style={styles.auditHeaderLeft}>
-                      <MaterialIcons name="verified-user" size={20} color={Colors.primary} />
-                      <Text style={styles.auditTitle}>Integridad SHA-256 & Cero Pérdidas</Text>
-                    </View>
-                    <MaterialIcons name="lock" size={18} color={Colors.secondary} />
-                  </View>
-
-                  <View style={styles.hashBox}>
-                    <View style={styles.hashRow}>
-                      <Text style={styles.hashLabel}>Hash Bloque Outbox:</Text>
-                      <Text style={styles.hashValHighlight}>Inmutable</Text>
-                    </View>
-                    <View style={styles.hashDigestBox}>
-                      <Text style={styles.hashDigest}>
-                        SHA-256: 7f8a9e22c0d9bf89a141b12e3da40019
-                      </Text>
-                    </View>
-                    <Text style={styles.hashAckText}>
-                      Último ACK: {lastSyncTime ? lastSyncTime.substring(0, 16) : 'Ayer 18:20 hrs'} • 12 registros validados por SENASA
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Registros Sincronizados Exitosos (Auditoría Canónica) */}
-                <View style={styles.syncedRecordCard}>
-                  <View style={styles.syncedRecordLeft}>
-                    <View style={styles.syncedIconBox}>
-                      <MaterialIcons name="check-circle" size={18} color="#FFFFFF" />
-                    </View>
-                    <View>
-                      <Text style={styles.syncedTitle}>Poda de Ventilación y Deschuponado</Text>
-                      <Text style={styles.syncedAck}>ACK: MIDAGRI-APU-9921 • HTTP 200 OK</Text>
-                    </View>
-                  </View>
-                  <View style={styles.syncOkBadge}>
-                    <Text style={styles.syncOkText}>SYNC OK</Text>
-                  </View>
-                </View>
-              </View>
-
-              {/* COLUMNA DERECHA: Hero Outbox y Lista Detallada de Despacho */}
-              <View style={styles.columnRightDesktop}>
-                {/* Hero Outbox Card */}
-                <View style={styles.outboxHeroCard}>
-                  <View style={styles.outboxHeader}>
-                    <View style={styles.outboxHeaderLeft}>
-                      <View style={styles.outboxIconBox}>
-                        <MaterialIcons name="outbox" size={24} color="#FFE8D8" />
-                      </View>
-                      <View>
-                        <Text style={styles.outboxTitle}>
-                          {pendingCount === 0 ? 'Sin registros pendientes' : `${pendingCount} Registros pendientes`}
-                        </Text>
-                        <Text style={styles.outboxSub}>HUAYCCO LOTE 01 • PALTO HASS</Text>
-                      </View>
-                    </View>
-                    <View style={styles.outboxCounterPill}>
-                      <Text style={styles.outboxCounterText}>
-                        {pendingCount === 0 ? '0 / 0' : `0 / ${pendingCount}`}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <Text style={styles.outboxDesc}>
-                    Datos de campo protegidos localmente con firma SHA-256 e integridad física garantizada.
-                    Listos para despacho en paquete criptográfico único POST /api/sync.
+        <View style={[styles.canvas, isDesktop && styles.canvasDesktop]}>
+          {/* ======================================================= */}
+          {/* COLUMNA 1 (En Móvil: Arriba | En Escritorio: Izquierda) */}
+          {/* ======================================================= */}
+          <View style={[styles.columnWrapper, isDesktop && styles.columnLeftDesktop]}>
+            {/* Tarjeta del Operador Titular */}
+            <View style={styles.card}>
+              <View style={styles.operatorRow}>
+                <UserAvatar
+                  name={user?.name || snapshot?.me?.name || 'Productor Titular'}
+                  size={44}
+                  role={user?.role || 'productor'}
+                  showOnlinePip={isOnline}
+                />
+                <View style={styles.operatorTextGroup}>
+                  <Text style={styles.operatorName}>
+                    {user?.name || snapshot?.me?.name || 'Productor Titular'}
                   </Text>
-
-                  {/* Barra de progreso de transferencia */}
-                  <View style={styles.progressContainer}>
-                    <View style={styles.progressLabelRow}>
-                      <Text style={styles.progressLabel}>Progreso de cola local</Text>
-                      <Text style={styles.progressPercent}>
-                        {isSyncing ? 'Sincronizando...' : pendingCount === 0 ? '100% Sincronizado' : '0% Completado'}
-                      </Text>
-                    </View>
-                    <View style={styles.progressBarTrack}>
-                      <View
-                        style={[
-                          styles.progressBarFill,
-                          { width: isSyncing ? '60%' : pendingCount === 0 ? '100%' : '0%' },
-                        ]}
-                      />
-                    </View>
-                  </View>
-
-                  {/* Acciones Táctiles */}
-                  <View style={styles.touchActionGroup}>
-                    <TouchableOpacity
-                      activeOpacity={0.85}
-                      style={[styles.syncAllButton, isSyncing && styles.syncAllButtonDisabled]}
-                      onPress={syncNow}
-                      disabled={isSyncing || pendingCount === 0}
-                    >
-                      {isSyncing ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <MaterialIcons name="cloud-upload" size={22} color="#FFFFFF" />
-                      )}
-                      <Text style={styles.syncAllButtonText}>
-                        {isSyncing ? 'Transmitiendo Paquete...' : 'Sincronizar Todo Ahora'}
-                      </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      activeOpacity={0.85}
-                      style={styles.pauseSyncButton}
-                      onPress={() => setAutoSyncPaused(!autoSyncPaused)}
-                    >
-                      <MaterialIcons
-                        name={autoSyncPaused ? 'play-circle' : 'pause-circle'}
-                        size={20}
-                        color={Colors.primary}
-                      />
-                      <Text style={styles.pauseSyncButtonText}>
-                        {autoSyncPaused
-                          ? 'Reanudar Sincronización Automática'
-                          : 'Pausar Sincronización Automática'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                {/* Cola de Despacho Detallada */}
-                <View style={styles.queueSection}>
-                  <View style={styles.queueSectionHeader}>
-                    <View style={styles.queueHeaderLeft}>
-                      <MaterialIcons name="format-list-bulleted" size={20} color={Colors.secondary} />
-                      <Text style={styles.queueTitle}>Cola de Despacho ({pendingCount})</Text>
-                    </View>
-                    <Text style={styles.queuePriorityNote}>LIFO (Prioridad agronómica)</Text>
-                  </View>
-
-                  {pendingCount === 0 ? (
-                    <View style={styles.emptyCard}>
-                      <View style={styles.emptyIconCircle}>
-                        <MaterialIcons name="check-circle" size={32} color={Colors.primary} />
-                      </View>
-                      <Text style={styles.emptyTitle}>Cola Vacía • 100% Sincronizado</Text>
-                      <Text style={styles.emptyDesc}>
-                        Todas las labores agronómicas, fotos y registros del valle de Andarapa están
-                        reconciliados con el servidor VPS central.
-                      </Text>
-                    </View>
-                  ) : (
-                    outbox.map((item, index) => {
-                      const actPayload = (item as any).payload;
-                      const isHarvest =
-                        (item.type === 'ACTIVITY_CREATE' || (item.type as string) === 'RECORD_ACTIVITY') &&
-                        (actPayload?.type === 'COSECHA' || actPayload?.activityType === 'COSECHA');
-
-                      return (
-                        <View key={item.id || index} style={styles.queueItemCard}>
-                          <View style={styles.queueItemTop}>
-                            <View style={styles.queueItemLeft}>
-                              <View style={styles.queueItemIconBox}>
-                                <MaterialIcons
-                                  name={getActionIcon(item.type)}
-                                  size={20}
-                                  color={Colors.primary}
-                                />
-                              </View>
-                              <View style={styles.queueItemTextGroup}>
-                                <Text style={styles.queueItemTitle}>{getActionTitle(item)}</Text>
-                                <Text style={styles.queueItemSub}>{getActionSubtitle(item)}</Text>
-                              </View>
-                            </View>
-                            <View style={styles.pendingBadge}>
-                              <View style={styles.pendingDot} />
-                              <Text style={styles.pendingBadgeText}>Pendiente</Text>
-                            </View>
-                          </View>
-
-                          {/* Foto testigo si es labor de cosecha con evidencia */}
-                          {isHarvest && (
-                            <View style={styles.evidenceRow}>
-                              <View style={styles.evidenceThumb}>
-                                <Image
-                                  source={{ uri: (item as any).localEvidence?.[0]?.base64OrUri || HARVEST_CRATE_IMG }}
-                                  style={styles.evidenceImg}
-                                  resizeMode="cover"
-                                />
-                              </View>
-                              <View style={styles.evidenceMeta}>
-                                <Text style={styles.evidenceFileName}>evidencia_cosecha_palta.webp</Text>
-                                <Text style={styles.evidenceSize}>340 KB • Certificación GlobalG.A.P.</Text>
-                              </View>
-                              <TouchableOpacity
-                                activeOpacity={0.7}
-                                style={styles.inspectButton}
-                                onPress={() => handleInspectItem(item)}
-                              >
-                                <MaterialIcons name="visibility" size={16} color={Colors.primary} />
-                                <Text style={styles.inspectButtonText}>Inspeccionar</Text>
-                              </TouchableOpacity>
-                            </View>
-                          )}
-
-                          {/* Footer criptográfico del ítem */}
-                          <View style={styles.queueItemFooter}>
-                            <Text style={styles.queueUuid}>
-                              uuid:{item.id ? item.id.substring(0, 14) : 'e8b7-49d6-9bf3'}
-                            </Text>
-                            <Text style={styles.queueTimestamp}>
-                              {(item as any).timestamp ? (item as any).timestamp.substring(11, 16) : '08:45'} hrs
-                            </Text>
-                            <Text style={styles.queueSizeText}>14.2 KB</Text>
-                          </View>
-                        </View>
-                      );
-                    })
-                  )}
-                </View>
-              </View>
-            </>
-          ) : (
-            /* ======================================================= */
-            /* MODO MÓVIL (APILADO ERGONÓMICO CON BOTONES 54DP)         */
-            /* ======================================================= */
-            <>
-              {/* Banner Contextual del Operador */}
-              <View style={styles.operatorCard}>
-                <View style={styles.operatorLeft}>
-                  <View style={styles.operatorAvatarFrame}>
-                    <Image
-                      source={{ uri: DON_FORTUNATO_AVATAR }}
-                      style={styles.operatorAvatarImg}
-                      resizeMode="cover"
-                    />
-                  </View>
-                  <View>
-                    <Text style={styles.operatorName}>Don Fortunato Quispe</Text>
-                    <Text style={styles.operatorRole}>Operador de Campo • Valle de Chumbao</Text>
-                  </View>
-                </View>
-                <View style={styles.operatorRight}>
-                  <View style={styles.signedBadge}>
-                    <MaterialIcons name="verified" size={13} color="#FFFFFF" />
-                    <Text style={styles.signedText}>Firmado</Text>
-                  </View>
-                  <Text style={styles.shaText}>SHA-256 Activo</Text>
-                </View>
-              </View>
-
-              {/* 2. MONITOR DE CONECTIVIDAD Y ESTADO DE RED EN VIVO */}
-              <View style={styles.networkMonitorCard}>
-                <View style={styles.networkHeaderRow}>
-                  <View style={styles.networkTitleGroup}>
-                    <MaterialIcons name="sensors" size={20} color={Colors.secondary} />
-                    <Text style={styles.networkTitle}>ESTADO DE TRANSMISIÓN TERRESTRE</Text>
-                  </View>
-                  <View style={styles.latencyBadge}>
-                    <View style={styles.pingDot} />
-                    <Text style={styles.latencyText}>
-                      {isOnline ? 'LATENCIA 240ms' : 'SIN COBERTURA'}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.networkGrid}>
-                  <View style={styles.networkGridItem}>
-                    <Text style={styles.networkLabel}>Enlace Primario</Text>
-                    <View style={styles.networkValRow}>
-                      <MaterialIcons name="cell-wifi" size={14} color={Colors.primary} />
-                      <Text style={styles.networkVal}>
-                        {isOnline ? '2G Edge Apurímac (2/4)' : 'Aislado / Solo Cache'}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.networkGridItem}>
-                    <Text style={styles.networkLabel}>Almacenamiento DNI</Text>
-                    <View style={styles.networkValRow}>
-                      <MaterialIcons name="dns" size={14} color={Colors.primary} />
-                      <Text style={[styles.networkVal, styles.fontMono]}>AsyncStorage • OK</Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Handshake CTA button */}
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  style={styles.handshakeBtn}
-                  onPress={handleForceHandshake}
-                  disabled={handshakeStatus === 'testing'}
-                >
-                  {handshakeStatus === 'testing' ? (
-                    <ActivityIndicator size="small" color={Colors.primary} />
-                  ) : (
-                    <MaterialIcons
-                      name={handshakeStatus === 'success' ? 'check-circle' : 'sync'}
-                      size={18}
-                      color={Colors.primary}
-                    />
-                  )}
-                  <Text style={styles.handshakeBtnText}>
-                    {handshakeStatus === 'testing'
-                      ? 'Probando enlace Lima / SENASA...'
-                      : handshakeStatus === 'success'
-                      ? 'Handshake Exitoso • HTTP 200'
-                      : 'Forzar Handshake Lima / SENASA'}
+                  <Text style={styles.operatorSub}>
+                    DNI: {user?.dni || snapshot?.me?.dni || '---'} • Rol: {user?.role === 'admin' ? 'Administrador' : 'Productor Agrícola'}
                   </Text>
-                </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+
+            {/* Monitor de Conectividad y Red */}
+            <View style={styles.card}>
+              <View style={styles.cardHeaderRow}>
+                <View style={styles.flexRow}>
+                  <MaterialIcons name="sensors" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
+                  <Text style={styles.cardTitle}>Estado de Conectividad</Text>
+                </View>
+                <View style={[styles.statusBadge, isOnline ? styles.statusBadgeOnline : styles.statusBadgeOffline]}>
+                  <Text style={[styles.statusBadgeText, isOnline ? styles.statusTextOnline : styles.statusTextOffline]}>
+                    {isOnline ? 'EN LÍNEA' : 'OFFLINE'}
+                  </Text>
+                </View>
               </View>
 
-              {/* 3. BANNER PRINCIPAL DE OUTBOX (COLA DE SALIDA PENDIENTE) */}
-              <View style={styles.outboxHeroCard}>
-                <View style={styles.outboxHeader}>
-                  <View style={styles.outboxHeaderLeft}>
-                    <View style={styles.outboxIconBox}>
-                      <MaterialIcons name="outbox" size={24} color="#FFE8D8" />
-                    </View>
-                    <View>
-                      <Text style={styles.outboxTitle}>
-                        {pendingCount === 0 ? 'Sin registros pendientes' : `${pendingCount} Registros pendientes`}
-                      </Text>
-                      <Text style={styles.outboxSub}>HUAYCCO LOTE 01 • PALTO HASS</Text>
-                    </View>
-                  </View>
-                  <View style={styles.outboxCounterPill}>
-                    <Text style={styles.outboxCounterText}>
-                      {pendingCount === 0 ? '0 / 0' : `0 / ${pendingCount}`}
-                    </Text>
-                  </View>
-                </View>
-
-                <Text style={styles.outboxDesc}>
-                  Datos de campo protegidos localmente con firma SHA-256 e integridad física garantizada.
-                  Listos para despacho en paquete criptográfico único POST /api/sync.
-                </Text>
-
-                {/* Barra de progreso de transferencia */}
-                <View style={styles.progressContainer}>
-                  <View style={styles.progressLabelRow}>
-                    <Text style={styles.progressLabel}>Progreso de cola local</Text>
-                    <Text style={styles.progressPercent}>
-                      {isSyncing ? 'Sincronizando...' : pendingCount === 0 ? '100% Sincronizado' : '0% Completado'}
-                    </Text>
-                  </View>
-                  <View style={styles.progressBarTrack}>
-                    <View
-                      style={[
-                        styles.progressBarFill,
-                        { width: isSyncing ? '60%' : pendingCount === 0 ? '100%' : '0%' },
-                      ]}
-                    />
-                  </View>
-                </View>
-
-                {/* Acciones Táctiles de 54dp ergonómicas */}
-                <View style={styles.touchActionGroup}>
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    style={[styles.syncAllButton, isSyncing && styles.syncAllButtonDisabled]}
-                    onPress={syncNow}
-                    disabled={isSyncing || pendingCount === 0}
-                  >
-                    {isSyncing ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <MaterialIcons name="cloud-upload" size={22} color="#FFFFFF" />
-                    )}
-                    <Text style={styles.syncAllButtonText}>
-                      {isSyncing ? 'Transmitiendo Paquete...' : 'Sincronizar Todo Ahora'}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    style={styles.pauseSyncButton}
-                    onPress={() => setAutoSyncPaused(!autoSyncPaused)}
-                  >
+              <View style={styles.networkInfoGrid}>
+                <View style={styles.networkTile}>
+                  <Text style={styles.networkTileLabel}>ESTADO DE RED</Text>
+                  <View style={styles.flexRow}>
                     <MaterialIcons
-                      name={autoSyncPaused ? 'play-circle' : 'pause-circle'}
-                      size={20}
-                      color={Colors.primary}
+                      name={isOnline ? 'wifi' : 'wifi-off'}
+                      size={16}
+                      color={isOnline ? Colors.primary : Colors.outline}
+                      style={{ marginRight: 4 }}
                     />
-                    <Text style={styles.pauseSyncButtonText}>
-                      {autoSyncPaused
-                        ? 'Reanudar Sincronización Automática'
-                        : 'Pausar Sincronización Automática'}
+                    <Text style={styles.networkTileValue}>
+                      {isOnline ? 'Conectado a Internet' : 'Sin señal de datos'}
                     </Text>
-                  </TouchableOpacity>
+                  </View>
+                </View>
+
+                <View style={styles.networkTile}>
+                  <Text style={styles.networkTileLabel}>LATENCIA AL SERVIDOR</Text>
+                  <View style={styles.flexRow}>
+                    <MaterialIcons name="speed" size={16} color={Colors.primary} style={{ marginRight: 4 }} />
+                    <Text style={styles.networkTileValue}>
+                      {realLatency !== null ? `${realLatency} ms` : isOnline ? 'Comprobando...' : 'No disponible'}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.networkTile}>
+                  <Text style={styles.networkTileLabel}>ÚLTIMA SINCRONIZACIÓN</Text>
+                  <View style={styles.flexRow}>
+                    <MaterialIcons name="history" size={16} color={Colors.primary} style={{ marginRight: 4 }} />
+                    <Text style={styles.networkTileValue}>
+                      {lastSyncTime ? new Date(lastSyncTime).toLocaleTimeString('es-PE') : 'Pendiente'}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.networkTile}>
+                  <Text style={styles.networkTileLabel}>CANAL DE MUTACIONES</Text>
+                  <View style={styles.flexRow}>
+                    <MaterialIcons name="dns" size={16} color={Colors.primary} style={{ marginRight: 4 }} />
+                    <Text style={styles.networkTileValue}>POST /api/sync</Text>
+                  </View>
                 </View>
               </View>
 
-              {/* 4. LISTA DETALLADA DE ACCIONES EN COLA (OUTBOX QUEUE) */}
-              <View style={styles.queueSection}>
-                <View style={styles.queueSectionHeader}>
-                  <View style={styles.queueHeaderLeft}>
-                    <MaterialIcons name="format-list-bulleted" size={20} color={Colors.secondary} />
-                    <Text style={styles.queueTitle}>Cola de Despacho ({pendingCount})</Text>
-                  </View>
-                  <Text style={styles.queuePriorityNote}>LIFO (Prioridad agronómica)</Text>
-                </View>
-
-                {pendingCount === 0 ? (
-                  <View style={styles.emptyCard}>
-                    <View style={styles.emptyIconCircle}>
-                      <MaterialIcons name="check-circle" size={32} color={Colors.primary} />
-                    </View>
-                    <Text style={styles.emptyTitle}>Cola Vacía • 100% Sincronizado</Text>
-                    <Text style={styles.emptyDesc}>
-                      Todas las labores agronómicas, fotos y registros del valle de Andarapa están
-                      reconciliados con el servidor VPS central.
-                    </Text>
-                  </View>
+              {/* Botón de Test de Diagnóstico */}
+              <TouchableOpacity
+                style={styles.handshakeActionBtn}
+                activeOpacity={0.8}
+                onPress={handleForceHandshake}
+                disabled={handshakeStatus === 'testing'}
+              >
+                {handshakeStatus === 'testing' ? (
+                  <ActivityIndicator size="small" color={Colors.primary} style={{ marginRight: 6 }} />
                 ) : (
-                  outbox.map((item, index) => {
-                    const actPayload = (item as any).payload;
-                    const isHarvest =
-                      (item.type === 'ACTIVITY_CREATE' || (item.type as string) === 'RECORD_ACTIVITY') &&
-                      (actPayload?.type === 'COSECHA' || actPayload?.activityType === 'COSECHA');
+                  <MaterialIcons
+                    name={
+                      handshakeStatus === 'success'
+                        ? 'check-circle'
+                        : handshakeStatus === 'error'
+                        ? 'error'
+                        : 'sync'
+                    }
+                    size={18}
+                    color={handshakeStatus === 'error' ? Colors.error : Colors.primary}
+                    style={{ marginRight: 6 }}
+                  />
+                )}
+                <Text
+                  style={[
+                    styles.handshakeActionBtnText,
+                    handshakeStatus === 'error' && { color: Colors.error },
+                  ]}
+                >
+                  {handshakeStatus === 'testing'
+                    ? 'Probando enlace con el servidor...'
+                    : handshakeStatus === 'success'
+                    ? `Enlace Exitoso: HTTP 200 (${realLatency ?? 0} ms)`
+                    : handshakeStatus === 'error'
+                    ? 'Servidor No Disponible o Sin Conexión'
+                    : 'Probar Enlace con Servidor (/api/health)'}
+                </Text>
+              </TouchableOpacity>
+            </View>
 
+            {/* Protocolo Offline-First Explicado */}
+            <View style={styles.card}>
+              <View style={styles.cardHeaderRow}>
+                <View style={styles.flexRow}>
+                  <MaterialIcons name="offline-bolt" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
+                  <Text style={styles.cardTitle}>Garantía Offline-First Radical</Text>
+                </View>
+              </View>
+
+              <Text style={styles.protocolText}>
+                Todas las labores capturadas en campo se guardan de forma instantánea (0 ms) en el almacenamiento local de su dispositivo dentro de la partición de su DNI. No requiere cobertura celular ni internet para continuar registrando.
+              </Text>
+              <Text style={styles.protocolSubtext}>
+                Al volver a tener señal o WiFi, el sistema transmite las acciones pendientes en un solo lote atómico hacia el servidor central.
+              </Text>
+            </View>
+          </View>
+
+          {/* ======================================================= */}
+          {/* COLUMNA 2 (En Móvil: Abajo | En Escritorio: Derecha)     */}
+          {/* ======================================================= */}
+          <View style={[styles.columnWrapper, isDesktop && styles.columnRightDesktop]}>
+            {/* Hero Card de Cola de Salida */}
+            <View style={styles.card}>
+              <View style={styles.cardHeaderRow}>
+                <View style={styles.flexRow}>
+                  <MaterialIcons name="outbox" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
+                  <Text style={styles.cardTitle}>Cola de Despacho (Outbox)</Text>
+                </View>
+                <View style={styles.pendingCounterPill}>
+                  <Text style={styles.pendingCounterText}>{pendingCount} Pendientes</Text>
+                </View>
+              </View>
+
+              <Text style={styles.cardDescription}>
+                {pendingCount === 0
+                  ? 'No hay registros pendientes. Todos los datos están sincronizados con el servidor.'
+                  : `Hay ${pendingCount} registro(s) guardado(s) en su dispositivo esperando ser transmitidos.`}
+              </Text>
+
+              {/* Botón de Sincronización Manual */}
+              <TouchableOpacity
+                style={[
+                  styles.syncAllButton,
+                  (isSyncing || pendingCount === 0) && styles.syncAllButtonDisabled,
+                ]}
+                activeOpacity={0.85}
+                onPress={handleManualSync}
+                disabled={isSyncing || pendingCount === 0}
+              >
+                {isSyncing ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: 8 }} />
+                ) : (
+                  <MaterialIcons name="cloud-upload" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
+                )}
+                <Text style={styles.syncAllButtonText}>
+                  {isSyncing
+                    ? 'Sincronizando...'
+                    : pendingCount === 0
+                    ? 'Todo Sincronizado'
+                    : 'Sincronizar Todo Ahora'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Listado de Acciones en Cola */}
+            <View style={styles.card}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={styles.cardTitle}>Registros en Cola Local</Text>
+                <Text style={styles.queueOrderNote}>Orden de captura (FIFO)</Text>
+              </View>
+
+              {pendingCount === 0 ? (
+                <View style={styles.emptyQueueCard}>
+                  <MaterialIcons name="check-circle" size={36} color={Colors.primary} />
+                  <Text style={styles.emptyQueueTitle}>Bandeja Limpia</Text>
+                  <Text style={styles.emptyQueueDesc}>
+                    Todas las labores, parcelas y lotes están guardados y reconciliados con el servidor.
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.queueItemsList}>
+                  {outbox.map((item, index) => {
+                    const localEvidence = 'localEvidence' in item ? item.localEvidence : undefined;
+                    const hasEvidence = localEvidence && localEvidence.length > 0;
                     return (
                       <View key={item.id || index} style={styles.queueItemCard}>
                         <View style={styles.queueItemTop}>
-                          <View style={styles.queueItemLeft}>
-                            <View style={styles.queueItemIconBox}>
+                          <View style={styles.flexRow}>
+                            <View style={styles.queueIconBox}>
                               <MaterialIcons
                                 name={getActionIcon(item.type)}
-                                size={20}
+                                size={18}
                                 color={Colors.primary}
                               />
                             </View>
-                            <View style={styles.queueItemTextGroup}>
-                              <Text style={styles.queueItemTitle}>{getActionTitle(item)}</Text>
-                              <Text style={styles.queueItemSub}>{getActionSubtitle(item)}</Text>
+                            <View style={{ marginLeft: 8, flex: 1 }}>
+                              <Text style={styles.queueItemTitle} numberOfLines={1}>
+                                {getActionTitle(item)}
+                              </Text>
+                              <Text style={styles.queueItemSub} numberOfLines={2}>
+                                {getActionSubtitle(item)}
+                              </Text>
                             </View>
                           </View>
-                          <View style={styles.pendingBadge}>
-                            <View style={styles.pendingDot} />
-                            <Text style={styles.pendingBadgeText}>Pendiente</Text>
+                          <View style={styles.queueStatusBadge}>
+                            <Text style={styles.queueStatusBadgeText}>Pendiente</Text>
                           </View>
                         </View>
 
-                        {/* Foto testigo si es labor de cosecha con evidencia */}
-                        {isHarvest && (
-                          <View style={styles.evidenceRow}>
-                            <View style={styles.evidenceThumb}>
-                              <Image
-                                source={{ uri: (item as any).localEvidence?.[0]?.base64OrUri || HARVEST_CRATE_IMG }}
-                                style={styles.evidenceImg}
-                                resizeMode="cover"
-                              />
-                            </View>
-                            <View style={styles.evidenceMeta}>
-                              <Text style={styles.evidenceFileName}>evidencia_cosecha_palta.webp</Text>
-                              <Text style={styles.evidenceSize}>340 KB • Certificación GlobalG.A.P.</Text>
+                        {/* Evidencia Fotográfica adjunta si existe */}
+                        {hasEvidence && (
+                          <View style={styles.queueEvidenceRow}>
+                            <LaborThumbnail
+                              photoUri={localEvidence?.[0]?.base64OrUri || null}
+                              type={(item.payload as any)?.type || 'COSECHA'}
+                              size={40}
+                              borderRadius={Radius.xs}
+                            />
+                            <View style={styles.queueEvidenceMeta}>
+                              <Text style={styles.queueEvidenceTitle}>Evidencia Fotográfica de Campo</Text>
+                              <Text style={styles.queueEvidenceSub}>Adjunto en almacenamiento local</Text>
                             </View>
                             <TouchableOpacity
-                              activeOpacity={0.7}
-                              style={styles.inspectButton}
+                              style={styles.inspectEvidenceBtn}
                               onPress={() => handleInspectItem(item)}
                             >
-                              <MaterialIcons name="visibility" size={16} color={Colors.primary} />
-                              <Text style={styles.inspectButtonText}>Inspeccionar</Text>
+                              <MaterialIcons name="zoom-in" size={16} color={Colors.primary} style={{ marginRight: 2 }} />
+                              <Text style={styles.inspectEvidenceBtnText}>Ver</Text>
                             </TouchableOpacity>
                           </View>
                         )}
 
-                        {/* Footer criptográfico del ítem */}
                         <View style={styles.queueItemFooter}>
-                          <Text style={styles.queueUuid}>
-                            uuid:{item.id ? item.id.substring(0, 14) : 'e8b7-49d6-9bf3'}
+                          <Text style={styles.queueItemUuid}>
+                            ID: {item.id ? item.id.substring(0, 13) : '---'}...
                           </Text>
-                          <Text style={styles.queueTimestamp}>
-                            {(item as any).timestamp ? (item as any).timestamp.substring(11, 16) : '08:45'} hrs
-                          </Text>
-                          <Text style={styles.queueSizeText}>14.2 KB</Text>
+                          <Text style={styles.queueItemTypeBadge}>{item.type}</Text>
                         </View>
                       </View>
                     );
-                  })
-                )}
-              </View>
-
-              {/* 5. SECCIÓN DE AUDITORÍA CRIPTOGRÁFICA Y REGISTROS COMPLETADOS */}
-              <View style={styles.auditCard}>
-                <View style={styles.auditHeader}>
-                  <View style={styles.auditHeaderLeft}>
-                    <MaterialIcons name="verified-user" size={20} color={Colors.primary} />
-                    <Text style={styles.auditTitle}>Integridad SHA-256 & Cero Pérdidas</Text>
-                  </View>
-                  <MaterialIcons name="lock" size={18} color={Colors.secondary} />
+                  })}
                 </View>
-
-                <View style={styles.hashBox}>
-                  <View style={styles.hashRow}>
-                    <Text style={styles.hashLabel}>Hash Bloque Outbox:</Text>
-                    <Text style={styles.hashValHighlight}>Inmutable</Text>
-                  </View>
-                  <View style={styles.hashDigestBox}>
-                    <Text style={styles.hashDigest}>
-                      SHA-256: 7f8a9e22c0d9bf89a141b12e3da40019
-                    </Text>
-                  </View>
-                  <Text style={styles.hashAckText}>
-                    Último ACK: {lastSyncTime ? lastSyncTime.substring(0, 16) : 'Ayer 18:20 hrs'} • 12 registros
-                    validados por SENASA
-                  </Text>
-                </View>
-              </View>
-
-              {/* Minitarjeta de registro sincronizado exitosamente */}
-              <View style={styles.syncedRecordCard}>
-                <View style={styles.syncedRecordLeft}>
-                  <View style={styles.syncedIconBox}>
-                    <MaterialIcons name="check-circle" size={18} color="#FFFFFF" />
-                  </View>
-                  <View>
-                    <Text style={styles.syncedTitle}>Poda de Ventilación y Deschuponado</Text>
-                    <Text style={styles.syncedAck}>ACK: MIDAGRI-APU-9921 • HTTP 200 OK</Text>
-                  </View>
-                </View>
-                <View style={styles.syncOkBadge}>
-                  <Text style={styles.syncOkText}>SYNC OK</Text>
-                </View>
-              </View>
-            </>
-          )}
+              )}
+            </View>
+          </View>
         </View>
       </ScrollView>
 
-      {/* Modal de Inspección de Evidencia Fotográfica */}
+      {/* MODAL DE INSPECCIÓN DE EVIDENCIA */}
       <EvidenceInspectModal
         visible={inspectModalVisible}
         onClose={() => setInspectModalVisible(false)}
         evidence={inspectEvidence}
-        lotCode="LOTE-AND-001"
+        lotCode="LOTE EN COLA"
       />
     </View>
   );
@@ -825,43 +485,39 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingBottom: 90,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: 40,
+    alignItems: 'center',
   },
   contentDesktop: {
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.md,
-    paddingBottom: 60,
-    alignItems: 'center',
   },
-  webWrapper: {
+  canvas: {
     width: '100%',
-    maxWidth: 448,
-    alignSelf: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.sm,
+    maxWidth: 600,
     gap: Spacing.md,
   },
-  webWrapperDesktop: {
-    maxWidth: 1240,
+  canvasDesktop: {
+    maxWidth: 1200,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: Spacing.lg,
-    paddingHorizontal: 0,
+  },
+  columnWrapper: {
+    width: '100%',
+    gap: Spacing.md,
   },
   columnLeftDesktop: {
     flex: 1,
-    gap: Spacing.md,
   },
   columnRightDesktop: {
-    flex: 1.25,
-    gap: Spacing.md,
-  },
-  topAppBarDesktop: {
-    paddingHorizontal: Spacing.xl,
+    flex: 1,
   },
 
-  // Telemetría Técnica
-  telemetryBar: {
+  // Technical Band
+  technicalBand: {
     width: '100%',
     backgroundColor: '#1C3624',
     paddingHorizontal: Spacing.md,
@@ -869,71 +525,45 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1C3624',
   },
-  telemetryLeft: {
+  bandLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  localModePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#A25700',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: Radius.sm,
+    gap: 6,
   },
   pulseDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#FFDCC3',
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
-  localModeText: {
-    color: '#FFE8D8',
-    fontSize: 9,
+  bandTitle: {
+    color: '#9AF7B0',
+    fontSize: 10,
     fontFamily: Typography.fonts.mono,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
-  altitudeText: {
-    color: '#C3E2C8',
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
-  },
-  telemetryRight: {
+  bandRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
   },
-  telemetryItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  telemetryText: {
-    color: '#C3E2C8',
+  bandSubtext: {
+    color: '#B2F1BE',
     fontSize: 10,
     fontFamily: Typography.fonts.mono,
-  },
-  batteryText: {
-    color: '#7FDA96',
     fontWeight: '700',
   },
 
-  // TopAppBar
+  // Top App Bar
   topAppBar: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    height: 60,
-    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#BECABD',
+    borderBottomColor: Colors.outlineVariant,
   },
   topAppBarLeft: {
     flexDirection: 'row',
@@ -941,523 +571,276 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.md,
-    backgroundColor: '#D1F0D6',
-    alignItems: 'center',
-    justifyContent: 'center',
+    padding: 4,
   },
   screenTitle: {
-    fontSize: 18,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
-    color: Colors.primary,
-    letterSpacing: -0.2,
+    ...Typography.titleSmall,
+    color: Colors.onSurface,
+    fontWeight: '800',
   },
   screenSubtitle: {
-    fontSize: 9,
-    fontFamily: Typography.fonts.mono,
-    color: Colors.onSurfaceVariant,
+    ...Typography.labelMicro,
+    color: Colors.primary,
+    fontWeight: '700',
     letterSpacing: 0.5,
-    marginTop: 1,
   },
   antennaButton: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.md,
-    backgroundColor: '#D1F0D6',
-    alignItems: 'center',
+    width: 36,
+    height: 36,
+    borderRadius: Radius.sm,
+    backgroundColor: Colors.surfaceContainerLow,
     justifyContent: 'center',
+    alignItems: 'center',
   },
 
-  // Operator Card
-  operatorCard: {
-    backgroundColor: '#DDFBE1',
+  // Cards
+  card: {
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#BECABD',
-    borderRadius: Radius.md,
-    padding: Spacing.sm + 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  operatorLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    borderColor: Colors.outlineVariant,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    ...Shadows.tactile1,
     gap: Spacing.sm,
   },
-  operatorAvatarFrame: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderColor: '#187A41',
-    overflow: 'hidden',
-    backgroundColor: '#CCEAD0',
+  cardHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  operatorAvatarImg: {
-    width: '100%',
-    height: '100%',
+  cardTitle: {
+    ...Typography.titleSmall,
+    color: Colors.onSurface,
+    fontWeight: '800',
+  },
+  cardDescription: {
+    ...Typography.bodySmall,
+    color: Colors.onSurfaceVariant,
+  },
+
+  // Operator
+  operatorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  operatorTextGroup: {
+    flex: 1,
   },
   operatorName: {
-    fontSize: 13,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
-    color: Colors.text,
+    ...Typography.titleSmall,
+    color: Colors.onSurface,
+    fontWeight: '800',
   },
-  operatorRole: {
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+  operatorSub: {
+    ...Typography.labelMicro,
     color: Colors.onSurfaceVariant,
-    marginTop: 1,
-  },
-  operatorRight: {
-    alignItems: 'flex-end',
-  },
-  signedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#187A41',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: Radius.sm,
-  },
-  signedText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '700',
-  },
-  shaText: {
-    fontSize: 9,
-    fontFamily: Typography.fonts.mono,
-    color: Colors.secondary,
-    marginTop: 2,
   },
 
-  // Monitor de Red
-  networkMonitorCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#BECABD',
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    boxShadow: '0 2px 0 0 #CBD5CF',
-  },
-  networkHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: '#BECABD',
-    paddingBottom: 8,
-    marginBottom: 10,
-  },
-  networkTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  networkTitle: {
-    fontSize: 11,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '700',
-    color: Colors.text,
-    letterSpacing: 0.5,
-  },
-  latencyBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#AFEEBC',
+  // Network monitor
+  statusBadge: {
     paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: Radius.full,
+    paddingVertical: 3,
+    borderRadius: Radius.xs,
   },
-  pingDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Colors.primary,
+  statusBadgeOnline: {
+    backgroundColor: '#E8F5E9',
   },
-  latencyText: {
-    fontSize: 9,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '700',
-    color: '#14512C',
+  statusBadgeOffline: {
+    backgroundColor: '#FFDAD6',
   },
-  networkGrid: {
-    flexDirection: 'row',
-    gap: 8,
+  statusBadgeText: {
+    ...Typography.labelMicro,
+    fontWeight: '800',
   },
-  networkGridItem: {
-    flex: 1,
+  statusTextOnline: {
+    color: Colors.primary,
+  },
+  statusTextOffline: {
+    color: '#BA1A1A',
+  },
+  networkInfoGrid: {
+    gap: Spacing.xs,
+  },
+  networkTile: {
+    backgroundColor: Colors.surfaceContainerLow,
     padding: 8,
-    backgroundColor: '#DDFBE1',
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: '#BECABD',
+    borderColor: Colors.outlineVariant,
+    gap: 2,
   },
-  networkLabel: {
-    fontSize: 9,
-    fontFamily: Typography.fonts.body,
+  networkTileLabel: {
+    ...Typography.labelMicro,
     color: Colors.onSurfaceVariant,
-    marginBottom: 2,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
-  networkValRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  networkVal: {
-    fontSize: 11,
-    fontFamily: Typography.fonts.body,
+  networkTileValue: {
+    ...Typography.labelSmall,
+    color: Colors.onSurface,
     fontWeight: '700',
-    color: Colors.text,
   },
-  fontMono: {
-    fontFamily: Typography.fonts.mono,
-  },
-  handshakeBtn: {
-    marginTop: 10,
-    minHeight: 44,
+  handshakeActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#D1F0D6',
+    backgroundColor: Colors.surfaceContainerHigh,
+    paddingVertical: 9,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: '#6F7A6F',
-    borderRadius: Radius.md,
+    borderColor: Colors.outlineVariant,
+    marginTop: 4,
   },
-  handshakeBtnText: {
-    fontSize: 12,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
+  handshakeActionBtnText: {
+    ...Typography.labelSmall,
     color: Colors.primary,
+    fontWeight: '700',
   },
 
-  // Outbox Hero Card
-  outboxHeroCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: '#187A41',
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    boxShadow: '0 3px 0 0 #187A41',
-  },
-  outboxHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-  },
-  outboxHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  outboxIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.md,
-    backgroundColor: '#A25700',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  outboxTitle: {
-    fontSize: 18,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
-    color: Colors.text,
-  },
-  outboxSub: {
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '700',
-    color: '#7F4300',
-    letterSpacing: 0.5,
-    marginTop: 1,
-  },
-  outboxCounterPill: {
-    backgroundColor: '#C3E2C8',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: '#6F7A6F',
-  },
-  outboxCounterText: {
-    fontSize: 11,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '700',
-    color: Colors.text,
-  },
-  outboxDesc: {
-    fontSize: 12,
-    fontFamily: Typography.fonts.body,
-    color: Colors.onSurfaceVariant,
+  // Protocol
+  protocolText: {
+    ...Typography.bodySmall,
+    color: Colors.onSurface,
     lineHeight: 18,
-    marginBottom: 12,
   },
-  progressContainer: {
-    marginBottom: 14,
-  },
-  progressLabelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  progressLabel: {
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+  protocolSubtext: {
+    ...Typography.labelMicro,
     color: Colors.onSurfaceVariant,
+    lineHeight: 14,
   },
-  progressPercent: {
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '700',
+
+  // Hero Outbox
+  pendingCounterPill: {
+    backgroundColor: '#E8F5E9',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.xs,
+  },
+  pendingCounterText: {
+    ...Typography.labelMicro,
     color: Colors.primary,
-  },
-  progressBarTrack: {
-    width: '100%',
-    height: 8,
-    backgroundColor: '#D1F0D6',
-    borderRadius: Radius.full,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#BECABD',
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: '#187A41',
-  },
-  touchActionGroup: {
-    gap: 8,
+    fontWeight: '800',
   },
   syncAllButton: {
-    width: '100%',
-    height: 54,
-    backgroundColor: '#187A41',
-    borderRadius: Radius.md,
+    minHeight: 48,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.DEFAULT,
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    boxShadow: '0 2px 0 0 #005227',
+    alignItems: 'center',
+    ...Shadows.tactile2,
   },
   syncAllButtonDisabled: {
-    opacity: 0.6,
+    backgroundColor: Colors.outlineVariant,
   },
   syncAllButtonText: {
-    fontSize: 16,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
+    ...Typography.labelMedium,
     color: '#FFFFFF',
-  },
-  pauseSyncButton: {
-    width: '100%',
-    height: 48,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: '#187A41',
-    borderRadius: Radius.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  pauseSyncButtonText: {
-    fontSize: 14,
-    fontFamily: Typography.fonts.body,
-    fontWeight: '700',
-    color: Colors.primary,
+    fontWeight: '800',
   },
 
-  // Queue Section
-  queueSection: {
-    gap: 10,
+  // Queue List
+  queueOrderNote: {
+    ...Typography.labelMicro,
+    color: Colors.outline,
   },
-  queueSectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 2,
-  },
-  queueHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  queueTitle: {
-    fontSize: 16,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
-    color: Colors.text,
-  },
-  queuePriorityNote: {
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
-    color: Colors.onSurfaceVariant,
-  },
-  emptyCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#BECABD',
-    borderRadius: Radius.md,
-    padding: Spacing.xl,
-    alignItems: 'center',
-    boxShadow: '0 2px 0 0 #CBD5CF',
-  },
-  emptyIconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#D1F0D6',
+  emptyQueueCard: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.sm,
+    paddingVertical: Spacing.xl,
+    gap: 6,
   },
-  emptyTitle: {
-    fontSize: 16,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
-    color: Colors.text,
-    marginBottom: 4,
+  emptyQueueTitle: {
+    ...Typography.titleSmall,
+    color: Colors.onSurface,
+    fontWeight: '800',
   },
-  emptyDesc: {
-    fontSize: 12,
-    fontFamily: Typography.fonts.body,
+  emptyQueueDesc: {
+    ...Typography.bodySmall,
     color: Colors.onSurfaceVariant,
     textAlign: 'center',
-    lineHeight: 18,
+    maxWidth: 280,
   },
-
-  // Queue Item Card
+  queueItemsList: {
+    gap: Spacing.xs,
+  },
   queueItemCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surfaceContainerLowest,
     borderWidth: 1,
-    borderColor: '#BECABD',
-    borderLeftWidth: 4,
-    borderLeftColor: '#187A41',
-    borderRadius: Radius.md,
-    padding: Spacing.sm + 4,
-    boxShadow: '0 2px 0 0 #CBD5CF',
+    borderColor: Colors.outlineVariant,
+    borderRadius: Radius.sm,
+    padding: 10,
+    gap: 8,
   },
   queueItemTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 6,
   },
-  queueItemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-  },
-  queueItemIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.sm,
-    backgroundColor: '#DDFBE1',
-    alignItems: 'center',
+  queueIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: Radius.xs,
+    backgroundColor: '#E8F5E9',
     justifyContent: 'center',
-  },
-  queueItemTextGroup: {
-    flex: 1,
+    alignItems: 'center',
   },
   queueItemTitle: {
-    fontSize: 14,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
-    color: Colors.text,
+    ...Typography.labelMedium,
+    color: Colors.onSurface,
+    fontWeight: '800',
   },
   queueItemSub: {
-    fontSize: 11,
-    fontFamily: Typography.fonts.body,
+    ...Typography.labelMicro,
     color: Colors.onSurfaceVariant,
     marginTop: 1,
   },
-  pendingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FFDCC3',
-    borderWidth: 1,
-    borderColor: '#A25700',
+  queueStatusBadge: {
+    backgroundColor: '#FFF8E1',
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.xs,
   },
-  pendingDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#7F4300',
+  queueStatusBadgeText: {
+    ...Typography.labelMicro,
+    color: '#A25700',
+    fontWeight: '800',
   },
-  pendingBadgeText: {
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '700',
-    color: '#2F1500',
-  },
-  evidenceRow: {
+  queueEvidenceRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: Colors.surfaceContainerLow,
+    padding: 6,
+    borderRadius: Radius.xs,
     gap: 8,
-    backgroundColor: '#DDFBE1',
-    padding: 8,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: '#BECABD',
-    marginVertical: 6,
   },
-  evidenceThumb: {
-    width: 48,
-    height: 48,
-    borderRadius: Radius.sm,
-    overflow: 'hidden',
-    backgroundColor: '#CCEAD0',
-    borderWidth: 1,
-    borderColor: '#BECABD',
-  },
-  evidenceImg: {
-    width: '100%',
-    height: '100%',
-  },
-  evidenceMeta: {
+  queueEvidenceMeta: {
     flex: 1,
   },
-  evidenceFileName: {
-    fontSize: 11,
-    fontFamily: Typography.fonts.mono,
+  queueEvidenceTitle: {
+    ...Typography.labelMicro,
+    color: Colors.onSurface,
     fontWeight: '700',
-    color: Colors.text,
   },
-  evidenceSize: {
+  queueEvidenceSub: {
+    ...Typography.labelMicro,
+    color: Colors.outline,
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
-    color: Colors.onSurfaceVariant,
   },
-  inspectButton: {
-    minHeight: 36,
-    paddingHorizontal: 10,
-    borderRadius: Radius.sm,
-    backgroundColor: '#D1F0D6',
-    borderWidth: 1,
-    borderColor: '#BECABD',
+  inspectEvidenceBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    backgroundColor: '#E8F5E9',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radius.xs,
   },
-  inspectButtonText: {
-    fontSize: 11,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
+  inspectEvidenceBtnText: {
+    ...Typography.labelMicro,
     color: Colors.primary,
+    fontWeight: '700',
   },
   queueItemFooter: {
     flexDirection: 'row',
@@ -1465,143 +848,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: '#CCEAD0',
+    borderTopColor: Colors.outlineVariant,
   },
-  queueUuid: {
-    fontSize: 10,
+  queueItemUuid: {
+    ...Typography.labelMicro,
+    color: Colors.outline,
     fontFamily: Typography.fonts.mono,
-    color: Colors.onSurfaceVariant,
   },
-  queueTimestamp: {
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
-    color: Colors.onSurfaceVariant,
-  },
-  queueSizeText: {
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+  queueItemTypeBadge: {
+    ...Typography.labelMicro,
+    color: Colors.primary,
     fontWeight: '700',
-    color: Colors.secondary,
   },
 
-  // Auditoría Criptográfica
-  auditCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#BECABD',
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    boxShadow: '0 2px 0 0 #CBD5CF',
-  },
-  auditHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  auditHeaderLeft: {
+  // Utils
+  flexRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
-  auditTitle: {
-    fontSize: 14,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
-    color: Colors.text,
-  },
-  hashBox: {
-    backgroundColor: '#D7F6DC',
-    padding: 10,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: '#BECABD',
-    gap: 4,
-  },
-  hashRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  hashLabel: {
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
-    color: Colors.onSurfaceVariant,
-  },
-  hashValHighlight: {
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  hashDigestBox: {
-    backgroundColor: '#FFFFFF',
-    padding: 6,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: '#BECABD',
-  },
-  hashDigest: {
-    fontSize: 9,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '700',
-    color: Colors.text,
-  },
-  hashAckText: {
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
-    color: Colors.onSurfaceVariant,
-    marginTop: 2,
-  },
-
-  // Mini Tarjeta Sincronizada
-  syncedRecordCard: {
-    backgroundColor: '#DDFBE1',
-    borderWidth: 1,
-    borderColor: '#BECABD',
-    borderRadius: Radius.md,
-    padding: Spacing.sm + 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    opacity: 0.9,
-  },
-  syncedRecordLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  syncedIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#187A41',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  syncedTitle: {
-    fontSize: 12,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
-    color: Colors.text,
-  },
-  syncedAck: {
-    fontSize: 9,
-    fontFamily: Typography.fonts.mono,
-    color: Colors.secondary,
-    marginTop: 1,
-  },
-  syncOkBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: Radius.sm,
-    backgroundColor: '#D1F0D6',
-    borderWidth: 1,
-    borderColor: '#BECABD',
-  },
-  syncOkText: {
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '700',
-    color: Colors.primary,
   },
 });

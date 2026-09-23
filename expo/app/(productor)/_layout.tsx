@@ -7,6 +7,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions
 import { Slot, useRouter, usePathname, Redirect } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
+import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography } from '../../src/theme/tokens';
 import { DesktopSidebar } from '../../src/components/DesktopSidebar';
@@ -15,6 +16,7 @@ export default function ProductorLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const { user, isLoadingSession, outbox, snapshot, logout } = useApp();
+  const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
@@ -26,9 +28,24 @@ export default function ProductorLayout() {
   const isCuaderno = pathname.includes('register-activity');
   const isAlertas = pathname.includes('offline-queue');
 
-  const handleProfilePress = async () => {
-    await logout();
-    router.replace('/(auth)/login');
+  const handleProfilePress = () => {
+    toast.confirm({
+      title: 'Cerrar Sesión',
+      message:
+        '¿Está seguro de que desea salir de Andarapa OS? Los registros guardados en cola offline permanecen seguros en este dispositivo.',
+      confirmText: 'Cerrar Sesión',
+      cancelText: 'Cancelar',
+      variant: 'danger',
+      iconName: 'logout',
+      onConfirm: async () => {
+        await logout();
+        toast.success(
+          'Sesión Finalizada',
+          'Ha cerrado sesión correctamente en Agronex OS.'
+        );
+        router.replace('/(auth)/login');
+      },
+    });
   };
 
   // 1. Guardián de Carga de Sesión

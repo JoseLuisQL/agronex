@@ -14,7 +14,6 @@ import {
   TouchableOpacity,
   Image,
   TextInput,
-  Alert,
   useWindowDimensions,
   Platform,
 } from 'react-native';
@@ -22,8 +21,9 @@ import { useLocalSearchParams } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
-import { apiRequest } from '../../src/api/client';
+import { apiRequest, getBaseApiUrl } from '../../src/api/client';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
+import { UserAvatar, LaborThumbnail, useToast } from '../../src/components';
 import type { Evidence } from '../../../packages/contracts/src';
 
 const DON_FORTUNATO_AVATAR =
@@ -40,6 +40,7 @@ const SAMPLE_DRIP_IMG =
 
 export default function PublicTraceScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
+  const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
@@ -51,6 +52,7 @@ export default function PublicTraceScreen() {
   const [messageSent, setMessageSent] = useState(false);
   const [sendingMessage, setSendingMessage] = useState(false);
   const [lang, setLang] = useState<'ES' | 'EN'>('ES');
+  const [panoramicError, setPanoramicError] = useState(false);
 
   // Modal de inspección de evidencias fotográficas
   const [inspectModalVisible, setInspectModalVisible] = useState(false);
@@ -185,22 +187,47 @@ export default function PublicTraceScreen() {
     }
   };
 
-  const handleSendMessage = () => {
+  const handleSendMessage = async () => {
     if (!consumerMessage.trim()) return;
     setSendingMessage(true);
-    setTimeout(() => {
+    try {
+      const res = await apiRequest(`/api/trace/${token}/feedback`, {
+        method: 'POST',
+        body: JSON.stringify({ message: consumerMessage.trim() }),
+      });
       setSendingMessage(false);
-      setMessageSent(true);
-      setConsumerMessage('');
-      setTimeout(() => setMessageSent(false), 5000);
-    }, 1000);
+      if (res.ok) {
+        setMessageSent(true);
+        setConsumerMessage('');
+        toast.success(
+          'Mensaje Transmitido',
+          'Su agradecimiento ha sido enviado al productor de Andarapa.'
+        );
+        setTimeout(() => setMessageSent(false), 6000);
+      } else {
+        const msg = res.error || 'No se pudo enviar el mensaje.';
+        toast.error('Error al Enviar', msg);
+      }
+    } catch {
+      setSendingMessage(false);
+      toast.error('Error de Red', 'No se pudo transmitir el mensaje en este momento.');
+    }
   };
 
   const handleDownloadCertificate = () => {
-    Alert.alert(
-      'Certificado Oficial de Trazabilidad',
-      'Descargando Certificado Fitosanitario y de Origen (PDF) con sello inmutable SHA-256...'
-    );
+    const certUrl = `${getBaseApiUrl()}/api/trace/${token}/certificate`;
+    if (typeof window !== 'undefined') {
+      window.open(certUrl, '_blank');
+      toast.success(
+        'Certificado Oficial',
+        'Abriendo pasaporte y certificado oficial de trazabilidad.'
+      );
+    } else {
+      toast.info(
+        'Certificado Oficial de Trazabilidad',
+        `Enlace oficial generado para Lote:\n${certUrl}`
+      );
+    }
   };
 
   const handleOpenEvidence = (ev: any) => {
@@ -229,31 +256,32 @@ export default function PublicTraceScreen() {
 
   return (
     <View style={styles.screen}>
-      {/* 1. BARRA TÉCNICA SUPERIOR ENTERPRISE */}
-      <View style={styles.technicalBand}>
-        <div style={{ display: 'none' }} />
-        <View style={styles.technicalBandInner}>
-          <View style={styles.bandLeft}>
-            <MaterialIcons name="terrain" size={14} color="#48C774" />
-            <Text style={styles.bandTitle}>ANDARAPA, APURÍMAC • 2,850 MSNM</Text>
-            <View style={styles.bandDivider} />
-            <View style={styles.bpaPillRow}>
-              <MaterialIcons name="verified" size={12} color="#48C774" />
-              <Text style={styles.bpaPillText}>SENASA BPA: PER-APU-2024-8842</Text>
+      {/* 1. BARRA TÉCNICA SUPERIOR ENTERPRISE (Desktop) */}
+      {isDesktop && (
+        <View style={styles.technicalBand}>
+          <View style={styles.technicalBandInner}>
+            <View style={styles.bandLeft}>
+              <MaterialIcons name="terrain" size={14} color="#48C774" />
+              <Text style={styles.bandTitle}>ANDARAPA, APURÍMAC • 2,850 MSNM</Text>
+              <View style={styles.bandDivider} />
+              <View style={styles.bpaPillRow}>
+                <MaterialIcons name="verified" size={12} color="#48C774" />
+                <Text style={styles.bpaPillText}>SENASA BPA: PER-APU-2024-8842</Text>
+              </View>
             </View>
-          </View>
-          <View style={styles.bandRight}>
-            <View style={styles.shaBadge}>
-              <MaterialIcons name="lock" size={12} color="#5FE291" />
-              <Text style={styles.shaBadgeText}>SHA-256 VERIFICADO</Text>
-            </View>
-            <View style={styles.syncBadge}>
-              <View style={styles.syncDotPulse} />
-              <Text style={styles.syncBadgeText}>LIVE SYNC</Text>
+            <View style={styles.bandRight}>
+              <View style={styles.shaBadge}>
+                <MaterialIcons name="lock" size={12} color="#5FE291" />
+                <Text style={styles.shaBadgeText}>SHA-256 VERIFICADO</Text>
+              </View>
+              <View style={styles.syncBadge}>
+                <View style={styles.syncDotPulse} />
+                <Text style={styles.syncBadgeText}>LIVE SYNC</Text>
+              </View>
             </View>
           </View>
         </View>
-      </View>
+      )}
 
       {/* 2. CABECERA PRINCIPAL DEL PASAPORTE */}
       <View style={styles.mainHeader}>
@@ -327,11 +355,15 @@ export default function PublicTraceScreen() {
                 </View>
 
                 <View style={styles.producerBioContainer}>
-                  <View style={styles.producerAvatarBox}>
-                    <Image
-                      source={{ uri: DON_FORTUNATO_AVATAR }}
-                      style={styles.producerAvatarImg}
-                      resizeMode="cover"
+                  <View style={{ position: 'relative' }}>
+                    <UserAvatar
+                      uri={DON_FORTUNATO_AVATAR}
+                      size={80}
+                      borderRadius={Radius.md}
+                      role="productor"
+                      name={producer?.fullName || 'Don Fortunato Quispe'}
+                      showOnlinePip={false}
+                      borderColor="#C5E6CE"
                     />
                     <View style={styles.producerAvatarPip}>
                       <MaterialIcons name="badge" size={12} color="#FFFFFF" />
@@ -580,11 +612,20 @@ export default function PublicTraceScreen() {
 
                 {/* Hero Andean Panoramic Image with HUD Overlays */}
                 <View style={styles.mapHeroFrame}>
-                  <Image
-                    source={{ uri: PANORAMIC_TERRACES_IMG }}
-                    style={styles.mapHeroImg}
-                    resizeMode="cover"
-                  />
+                  {!panoramicError ? (
+                    <Image
+                      source={{ uri: PANORAMIC_TERRACES_IMG }}
+                      style={styles.mapHeroImg}
+                      resizeMode="cover"
+                      onError={() => setPanoramicError(true)}
+                    />
+                  ) : (
+                    <View style={styles.mapHeroFallback}>
+                      <MaterialIcons name="terrain" size={56} color="#2B563D" />
+                      <Text style={styles.mapHeroFallbackText}>Quebrada Chumbao • Andarapa, Apurímac</Text>
+                      <Text style={styles.mapHeroFallbackSub}>Topografía Catastral de Andenería Andina (2,850 m s.n.m.)</Text>
+                    </View>
+                  )}
 
                   {/* Top Left Catastral Overlay */}
                   <View style={styles.hudCatastralPill}>
@@ -721,10 +762,14 @@ export default function PublicTraceScreen() {
                       onPress={() => handleOpenEvidence(ev)}
                     >
                       <View style={styles.evidencePhotoFrame}>
-                        <Image
-                          source={{ uri: ev.remoteUrl }}
-                          style={styles.evidencePhotoImg}
-                          resizeMode="cover"
+                        <LaborThumbnail
+                          photoUri={ev.remoteUrl}
+                          type={ev.type || (ev.caption?.toLowerCase().includes('riego') ? 'RIEGO' : 'COSECHA')}
+                          width="100%"
+                          height="100%"
+                          borderRadius={0}
+                          iconSize={44}
+                          style={{ borderWidth: 0 }}
                         />
                         <View style={styles.evidenceLabelPill}>
                           <Text style={styles.evidenceLabelPillText}>
@@ -1687,6 +1732,26 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     opacity: 0.9,
+  },
+  mapHeroFallback: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#0F2117',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.md,
+  },
+  mapHeroFallbackText: {
+    ...Typography.bodySmall,
+    color: '#E0EDE4',
+    fontWeight: '700',
+    marginTop: 8,
+  },
+  mapHeroFallbackSub: {
+    ...Typography.labelMicro,
+    color: '#7D9C86',
+    marginTop: 2,
+    textAlign: 'center',
   },
   hudCatastralPill: {
     position: 'absolute',

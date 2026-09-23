@@ -12,13 +12,13 @@ import {
   TextInput,
   ScrollView,
   TouchableWithoutFeedback,
-  Alert,
   useWindowDimensions,
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../../theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../theme/tokens';
 import { useApp } from '../../context/AppProvider';
+import { useToast } from '../../context/ToastContext';
 import type { ClientAction, Producer } from '../../../../packages/contracts/src';
 
 const COMMUNITIES = [
@@ -41,6 +41,7 @@ export function ProducerFormModal({
   producerToEdit,
 }: ProducerFormModalProps) {
   const { snapshot, dispatch } = useApp();
+  const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
 
@@ -95,32 +96,44 @@ export function ProducerFormModal({
     const cleanSector = sector.trim();
 
     if (!cleanDni || cleanDni.length !== 8 || !/^\d{8}$/.test(cleanDni)) {
-      setErrorMsg('El DNI debe tener exactamente 8 dígitos numéricos.');
+      const msg = 'El DNI debe tener exactamente 8 dígitos numéricos.';
+      setErrorMsg(msg);
+      toast.warning('DNI Inválido', msg);
       return;
     }
 
     if (!cleanName || cleanName.length < 3) {
-      setErrorMsg('El nombre completo debe tener al menos 3 caracteres.');
+      const msg = 'El nombre completo debe tener al menos 3 caracteres.';
+      setErrorMsg(msg);
+      toast.warning('Nombre Requerido', msg);
       return;
     }
 
     if (!cleanPhone || cleanPhone.length < 6) {
-      setErrorMsg('Ingrese un número de teléfono de contacto válido.');
+      const msg = 'Ingrese un número de teléfono de contacto válido.';
+      setErrorMsg(msg);
+      toast.warning('Teléfono Inválido', msg);
       return;
     }
 
     if (!cleanSector) {
-      setErrorMsg('Ingrese el sector o anexo de residencia en Andarapa.');
+      const msg = 'Ingrese el sector o anexo de residencia en Andarapa.';
+      setErrorMsg(msg);
+      toast.warning('Sector Requerido', msg);
       return;
     }
 
     const cleanPassword = password.trim();
     if (!producerToEdit && cleanPassword && cleanPassword.length < 4) {
-      setErrorMsg('La contraseña debe tener al menos 4 caracteres.');
+      const msg = 'La contraseña debe tener al menos 4 caracteres.';
+      setErrorMsg(msg);
+      toast.warning('Clave Muy Corta', msg);
       return;
     }
     if (producerToEdit && cleanPassword && cleanPassword.length < 4) {
-      setErrorMsg('La nueva contraseña debe tener al menos 4 caracteres.');
+      const msg = 'La nueva contraseña debe tener al menos 4 caracteres.';
+      setErrorMsg(msg);
+      toast.warning('Clave Muy Corta', msg);
       return;
     }
 
@@ -129,7 +142,9 @@ export function ProducerFormModal({
       const existingProducers = snapshot?.producers || [];
       const alreadyExists = existingProducers.some((p) => p.dni === cleanDni);
       if (alreadyExists) {
-        setErrorMsg(`Ya existe un productor registrado con el DNI ${cleanDni} en el padrón.`);
+        const msg = `Ya existe un productor registrado con el DNI ${cleanDni} en el padrón.`;
+        setErrorMsg(msg);
+        toast.error('DNI Duplicado', msg);
         return;
       }
     }
@@ -153,9 +168,9 @@ export function ProducerFormModal({
           },
         };
         await dispatch(action);
-        Alert.alert(
+        toast.success(
           'Productor Actualizado',
-          '0 ms de latencia: Cambios guardados en almacenamiento local particionado y despachados a la cola de sincronización.'
+          `Cambios para ${cleanName} guardados con 0 ms de latencia en outbox.`
         );
       } else {
         // CREACIÓN
@@ -177,14 +192,16 @@ export function ProducerFormModal({
           },
         };
         await dispatch(action);
-        Alert.alert(
+        toast.success(
           'Productor Registrado',
-          '0 ms de latencia: Nuevo productor agregado al padrón local y despachado a la outbox.'
+          `Productor ${cleanName} agregado al padrón y encolado en outbox.`
         );
       }
       onClose();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al guardar el productor');
+      const msg = err.message || 'Error al guardar el productor';
+      setErrorMsg(msg);
+      toast.error('Error al Guardar', msg);
     }
   };
 

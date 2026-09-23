@@ -8,9 +8,11 @@ import { View, Text, TouchableOpacity, StyleSheet, Platform, ScrollView } from '
 import { useRouter, usePathname } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../context/AppProvider';
+import { useToast } from '../context/ToastContext';
 import { Colors } from '../theme/colors';
 import { Radius, Spacing, Typography } from '../theme/tokens';
 import { Badge } from './Badge';
+import { UserAvatar } from './UserAvatar';
 
 interface DesktopSidebarProps {
   forcedRole?: 'admin' | 'productor';
@@ -35,14 +37,30 @@ export function DesktopSidebar({
   const router = useRouter();
   const pathname = usePathname();
   const { user, isOnline, isSyncing, outbox, syncNow, logout, snapshot } = useApp();
+  const toast = useToast();
 
   const role = forcedRole || user?.role || (pathname.includes('/(admin)') ? 'admin' : 'productor');
   const pendingCount = outbox.length;
   const firstLotId = snapshot?.lots[0]?.id || '1';
 
-  const handleLogout = async () => {
-    await logout();
-    router.replace('/(auth)/login');
+  const handleLogout = () => {
+    toast.confirm({
+      title: 'Cerrar Sesión',
+      message:
+        '¿Está seguro de que desea salir de Andarapa OS? Los registros guardados en cola offline permanecen seguros en este dispositivo.',
+      confirmText: 'Cerrar Sesión',
+      cancelText: 'Cancelar',
+      variant: 'danger',
+      iconName: 'logout',
+      onConfirm: async () => {
+        await logout();
+        toast.success(
+          'Sesión Finalizada',
+          'Ha cerrado sesión correctamente en Agronex OS.'
+        );
+        router.replace('/(auth)/login');
+      },
+    });
   };
 
   const adminNavItems: NavItem[] = [
@@ -153,11 +171,14 @@ export function DesktopSidebar({
 
       {/* 3. Tarjeta de Usuario y Rol */}
       <View style={styles.userCard}>
-        <View style={styles.userAvatar}>
-          <Text style={styles.userAvatarInitial}>
-            {(user?.name || (role === 'admin' ? 'A' : 'F')).charAt(0).toUpperCase()}
-          </Text>
-        </View>
+        <UserAvatar
+          uri={(user as any)?.avatar || null}
+          size={42}
+          role={role as any}
+          name={user?.name || (role === 'admin' ? 'Ing. Administrador Agrícola' : 'Don Fortunato Quispe')}
+          isOnline={isOnline}
+          showOnlinePip={true}
+        />
         <View style={styles.userInfo}>
           <Text style={styles.userName} numberOfLines={1}>
             {user?.name || (role === 'admin' ? 'Ing. Administrador Agrícola' : 'Don Fortunato Quispe')}

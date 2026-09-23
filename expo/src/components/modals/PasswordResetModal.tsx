@@ -11,13 +11,13 @@ import {
   TouchableOpacity,
   TextInput,
   TouchableWithoutFeedback,
-  Alert,
   useWindowDimensions,
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../../theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../theme/tokens';
 import { useApp } from '../../context/AppProvider';
+import { useToast } from '../../context/ToastContext';
 import type { ClientAction, User } from '../../../../packages/contracts/src';
 
 interface PasswordResetModalProps {
@@ -32,6 +32,7 @@ export function PasswordResetModal({
   user,
 }: PasswordResetModalProps) {
   const { snapshot, dispatch } = useApp();
+  const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
 
@@ -52,7 +53,9 @@ export function PasswordResetModal({
 
     const cleanPassword = password.trim();
     if (!cleanPassword || cleanPassword.length < 4) {
-      setErrorMsg('La nueva contraseña debe tener al menos 4 caracteres.');
+      const msg = 'La nueva contraseña debe tener al menos 4 caracteres.';
+      setErrorMsg(msg);
+      toast.warning('Clave Muy Corta', msg);
       return;
     }
 
@@ -86,14 +89,16 @@ export function PasswordResetModal({
         await dispatch(prodAction);
       }
 
-      Alert.alert(
+      toast.success(
         'Contraseña Restablecida',
-        `0 ms de latencia: Se actualizó la clave de acceso para ${user.name} (DNI: ${user.dni}).`
+        `0 ms de latencia: Se actualizó la clave de acceso para ${user.name} (DNI ${user.dni}).`
       );
       setPassword('');
       onClose();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al restablecer la contraseña');
+      const msg = err.message || 'Error al restablecer la contraseña';
+      setErrorMsg(msg);
+      toast.error('Error al Restablecer', msg);
     }
   };
 

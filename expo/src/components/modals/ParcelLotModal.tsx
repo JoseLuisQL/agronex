@@ -12,12 +12,12 @@ import {
   TextInput,
   ScrollView,
   TouchableWithoutFeedback,
-  Alert,
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../../theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../theme/tokens';
 import { useApp } from '../../context/AppProvider';
+import { useToast } from '../../context/ToastContext';
 import type { ClientAction, Producer, Parcel } from '../../../../packages/contracts/src';
 
 interface ParcelLotModalProps {
@@ -32,6 +32,7 @@ export function ParcelLotModal({
   defaultTab = 'parcel',
 }: ParcelLotModalProps) {
   const { snapshot, dispatch } = useApp();
+  const toast = useToast();
 
   const producers: Producer[] = snapshot?.producers || [];
   const parcels: Parcel[] = snapshot?.parcels || [];
@@ -70,11 +71,11 @@ export function ParcelLotModal({
 
   const handleSaveParcel = async () => {
     if (!isAltitudeValid) {
-      Alert.alert('Error RN-04', 'La altitud debe estar dentro del valle de Andarapa: 2,000 a 3,800 m s.n.m.');
+      toast.error('Altitud No Permitida (RN-04)', 'La altitud debe estar dentro del valle de Andarapa: 2,000 a 3,800 m s.n.m.');
       return;
     }
     if (!parcelName.trim()) {
-      Alert.alert('Error', 'Ingrese el nombre de la parcela.');
+      toast.warning('Dato Requerido', 'Ingrese el nombre de la parcela.');
       return;
     }
 
@@ -95,13 +96,13 @@ export function ParcelLotModal({
     };
 
     await dispatch(action);
-    Alert.alert('Parcela Registrada', '0 ms de latencia: Parcela guardada en almacenamiento local particionado y despachada a la outbox.');
+    toast.success('Parcela Registrada', '0 ms de latencia: Parcela guardada en outbox (RN-04).');
     onClose();
   };
 
   const handleSaveLot = async () => {
     if (!isLotCodeValid) {
-      Alert.alert('Error RN-01', 'El código de lote debe tener el formato inmutable LOTE-AND-XXX.');
+      toast.error('Código Inválido (RN-01)', 'El código de lote debe tener el formato inmutable LOTE-AND-XXX.');
       return;
     }
 
@@ -124,7 +125,7 @@ export function ParcelLotModal({
     };
 
     await dispatch(action);
-    Alert.alert('Lote y Pasaporte QR Emitido', `Pasaporte digital emitido con código ${lotCode}. Trazabilidad pública activa.`);
+    toast.success('Pasaporte QR Emitido', `Pasaporte digital emitido con código ${lotCode}. Trazabilidad pública activa.`);
     onClose();
   };
 

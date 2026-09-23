@@ -22,6 +22,8 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
+import { UserAvatar } from '../../src/components/UserAvatar';
+import { useToast } from '../../src/components';
 
 const DON_FORTUNATO_AVATAR =
   'https://lh3.googleusercontent.com/aida/AEtjO1WxLk_6jBkzbPkAqjaqo6revmqbLzTMyNwewpWw6BsDRobMr-LDcX0Agd_RZ-ltaAsVYv1wbKH6yWhjW2rbz1jYrQdVgPki_GC_Yu9K__Lkni24VOxwyvNH-o6AiBINXhY3BqX85LfeJgv0CPFZuEdQw2pq6ux1eBYY5ED0xgg4SvcuKwEKWwmKMt3T76kDO0MPTNu50VuVSWtmZnMW9369Sf754YMUuOC1cOWbYycqPQkQI-xcfElxLLo';
@@ -32,6 +34,7 @@ const SCENIC_ANDES_ORCHARD =
 export default function LoginScreen() {
   const router = useRouter();
   const { login, isOnline, user, isLoadingSession } = useApp();
+  const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
@@ -39,6 +42,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [desktopImgError, setDesktopImgError] = useState(false);
 
   // Redirigir si ya existe una sesión activa persistida
   useEffect(() => {
@@ -56,7 +60,9 @@ export default function LoginScreen() {
     const finalPass = targetPass || password.trim();
 
     if (!finalDni || finalDni.length !== 8) {
-      setErrorMsg('Por favor ingrese un DNI válido de 8 dígitos');
+      const msg = 'Por favor ingrese un DNI válido de 8 dígitos';
+      setErrorMsg(msg);
+      toast.warning('DNI Inválido', msg);
       return;
     }
 
@@ -67,13 +73,19 @@ export default function LoginScreen() {
     setLoading(false);
 
     if (result.ok) {
+      toast.success(
+        'Sesión Iniciada',
+        `Bienvenido a Agronex OS, ${result.user?.name || 'Productor'}.`
+      );
       if (result.user?.role === 'admin' || finalDni === '10000001') {
         router.replace('/(admin)');
       } else {
         router.replace('/(productor)');
       }
     } else {
-      setErrorMsg(result.error || 'Error al iniciar sesión');
+      const msg = result.error || 'Credenciales no reconocidas en el sistema.';
+      setErrorMsg(msg);
+      toast.error('Acceso Denegado', msg);
     }
   };
 
@@ -156,13 +168,13 @@ export default function LoginScreen() {
             accessibilityLabel="Seleccionar perfil demo Don Fortunato Quispe, Productor de Campo"
           >
             <View style={styles.roleCardTop}>
-              <View style={styles.roleAvatar}>
-                <Image
-                  source={{ uri: DON_FORTUNATO_AVATAR }}
-                  style={styles.roleAvatarImg}
-                  resizeMode="cover"
-                />
-              </View>
+              <UserAvatar
+                uri={DON_FORTUNATO_AVATAR}
+                size={40}
+                role="productor"
+                name="Don Fortunato Quispe"
+                showOnlinePip={false}
+              />
               <View style={styles.roleBadgePill}>
                 <Text style={styles.roleBadgeText}>CAMPO</Text>
               </View>
@@ -183,9 +195,13 @@ export default function LoginScreen() {
             accessibilityLabel="Seleccionar perfil demo Ing. Administrador, Supervisor y Auditoría"
           >
             <View style={styles.roleCardTop}>
-              <View style={styles.adminIconBox}>
-                <MaterialIcons name="admin-panel-settings" size={24} color={Colors.primary} />
-              </View>
+              <UserAvatar
+                uri={null}
+                size={40}
+                role="admin"
+                name="Ing. Administrador"
+                showOnlinePip={false}
+              />
               <View style={[styles.roleBadgePill, styles.adminBadgePill]}>
                 <Text style={styles.adminBadgeText}>SUPERVISOR</Text>
               </View>
@@ -308,7 +324,16 @@ export default function LoginScreen() {
       <View style={styles.desktopContainer}>
         {/* PANEL IZQUIERDO: Branding, Telemetría y Contexto Andino */}
         <View style={styles.desktopLeftPanel}>
-          <Image source={{ uri: SCENIC_ANDES_ORCHARD }} style={styles.desktopLeftImage} resizeMode="cover" />
+          {!desktopImgError ? (
+            <Image
+              source={{ uri: SCENIC_ANDES_ORCHARD }}
+              style={styles.desktopLeftImage}
+              resizeMode="cover"
+              onError={() => setDesktopImgError(true)}
+            />
+          ) : (
+            <View style={[styles.desktopLeftImage, { backgroundColor: Colors.inverseSurface }]} />
+          )}
           <View style={styles.desktopLeftOverlay} />
 
           <View style={styles.desktopLeftContent}>

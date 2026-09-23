@@ -1,17 +1,17 @@
 // expo/src/components/Header.tsx
 // Cabecera Oficial Unificada Andean Agritech Field OS (Stitch MCP)
-// Compatible con versión Móvil y Web, con banda técnica de telemetría y avatar de campo
+// Compatible con versión Móvil y Web, con diseño responsivo unificado sin redundancia
+// REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../theme/colors';
 import { Radius, Spacing, Typography } from '../theme/tokens';
 import { useApp } from '../context/AppProvider';
-
-const AVATAR_FORTUNATO =
-  'https://lh3.googleusercontent.com/aida/AEtjO1WxLk_6jBkzbPkAqjaqo6revmqbLzTMyNwewpWw6BsDRobMr-LDcX0Agd_RZ-ltaAsVYv1wbKH6yWhjW2rbz1jYrQdVgPki_GC_Yu9K__Lkni24VOxwyvNH-o6AiBINXhY3BqX85LfeJgv0CPFZuEdQw2pq6ux1eBYY5ED0xgg4SvcuKwEKWwmKMt3T76kDO0MPTNu50VuVSWtmZnMW9369Sf754YMUuOC1cOWbYycqPQkQI-xcfElxLLo';
+import { useToast } from '../context/ToastContext';
+import { UserAvatar } from './UserAvatar';
 
 interface HeaderProps {
   title?: string;
@@ -20,6 +20,9 @@ interface HeaderProps {
   showTelemetryBand?: boolean;
   showAvatar?: boolean;
   rightAction?: React.ReactNode;
+  greeting?: string;
+  location?: string;
+  campaignBadge?: string;
 }
 
 export function Header({
@@ -29,19 +32,49 @@ export function Header({
   showTelemetryBand = true,
   showAvatar = true,
   rightAction,
+  greeting,
+  location,
+  campaignBadge,
 }: HeaderProps) {
   const router = useRouter();
   const { user, isOnline, pendingSyncCount, logout } = useApp();
+  const toast = useToast();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
 
-  const handleLogout = async () => {
-    await logout();
-    router.replace('/(auth)/login');
+  const handleLogout = () => {
+    toast.confirm({
+      title: 'Cerrar Sesión',
+      message:
+        '¿Está seguro de que desea salir de Andarapa OS? Los registros guardados en cola offline permanecen seguros en este dispositivo.',
+      confirmText: 'Cerrar Sesión',
+      cancelText: 'Cancelar',
+      variant: 'danger',
+      iconName: 'logout',
+      onConfirm: async () => {
+        await logout();
+        toast.success(
+          'Sesión Finalizada',
+          'Ha cerrado sesión correctamente en Agronex OS.'
+        );
+        router.replace('/(auth)/login');
+      },
+    });
   };
+
+  // En móvil, suprimimos la banda técnica para evitar redundancia y maximizar el área útil (en desktop aporta jerarquía institucional)
+  const shouldShowTelemetry = showTelemetryBand && isDesktop;
+
+  const displayTitle = greeting || title || 'Andarapa OS';
+  const displaySubtext =
+    location ||
+    subtitle ||
+    (user?.role === 'admin' ? 'ADMIN • INVESTIGACIÓN' : 'VALLE AGRÍCOLA • APURÍMAC');
 
   return (
     <View style={styles.wrapper}>
-      {/* 1. Banda Técnica de Telemetría Andina (2,850 msnm) */}
-      {showTelemetryBand ? (
+      {/* 1. Banda Técnica de Telemetría Andina (2,850 msnm) - Solo cuando no es redundante */}
+      {shouldShowTelemetry ? (
         <View style={styles.telemetryBand}>
           <View style={styles.telemetryLeft}>
             <View style={styles.pulseDot} />
@@ -70,7 +103,7 @@ export function Header({
         </View>
       ) : null}
 
-      {/* 2. TopAppBar Principal (h: 60px) */}
+      {/* 2. TopAppBar Principal Unificada (h: 60px) */}
       <View style={styles.topAppBar}>
         <View style={styles.leadingGroup}>
           {showBack ? (
@@ -91,36 +124,51 @@ export function Header({
               <MaterialIcons name="arrow-back" size={22} color={Colors.primary} />
             </TouchableOpacity>
           ) : showAvatar ? (
-            <View style={styles.avatarContainer}>
-              <Image
-                source={{ uri: AVATAR_FORTUNATO }}
-                style={styles.avatarImage}
-                resizeMode="cover"
-              />
-              <View style={styles.avatarOnlinePip} />
-            </View>
+            <UserAvatar
+              uri={(user as any)?.avatar || null}
+              size={38}
+              role={user?.role || 'productor'}
+              name={user?.name || 'Operador'}
+              showOnlinePip={true}
+              isOnline={isOnline}
+              style={{ marginRight: Spacing.xs }}
+            />
           ) : null}
 
           <View style={styles.brandTitleCol}>
-            <Text style={styles.brandTitle}>Andarapa OS</Text>
-            <Text style={styles.brandSubtext}>
-              {user?.role === 'admin'
-                ? 'ADMIN • INVESTIGACIÓN'
-                : 'VALLE AGRÍCOLA • APURÍMAC'}
+            <Text style={styles.brandTitle} numberOfLines={1}>
+              {displayTitle}
+            </Text>
+            <Text style={styles.brandSubtext} numberOfLines={1}>
+              {displaySubtext}
             </Text>
           </View>
         </View>
 
-        {/* Acciones del Extremo Derecho */}
+        {/* Acciones del Extremo Derecho Unificadas */}
         <View style={styles.trailingGroup}>
           {rightAction ? (
             rightAction
           ) : (
             <>
-              <View style={styles.localZeroMsPill}>
-                <View style={styles.localGreenDot} />
-                <Text style={styles.localZeroMsText}>LOCAL 0ms</Text>
-              </View>
+              {campaignBadge && isDesktop ? (
+                <View style={styles.campaignPill}>
+                  <MaterialIcons name="event" size={12} color={Colors.primary} style={{ marginRight: 4 }} />
+                  <Text style={styles.campaignPillText}>{campaignBadge}</Text>
+                </View>
+              ) : null}
+
+              {isDesktop && (
+                <View style={styles.localZeroMsPill}>
+                  <View
+                    style={[
+                      styles.localGreenDot,
+                      { backgroundColor: isOnline ? '#187A41' : Colors.tertiary },
+                    ]}
+                  />
+                  <Text style={styles.localZeroMsText}>{isOnline ? 'EN LÍNEA' : 'MODO CAMPO'}</Text>
+                </View>
+              )}
 
               <TouchableOpacity
                 style={styles.syncIconButton}
@@ -133,10 +181,21 @@ export function Header({
                 accessibilityLabel="Estado de sincronización"
               >
                 <MaterialIcons
-                  name={pendingSyncCount > 0 ? 'sync' : 'cloud-done'}
-                  size={22}
-                  color={Colors.primary}
+                  name={pendingSyncCount > 0 ? 'sync' : isOnline ? 'cloud-done' : 'cloud-off'}
+                  size={20}
+                  color={
+                    pendingSyncCount > 0
+                      ? Colors.secondary
+                      : isOnline
+                      ? Colors.primary
+                      : Colors.tertiary
+                  }
                 />
+                {pendingSyncCount > 0 && (
+                  <View style={styles.syncBadgeCount}>
+                    <Text style={styles.syncBadgeText}>{pendingSyncCount}</Text>
+                  </View>
+                )}
               </TouchableOpacity>
 
               {user ? (
@@ -153,14 +212,6 @@ export function Header({
           )}
         </View>
       </View>
-
-      {/* 3. Sección Opcional de Título y Subtítulo de Pantalla */}
-      {title ? (
-        <View style={styles.screenHeader}>
-          <Text style={styles.screenTitle}>{title}</Text>
-          {subtitle ? <Text style={styles.screenSubtitle}>{subtitle}</Text> : null}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -233,9 +284,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerLowest,
   },
   leadingGroup: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
+    marginRight: Spacing.xs,
   },
   backButton: {
     width: 44,
@@ -274,20 +327,20 @@ const styles = StyleSheet.create({
     borderColor: Colors.surfaceContainerLowest,
   },
   brandTitleCol: {
+    flex: 1,
     justifyContent: 'center',
   },
   brandTitle: {
-    ...Typography.headlineSm,
-    color: Colors.primary,
+    fontSize: 15,
+    color: Colors.onSurface,
     fontWeight: '800',
-    lineHeight: 20,
-    letterSpacing: -0.3,
+    lineHeight: 19,
+    letterSpacing: -0.2,
   },
   brandSubtext: {
     ...Typography.labelMicro,
     color: Colors.onSurfaceVariant,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: 0.3,
     marginTop: 1,
   },
 
@@ -295,6 +348,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  campaignPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.secondaryContainer,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radius.sm,
+  },
+  campaignPillText: {
+    ...Typography.labelMicro,
+    color: Colors.primary,
+    fontWeight: '700',
   },
   localZeroMsPill: {
     flexDirection: 'row',
@@ -308,10 +374,9 @@ const styles = StyleSheet.create({
     borderColor: Colors.outlineVariant,
   },
   localGreenDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: Colors.primaryContainer,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   localZeroMsText: {
     ...Typography.labelMicro,
@@ -319,12 +384,31 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   syncIconButton: {
-    width: 38,
-    height: 38,
-    borderRadius: Radius.DEFAULT,
+    width: 36,
+    height: 36,
+    borderRadius: Radius.sm,
     backgroundColor: Colors.surfaceContainerLowest,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+  },
+  syncBadgeCount: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    backgroundColor: Colors.secondary,
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  syncBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+    lineHeight: 12,
   },
   logoutButton: {
     width: 34,

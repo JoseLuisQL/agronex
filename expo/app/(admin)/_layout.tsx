@@ -7,6 +7,7 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform, useWind
 import { Slot, useRouter, usePathname, Redirect } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
+import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography } from '../../src/theme/tokens';
 import { Badge } from '../../src/components/Badge';
@@ -16,12 +17,28 @@ export default function AdminLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const { user, isLoadingSession, isOnline, syncNow, logout } = useApp();
+  const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
-  const handleLogout = async () => {
-    await logout();
-    router.replace('/(auth)/login');
+  const handleLogout = () => {
+    toast.confirm({
+      title: 'Cerrar Sesión',
+      message:
+        '¿Está seguro de que desea salir de Andarapa OS? La consola administrativa cerrará su acceso seguro.',
+      confirmText: 'Cerrar Sesión',
+      cancelText: 'Cancelar',
+      variant: 'danger',
+      iconName: 'logout',
+      onConfirm: async () => {
+        await logout();
+        toast.success(
+          'Sesión Finalizada',
+          'Ha cerrado sesión correctamente en Agronex OS.'
+        );
+        router.replace('/(auth)/login');
+      },
+    });
   };
 
   // 1. Guardián de Estado de Carga

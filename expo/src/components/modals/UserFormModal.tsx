@@ -12,13 +12,13 @@ import {
   TextInput,
   ScrollView,
   TouchableWithoutFeedback,
-  Alert,
   useWindowDimensions,
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../../theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../theme/tokens';
 import { useApp } from '../../context/AppProvider';
+import { useToast } from '../../context/ToastContext';
 import type { ClientAction, User } from '../../../../packages/contracts/src';
 
 const COMMUNITIES = [
@@ -41,6 +41,7 @@ export function UserFormModal({
   userToEdit,
 }: UserFormModalProps) {
   const { snapshot, dispatch } = useApp();
+  const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
 
@@ -106,27 +107,37 @@ export function UserFormModal({
     const cleanPassword = password.trim();
 
     if (!cleanDni || cleanDni.length !== 8 || !/^\d{8}$/.test(cleanDni)) {
-      setErrorMsg('El DNI debe tener exactamente 8 dígitos numéricos.');
+      const msg = 'El DNI debe tener exactamente 8 dígitos numéricos.';
+      setErrorMsg(msg);
+      toast.warning('DNI Inválido', msg);
       return;
     }
 
     if (!cleanName || cleanName.length < 2) {
-      setErrorMsg('El nombre completo debe tener al menos 2 caracteres.');
+      const msg = 'El nombre completo debe tener al menos 2 caracteres.';
+      setErrorMsg(msg);
+      toast.warning('Nombre Inválido', msg);
       return;
     }
 
     if (role === 'productor' && !cleanSector) {
-      setErrorMsg('Debe especificar el sector de cultivo para el productor.');
+      const msg = 'Debe especificar el sector de cultivo para el productor.';
+      setErrorMsg(msg);
+      toast.warning('Sector Requerido', msg);
       return;
     }
 
     if (!userToEdit && cleanPassword && cleanPassword.length < 4) {
-      setErrorMsg('La contraseña debe tener al menos 4 caracteres.');
+      const msg = 'La contraseña debe tener al menos 4 caracteres.';
+      setErrorMsg(msg);
+      toast.warning('Clave Muy Corta', msg);
       return;
     }
 
     if (userToEdit && cleanPassword && cleanPassword.length < 4) {
-      setErrorMsg('La nueva contraseña debe tener al menos 4 caracteres.');
+      const msg = 'La nueva contraseña debe tener al menos 4 caracteres.';
+      setErrorMsg(msg);
+      toast.warning('Clave Muy Corta', msg);
       return;
     }
 
@@ -134,12 +145,16 @@ export function UserFormModal({
     if (!userToEdit) {
       const existingUsers = snapshot?.users || [];
       if (existingUsers.some((u) => u.dni === cleanDni)) {
-        setErrorMsg(`Ya existe un usuario con el DNI ${cleanDni}.`);
+        const msg = `Ya existe un usuario con el DNI ${cleanDni}.`;
+        setErrorMsg(msg);
+        toast.error('DNI Duplicado', msg);
         return;
       }
       const existingProducers = snapshot?.producers || [];
       if (existingProducers.some((p) => p.dni === cleanDni)) {
-        setErrorMsg(`Ya existe un productor registrado con el DNI ${cleanDni}.`);
+        const msg = `Ya existe un productor registrado con el DNI ${cleanDni}.`;
+        setErrorMsg(msg);
+        toast.error('DNI Duplicado', msg);
         return;
       }
     }
@@ -184,9 +199,9 @@ export function UserFormModal({
           await dispatch(prodAction);
         }
 
-        Alert.alert(
+        toast.success(
           'Usuario Actualizado',
-          '0 ms de latencia: Credenciales y perfil guardados localmente y encolados para sincronización.'
+          `0 ms de latencia: Datos de ${cleanName} guardados y encolados en outbox.`
         );
       } else {
         // CREACIÓN DE USUARIO
@@ -207,14 +222,16 @@ export function UserFormModal({
         };
         await dispatch(action);
 
-        Alert.alert(
+        toast.success(
           'Usuario Creado',
-          `0 ms de latencia: Usuario con rol ${role.toUpperCase()} registrado con éxito. Contraseña inicial configurada.`
+          `0 ms: Usuario ${cleanName} (${role.toUpperCase()}) registrado con éxito.`
         );
       }
       onClose();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al guardar el usuario');
+      const msg = err.message || 'Error al guardar el usuario';
+      setErrorMsg(msg);
+      toast.error('Error al Guardar', msg);
     }
   };
 

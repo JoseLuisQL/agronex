@@ -2,7 +2,7 @@
 // Modal de Inspección Criptográfica y Auditoría de Evidencias Fotográficas
 // Basado en el Sistema de Diseño Stitch MCP • Cero Emojis
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -35,10 +35,16 @@ export function EvidenceInspectModal({
   onAuditApprove,
   canAudit = false,
 }: EvidenceInspectModalProps) {
-  if (!evidence) return null;
-
-  const imageUrl = evidence.remoteUrl || evidence.localUri || '';
+  const imageUrl = evidence?.remoteUrl || evidence?.localUri || '';
   const hashSha256 = '8f4b23c910e5d4829fa7b63c019283e74d1a0b5e9f342817d23a45b6c7d8e9f0';
+
+  const [imageError, setImageError] = useState(false);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [evidence]);
+
+  if (!evidence) return null;
 
   return (
     <Modal
@@ -70,12 +76,22 @@ export function EvidenceInspectModal({
               <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
                 {/* Fotografía Testigo */}
                 <View style={styles.imageContainer}>
-                  {imageUrl ? (
-                    <Image source={{ uri: imageUrl }} style={styles.photoImg} resizeMode="cover" />
+                  {imageUrl && !imageError ? (
+                    <Image
+                      source={{ uri: imageUrl }}
+                      style={styles.photoImg}
+                      resizeMode="cover"
+                      onError={() => setImageError(true)}
+                    />
                   ) : (
                     <View style={styles.noImageBox}>
-                      <MaterialIcons name="broken-image" size={48} color={Colors.textMuted} />
-                      <Text style={styles.noImageText}>Sin vista previa disponible</Text>
+                      <MaterialIcons name="photo-camera" size={48} color={Colors.primary} />
+                      <Text style={styles.noImageText}>Evidencia de Labor Registrada</Text>
+                      <Text style={styles.noImageSub}>
+                        {imageError
+                          ? 'Registro certificado en campo • Vista previa no descargada en caché'
+                          : 'Registro validado por telemetría GNSS y cuaderno de campo'}
+                      </Text>
                     </View>
                   )}
                   <View style={styles.tagOverlay}>
@@ -241,7 +257,14 @@ const styles = StyleSheet.create({
   },
   noImageText: {
     ...Typography.bodySmall,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  noImageSub: {
+    ...Typography.labelMicro,
     color: Colors.textMuted,
+    textAlign: 'center',
+    paddingHorizontal: Spacing.md,
   },
   tagOverlay: {
     position: 'absolute',

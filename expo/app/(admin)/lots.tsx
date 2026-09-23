@@ -11,19 +11,22 @@ import {
   TextInput,
   StyleSheet,
   Alert,
+  Modal,
   useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
+import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
-import { Card, Badge, Button, Header } from '../../src/components';
-import type { ClientAction } from '../../../packages/contracts/src';
+import { Card, Badge, Button, Header, QrCodeRenderer } from '../../src/components';
+import type { ClientAction, Lot } from '../../../packages/contracts/src';
 
 export default function LotsScreen() {
   const router = useRouter();
   const { snapshot, dispatch } = useApp();
+  const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
@@ -44,13 +47,16 @@ export default function LotsScreen() {
   const [areaM2, setAreaM2] = useState('4500');
   const [selectedParcelId, setSelectedParcelId] = useState(parcels[0]?.id || '');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [selectedLotForQr, setSelectedLotForQr] = useState<Lot | null>(null);
 
   const handleCreate = async () => {
     setErrorMsg(null);
 
     // Validación RN-01: Formato correlativo LOTE-AND-XXX
     if (!/^LOTE-[A-Z]{3,4}-\d{3,4}$/.test(code)) {
-      setErrorMsg('El código de lote debe tener formato correlativo ej: LOTE-AND-001 (RN-01)');
+      const msg = 'El código de lote debe tener formato correlativo ej: LOTE-AND-001 (RN-01)';
+      setErrorMsg(msg);
+      toast.error('Formato Inválido (RN-01)', msg);
       return;
     }
 
@@ -76,57 +82,64 @@ export default function LotsScreen() {
 
     dispatch(action);
     setShowForm(false);
+    toast.success('Lote y Pasaporte QR Emitido', `Código ${code} registrado y listo para trazabilidad pública.`);
   };
 
   const handleLogicalDelete = (lotId: string, lotCode: string) => {
-    Alert.alert(
-      'Confirmar Baja Lógica (RN-05)',
-      `¿Desea dar de baja lógica al lote ${lotCode}? Se preservará todo el historial agronómico y auditorías.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Confirmar Baja',
-          style: 'destructive',
-          onPress: () => {
-            const action: ClientAction = {
-              id: crypto.randomUUID(),
-              type: 'LOT_UPDATE',
-              payload: {
-                id: lotId,
-                changes: { status: 'ELIMINADO_LOGICO' },
-              },
-            };
-            dispatch(action);
+    toast.confirm({
+      title: 'Confirmar Baja Lógica (RN-05)',
+      message: `¿Desea dar de baja lógica al lote ${lotCode}? Se preservará todo el historial agronómico y auditorías.`,
+      variant: 'danger',
+      confirmText: 'Confirmar Baja',
+      iconName: 'delete-outline',
+      onConfirm: () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: lotId,
+            changes: { status: 'ELIMINADO_LOGICO' },
           },
-        },
-      ]
-    );
+        };
+        dispatch(action);
+        toast.success('Baja Lógica Registrada', `Lote ${lotCode} marcado con status ELIMINADO_LOGICO (RN-05).`);
+      },
+    });
   };
 
   return (
     <View style={styles.screen}>
       <Header
         title="Lotes de Palto Hass"
-        subtitle="Emisión de códigos correlativos y QR inmutables (RN-01)"
+        subtitle={`${lots.length} lotes registrados • Códigos QR RN-01`}
         showBack
+        rightAction={
+          <TouchableOpacity
+            style={[
+              styles.headerActionBtn,
+              showForm && styles.headerActionBtnActive,
+            ]}
+            onPress={() => setShowForm(!showForm)}
+            activeOpacity={0.8}
+          >
+            <MaterialIcons
+              name={showForm ? 'close' : 'add'}
+              size={18}
+              color={showForm ? Colors.primary : '#FFFFFF'}
+            />
+            <Text
+              style={[
+                styles.headerActionBtnText,
+                showForm && styles.headerActionBtnTextActive,
+              ]}
+            >
+              {showForm ? 'Cerrar' : 'Nuevo Lote'}
+            </Text>
+          </TouchableOpacity>
+        }
       />
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         <View style={styles.webWrapper}>
-          {/* Barra Superior */}
-          <View style={styles.topActionBar}>
-            <View>
-              <Text style={styles.barTitle}>Lotes Registrados ({lots.length})</Text>
-              <Text style={styles.barSubtitle}>Identificadores inmutables de trazabilidad exportadora</Text>
-            </View>
-            <Button
-              title={showForm ? 'Cerrar' : '+ Nuevo Lote'}
-              iconName={showForm ? 'close' : 'add'}
-              variant={showForm ? 'secondary' : 'primary'}
-              size="sm"
-              onPress={() => setShowForm(!showForm)}
-            />
-          </View>
-
           {/* Formulario de Alta */}
           {showForm && (
             <Card variant="highlight" style={styles.formCard}>
@@ -272,18 +285,18 @@ export default function LotsScreen() {
 
                   <View style={styles.actionsRow}>
                     <Button
-                      title="Pasaporte & Ficha"
+                      title="Pasaporte QR"
                       variant="primary"
                       size="sm"
-                      iconName="verified"
-                      onPress={() => router.push(`/(productor)/lot/${lot.id}` as any)}
+                      iconName="qr-code-2"
+                      onPress={() => setSelectedLotForQr(lot)}
                     />
                     <Button
-                      title="Trace Web"
+                      title="Ficha Lote"
                       variant="outline"
                       size="sm"
-                      iconName="open-in-new"
-                      onPress={() => router.push(`/trace/${lot.qrToken}` as any)}
+                      iconName="assignment"
+                      onPress={() => router.push(`/(productor)/lot/${lot.id}` as any)}
                     />
                     {lot.status !== 'ELIMINADO_LOGICO' && (
                       <Button
@@ -301,6 +314,66 @@ export default function LotsScreen() {
           )}
         </View>
       </ScrollView>
+
+      {/* Modal de Pasaporte QR Vectorial Oficial */}
+      {selectedLotForQr && (
+        <Modal
+          visible={Boolean(selectedLotForQr)}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setSelectedLotForQr(null)}
+        >
+          <View style={styles.modalBackdrop}>
+            <View style={[styles.modalCard, isDesktop && styles.modalCardDesktop]}>
+              <View style={styles.modalHeader}>
+                <View style={styles.modalHeaderLeft}>
+                  <MaterialIcons name="qr-code-2" size={24} color={Colors.primary} style={{ marginRight: 8 }} />
+                  <View>
+                    <Text style={styles.modalTitle}>Pasaporte QR de Trazabilidad</Text>
+                    <Text style={styles.modalSubtitle}>
+                      {selectedLotForQr.code} • Variedad {selectedLotForQr.variety}
+                    </Text>
+                  </View>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setSelectedLotForQr(null)}
+                  style={styles.modalCloseBtn}
+                  activeOpacity={0.7}
+                >
+                  <MaterialIcons name="close" size={20} color={Colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+                {(() => {
+                  const parcel = parcels.find((p) => p.id === selectedLotForQr.parcelId);
+                  const producer = producers.find((p) => p.id === selectedLotForQr.producerId);
+                  return (
+                    <QrCodeRenderer
+                      token={selectedLotForQr.qrToken}
+                      size={isDesktop ? 210 : 180}
+                      ecl="H"
+                      meta={{
+                        lotCode: selectedLotForQr.code,
+                        parcelName: parcel?.name || 'Parcela Andarapa',
+                        producerName: producer?.fullName || 'Productor Titular',
+                        variety: selectedLotForQr.variety,
+                        altitudeMsnm: parcel?.altitudeMsnm,
+                      }}
+                      showActions={true}
+                      showMetaCard={true}
+                      onOpenTrace={() => {
+                        setSelectedLotForQr(null);
+                        router.push(`/trace/${selectedLotForQr.qrToken}` as any);
+                      }}
+                    />
+                  );
+                })()}
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+      )}
     </View>
   );
 }
@@ -322,6 +395,28 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 1100,
     gap: Spacing.md,
+  },
+  headerActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radius.sm,
+  },
+  headerActionBtnActive: {
+    backgroundColor: Colors.surfaceContainerLow,
+    borderWidth: 1,
+    borderColor: Colors.outlineVariant,
+  },
+  headerActionBtnText: {
+    ...Typography.labelSmall,
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  headerActionBtnTextActive: {
+    color: Colors.primary,
   },
   topActionBar: {
     flexDirection: 'row',
@@ -508,5 +603,58 @@ const styles = StyleSheet.create({
   lotCardDesktop: {
     width: '48.9%',
     marginBottom: 0,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(6, 32, 17, 0.65)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.sm,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '90%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: Radius.lg,
+    borderWidth: 1.5,
+    borderColor: '#CBD5CF',
+    ...Shadows.tactile2,
+    overflow: 'hidden',
+  },
+  modalCardDesktop: {
+    maxWidth: 460,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8E4',
+    backgroundColor: '#F9FAF9',
+  },
+  modalHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  modalTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#062011',
+  },
+  modalSubtitle: {
+    fontSize: 11,
+    color: '#6F7A6F',
+  },
+  modalCloseBtn: {
+    padding: 6,
+    borderRadius: Radius.full,
+    backgroundColor: '#F0F5EF',
+  },
+  modalBody: {
+    padding: Spacing.md,
   },
 });

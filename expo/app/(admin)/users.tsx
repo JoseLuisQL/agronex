@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
+import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
 import { Card, Badge, Button, Header } from '../../src/components';
@@ -24,6 +25,7 @@ import type { User, ClientAction } from '../../../packages/contracts/src';
 
 export default function UsersManagementScreen() {
   const { snapshot, dispatch } = useApp();
+  const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
@@ -108,86 +110,75 @@ export default function UsersManagementScreen() {
     const nextState = !u.isActive;
     const verb = nextState ? 'Habilitar' : 'Deshabilitar';
 
-    Alert.alert(
-      `${verb} Cuenta`,
-      `¿Desea ${verb.toLowerCase()} el acceso al sistema de ${u.name} (DNI ${u.dni})? ${
+    toast.confirm({
+      title: `${verb} Cuenta`,
+      message: `¿Desea ${verb.toLowerCase()} el acceso al sistema de ${u.name} (DNI ${u.dni})? ${
         !nextState
           ? 'El usuario no podrá iniciar sesión en ninguna plataforma.'
           : 'El usuario recuperará el acceso inmediato al sistema.'
       }`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: verb,
-          style: !nextState ? 'destructive' : 'default',
-          onPress: async () => {
-            const action: ClientAction = {
+      variant: !nextState ? 'danger' : 'primary',
+      confirmText: verb,
+      iconName: !nextState ? 'person-off' : 'person-outline',
+      onConfirm: async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'USER_UPDATE',
+          payload: {
+            id: u.id,
+            changes: { isActive: nextState },
+          },
+        };
+        await dispatch(action);
+
+        // Sincronizar padrón si es productor
+        if (u.role === 'productor') {
+          const prod = snapshot?.producers.find((p) => p.userId === u.id || p.dni === u.dni);
+          if (prod) {
+            const prodAction: ClientAction = {
               id: crypto.randomUUID(),
-              type: 'USER_UPDATE',
+              type: 'PRODUCER_UPDATE',
               payload: {
-                id: u.id,
-                changes: { isActive: nextState },
+                id: prod.id,
+                changes: { status: nextState ? 'ACTIVO' : 'INACTIVO' },
               },
             };
-            await dispatch(action);
-
-            // Sincronizar padrón si es productor
-            if (u.role === 'productor') {
-              const prod = snapshot?.producers.find((p) => p.userId === u.id || p.dni === u.dni);
-              if (prod) {
-                const prodAction: ClientAction = {
-                  id: crypto.randomUUID(),
-                  type: 'PRODUCER_UPDATE',
-                  payload: {
-                    id: prod.id,
-                    changes: { status: nextState ? 'ACTIVO' : 'INACTIVO' },
-                  },
-                };
-                await dispatch(prodAction);
-              }
-            }
-          },
-        },
-      ]
-    );
+            await dispatch(prodAction);
+          }
+        }
+        toast.success(
+          `Cuenta ${nextState ? 'Habilitada' : 'Deshabilitada'}`,
+          `Se actualizó el estado de acceso para ${u.name}.`
+        );
+      },
+    });
   };
 
   return (
     <View style={styles.container}>
       <Header
         title="Usuarios y Credenciales"
-        subtitle="Control de roles RBAC, credenciales de acceso y habilitación operativa"
+        subtitle={`${totalCount} usuarios • Control RBAC Andarapa`}
+        showBack
+        rightAction={
+          <TouchableOpacity
+            style={styles.headerActionBtn}
+            onPress={handleOpenCreate}
+            activeOpacity={0.8}
+            accessibilityLabel="Nuevo Usuario"
+          >
+            <MaterialIcons name="person-add" size={16} color="#FFFFFF" />
+            <Text style={styles.headerActionBtnText}>
+              {isDesktop ? 'Nuevo Usuario' : 'Nuevo'}
+            </Text>
+          </TouchableOpacity>
+        }
       />
 
       <ScrollView
         contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Banner de Control Técnico */}
-        <View style={styles.banner}>
-          <View style={styles.bannerLeft}>
-            <View style={styles.bannerIconBox}>
-              <MaterialIcons name="security" size={24} color="#7FDA96" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.bannerTitle}>
-                SISTEMA DE CONTROL DE ACCESO BASADO EN ROLES (RBAC)
-              </Text>
-              <Text style={styles.bannerSubtitle}>
-                Gestión centralizada de credenciales y roles para la cadena productiva de Andarapa. Todas las mutaciones operan con 0 ms de latencia offline-first.
-              </Text>
-            </View>
-          </View>
-          <TouchableOpacity
-            style={styles.newUserBtn}
-            onPress={handleOpenCreate}
-            activeOpacity={0.85}
-          >
-            <MaterialIcons name="person-add" size={18} color="#FFFFFF" />
-            <Text style={styles.newUserBtnText}>Nuevo Usuario</Text>
-          </TouchableOpacity>
-        </View>
-
         {/* Tarjetas Métricas */}
         <View style={styles.metricsGrid}>
           <Card style={styles.metricCard}>
@@ -306,123 +297,146 @@ export default function UsersManagementScreen() {
         {isDesktop ? (
           /* TABLA DE ESCRITORIO PROFESIONAL */
           <Card style={styles.tableCard}>
-            <View style={styles.tableHeader}>
-              <Text style={[styles.th, { width: 110 }]}>DNI / LOGIN</Text>
-              <Text style={[styles.th, { flex: 2 }]}>USUARIO / TITULAR</Text>
-              <Text style={[styles.th, { width: 150 }]}>ROL ASIGNADO</Text>
-              <Text style={[styles.th, { width: 130 }]}>TELÉFONO</Text>
-              <Text style={[styles.th, { width: 120 }]}>ESTADO</Text>
-              <Text style={[styles.th, { width: 220, textAlign: 'right' }]}>ACCIONES</Text>
-            </View>
-
-            {filteredUsers.length === 0 ? (
-              <View style={styles.emptyBox}>
-                <MaterialIcons name="person-off" size={40} color={Colors.textMuted} />
-                <Text style={styles.emptyTitle}>No se encontraron usuarios</Text>
-                <Text style={styles.emptySub}>Ajuste los criterios de búsqueda o cree un nuevo usuario.</Text>
-              </View>
-            ) : (
-              filteredUsers.map((u, idx) => {
-                const isAdmin = u.role === 'admin';
-                return (
-                  <View
-                    key={u.id || u.dni}
-                    style={[
-                      styles.tableRow,
-                      idx % 2 === 1 && styles.tableRowAlt,
-                      !u.isActive && styles.tableRowInactive,
-                    ]}
-                  >
-                    {/* DNI */}
-                    <View style={[{ width: 110 }, styles.dniCell]}>
-                      <MaterialIcons name="badge" size={14} color={Colors.primary} />
-                      <Text style={styles.dniText}>{u.dni}</Text>
-                    </View>
-
-                    {/* Nombre */}
-                    <View style={{ flex: 2, justifyContent: 'center' }}>
-                      <Text style={styles.userNameText}>{u.name}</Text>
-                      <Text style={styles.userDateText}>
-                        Alta: {u.createdAt ? u.createdAt.substring(0, 10) : '2024-01-01'}
-                      </Text>
-                    </View>
-
-                    {/* Rol */}
-                    <View style={{ width: 150, justifyContent: 'center' }}>
-                      <View style={[styles.roleBadgeBox, isAdmin ? styles.roleBadgeAdmin : styles.roleBadgeProd]}>
-                        <MaterialIcons
-                          name={isAdmin ? 'admin-panel-settings' : 'agriculture'}
-                          size={13}
-                          color={isAdmin ? '#0D47A1' : Colors.primary}
-                        />
-                        <Text style={[styles.roleBadgeLabel, isAdmin ? styles.roleBadgeAdminLabel : styles.roleBadgeProdLabel]}>
-                          {isAdmin ? 'ADMINISTRADOR' : 'PRODUCTOR'}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {/* Teléfono */}
-                    <View style={{ width: 130, justifyContent: 'center' }}>
-                      <Text style={styles.phoneText}>
-                        {u.phone ? u.phone : 'No registrado'}
-                      </Text>
-                    </View>
-
-                    {/* Estado */}
-                    <View style={{ width: 120, justifyContent: 'center' }}>
-                      <View style={[styles.statusBadgeBox, u.isActive ? styles.statusBadgeActive : styles.statusBadgeInactive]}>
-                        <MaterialIcons
-                          name={u.isActive ? 'check-circle' : 'cancel'}
-                          size={12}
-                          color={u.isActive ? '#187A41' : '#BA1A1A'}
-                        />
-                        <Text style={[styles.statusBadgeLabel, u.isActive ? styles.statusBadgeActiveLabel : styles.statusBadgeInactiveLabel]}>
-                          {u.isActive ? 'ACTIVO' : 'INACTIVO'}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {/* Acciones */}
-                    <View style={[{ width: 220 }, styles.actionsCell]}>
-                      {/* Restablecer Contraseña */}
-                      <TouchableOpacity
-                        style={styles.actionBtnKey}
-                        onPress={() => handleOpenPasswordReset(u)}
-                        accessibilityLabel="Restablecer Contraseña"
-                      >
-                        <MaterialIcons name="vpn-key" size={14} color="#0D47A1" />
-                        <Text style={styles.actionBtnKeyText}>Clave</Text>
-                      </TouchableOpacity>
-
-                      {/* Editar */}
-                      <TouchableOpacity
-                        style={styles.actionBtnEdit}
-                        onPress={() => handleOpenEdit(u)}
-                        accessibilityLabel="Editar Datos"
-                      >
-                        <MaterialIcons name="edit" size={14} color={Colors.primary} />
-                        <Text style={styles.actionBtnEditText}>Editar</Text>
-                      </TouchableOpacity>
-
-                      {/* Habilitar / Deshabilitar */}
-                      <TouchableOpacity
-                        style={[
-                          styles.actionBtnToggle,
-                          u.isActive ? styles.actionBtnToggleDeactivate : styles.actionBtnToggleActivate,
-                        ]}
-                        onPress={() => handleToggleActive(u)}
-                      >
-                        <MaterialIcons
-                          name={u.isActive ? 'block' : 'check'}
-                          size={14}
-                          color={u.isActive ? '#BA1A1A' : '#187A41'}
-                        />
-                      </TouchableOpacity>
-                    </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.tableScrollContainer}
+            >
+              <View style={styles.tableInner}>
+                <View style={styles.tableHeader}>
+                  <View style={styles.colDni}>
+                    <Text style={styles.th}>DNI / LOGIN</Text>
                   </View>
-                );
-              })
-            )}
+                  <View style={styles.colUser}>
+                    <Text style={styles.th}>USUARIO / TITULAR</Text>
+                  </View>
+                  <View style={styles.colRole}>
+                    <Text style={styles.th}>ROL ASIGNADO</Text>
+                  </View>
+                  <View style={styles.colPhone}>
+                    <Text style={styles.th}>TELÉFONO</Text>
+                  </View>
+                  <View style={styles.colStatus}>
+                    <Text style={styles.th}>ESTADO</Text>
+                  </View>
+                  <View style={styles.colActions}>
+                    <Text style={[styles.th, { textAlign: 'right' }]}>ACCIONES</Text>
+                  </View>
+                </View>
+
+                {filteredUsers.length === 0 ? (
+                  <View style={styles.emptyBox}>
+                    <MaterialIcons name="person-off" size={40} color={Colors.textMuted} />
+                    <Text style={styles.emptyTitle}>No se encontraron usuarios</Text>
+                    <Text style={styles.emptySub}>Ajuste los criterios de búsqueda o cree un nuevo usuario.</Text>
+                  </View>
+                ) : (
+                  filteredUsers.map((u, idx) => {
+                    const isAdmin = u.role === 'admin';
+                    return (
+                      <View
+                        key={u.id || u.dni}
+                        style={[
+                          styles.tableRow,
+                          idx % 2 === 1 && styles.tableRowAlt,
+                          !u.isActive && styles.tableRowInactive,
+                        ]}
+                      >
+                        {/* DNI */}
+                        <View style={styles.colDni}>
+                          <MaterialIcons name="badge" size={14} color={Colors.primary} />
+                          <Text style={styles.dniText}>{u.dni}</Text>
+                        </View>
+
+                        {/* Nombre */}
+                        <View style={styles.colUser}>
+                          <Text style={styles.userNameText} numberOfLines={1}>
+                            {u.name}
+                          </Text>
+                          <Text style={styles.userDateText}>
+                            Alta: {u.createdAt ? u.createdAt.substring(0, 10) : '2024-01-01'}
+                          </Text>
+                        </View>
+
+                        {/* Rol */}
+                        <View style={styles.colRole}>
+                          <View style={[styles.roleBadgeBox, isAdmin ? styles.roleBadgeAdmin : styles.roleBadgeProd]}>
+                            <MaterialIcons
+                              name={isAdmin ? 'admin-panel-settings' : 'agriculture'}
+                              size={13}
+                              color={isAdmin ? '#0D47A1' : Colors.primary}
+                            />
+                            <Text style={[styles.roleBadgeLabel, isAdmin ? styles.roleBadgeAdminLabel : styles.roleBadgeProdLabel]}>
+                              {isAdmin ? 'ADMINISTRADOR' : 'PRODUCTOR'}
+                            </Text>
+                          </View>
+                        </View>
+
+                        {/* Teléfono */}
+                        <View style={styles.colPhone}>
+                          <Text style={styles.phoneText}>
+                            {u.phone ? u.phone : 'No registrado'}
+                          </Text>
+                        </View>
+
+                        {/* Estado */}
+                        <View style={styles.colStatus}>
+                          <View style={[styles.statusBadgeBox, u.isActive ? styles.statusBadgeActive : styles.statusBadgeInactive]}>
+                            <MaterialIcons
+                              name={u.isActive ? 'check-circle' : 'cancel'}
+                              size={12}
+                              color={u.isActive ? '#187A41' : '#BA1A1A'}
+                            />
+                            <Text style={[styles.statusBadgeLabel, u.isActive ? styles.statusBadgeActiveLabel : styles.statusBadgeInactiveLabel]}>
+                              {u.isActive ? 'ACTIVO' : 'INACTIVO'}
+                            </Text>
+                          </View>
+                        </View>
+
+                        {/* Acciones */}
+                        <View style={styles.colActions}>
+                          {/* Restablecer Contraseña */}
+                          <TouchableOpacity
+                            style={styles.actionBtnKey}
+                            onPress={() => handleOpenPasswordReset(u)}
+                            accessibilityLabel="Restablecer Contraseña"
+                          >
+                            <MaterialIcons name="vpn-key" size={13} color="#0D47A1" />
+                            <Text style={styles.actionBtnKeyText}>Clave</Text>
+                          </TouchableOpacity>
+
+                          {/* Editar */}
+                          <TouchableOpacity
+                            style={styles.actionBtnEdit}
+                            onPress={() => handleOpenEdit(u)}
+                            accessibilityLabel="Editar Datos"
+                          >
+                            <MaterialIcons name="edit" size={13} color={Colors.primary} />
+                            <Text style={styles.actionBtnEditText}>Editar</Text>
+                          </TouchableOpacity>
+
+                          {/* Habilitar / Deshabilitar */}
+                          <TouchableOpacity
+                            style={[
+                              styles.actionBtnToggle,
+                              u.isActive ? styles.actionBtnToggleDeactivate : styles.actionBtnToggleActivate,
+                            ]}
+                            onPress={() => handleToggleActive(u)}
+                            accessibilityLabel={u.isActive ? 'Deshabilitar Cuenta' : 'Habilitar Cuenta'}
+                          >
+                            <MaterialIcons
+                              name={u.isActive ? 'block' : 'check'}
+                              size={14}
+                              color={u.isActive ? '#BA1A1A' : '#187A41'}
+                            />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    );
+                  })
+                )}
+              </View>
+            </ScrollView>
           </Card>
         ) : (
           /* MODO TARJETAS MÓVILES */
@@ -554,67 +568,26 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingBottom: 80,
   },
+  headerActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radius.sm,
+  },
+  headerActionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
   scrollContentDesktop: {
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.lg,
     maxWidth: 1280,
     width: '100%',
     alignSelf: 'center',
-  },
-  banner: {
-    backgroundColor: '#1C3624',
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  bannerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-    minWidth: 260,
-  },
-  bannerIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.md,
-    backgroundColor: '#005227',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bannerTitle: {
-    color: '#9AF7B0',
-    fontSize: 10,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  bannerSubtitle: {
-    color: '#E2E8E4',
-    fontSize: 12,
-    fontFamily: Typography.fonts.body,
-    marginTop: 2,
-    lineHeight: 16,
-  },
-  newUserBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: Radius.md,
-    boxShadow: '0 2px 0 0 #005227',
-  },
-  newUserBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
   },
   metricsGrid: {
     flexDirection: 'row',
@@ -742,6 +715,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     padding: 0,
   },
+  tableScrollContainer: {
+    minWidth: '100%',
+  },
+  tableInner: {
+    minWidth: 960,
+    width: '100%',
+  },
   tableHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -773,6 +753,37 @@ const styles = StyleSheet.create({
   tableRowInactive: {
     opacity: 0.65,
     backgroundColor: '#FFF9F8',
+  },
+  colDni: {
+    width: 120,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  colUser: {
+    flex: 1,
+    minWidth: 260,
+    justifyContent: 'center',
+    paddingRight: Spacing.sm,
+  },
+  colRole: {
+    width: 150,
+    justifyContent: 'center',
+  },
+  colPhone: {
+    width: 130,
+    justifyContent: 'center',
+  },
+  colStatus: {
+    width: 110,
+    justifyContent: 'center',
+  },
+  colActions: {
+    width: 190,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
   },
   dniCell: {
     flexDirection: 'row',

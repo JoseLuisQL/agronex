@@ -6,4 +6,8 @@ export * from './StatCard';
 export * from './OfflineBanner';
 export * from './Header';
 export * from './DesktopSidebar';
+export * from './UserAvatar';
+export * from './LaborThumbnail';
+export * from './QrCodeRenderer';
 export * from './modals';
+export * from '../context/ToastContext';

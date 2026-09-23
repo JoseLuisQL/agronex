@@ -3,7 +3,7 @@
 // Réplica idéntica de Stitch MCP (Screens c612b55dd886498ba78d1ac43814b7fc & c5028c08a0b34b4bbc073ca5d5d48e84)
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -13,9 +13,10 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
-import { Card, Badge, Button, Header, StatCard } from '../../src/components';
+import { Card, Badge, Button, Header, StatCard, useToast } from '../../src/components';
 import { getBaseApiUrl } from '../../src/api/client';
 
 const SAMPLE_14_RESULTS = [
@@ -36,6 +37,8 @@ const SAMPLE_14_RESULTS = [
 ];
 
 export default function ResearchScreen() {
+  const { token, snapshot } = useApp();
+  const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
@@ -46,28 +49,62 @@ export default function ResearchScreen() {
     if (typeof window !== 'undefined') {
       window.open(url, '_blank');
     }
-    setDownloadMsg('Descarga iniciada: agronex_analisis_spss.sps (Sintaxis oficial IBM SPSS)');
+    const msg = 'Descarga iniciada: agronex_analisis_spss.sps (Sintaxis oficial IBM SPSS)';
+    setDownloadMsg(msg);
+    toast.success('Descarga Iniciada', 'Sintaxis oficial IBM SPSS generada para contrastación de hipótesis.');
   };
 
   const handleDownloadData = () => {
-    const url = `${getBaseApiUrl()}/api/export/spss/data`;
+    const url = `${getBaseApiUrl()}/api/export/spss/data?token=${encodeURIComponent(token || '')}`;
     if (typeof window !== 'undefined') {
       window.open(url, '_blank');
     }
-    setDownloadMsg('Descarga iniciada: agronex_matriz_datos.csv (Matriz de datos N=14)');
+    const msg = 'Descarga iniciada: agronex_matriz_datos.csv (Matriz de datos N=14)';
+    setDownloadMsg(msg);
+    toast.success('Descarga Iniciada', 'Matriz de datos cuasi-experimental N=14 exportada en CSV.');
   };
 
-  const avgViPre = (SAMPLE_14_RESULTS.reduce((a, b) => a + b.viPre, 0) / 14).toFixed(1);
-  const avgViPost = (SAMPLE_14_RESULTS.reduce((a, b) => a + b.viPost, 0) / 14).toFixed(1);
-  const avgVdPre = (SAMPLE_14_RESULTS.reduce((a, b) => a + b.vdPre, 0) / 14).toFixed(1);
-  const avgVdPost = (SAMPLE_14_RESULTS.reduce((a, b) => a + b.vdPost, 0) / 14).toFixed(1);
-  const avgSus = (SAMPLE_14_RESULTS.reduce((a, b) => a + b.sus, 0) / 14).toFixed(1);
+  const dynamicResults = useMemo(() => {
+    const base = [...SAMPLE_14_RESULTS];
+    if (!snapshot?.assessments || snapshot.assessments.length === 0) {
+      return base;
+    }
+    return base.map((item) => {
+      const prod = snapshot.producers.find((p) => p.dni === item.dni);
+      if (!prod) return item;
+      const prodAssessments = snapshot.assessments?.filter((a) => a.producerId === prod.id) || [];
+      let viPre = item.viPre;
+      let viPost = item.viPost;
+      let vdPre = item.vdPre;
+      let vdPost = item.vdPost;
+      let sus = item.sus;
+
+      for (const ass of prodAssessments) {
+        if (ass.instrumentType === 'VI_SISTEMA_QR') {
+          if (ass.phase === 'PRETEST') viPre = Number(ass.totalScore);
+          if (ass.phase === 'POSTEST') viPost = Number(ass.totalScore);
+        } else if (ass.instrumentType === 'VD_GESTION_AGRICOLA') {
+          if (ass.phase === 'PRETEST') vdPre = Number(ass.totalScore);
+          if (ass.phase === 'POSTEST') vdPost = Number(ass.totalScore);
+        } else if (ass.instrumentType === 'SUS_USABILIDAD') {
+          sus = Number(ass.totalScore);
+        }
+      }
+      return { ...item, viPre, viPost, vdPre, vdPost, sus };
+    });
+  }, [snapshot?.assessments, snapshot?.producers]);
+
+  const avgViPre = (dynamicResults.reduce((a, b) => a + b.viPre, 0) / 14).toFixed(1);
+  const avgViPost = (dynamicResults.reduce((a, b) => a + b.viPost, 0) / 14).toFixed(1);
+  const avgVdPre = (dynamicResults.reduce((a, b) => a + b.vdPre, 0) / 14).toFixed(1);
+  const avgVdPost = (dynamicResults.reduce((a, b) => a + b.vdPost, 0) / 14).toFixed(1);
+  const avgSus = (dynamicResults.reduce((a, b) => a + b.sus, 0) / 14).toFixed(1);
 
   return (
     <View style={styles.screen}>
       <Header
         title="Investigación Científica"
-        subtitle="Matriz de Contrastación de Hipótesis y Exportación SPSS"
+        subtitle="Matriz de Contrastación SPSS • Muestra N=14"
         showBack
       />
       <ScrollView style={styles.container} contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}>
@@ -211,7 +248,7 @@ export default function ResearchScreen() {
               <Text style={[styles.th, { width: 60, textAlign: 'right' }]}>SUS</Text>
             </View>
 
-            {SAMPLE_14_RESULTS.map((row) => {
+            {dynamicResults.map((row) => {
               const deltaVi = row.viPost - row.viPre;
               const deltaVd = row.vdPost - row.vdPre;
 
