@@ -984,4 +984,310 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
       expect(trace.evidences.length).toBe(0);
     });
   });
+
+  describe('LOT_CREATE en Cloudflare Edge (Simetría Dual-Backend con VPS e Issue #4)', () => {
+    it('rechaza si parcelId no existe en storage con errorCode NOT_FOUND', async () => {
+      const act: ClientAction = {
+        id: 'lot-edge-no-parcel',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: '00000000-0000-4000-8000-000000000999',
+          producerId: mockProducerEntity.id,
+          code: 'LOTE-AND-010',
+          variety: 'HASS',
+          rootstock: 'Topa Topa',
+          treeCount: 100,
+          yearPlanted: 2021,
+          areaM2: 2000,
+        },
+      };
+      const res = await store.sync([act], mockAdmin);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('NOT_FOUND');
+      expect(res.results[0].error).toContain('Parcela no encontrada');
+    });
+
+    it('rechaza si la parcela no pertenece al productor especificado con errorCode INCONSISTENT', async () => {
+      const act: ClientAction = {
+        id: 'lot-edge-inconsistent',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: mockParcelEntity.id,
+          producerId: 'producer-distinto-999',
+          code: 'LOTE-AND-011',
+          variety: 'HASS',
+          rootstock: 'Topa Topa',
+          treeCount: 100,
+          yearPlanted: 2021,
+          areaM2: 2000,
+        },
+      };
+      const res = await store.sync([act], mockAdmin);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('INCONSISTENT');
+      expect(res.results[0].error).toContain('La parcela no pertenece al productor indicado');
+    });
+
+    it('rechaza si la parcela no está activa con errorCode INACTIVE_PARCEL', async () => {
+      const inactiveParcel: Parcel = {
+        ...mockParcelEntity,
+        id: 'parcel-inactiva-edge',
+        status: 'INACTIVA',
+      };
+      await storage.put(`parcel_${inactiveParcel.id}`, inactiveParcel);
+
+      const act: ClientAction = {
+        id: 'lot-edge-inactive-parcel',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: inactiveParcel.id,
+          producerId: mockProducerEntity.id,
+          code: 'LOTE-AND-012',
+          variety: 'HASS',
+          rootstock: 'Topa Topa',
+          treeCount: 100,
+          yearPlanted: 2021,
+          areaM2: 2000,
+        },
+      };
+      const res = await store.sync([act], mockAdmin);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('INACTIVE_PARCEL');
+      expect(res.results[0].error).toContain('La parcela no se encuentra activa');
+    });
+
+    it('rechaza si el productor de la parcela no está activo con errorCode INACTIVE_PRODUCER', async () => {
+      const inactiveProducer: Producer = {
+        ...mockProducerEntity,
+        id: 'producer-inactivo-edge',
+        status: 'INACTIVO',
+      };
+      const parcelOfInactive: Parcel = {
+        ...mockParcelEntity,
+        id: 'parcel-inactive-prod-edge',
+        producerId: inactiveProducer.id,
+        status: 'ACTIVA',
+      };
+      await storage.put(`producer_${inactiveProducer.id}`, inactiveProducer);
+      await storage.put(`parcel_${parcelOfInactive.id}`, parcelOfInactive);
+
+      const act: ClientAction = {
+        id: 'lot-edge-inactive-producer',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: parcelOfInactive.id,
+          producerId: inactiveProducer.id,
+          code: 'LOTE-AND-013',
+          variety: 'HASS',
+          rootstock: 'Topa Topa',
+          treeCount: 100,
+          yearPlanted: 2021,
+          areaM2: 2000,
+        },
+      };
+      const res = await store.sync([act], mockAdmin);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('INACTIVE_PRODUCER');
+      expect(res.results[0].error).toContain('El productor no se encuentra activo');
+    });
+
+    it('rechaza con VALIDATION_ERROR si treeCount <= 0 o no entero', async () => {
+      const actZero: ClientAction = {
+        id: 'lot-edge-treecount-zero',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: mockParcelEntity.id,
+          producerId: mockProducerEntity.id,
+          code: 'LOTE-AND-014',
+          variety: 'HASS',
+          rootstock: 'Topa Topa',
+          treeCount: 0,
+          yearPlanted: 2021,
+          areaM2: 2000,
+        },
+      };
+      const resZero = await store.sync([actZero], mockAdmin);
+      expect(resZero.results[0].ok).toBe(false);
+      expect(resZero.results[0].errorKind).toBe('REJECTED');
+      expect(resZero.results[0].errorCode).toBe('VALIDATION_ERROR');
+
+      const actFloat: ClientAction = {
+        id: 'lot-edge-treecount-float',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: mockParcelEntity.id,
+          producerId: mockProducerEntity.id,
+          code: 'LOTE-AND-015',
+          variety: 'HASS',
+          rootstock: 'Topa Topa',
+          treeCount: 12.5,
+          yearPlanted: 2021,
+          areaM2: 2000,
+        },
+      };
+      const resFloat = await store.sync([actFloat], mockAdmin);
+      expect(resFloat.results[0].ok).toBe(false);
+      expect(resFloat.results[0].errorCode).toBe('VALIDATION_ERROR');
+    });
+
+    it('rechaza con VALIDATION_ERROR si yearPlanted < 1950 o futuro', async () => {
+      const actPast: ClientAction = {
+        id: 'lot-edge-year-past',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: mockParcelEntity.id,
+          producerId: mockProducerEntity.id,
+          code: 'LOTE-AND-016',
+          variety: 'HASS',
+          rootstock: 'Topa Topa',
+          treeCount: 100,
+          yearPlanted: 1940,
+          areaM2: 2000,
+        },
+      };
+      const resPast = await store.sync([actPast], mockAdmin);
+      expect(resPast.results[0].ok).toBe(false);
+      expect(resPast.results[0].errorCode).toBe('VALIDATION_ERROR');
+
+      const actFuture: ClientAction = {
+        id: 'lot-edge-year-future',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: mockParcelEntity.id,
+          producerId: mockProducerEntity.id,
+          code: 'LOTE-AND-017',
+          variety: 'HASS',
+          rootstock: 'Topa Topa',
+          treeCount: 100,
+          yearPlanted: new Date().getFullYear() + 1,
+          areaM2: 2000,
+        },
+      };
+      const resFuture = await store.sync([actFuture], mockAdmin);
+      expect(resFuture.results[0].ok).toBe(false);
+      expect(resFuture.results[0].errorCode).toBe('VALIDATION_ERROR');
+    });
+
+    it('rechaza con VALIDATION_ERROR si areaM2 <= 0', async () => {
+      const actAreaZero: ClientAction = {
+        id: 'lot-edge-area-zero',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: mockParcelEntity.id,
+          producerId: mockProducerEntity.id,
+          code: 'LOTE-AND-018',
+          variety: 'HASS',
+          rootstock: 'Topa Topa',
+          treeCount: 100,
+          yearPlanted: 2021,
+          areaM2: 0,
+        },
+      };
+      const res = await store.sync([actAreaZero], mockAdmin);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorCode).toBe('VALIDATION_ERROR');
+    });
+
+    it('rechaza si el código de lote ya existe en el mapa de lotes con errorCode DUPLICATE_CODE', async () => {
+      const actDuplicateCode: ClientAction = {
+        id: 'lot-edge-dup-code',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: mockParcelEntity.id,
+          producerId: mockProducerEntity.id,
+          code: mockLotEntity.code, // 'LOTE-AND-001'
+          variety: 'HASS',
+          rootstock: 'Topa Topa',
+          treeCount: 100,
+          yearPlanted: 2021,
+          areaM2: 2000,
+        },
+      };
+      const res = await store.sync([actDuplicateCode], mockAdmin);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('DUPLICATE_CODE');
+      expect(res.results[0].error).toContain('Ya existe un lote registrado con el código LOTE-AND-001');
+    });
+
+    it('rechaza si el qrToken cliente ya está asignado a otro lote con errorCode DUPLICATE_QR', async () => {
+      const actDuplicateQr: ClientAction = {
+        id: 'lot-edge-dup-qr',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: mockParcelEntity.id,
+          producerId: mockProducerEntity.id,
+          code: 'LOTE-AND-020',
+          variety: 'HASS',
+          rootstock: 'Topa Topa',
+          treeCount: 100,
+          yearPlanted: 2021,
+          areaM2: 2000,
+          qrToken: mockLotEntity.qrToken,
+        },
+      };
+      const res = await store.sync([actDuplicateQr], mockAdmin);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('DUPLICATE_QR');
+      expect(res.results[0].error).toContain('El token QR ya se encuentra asignado a otro lote');
+    });
+
+    it('crea el lote exitosamente preservando qrToken UUID v4 válido del cliente y derivando producerId de la parcela', async () => {
+      const clientQrToken = '77777777-7777-4777-8777-777777777777';
+      const act: ClientAction = {
+        id: 'lot-edge-success-qr',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: mockParcelEntity.id,
+          producerId: mockProducerEntity.id,
+          code: 'LOTE-AND-021',
+          variety: 'HASS',
+          rootstock: 'Topa Topa',
+          treeCount: 140,
+          yearPlanted: 2022,
+          areaM2: 3200,
+          qrToken: clientQrToken,
+          isPublicTraceActive: true,
+        },
+      };
+      const res = await store.sync([act], mockAdmin);
+      expect(res.results[0].ok).toBe(true);
+
+      const saved = await storage.get<Lot>(`lot_${act.id}`);
+      expect(saved).toBeDefined();
+      expect(saved!.code).toBe('LOTE-AND-021');
+      expect(saved!.producerId).toBe(mockParcelEntity.producerId);
+      expect(saved!.qrToken).toBe(clientQrToken);
+      expect(saved!.status).toBe('ACTIVO');
+    });
+
+    it('genera un UUID v4 automático si qrToken no es enviado o no es UUID v4', async () => {
+      const act: ClientAction = {
+        id: 'lot-edge-auto-qr',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: mockParcelEntity.id,
+          code: 'LOTE-AND-022',
+          variety: 'FUERTE',
+          rootstock: 'Zutano',
+          treeCount: 110,
+          yearPlanted: 2020,
+          areaM2: 2800,
+        } as any,
+      };
+      const res = await store.sync([act], mockAdmin);
+      expect(res.results[0].ok).toBe(true);
+
+      const saved = await storage.get<Lot>(`lot_${act.id}`);
+      expect(saved).toBeDefined();
+      expect(saved!.qrToken).toBeDefined();
+      expect(saved!.variety).toBe('FUERTE');
+      expect(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(saved!.qrToken)).toBe(true);
+    });
+  });
 });

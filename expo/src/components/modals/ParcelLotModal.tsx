@@ -106,19 +106,27 @@ export function ParcelLotModal({
       return;
     }
 
+    const selectedParcel = parcels.find((p) => p.id === selectedParcelId) || parcels[0];
+    if (!selectedParcel) {
+      toast.error('Parcela Requerida', 'Debe seleccionar una parcela existente para asociar el lote.');
+      return;
+    }
+
     const newLotId = crypto.randomUUID();
+    const qrToken = crypto.randomUUID();
     const action: ClientAction = {
       id: newLotId,
       type: 'LOT_CREATE',
       payload: {
-        parcelId: selectedParcelId,
-        producerId: selectedProducerId,
+        parcelId: selectedParcel.id,
+        producerId: selectedParcel.producerId,
         code: lotCode.trim(),
         variety,
         rootstock,
         treeCount: Number(treeCount) || 200,
         yearPlanted: Number(yearPlanted) || 2021,
         areaM2: Number(lotAreaM2) || 5000,
+        qrToken,
         isPublicTraceActive,
         status: 'ACTIVO',
       },
