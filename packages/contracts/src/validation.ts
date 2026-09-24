@@ -348,6 +348,7 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
       isActive: z.boolean().optional(),
       community: z.string().optional(),
       sector: z.string().optional(),
+      producerId: z.string().uuid('El producerId debe ser un UUID v4 válido').optional(),
     }),
   }),
   z.object({

@@ -55,6 +55,7 @@ export type ClientAction =
         isActive?: boolean;
         community?: string;
         sector?: string;
+        producerId?: string;
       };
     }
   | {
@@ -234,11 +235,12 @@ export function applyOutbox(
           isActive: act.payload.isActive ?? true,
           createdAt: new Date().toISOString(),
         };
-        users = [tempUser, ...users.filter((u) => u.dni !== tempUser.dni)];
+        users = [tempUser, ...users.filter((u) => u.dni !== tempUser.dni && u.id !== tempUser.id)];
 
         if (act.payload.role === 'productor') {
+          const tempProdId = act.payload.producerId || act.id;
           const tempProd: Producer = {
-            id: 'prod-' + act.id,
+            id: tempProdId,
             userId: act.id,
             dni: act.payload.dni,
             fullName: act.payload.name,
@@ -249,7 +251,7 @@ export function applyOutbox(
             status: (act.payload.isActive ?? true) ? 'ACTIVO' : 'INACTIVO',
             createdAt: new Date().toISOString(),
           };
-          producers = [tempProd, ...producers.filter((p) => p.dni !== tempProd.dni)];
+          producers = [tempProd, ...producers.filter((p) => p.dni !== tempProd.dni && p.id !== tempProd.id)];
         }
         break;
       }
@@ -299,17 +301,20 @@ export function applyOutbox(
       }
 
       case 'PRODUCER_CREATE': {
+        const existingUser = users.find((u) => u.dni === act.payload.dni || u.id === act.payload.userId);
+        const effectiveUserId = existingUser ? existingUser.id : act.payload.userId;
+
         const tempProducer: Producer = {
           ...act.payload,
           id: act.id,
+          userId: effectiveUserId,
           createdAt: new Date().toISOString(),
         };
-        producers = [tempProducer, ...producers.filter((p) => p.dni !== tempProducer.dni)];
+        producers = [tempProducer, ...producers.filter((p) => p.dni !== tempProducer.dni && p.id !== tempProducer.id)];
 
-        const existingUser = users.find((u) => u.dni === act.payload.dni || u.id === act.payload.userId);
         if (!existingUser) {
           const newUser: User = {
-            id: act.payload.userId,
+            id: effectiveUserId,
             dni: act.payload.dni,
             name: act.payload.fullName,
             phone: act.payload.phone,
@@ -320,7 +325,7 @@ export function applyOutbox(
           users = [newUser, ...users];
         } else {
           users = users.map((u) =>
-            u.dni === act.payload.dni || u.id === act.payload.userId
+            u.id === effectiveUserId || u.dni === act.payload.dni
               ? { ...u, name: act.payload.fullName, phone: act.payload.phone, isActive: act.payload.status === 'ACTIVO' }
               : u
           );
