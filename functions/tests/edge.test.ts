@@ -10,8 +10,9 @@ import type {
   Parcel,
   Lot,
   ClientAction,
+  Snapshot,
 } from '../../packages/contracts/src';
-import { getTodayLimaKey } from '../../packages/contracts/src';
+import { getTodayLimaKey, applyOutbox } from '../../packages/contracts/src';
 
 class MockDurableStorage implements IDurableStorage {
   private map = new Map<string, any>();
@@ -985,6 +986,530 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
     });
   });
 
+  describe('Issue #5: Simetría Edge en PARCEL_UPDATE / LOT_UPDATE / *_DELETE', () => {
+    it('Criterio 1: PARCEL_UPDATE, LOT_UPDATE, PRODUCER_DELETE y USER_DELETE con ID inexistente devuelven ok: false y NOT_FOUND', async () => {
+      const nonExistentId = 'id-inexistente-edge-999';
+
+      // 1. PARCEL_UPDATE
+      const parcelAction: ClientAction = {
+        id: 'act-edge-parcel-notfound',
+        type: 'PARCEL_UPDATE',
+        payload: {
+          id: nonExistentId,
+          changes: { name: 'Parcela Inexistente' },
+        },
+      };
+      const resParcel = await store.sync([parcelAction], mockAdmin);
+      expect(resParcel.results[0].ok).toBe(false);
+      expect(resParcel.results[0].errorKind).toBe('REJECTED');
+      expect(resParcel.results[0].errorCode).toBe('NOT_FOUND');
+
+      // 2. LOT_UPDATE
+      const lotAction: ClientAction = {
+        id: 'act-edge-lot-notfound',
+        type: 'LOT_UPDATE',
+        payload: {
+          id: nonExistentId,
+          changes: { rootstock: 'Topa Topa' },
+        },
+      };
+      const resLot = await store.sync([lotAction], mockAdmin);
+      expect(resLot.results[0].ok).toBe(false);
+      expect(resLot.results[0].errorKind).toBe('REJECTED');
+      expect(resLot.results[0].errorCode).toBe('NOT_FOUND');
+
+      // 3. PRODUCER_DELETE
+      const prodAction: ClientAction = {
+        id: 'act-edge-prod-notfound',
+        type: 'PRODUCER_DELETE',
+        payload: { id: nonExistentId },
+      };
+      const resProd = await store.sync([prodAction], mockAdmin);
+      expect(resProd.results[0].ok).toBe(false);
+      expect(resProd.results[0].errorKind).toBe('REJECTED');
+      expect(resProd.results[0].errorCode).toBe('NOT_FOUND');
+
+      // 4. USER_DELETE
+      const userAction: ClientAction = {
+        id: 'act-edge-user-notfound',
+        type: 'USER_DELETE',
+        payload: { id: nonExistentId },
+      };
+      const resUser = await store.sync([userAction], mockAdmin);
+      expect(resUser.results[0].ok).toBe(false);
+      expect(resUser.results[0].errorKind).toBe('REJECTED');
+      expect(resUser.results[0].errorCode).toBe('NOT_FOUND');
+    });
+
+    it('Criterio 2: Cambiar irrigationType y demás campos autorizados en PARCEL_UPDATE se persiste en Edge', async () => {
+      const updateAction: ClientAction = {
+        id: 'act-edge-parcel-update-ok',
+        type: 'PARCEL_UPDATE',
+        payload: {
+          id: mockParcelEntity.id,
+          changes: {
+            name: 'Parcela Edge Actualizada',
+            irrigationType: 'ASPERSION',
+            altitudeMsnm: 2980,
+            totalAreaM2: 8500,
+            status: 'ACTIVA',
+          },
+        },
+      };
+
+      const res = await store.sync([updateAction], mockAdmin);
+      expect(res.results[0].ok).toBe(true);
+
+      const stored = await storage.get<Parcel>(`parcel_${mockParcelEntity.id}`);
+      expect(stored).toBeDefined();
+      expect(stored?.name).toBe('Parcela Edge Actualizada');
+      expect(stored?.irrigationType).toBe('ASPERSION');
+      expect(stored?.altitudeMsnm).toBe(2980);
+      expect(stored?.totalAreaM2).toBe(8500);
+    });
+
+    it('Criterio 3: treeCount: 0 en LOT_UPDATE es rechazado formalmente con VALIDATION_ERROR y no se ignora en silencio', async () => {
+      const updateAction: ClientAction = {
+        id: 'act-edge-lot-tree-zero',
+        type: 'LOT_UPDATE',
+        payload: {
+          id: mockLotEntity.id,
+          changes: {
+            treeCount: 0,
+          },
+        },
+      };
+
+      const res = await store.sync([updateAction], mockAdmin);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('VALIDATION_ERROR');
+
+      // Verificar que el conteo original de árboles no cambió
+      const stored = await storage.get<Lot>(`lot_${mockLotEntity.id}`);
+      expect(stored?.treeCount).toBe(160);
+    });
+
+    it('Criterio 4: Enviar changes.code o changes.qrToken en LOT_UPDATE es rechazado con RN-01 en Edge', async () => {
+      // Con code
+      const codeAction: ClientAction = {
+        id: 'act-edge-lot-code',
+        type: 'LOT_UPDATE',
+        payload: {
+          id: mockLotEntity.id,
+          changes: { code: 'LOTE-AND-777' },
+        },
+      };
+      const resCode = await store.sync([codeAction], mockAdmin);
+      expect(resCode.results[0].ok).toBe(false);
+      expect(resCode.results[0].errorKind).toBe('REJECTED');
+      expect(resCode.results[0].errorCode).toBe('RN-01');
+
+      // Con qrToken
+      const qrAction: ClientAction = {
+        id: 'act-edge-lot-qr',
+        type: 'LOT_UPDATE',
+        payload: {
+          id: mockLotEntity.id,
+          changes: { qrToken: '99999999-9999-4999-8999-999999999999' },
+        },
+      };
+      const resQr = await store.sync([qrAction], mockAdmin);
+      expect(resQr.results[0].ok).toBe(false);
+      expect(resQr.results[0].errorKind).toBe('REJECTED');
+      expect(resQr.results[0].errorCode).toBe('RN-01');
+    });
+
+    it('Criterio 5: LOT_UPDATE persiste cambios válidos, incluyendo isPublicTraceActive: false en Edge', async () => {
+      const updateAction: ClientAction = {
+        id: 'act-edge-lot-update-ok',
+        type: 'LOT_UPDATE',
+        payload: {
+          id: mockLotEntity.id,
+          changes: {
+            rootstock: 'Zutano',
+            treeCount: 210,
+            areaM2: 4800,
+            isPublicTraceActive: false,
+            status: 'EN_DESCANSO',
+          },
+        },
+      };
+
+      const res = await store.sync([updateAction], mockAdmin);
+      expect(res.results[0].ok).toBe(true);
+
+      const stored = await storage.get<Lot>(`lot_${mockLotEntity.id}`);
+      expect(stored).toBeDefined();
+      expect(stored?.rootstock).toBe('Zutano');
+      expect(stored?.treeCount).toBe(210);
+      expect(stored?.areaM2).toBe(4800);
+      expect(stored?.isPublicTraceActive).toBe(false);
+      expect(stored?.status).toBe('EN_DESCANSO');
+    });
+
+    it('Criterio 6: Tras sincronizar en Edge, el snapshot coincide con applyOutbox', async () => {
+      const baseSnapshot = await store.buildSnapshot(mockAdmin);
+
+      const actionParcel: ClientAction = {
+        id: 'act-edge-snap-parcel',
+        type: 'PARCEL_UPDATE',
+        payload: {
+          id: mockParcelEntity.id,
+          changes: {
+            name: 'Parcela Coincidencia Exacta Edge',
+            irrigationType: 'GRAVEDAD',
+            altitudeMsnm: 3100,
+          },
+        },
+      };
+
+      const actionLot: ClientAction = {
+        id: 'act-edge-snap-lot',
+        type: 'LOT_UPDATE',
+        payload: {
+          id: mockLotEntity.id,
+          changes: {
+            rootstock: 'Duke 7',
+            treeCount: 220,
+            isPublicTraceActive: false,
+          },
+        },
+      };
+
+      const outbox = [actionParcel, actionLot];
+
+      // 1. Proyección optimista del cliente
+      const clientProjected = applyOutbox(baseSnapshot, outbox, mockAdmin);
+
+      // 2. Sincronización real en Edge
+      const syncRes = await store.sync(outbox, mockAdmin);
+      expect(syncRes.results.every((r) => r.ok)).toBe(true);
+
+      const serverSnapshot = syncRes.snapshot;
+
+      // 3. Comparación de consistencia
+      const serverParcel = serverSnapshot.parcels.find((p) => p.id === mockParcelEntity.id);
+      const projectedParcel = clientProjected.parcels.find((p) => p.id === mockParcelEntity.id);
+      expect(serverParcel?.name).toBe(projectedParcel?.name);
+      expect(serverParcel?.irrigationType).toBe(projectedParcel?.irrigationType);
+      expect(serverParcel?.altitudeMsnm).toBe(projectedParcel?.altitudeMsnm);
+
+      const serverLot = serverSnapshot.lots.find((l) => l.id === mockLotEntity.id);
+      const projectedLot = clientProjected.lots.find((l) => l.id === mockLotEntity.id);
+      expect(serverLot?.rootstock).toBe(projectedLot?.rootstock);
+      expect(serverLot?.treeCount).toBe(projectedLot?.treeCount);
+      expect(serverLot?.isPublicTraceActive).toBe(projectedLot?.isPublicTraceActive);
+    });
+  });
+
+  describe('Issue #3: Revalidación Estricta de ACTIVITY_UPDATE y RN-03 en Cloudflare Edge (AgronexStore)', () => {
+    const actTestId = 'act-edge-update-rn03-test';
+
+    beforeEach(async () => {
+      // Registrar labor inicial de cosecha
+      const createAction: ClientAction = {
+        id: actTestId,
+        type: 'ACTIVITY_CREATE',
+        payload: {
+          lotId: mockLotEntity.id,
+          producerId: mockProducerEntity.id,
+          type: 'COSECHA',
+          date: getTodayLimaKey(),
+          description: 'Cosecha inicial para mercado nacional',
+          specificData: {
+            totalKg: 800,
+            boxCount: 80,
+            dryMatterPercentage: 20.0,
+            destiny: 'NACIONAL',
+          },
+        },
+      };
+      await store.sync([createAction], mockProductor);
+    });
+
+    it('rechaza con errorKind REJECTED y errorCode RN-03 si se actualiza a EXPORTACION con materia seca < 21.5%', async () => {
+      const updateAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_UPDATE',
+        payload: {
+          id: actTestId,
+          changes: {
+            specificData: {
+              totalKg: 900,
+              boxCount: 90,
+              dryMatterPercentage: 19.5,
+              destiny: 'EXPORTACION',
+            },
+          },
+        },
+      };
+
+      const res = await store.sync([updateAction], mockProductor);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('RN-03');
+      expect(res.results[0].error).toContain('21.5%');
+
+      // Verifica que no hubo mutación parcial en el almacenamiento
+      const saved = await storage.get<any>(`activity_${actTestId}`);
+      expect(saved.specificData.destiny).toBe('NACIONAL');
+      expect(saved.specificData.dryMatterPercentage).toBe(20.0);
+    });
+
+    it('permite actualizar COSECHA si materia seca >= 21.5% para EXPORTACION', async () => {
+      const updateAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_UPDATE',
+        payload: {
+          id: actTestId,
+          changes: {
+            description: 'Cosecha aprobada para exportacion Andarapa',
+            specificData: {
+              totalKg: 950,
+              boxCount: 95,
+              dryMatterPercentage: 23.0,
+              destiny: 'EXPORTACION',
+            },
+          },
+        },
+      };
+
+      const res = await store.sync([updateAction], mockProductor);
+      expect(res.results[0].ok).toBe(true);
+
+      const saved = await storage.get<any>(`activity_${actTestId}`);
+      expect(saved.description).toBe('Cosecha aprobada para exportacion Andarapa');
+      expect(saved.specificData.destiny).toBe('EXPORTACION');
+      expect(saved.specificData.dryMatterPercentage).toBe(23.0);
+    });
+
+    it('bloquea modificacion de labores auditadas para productor con errorKind REJECTED y errorCode AUDITED_LOCKED', async () => {
+      const act = await storage.get<any>(`activity_${actTestId}`);
+      act.isAudited = true;
+      await storage.put(`activity_${actTestId}`, act);
+
+      const updateAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_UPDATE',
+        payload: {
+          id: actTestId,
+          changes: {
+            description: 'Intento de modificar labor auditada',
+          },
+        },
+      };
+
+      const res = await store.sync([updateAction], mockProductor);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('AUDITED_LOCKED');
+      expect(res.results[0].error).toContain('AUDITED_LOCKED');
+    });
+
+    it('permite a un usuario admin corregir o actualizar labores auditadas', async () => {
+      const act = await storage.get<any>(`activity_${actTestId}`);
+      act.isAudited = true;
+      await storage.put(`activity_${actTestId}`, act);
+
+      const updateAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_UPDATE',
+        payload: {
+          id: actTestId,
+          changes: {
+            description: 'Correccion tecnica realizada por administrador',
+          },
+        },
+      };
+
+      const res = await store.sync([updateAction], mockAdmin);
+      expect(res.results[0].ok).toBe(true);
+
+      const saved = await storage.get<any>(`activity_${actTestId}`);
+      expect(saved.description).toBe('Correccion tecnica realizada por administrador');
+    });
+
+    it('revalida fecha no futura (RN-02) en ACTIVITY_UPDATE', async () => {
+      const updateAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_UPDATE',
+        payload: {
+          id: actTestId,
+          changes: {
+            date: '2099-12-31',
+          },
+        },
+      };
+
+      const res = await store.sync([updateAction], mockProductor);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('RN-02');
+      expect(res.results[0].error).toContain('RN-02');
+    });
+
+    it('revalida specificData para cada uno de los 7 tipos de labores agricolas en ACTIVITY_UPDATE en Edge', async () => {
+      const labors = [
+        {
+          type: 'RIEGO',
+          init: { method: 'GOTEO', durationHours: 2 },
+          validUpd: { method: 'GOTEO', durationHours: 4, volumeM3: 60 },
+          invalidUpd: { method: 'METODO_INVALIDO', durationHours: -2 },
+        },
+        {
+          type: 'FERTILIZACION',
+          init: { fertilizerName: 'Urea', fertilizerType: 'QUIMICO', doseKg: 50, applicationMethod: 'AL_SUELO' },
+          validUpd: { fertilizerName: 'Guano de Isla', fertilizerType: 'ORGANICO', doseKg: 100, applicationMethod: 'AL_SUELO' },
+          invalidUpd: { fertilizerName: '', doseKg: -5 },
+        },
+        {
+          type: 'PODA',
+          init: { pruningType: 'FORMACION', toolsDisinfected: true, wasteTreated: true },
+          validUpd: { pruningType: 'MANTENIMIENTO', toolsDisinfected: true, wasteTreated: false },
+          invalidUpd: { pruningType: 'PODA_INVENTADA' },
+        },
+        {
+          type: 'SANIDAD',
+          init: { targetPest: 'Trips', productName: 'Aceite Agricola', activeIngredient: 'Aceite', dosePerCylinder: '1 L / 200 L', waitingPeriodDays: 0 },
+          validUpd: { targetPest: 'Queresa', productName: 'Jabon Potasico', activeIngredient: 'Jabon', dosePerCylinder: '2 L / 200 L', waitingPeriodDays: 1 },
+          invalidUpd: { targetPest: 'Trips', waitingPeriodDays: -1 },
+        },
+        {
+          type: 'COSECHA',
+          init: { totalKg: 500, boxCount: 50, dryMatterPercentage: 20.0, destiny: 'NACIONAL' },
+          validUpd: { totalKg: 600, boxCount: 60, dryMatterPercentage: 23.0, destiny: 'EXPORTACION' },
+          invalidUpd: { totalKg: 600, boxCount: 60, dryMatterPercentage: 18.0, destiny: 'EXPORTACION' },
+        },
+        {
+          type: 'POSTCOSECHA',
+          init: { packagingBatch: 'LOTE-A', washDisinfection: true, temperatureCelsius: 6.0, storageDays: 5 },
+          validUpd: { packagingBatch: 'LOTE-B', washDisinfection: true, temperatureCelsius: 5.5, storageDays: 8 },
+          invalidUpd: { packagingBatch: '', temperatureCelsius: 100 },
+        },
+        {
+          type: 'APLICACION_INSUMOS',
+          init: { productType: 'BIOESTIMULANTE', productName: 'Folimax', doseTotal: '500 ml', purpose: 'Floracion' },
+          validUpd: { productType: 'REGULADOR_CRECIMIENTO', productName: 'Rootex', doseTotal: '1 L', purpose: 'Enraizamiento' },
+          invalidUpd: { productType: 'DESCONOCIDO' },
+        },
+      ];
+
+      for (const labor of labors) {
+        const laborActId = `act-edge-labor-${labor.type}`;
+        await storage.put(`activity_${laborActId}`, {
+          id: laborActId,
+          lotId: mockLotEntity.id,
+          producerId: mockProducerEntity.id,
+          type: labor.type,
+          date: getTodayLimaKey(),
+          description: `Labor inicial ${labor.type}`,
+          specificData: labor.init,
+          isAudited: false,
+          evidenceCount: 0,
+          createdAt: new Date().toISOString(),
+        });
+
+        // 1. Intento con datos invalidos: debe ser REJECTED
+        const invAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: laborActId,
+            changes: { specificData: labor.invalidUpd as any },
+          },
+        };
+        const resInv = await store.sync([invAction], mockProductor);
+        expect(resInv.results[0].ok).toBe(false);
+        expect(resInv.results[0].errorKind).toBe('REJECTED');
+
+        // 2. Intento con datos validos: debe ser ok: true
+        const valAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: laborActId,
+            changes: { specificData: labor.validUpd as any },
+          },
+        };
+        const resVal = await store.sync([valAction], mockProductor);
+        expect(resVal.results[0].ok).toBe(true);
+      }
+    });
+
+    it('rechaza con FORBIDDEN si un productor intenta actualizar la labor de otro productor', async () => {
+      const otherProducerUser: UserRecord = {
+        id: 'user-other-producer-id',
+        dni: '30000003',
+        name: 'Otro Productor',
+        role: 'productor',
+        isActive: true,
+        mustChangePassword: false,
+        passwordHash: TEST_PASSWORD_HASH,
+        createdAt: new Date().toISOString(),
+      };
+      await storage.put(`user_${otherProducerUser.id}`, otherProducerUser);
+      await storage.put(`producer_prod-other`, {
+        id: 'prod-other',
+        userId: otherProducerUser.id,
+        dni: otherProducerUser.dni,
+        fullName: otherProducerUser.name,
+        phone: '984000111',
+        community: 'Huancas',
+        sector: 'Bajo',
+        totalParcels: 1,
+        status: 'ACTIVO',
+        createdAt: new Date().toISOString(),
+      });
+
+      const updateAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_UPDATE',
+        payload: {
+          id: actTestId,
+          changes: { description: 'Intento de edicion ajena' },
+        },
+      };
+
+      const res = await store.sync([updateAction], otherProducerUser);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('FORBIDDEN');
+    });
+
+    it('retorna NOT_FOUND si la actividad no existe o esta eliminada logicamente', async () => {
+      const nonExistentAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_UPDATE',
+        payload: {
+          id: 'act-inexistente',
+          changes: { description: 'No existe' },
+        },
+      };
+      const resNon = await store.sync([nonExistentAction], mockProductor);
+      expect(resNon.results[0].ok).toBe(false);
+      expect(resNon.results[0].errorCode).toBe('NOT_FOUND');
+
+      // Marcar como eliminada lógicamente
+      const act = await storage.get<any>(`activity_${actTestId}`);
+      act.deletedAt = new Date().toISOString();
+      act.deleteReason = 'Anulada previamente';
+      await storage.put(`activity_${actTestId}`, act);
+
+      const deletedAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_UPDATE',
+        payload: {
+          id: actTestId,
+          changes: { description: 'Intentar editar anulada' },
+        },
+      };
+      const resDel = await store.sync([deletedAction], mockProductor);
+      expect(resDel.results[0].ok).toBe(false);
+      expect(resDel.results[0].errorCode).toBe('NOT_FOUND');
+    });
+  });
+
   describe('LOT_CREATE en Cloudflare Edge (Simetría Dual-Backend con VPS e Issue #4)', () => {
     it('rechaza si parcelId no existe en storage con errorCode NOT_FOUND', async () => {
       const act: ClientAction = {
@@ -1291,3 +1816,4 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
     });
   });
 });
+

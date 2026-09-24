@@ -11,6 +11,7 @@ import type {
   Parcel,
   Lot,
   Activity,
+  ActivitySpecificData,
   Evidence,
   ResearchAssessment,
 } from '../../packages/contracts/src';
@@ -18,6 +19,9 @@ import {
   getTodayLimaKey,
   validateNonFutureDate,
   CosechaDataSchema,
+  ParcelUpdateChangesSchema,
+  LotUpdateChangesSchema,
+  getSpecificDataSchema,
 } from '../../packages/contracts/src';
 
 export interface IDurableStorage {
@@ -248,6 +252,7 @@ export class AgronexStore {
       }
 
       // 2. Control RBAC y validación según tipo de acción
+      let affectedId: string | undefined = undefined;
       try {
         switch (act.type) {
           case 'ACTIVITY_CREATE': {
@@ -263,18 +268,24 @@ export class AgronexStore {
               continue;
             }
 
-            if (p.type === 'COSECHA') {
-              const chk = CosechaDataSchema.safeParse(p.specificData);
-              if (!chk.success) {
-                results.push({
-                  id: act.id,
-                  ok: false,
-                  error: chk.error.issues[0]?.message || 'Datos de cosecha inválidos',
-                  errorKind: 'REJECTED',
-                  errorCode: 'RN-03',
-                });
-                continue;
-              }
+            // Validar specificData según el tipo de labor agronómica (RN-03 y esquemas por labor)
+            const specificSchema = getSpecificDataSchema(p.type);
+            const specificCheck = specificSchema.safeParse(p.specificData);
+            if (!specificCheck.success) {
+              const isRn03 =
+                p.type === 'COSECHA' &&
+                ((p.specificData as any)?.destiny === 'EXPORTACION' ||
+                 specificCheck.error.issues.some((i) => i.message.includes('RN-03')) ||
+                 ((p.specificData as any)?.dryMatterPercentage !== undefined &&
+                  Number((p.specificData as any).dryMatterPercentage) < 21.5));
+              results.push({
+                id: act.id,
+                ok: false,
+                error: specificCheck.error.issues[0]?.message || 'Datos específicos de la labor inválidos',
+                errorKind: 'REJECTED',
+                errorCode: isRn03 ? 'RN-03' : 'VALIDATION_ERROR',
+              });
+              continue;
             }
 
             const lot = await this.storage.get<Lot>(`lot_${p.lotId}`);
@@ -354,7 +365,7 @@ export class AgronexStore {
 
           case 'ACTIVITY_UPDATE': {
             const actRecord = await this.storage.get<Activity>(`activity_${act.payload.id}`);
-            if (!actRecord) {
+            if (!actRecord || actRecord.deletedAt) {
               results.push({
                 id: act.id,
                 ok: false,
@@ -377,9 +388,21 @@ export class AgronexStore {
                 });
                 continue;
               }
+
+              // Protección de labores auditadas por administradores o auditores técnicos
+              if (actRecord.isAudited) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'No se pueden modificar labores auditadas (AUDITED_LOCKED)',
+                  errorKind: 'REJECTED',
+                  errorCode: 'AUDITED_LOCKED',
+                });
+                continue;
+              }
             }
 
-            if (act.payload.changes.date && !validateNonFutureDate(act.payload.changes.date)) {
+            if (act.payload.changes.date !== undefined && !validateNonFutureDate(act.payload.changes.date)) {
               results.push({
                 id: act.id,
                 ok: false,
@@ -390,7 +413,33 @@ export class AgronexStore {
               continue;
             }
 
-            const updated = { ...actRecord, ...act.payload.changes };
+            if (act.payload.changes.specificData !== undefined) {
+              const specificSchema = getSpecificDataSchema(actRecord.type);
+              const specificCheck = specificSchema.safeParse(act.payload.changes.specificData);
+              if (!specificCheck.success) {
+                const isRn03 =
+                  actRecord.type === 'COSECHA' &&
+                  ((act.payload.changes.specificData as any)?.destiny === 'EXPORTACION' ||
+                   specificCheck.error.issues.some((i) => i.message.includes('RN-03')) ||
+                   ((act.payload.changes.specificData as any)?.dryMatterPercentage !== undefined &&
+                    Number((act.payload.changes.specificData as any).dryMatterPercentage) < 21.5));
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: specificCheck.error.issues[0]?.message || 'Datos específicos de la labor inválidos',
+                  errorKind: 'REJECTED',
+                  errorCode: isRn03 ? 'RN-03' : 'VALIDATION_ERROR',
+                });
+                continue;
+              }
+            }
+
+            const updated: Activity = {
+              ...actRecord,
+              description: act.payload.changes.description !== undefined ? act.payload.changes.description : actRecord.description,
+              date: act.payload.changes.date !== undefined ? act.payload.changes.date : actRecord.date,
+              specificData: act.payload.changes.specificData !== undefined ? (act.payload.changes.specificData as ActivitySpecificData) : actRecord.specificData,
+            };
             await this.storage.put(`activity_${act.payload.id}`, updated);
             break;
           }
@@ -474,15 +523,23 @@ export class AgronexStore {
               continue;
             }
             const p = act.payload;
-            const newProducer: Producer = {
-              ...p,
-              id: act.id,
-              createdAt: new Date().toISOString(),
-            };
-            await this.storage.put(`producer_${act.id}`, newProducer);
 
             // Asegurar creación o actualización de usuario asociado
             const existingUserId = await this.storage.get<string>(`user_by_dni_${p.dni}`);
+            if (existingUserId) {
+              const existingUser = await this.storage.get<UserRecord>(`user_${existingUserId}`);
+              if (existingUser && existingUser.role !== 'productor') {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'El DNI pertenece a un usuario con otro rol',
+                  errorKind: 'REJECTED',
+                  errorCode: 'ROLE_CONFLICT',
+                });
+                continue;
+              }
+            }
+
             const targetUserId = existingUserId || p.userId || crypto.randomUUID();
             const existingUser = await this.storage.get<UserRecord>(`user_${targetUserId}`);
 
@@ -503,10 +560,40 @@ export class AgronexStore {
               };
               await this.storage.put(`user_${targetUserId}`, newUserRecord);
               await this.storage.put(`user_by_dni_${p.dni}`, targetUserId);
-            } else if (p.password) {
-              existingUser.passwordHash = await hashPassword(p.password);
-              existingUser.mustChangePassword = false;
+            } else {
+              existingUser.name = p.fullName;
+              existingUser.phone = p.phone || existingUser.phone;
+              existingUser.isActive = p.status !== 'INACTIVO';
+              if (p.password) {
+                existingUser.passwordHash = await hashPassword(p.password);
+                existingUser.mustChangePassword = false;
+              }
               await this.storage.put(`user_${targetUserId}`, existingUser);
+            }
+
+            const prodsMap = await this.storage.list<Producer>({ prefix: 'producer_' });
+            const existingProd = Array.from(prodsMap.values()).find(
+              (pr) => pr.userId === targetUserId || pr.dni === p.dni
+            );
+
+            if (existingProd) {
+              const updatedProd: Producer = {
+                ...existingProd,
+                community: p.community,
+                sector: p.sector,
+                status: p.status || 'ACTIVO',
+              };
+              await this.storage.put(`producer_${existingProd.id}`, updatedProd);
+              affectedId = existingProd.id;
+            } else {
+              const newProducer: Producer = {
+                ...p,
+                id: act.id,
+                userId: targetUserId,
+                createdAt: new Date().toISOString(),
+              };
+              await this.storage.put(`producer_${act.id}`, newProducer);
+              affectedId = act.id;
             }
             break;
           }
@@ -559,12 +646,20 @@ export class AgronexStore {
               continue;
             }
             const existingProd = await this.storage.get<Producer>(`producer_${act.payload.id}`);
-            if (existingProd) {
-              await this.storage.put(`producer_${act.payload.id}`, {
-                ...existingProd,
-                status: 'INACTIVO',
+            if (!existingProd) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Productor no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
               });
+              continue;
             }
+            await this.storage.put(`producer_${act.payload.id}`, {
+              ...existingProd,
+              status: 'INACTIVO',
+            });
             break;
           }
 
@@ -582,8 +677,28 @@ export class AgronexStore {
             const p = act.payload;
             const existingUserId = await this.storage.get<string>(`user_by_dni_${p.dni}`);
             if (existingUserId) {
-              results.push({ id: act.id, ok: true });
-              continue;
+              const existingUser = await this.storage.get<UserRecord>(`user_${existingUserId}`);
+              if (existingUser && existingUser.role !== p.role) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: `El DNI ya pertenece a un usuario con rol ${existingUser.role}`,
+                  errorKind: 'REJECTED',
+                  errorCode: 'ROLE_CONFLICT',
+                });
+                continue;
+              }
+              // Usuario existe con el mismo rol: idempotencia
+              if (p.role === 'productor') {
+                const prodsMap = await this.storage.list<Producer>({ prefix: 'producer_' });
+                const existingProd = Array.from(prodsMap.values()).find(
+                  (pr) => pr.userId === existingUserId || pr.dni === p.dni
+                );
+                if (existingProd) {
+                  affectedId = existingProd.id;
+                }
+              }
+              break;
             }
 
             const rawPass = p.password || generateTemporaryPassword();
@@ -605,19 +720,30 @@ export class AgronexStore {
             await this.storage.put(`user_by_dni_${p.dni}`, act.id);
 
             if (p.role === 'productor') {
-              const newProd: Producer = {
-                id: crypto.randomUUID(),
-                userId: act.id,
-                dni: p.dni,
-                fullName: p.name,
-                phone: p.phone || '',
-                community: p.community || 'Andarapa Centro',
-                sector: p.sector || 'Sector Principal',
-                totalParcels: 0,
-                status: newUser.isActive ? 'ACTIVO' : 'INACTIVO',
-                createdAt: new Date().toISOString(),
-              };
-              await this.storage.put(`producer_${newProd.id}`, newProd);
+              const candidateProducerId = p.producerId || act.id;
+              const prodsMap = await this.storage.list<Producer>({ prefix: 'producer_' });
+              const existingProd = Array.from(prodsMap.values()).find(
+                (pr) => pr.userId === act.id || pr.dni === p.dni
+              );
+
+              if (existingProd) {
+                affectedId = existingProd.id;
+              } else {
+                const newProd: Producer = {
+                  id: candidateProducerId,
+                  userId: act.id,
+                  dni: p.dni,
+                  fullName: p.name,
+                  phone: p.phone || '',
+                  community: p.community || 'Andarapa Centro',
+                  sector: p.sector || 'Sector Principal',
+                  totalParcels: 0,
+                  status: newUser.isActive ? 'ACTIVO' : 'INACTIVO',
+                  createdAt: new Date().toISOString(),
+                };
+                await this.storage.put(`producer_${newProd.id}`, newProd);
+                affectedId = candidateProducerId;
+              }
             }
             break;
           }
@@ -658,12 +784,20 @@ export class AgronexStore {
               continue;
             }
             const existingUser = await this.storage.get<UserRecord>(`user_${act.payload.id}`);
-            if (existingUser) {
-              await this.storage.put(`user_${act.payload.id}`, {
-                ...existingUser,
-                isActive: false,
+            if (!existingUser) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Usuario no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
               });
+              continue;
             }
+            await this.storage.put(`user_${act.payload.id}`, {
+              ...existingUser,
+              isActive: false,
+            });
             break;
           }
 
@@ -731,6 +865,17 @@ export class AgronexStore {
                 error: 'Altitud fuera de rango para Andarapa (RN-04)',
                 errorKind: 'REJECTED',
                 errorCode: 'RN-04',
+              });
+              continue;
+            }
+            const parsed = ParcelUpdateChangesSchema.safeParse(act.payload.changes);
+            if (!parsed.success) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: parsed.error.issues[0]?.message || 'Datos de parcela inválidos',
+                errorKind: 'REJECTED',
+                errorCode: 'VALIDATION_ERROR',
               });
               continue;
             }
@@ -904,7 +1049,21 @@ export class AgronexStore {
               });
               continue;
             }
-            if (act.payload.changes.code || act.payload.changes.qrToken) {
+            const existingLot = await this.storage.get<Lot>(`lot_${act.payload.id}`);
+            if (!existingLot) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Lote no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
+              continue;
+            }
+            if (
+              (act.payload.changes as any).code !== undefined ||
+              (act.payload.changes as any).qrToken !== undefined
+            ) {
               results.push({
                 id: act.id,
                 ok: false,
@@ -914,14 +1073,14 @@ export class AgronexStore {
               });
               continue;
             }
-            const existingLot = await this.storage.get<Lot>(`lot_${act.payload.id}`);
-            if (!existingLot) {
+            const parsed = LotUpdateChangesSchema.safeParse(act.payload.changes);
+            if (!parsed.success) {
               results.push({
                 id: act.id,
                 ok: false,
-                error: 'Lote no encontrado',
+                error: parsed.error.issues[0]?.message || 'Datos de lote inválidos',
                 errorKind: 'REJECTED',
-                errorCode: 'NOT_FOUND',
+                errorCode: 'VALIDATION_ERROR',
               });
               continue;
             }
@@ -966,7 +1125,7 @@ export class AgronexStore {
 
         // Marcar acción como aplicada
         await this.storage.put(`applied_${act.id}`, true);
-        results.push({ id: act.id, ok: true });
+        results.push({ id: act.id, ok: true, ...(affectedId ? { affectedId } : {}) });
       } catch (err: any) {
         results.push({
           id: act.id,

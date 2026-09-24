@@ -7,9 +7,19 @@ import type {
   Parcel,
   Lot,
   Activity,
+  ActivitySpecificData,
   Evidence,
   ResearchAssessment,
 } from './domain';
+import {
+  type ParcelUpdateChanges,
+  type LotUpdateChanges,
+  type ActivityUpdateChanges,
+  getSpecificDataSchema,
+  validateNonFutureDate,
+} from './validation';
+
+export type { ParcelUpdateChanges, LotUpdateChanges } from './validation';
 
 export interface LocalEvidenceInput {
   id: string;
@@ -59,6 +69,7 @@ export type ClientAction =
         isActive?: boolean;
         community?: string;
         sector?: string;
+        producerId?: string;
       };
     }
   | {
@@ -90,7 +101,7 @@ export type ClientAction =
   | {
       id: string;
       type: 'PARCEL_UPDATE';
-      payload: { id: string; changes: Partial<Parcel> };
+      payload: { id: string; changes: ParcelUpdateChanges | Partial<Parcel> };
     }
   | {
       id: string;
@@ -100,7 +111,12 @@ export type ClientAction =
   | {
       id: string;
       type: 'LOT_UPDATE';
-      payload: { id: string; changes: Partial<Lot> };
+      payload: {
+        id: string;
+        changes:
+          | LotUpdateChanges
+          | (Partial<Lot> & { code?: string; qrToken?: string });
+      };
     }
   | {
       id: string;
@@ -120,7 +136,7 @@ export type ClientAction =
   | {
       id: string;
       type: 'ACTIVITY_UPDATE';
-      payload: { id: string; changes: Partial<Activity> };
+      payload: { id: string; changes: ActivityUpdateChanges };
     }
   | {
       id: string;
@@ -240,11 +256,12 @@ export function applyOutbox(
           isActive: act.payload.isActive ?? true,
           createdAt: new Date().toISOString(),
         };
-        users = [tempUser, ...users.filter((u) => u.dni !== tempUser.dni)];
+        users = [tempUser, ...users.filter((u) => u.dni !== tempUser.dni && u.id !== tempUser.id)];
 
         if (act.payload.role === 'productor') {
+          const tempProdId = act.payload.producerId || act.id;
           const tempProd: Producer = {
-            id: 'prod-' + act.id,
+            id: tempProdId,
             userId: act.id,
             dni: act.payload.dni,
             fullName: act.payload.name,
@@ -255,7 +272,7 @@ export function applyOutbox(
             status: (act.payload.isActive ?? true) ? 'ACTIVO' : 'INACTIVO',
             createdAt: new Date().toISOString(),
           };
-          producers = [tempProd, ...producers.filter((p) => p.dni !== tempProd.dni)];
+          producers = [tempProd, ...producers.filter((p) => p.dni !== tempProd.dni && p.id !== tempProd.id)];
         }
         break;
       }
@@ -305,17 +322,20 @@ export function applyOutbox(
       }
 
       case 'PRODUCER_CREATE': {
+        const existingUser = users.find((u) => u.dni === act.payload.dni || u.id === act.payload.userId);
+        const effectiveUserId = existingUser ? existingUser.id : act.payload.userId;
+
         const tempProducer: Producer = {
           ...act.payload,
           id: act.id,
+          userId: effectiveUserId,
           createdAt: new Date().toISOString(),
         };
-        producers = [tempProducer, ...producers.filter((p) => p.dni !== tempProducer.dni)];
+        producers = [tempProducer, ...producers.filter((p) => p.dni !== tempProducer.dni && p.id !== tempProducer.id)];
 
-        const existingUser = users.find((u) => u.dni === act.payload.dni || u.id === act.payload.userId);
         if (!existingUser) {
           const newUser: User = {
-            id: act.payload.userId,
+            id: effectiveUserId,
             dni: act.payload.dni,
             name: act.payload.fullName,
             phone: act.payload.phone,
@@ -326,7 +346,7 @@ export function applyOutbox(
           users = [newUser, ...users];
         } else {
           users = users.map((u) =>
-            u.dni === act.payload.dni || u.id === act.payload.userId
+            u.id === effectiveUserId || u.dni === act.payload.dni
               ? { ...u, name: act.payload.fullName, phone: act.payload.phone, isActive: act.payload.status === 'ACTIVO' }
               : u
           );
@@ -403,9 +423,23 @@ export function applyOutbox(
       }
 
       case 'ACTIVITY_UPDATE': {
-        activities = activities.map((a) =>
-          a.id === act.payload.id ? { ...a, ...act.payload.changes } : a
-        );
+        const target = activities.find((a) => a.id === act.payload.id);
+        if (!target || target.deletedAt) break;
+        if (user?.role === 'productor' && target.isAudited) break;
+        if (act.payload.changes.date !== undefined && !validateNonFutureDate(act.payload.changes.date)) break;
+        if (act.payload.changes.specificData !== undefined) {
+          const schema = getSpecificDataSchema(target.type);
+          if (!schema.safeParse(act.payload.changes.specificData).success) break;
+        }
+        activities = activities.map((a) => {
+          if (a.id !== act.payload.id) return a;
+          return {
+            ...a,
+            description: act.payload.changes.description !== undefined ? act.payload.changes.description : a.description,
+            date: act.payload.changes.date !== undefined ? act.payload.changes.date : a.date,
+            specificData: act.payload.changes.specificData !== undefined ? (act.payload.changes.specificData as ActivitySpecificData) : a.specificData,
+          };
+        });
         break;
       }
 

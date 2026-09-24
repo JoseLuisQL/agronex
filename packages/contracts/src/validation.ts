@@ -77,6 +77,29 @@ export const ParcelSchema = z.object({
   createdAt: z.string().datetime(),
 });
 
+export const ParcelUpdateChangesSchema = z
+  .object({
+    name: z
+      .string()
+      .min(1, 'El nombre de la parcela debe tener al menos 1 caracter')
+      .max(64, 'El nombre no puede exceder 64 caracteres')
+      .optional(),
+    latitude: z.number().min(-90).max(90).optional(),
+    longitude: z.number().min(-180).max(180).optional(),
+    altitudeMsnm: z
+      .number()
+      .int('La altitud debe ser un número entero')
+      .min(2000, 'Altitud fuera de rango para Andarapa (RN-04)')
+      .max(3800, 'Altitud fuera de rango para Andarapa (RN-04)')
+      .optional(),
+    totalAreaM2: z.number().positive('El área de la parcela debe ser mayor a 0 m²').optional(),
+    irrigationType: z.enum(['GRAVEDAD', 'GOTEO', 'ASPERSION']).optional(),
+    status: z.enum(['ACTIVA', 'INACTIVA']).optional(),
+  })
+  .strict();
+
+export type ParcelUpdateChanges = z.infer<typeof ParcelUpdateChangesSchema>;
+
 // -------------------------------------------------------------
 // Lotes de Palto Hass (RN-01, RN-05)
 // -------------------------------------------------------------
@@ -123,6 +146,22 @@ export const LotCreatePayloadSchema = LotSchema.omit({
     .uuid('El token QR de trazabilidad debe ser un UUID v4 (RN-01)')
     .optional(),
 });
+
+export const LotUpdateChangesSchema = z
+  .object({
+    rootstock: z.string().min(1, 'El portainjerto es requerido').optional(),
+    treeCount: z
+      .number()
+      .int('El conteo de árboles debe ser un número entero')
+      .positive('El lote debe contar con al menos 1 árbol plantado')
+      .optional(),
+    areaM2: z.number().positive('El área del lote debe ser positiva').optional(),
+    isPublicTraceActive: z.boolean().optional(),
+    status: z.enum(['ACTIVO', 'EN_DESCANSO', 'ELIMINADO_LOGICO']).optional(),
+  })
+  .strict();
+
+export type LotUpdateChanges = z.infer<typeof LotUpdateChangesSchema>;
 
 // -------------------------------------------------------------
 // Labores del Palto Hass - Datos Específicos
@@ -195,6 +234,30 @@ export const AplicacionInsumosDataSchema = z.object({
   purpose: z.string().min(2, 'Propósito agronómico de la aplicación requerido'),
 });
 
+/**
+ * Obtiene el esquema de validación Zod correspondiente al tipo de labor agronómica de Palto Hass en Andarapa.
+ */
+export function getSpecificDataSchema(type: ActivityType): z.ZodTypeAny {
+  switch (type) {
+    case 'RIEGO':
+      return RiegoDataSchema;
+    case 'FERTILIZACION':
+      return FertilizacionDataSchema;
+    case 'PODA':
+      return PodaDataSchema;
+    case 'SANIDAD':
+      return SanidadDataSchema;
+    case 'COSECHA':
+      return CosechaDataSchema;
+    case 'POSTCOSECHA':
+      return PostcosechaDataSchema;
+    case 'APLICACION_INSUMOS':
+      return AplicacionInsumosDataSchema;
+    default:
+      return z.never();
+  }
+}
+
 // -------------------------------------------------------------
 // Validación de Actividades (RN-02)
 // -------------------------------------------------------------
@@ -250,24 +313,7 @@ export const ActivitySchema = z
   .refine(
     (data) => {
       // Validar correspondencia estricta entre tipo y specificData
-      switch (data.type) {
-        case 'RIEGO':
-          return RiegoDataSchema.safeParse(data.specificData).success;
-        case 'FERTILIZACION':
-          return FertilizacionDataSchema.safeParse(data.specificData).success;
-        case 'PODA':
-          return PodaDataSchema.safeParse(data.specificData).success;
-        case 'SANIDAD':
-          return SanidadDataSchema.safeParse(data.specificData).success;
-        case 'COSECHA':
-          return CosechaDataSchema.safeParse(data.specificData).success;
-        case 'POSTCOSECHA':
-          return PostcosechaDataSchema.safeParse(data.specificData).success;
-        case 'APLICACION_INSUMOS':
-          return AplicacionInsumosDataSchema.safeParse(data.specificData).success;
-        default:
-          return false;
-      }
+      return getSpecificDataSchema(data.type).safeParse(data.specificData).success;
     },
     {
       message: 'Los datos específicos no corresponden al tipo de labor seleccionado',
@@ -318,6 +364,16 @@ export const ResearchAssessmentSchema = z.object({
 // -------------------------------------------------------------
 // Validación de ClientAction (Sincronización)
 // -------------------------------------------------------------
+export const ActivityUpdateChangesSchema = z
+  .object({
+    description: z.string().max(1000).optional(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD requerido').optional(),
+    specificData: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+
+export type ActivityUpdateChanges = z.infer<typeof ActivityUpdateChangesSchema>;
+
 export const ClientActionSchema = z.discriminatedUnion('type', [
   z.object({
     id: z.string().uuid(),
@@ -355,6 +411,7 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
       isActive: z.boolean().optional(),
       community: z.string().optional(),
       sector: z.string().optional(),
+      producerId: z.string().uuid('El producerId debe ser un UUID v4 válido').optional(),
     }),
   }),
   z.object({
@@ -390,9 +447,7 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
     type: z.literal('PARCEL_UPDATE'),
     payload: z.object({
       id: z.string().uuid(),
-      changes: ParcelSchema.partial().extend({
-        altitudeMsnm: z.number().optional(),
-      }),
+      changes: z.record(z.any()),
     }),
   }),
   z.object({
@@ -405,10 +460,7 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
     type: z.literal('LOT_UPDATE'),
     payload: z.object({
       id: z.string().uuid(),
-      changes: LotSchema.partial().extend({
-        code: z.string().optional(),
-        qrToken: z.string().optional(),
-      }),
+      changes: z.record(z.any()),
     }),
   }),
   z.object({
@@ -446,11 +498,7 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
     type: z.literal('ACTIVITY_UPDATE'),
     payload: z.object({
       id: z.string().uuid(),
-      changes: z.object({
-        description: z.string().optional(),
-        date: z.string().optional(),
-        specificData: z.any().optional(),
-      }),
+      changes: ActivityUpdateChangesSchema,
     }),
   }),
   z.object({

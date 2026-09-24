@@ -225,6 +225,7 @@ export function UserFormModal({
             isActive,
             community: role === 'productor' ? community : undefined,
             sector: role === 'productor' ? cleanSector : undefined,
+            producerId: role === 'productor' ? crypto.randomUUID() : undefined,
           },
         };
         await dispatch(action);

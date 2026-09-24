@@ -14,8 +14,8 @@ import { hashPassword, verifyPassword, generateTemporaryPassword } from '../src/
 import { migratePasswordHashes } from '../scripts/migrate-password-hashes';
 import { seedAdmin, parseCliArgs, validateSeedAdminInput, resolveEnvVars } from '../scripts/seed-admin';
 import bcrypt from 'bcryptjs';
-import type { User, ClientAction } from '../../packages/contracts/src';
-import { getTodayLimaKey } from '../../packages/contracts/src';
+import type { User, ClientAction, Snapshot } from '../../packages/contracts/src';
+import { getTodayLimaKey, applyOutbox } from '../../packages/contracts/src';
 
 const DEFAULT_PASSWORD = 'PasswordSeguro2026';
 const DEFAULT_PASSWORD_HASH = bcrypt.hashSync(DEFAULT_PASSWORD, 10);
@@ -144,6 +144,15 @@ class MockPgDatabase implements IDbClient {
     }
 
     // 4. USERS
+    if (q.includes('SELECT 1 FROM USERS WHERE ID::TEXT = $1')) {
+      const found = this.users.some((u) => u.id === values[0]);
+      return { rowCount: found ? 1 : 0, rows: found ? [{ '?column?': 1 }] : [] };
+    }
+    if (q.includes('DELETE FROM USERS WHERE ID::TEXT = $1')) {
+      const prevLen = this.users.length;
+      this.users = this.users.filter((u) => u.id !== values[0]);
+      return { rowCount: prevLen - this.users.length, rows: [] };
+    }
     if (q.includes('COUNT(*)') && q.includes('FROM USERS') && q.includes('PASSWORD_HASH NOT LIKE')) {
       const count = this.users.filter((u) => !u.password_hash || !u.password_hash.startsWith('$2')).length;
       return { rowCount: 1, rows: [{ count }] };
@@ -277,6 +286,15 @@ class MockPgDatabase implements IDbClient {
     }
 
     // 5. PRODUCERS
+    if (q.includes('SELECT 1 FROM PRODUCERS WHERE ID::TEXT = $1')) {
+      const found = this.producers.some((p) => p.id === values[0]);
+      return { rowCount: found ? 1 : 0, rows: found ? [{ '?column?': 1 }] : [] };
+    }
+    if (q.includes('DELETE FROM PRODUCERS WHERE ID::TEXT = $1')) {
+      const prevLen = this.producers.length;
+      this.producers = this.producers.filter((p) => p.id !== values[0]);
+      return { rowCount: prevLen - this.producers.length, rows: [] };
+    }
     if (q.includes('FROM PRODUCERS WHERE ID = $1')) {
       const prod = this.producers.find((p) => p.id === values[0]);
       if (!prod) return { rowCount: 0, rows: [] };
@@ -317,10 +335,12 @@ class MockPgDatabase implements IDbClient {
     }
     if (q.includes('INSERT INTO PRODUCERS')) {
       const existing = this.producers.find((p) => p.id === values[0] || p.user_id === values[1]);
+      let returnedId = values[0];
       if (existing) {
         existing.community = values[2];
         existing.sector = values[3];
         existing.status = values[4] || existing.status;
+        returnedId = existing.id;
       } else {
         this.producers.push({
           id: values[0],
@@ -331,7 +351,7 @@ class MockPgDatabase implements IDbClient {
           created_at: new Date().toISOString(),
         });
       }
-      return { rowCount: 1, rows: [] };
+      return { rowCount: 1, rows: [{ id: returnedId }] };
     }
     if (q.includes('SELECT ID FROM PRODUCERS WHERE USER_ID = $1')) {
       const prod = this.producers.find((p) => p.user_id === values[0]);
@@ -379,6 +399,25 @@ class MockPgDatabase implements IDbClient {
     }
 
     // 6. PARCELS
+    if (q.includes('SELECT 1 FROM PARCELS WHERE ID::TEXT = $1')) {
+      const found = this.parcels.some((p) => p.id === values[0]);
+      return { rowCount: found ? 1 : 0, rows: found ? [{ '?column?': 1 }] : [] };
+    }
+    if (q.includes('UPDATE PARCELS') && q.includes('COALESCE')) {
+      const [name, lat, lng, alt, area, irr, status, id] = values;
+      const p = this.parcels.find((item) => item.id === id);
+      if (p) {
+        if (name !== null) p.name = name;
+        if (lat !== null) p.latitude = lat;
+        if (lng !== null) p.longitude = lng;
+        if (alt !== null) p.altitude_msnm = alt;
+        if (area !== null) p.total_area_m2 = area;
+        if (irr !== null) p.irrigation_type = irr;
+        if (status !== null) p.status = status;
+        return { rowCount: 1, rows: [] };
+      }
+      return { rowCount: 0, rows: [] };
+    }
     if (q.includes('INSERT INTO PARCELS')) {
       const producerId = values[1];
       const producerExists = this.producers.some((p) => p.id === producerId);
@@ -450,6 +489,23 @@ class MockPgDatabase implements IDbClient {
     }
 
     // 7. LOTS
+    if (q.includes('SELECT 1 FROM LOTS WHERE ID::TEXT = $1')) {
+      const found = this.lots.some((l) => l.id === values[0]);
+      return { rowCount: found ? 1 : 0, rows: found ? [{ '?column?': 1 }] : [] };
+    }
+    if (q.includes('UPDATE LOTS') && q.includes('COALESCE')) {
+      const [rootstock, treeCount, areaM2, isPublicTraceActive, status, id] = values;
+      const l = this.lots.find((item) => item.id === id);
+      if (l) {
+        if (rootstock !== null) l.rootstock = rootstock;
+        if (treeCount !== null) l.tree_count = treeCount;
+        if (areaM2 !== null) l.area_m2 = areaM2;
+        if (isPublicTraceActive !== null) l.is_public_trace_active = isPublicTraceActive;
+        if (status !== null) l.status = status;
+        return { rowCount: 1, rows: [] };
+      }
+      return { rowCount: 0, rows: [] };
+    }
     if (q.includes('SELECT PRODUCER_ID FROM LOTS WHERE ID = $1')) {
       const lot = this.lots.find((l) => l.id === values[0]);
       return { rowCount: lot ? 1 : 0, rows: lot ? [{ producer_id: lot.producer_id }] : [] };
@@ -560,9 +616,37 @@ class MockPgDatabase implements IDbClient {
     }
 
     // 8. ACTIVITIES
+    if (q.includes('SELECT ID, PRODUCER_ID, TYPE, IS_AUDITED, DELETED_AT FROM ACTIVITIES WHERE ID = $1')) {
+      const act = this.activities.find((a) => a.id === values[0]);
+      if (!act) return { rowCount: 0, rows: [] };
+      return {
+        rowCount: 1,
+        rows: [
+          {
+            id: act.id,
+            producer_id: act.producer_id,
+            type: act.type,
+            is_audited: act.is_audited,
+            deleted_at: act.deleted_at,
+          },
+        ],
+      };
+    }
     if (q.includes('SELECT PRODUCER_ID FROM ACTIVITIES WHERE ID = $1')) {
       const act = this.activities.find((a) => a.id === values[0]);
       return { rowCount: act ? 1 : 0, rows: act ? [{ producer_id: act.producer_id }] : [] };
+    }
+    if (q.includes('UPDATE ACTIVITIES SET') && q.includes('COALESCE')) {
+      const act = this.activities.find((a) => a.id === values[0]);
+      if (act) {
+        if (values[1] !== null && values[1] !== undefined) act.description = values[1];
+        if (values[2] !== null && values[2] !== undefined) act.date = values[2];
+        if (values[3] !== null && values[3] !== undefined) {
+          act.specific_data = typeof values[3] === 'string' ? JSON.parse(values[3]) : values[3];
+        }
+        return { rowCount: 1, rows: [act] };
+      }
+      return { rowCount: 0, rows: [] };
     }
     if (q.includes('UPDATE ACTIVITIES SET DESCRIPTION = $1 WHERE ID = $2')) {
       const act = this.activities.find((a) => a.id === values[1]);
@@ -2536,7 +2620,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
             producerId: producer1Id,
             type: 'COSECHA',
             date: getTodayLimaKey(),
-            specificData: { totalKg: 300, boxCount: 15, dryMatterPercentage: 19.5, destiny: 'EXPORTACION' },
+            specificData: { totalKg: 300, dryMatterPercentage: 19.5, destiny: 'EXPORTACION' },
           },
         };
 
@@ -2948,6 +3032,943 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         const nonExistentFile = crypto.randomUUID() + '.jpg';
         const res = await app.request(`/uploads/${lot1Id}/${nonExistentFile}`);
         expect(res.status).toBe(404);
+      });
+    });
+
+    describe('Issue #5: PARCEL_UPDATE / LOT_UPDATE / *_DELETE con validación estricta y persistencia completa', () => {
+      let adminToken: string;
+
+      beforeEach(() => {
+        adminToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: adminToken,
+          user_id: adminUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+      });
+
+      it('Criterio 1: PARCEL_UPDATE, LOT_UPDATE, PRODUCER_DELETE y USER_DELETE con ID inexistente devuelven ok: false y NOT_FOUND', async () => {
+        const nonExistentId = crypto.randomUUID();
+
+        // 1. PARCEL_UPDATE
+        const parcelAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PARCEL_UPDATE',
+          payload: {
+            id: nonExistentId,
+            changes: { name: 'Parcela Fantasma' },
+          },
+        };
+        const resParcel = await processClientAction(mockDb, parcelAction, adminUser);
+        expect(resParcel.ok).toBe(false);
+        expect(resParcel.errorKind).toBe('REJECTED');
+        expect(resParcel.errorCode).toBe('NOT_FOUND');
+
+        // 2. LOT_UPDATE
+        const lotAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: nonExistentId,
+            changes: { rootstock: 'Topa Topa' },
+          },
+        };
+        const resLot = await processClientAction(mockDb, lotAction, adminUser);
+        expect(resLot.ok).toBe(false);
+        expect(resLot.errorKind).toBe('REJECTED');
+        expect(resLot.errorCode).toBe('NOT_FOUND');
+
+        // 3. PRODUCER_DELETE
+        const prodDeleteAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PRODUCER_DELETE',
+          payload: { id: nonExistentId },
+        };
+        const resProd = await processClientAction(mockDb, prodDeleteAction, adminUser);
+        expect(resProd.ok).toBe(false);
+        expect(resProd.errorKind).toBe('REJECTED');
+        expect(resProd.errorCode).toBe('NOT_FOUND');
+
+        // 4. USER_DELETE
+        const userDeleteAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'USER_DELETE',
+          payload: { id: nonExistentId },
+        };
+        const resUser = await processClientAction(mockDb, userDeleteAction, adminUser);
+        expect(resUser.ok).toBe(false);
+        expect(resUser.errorKind).toBe('REJECTED');
+        expect(resUser.errorCode).toBe('NOT_FOUND');
+      });
+
+      it('Criterio 2: Cambiar irrigationType y demás campos autorizados en PARCEL_UPDATE se persiste en la BD', async () => {
+        const updateAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PARCEL_UPDATE',
+          payload: {
+            id: parcel1Id,
+            changes: {
+              name: 'Parcela Los Paltos Renovada',
+              irrigationType: 'ASPERSION',
+              altitudeMsnm: 2950,
+              totalAreaM2: 9500,
+              status: 'ACTIVA',
+            },
+          },
+        };
+
+        const res = await processClientAction(mockDb, updateAction, adminUser);
+        expect(res.ok).toBe(true);
+
+        const stored = mockDb.parcels.find((p) => p.id === parcel1Id);
+        expect(stored).toBeDefined();
+        expect(stored?.name).toBe('Parcela Los Paltos Renovada');
+        expect(stored?.irrigation_type).toBe('ASPERSION');
+        expect(stored?.altitude_msnm).toBe(2950);
+        expect(stored?.total_area_m2).toBe(9500);
+      });
+
+      it('Criterio 3: treeCount: 0 en LOT_UPDATE es rechazado formalmente con VALIDATION_ERROR y no se ignora en silencio', async () => {
+        const updateAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: lot1Id,
+            changes: {
+              treeCount: 0,
+            },
+          },
+        };
+
+        const res = await processClientAction(mockDb, updateAction, adminUser);
+        expect(res.ok).toBe(false);
+        expect(res.errorKind).toBe('REJECTED');
+        expect(res.errorCode).toBe('VALIDATION_ERROR');
+
+        // Verificar que en la BD el conteo original de árboles no cambió
+        const storedLot = mockDb.lots.find((l) => l.id === lot1Id);
+        expect(storedLot?.tree_count).toBe(140);
+      });
+
+      it('Criterio 4: Enviar changes.code o changes.qrToken en LOT_UPDATE es rechazado con RN-01', async () => {
+        // Con changes.code
+        const codeAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: lot1Id,
+            changes: {
+              code: 'LOTE-AND-999',
+            },
+          },
+        };
+        const resCode = await processClientAction(mockDb, codeAction, adminUser);
+        expect(resCode.ok).toBe(false);
+        expect(resCode.errorKind).toBe('REJECTED');
+        expect(resCode.errorCode).toBe('RN-01');
+
+        // Con changes.qrToken
+        const qrAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: lot1Id,
+            changes: {
+              qrToken: '99999999-9999-4999-8999-999999999999',
+            },
+          },
+        };
+        const resQr = await processClientAction(mockDb, qrAction, adminUser);
+        expect(resQr.ok).toBe(false);
+        expect(resQr.errorKind).toBe('REJECTED');
+        expect(resQr.errorCode).toBe('RN-01');
+      });
+
+      it('Criterio 5: LOT_UPDATE persiste cambios válidos, incluyendo isPublicTraceActive: false', async () => {
+        const updateAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: lot1Id,
+            changes: {
+              rootstock: 'Duke 7',
+              treeCount: 185,
+              areaM2: 4200,
+              isPublicTraceActive: false,
+              status: 'EN_DESCANSO',
+            },
+          },
+        };
+
+        const res = await processClientAction(mockDb, updateAction, adminUser);
+        expect(res.ok).toBe(true);
+
+        const storedLot = mockDb.lots.find((l) => l.id === lot1Id);
+        expect(storedLot).toBeDefined();
+        expect(storedLot?.rootstock).toBe('Duke 7');
+        expect(storedLot?.tree_count).toBe(185);
+        expect(storedLot?.area_m2).toBe(4200);
+        expect(storedLot?.is_public_trace_active).toBe(false);
+        expect(storedLot?.status).toBe('EN_DESCANSO');
+      });
+
+      it('Criterio 6: Tras sincronizar vía POST /api/sync, el snapshot del servidor coincide con applyOutbox', async () => {
+        // Obtenemos snapshot inicial antes del outbox
+        const initialSnapRes = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': adminToken,
+          },
+          body: JSON.stringify({ actions: [] }),
+        });
+        const initialJson = await initialSnapRes.json();
+        const baseSnapshot: Snapshot = initialJson.snapshot;
+
+        // Definir mutaciones válidas de parcela y lote
+        const actionParcel: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PARCEL_UPDATE',
+          payload: {
+            id: parcel1Id,
+            changes: {
+              name: 'Parcela Sincronizada Exacta',
+              irrigationType: 'GRAVEDAD',
+              altitudeMsnm: 3050,
+            },
+          },
+        };
+
+        const actionLot: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: lot1Id,
+            changes: {
+              rootstock: 'Zutano',
+              treeCount: 195,
+              isPublicTraceActive: false,
+            },
+          },
+        };
+
+        const outbox = [actionParcel, actionLot];
+
+        // 1. Proyección optimista del cliente
+        const clientProjected = applyOutbox(baseSnapshot, outbox, adminUser);
+
+        // 2. Ejecución real en servidor vía POST /api/sync
+        const syncRes = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': adminToken,
+          },
+          body: JSON.stringify({ actions: outbox }),
+        });
+
+        expect(syncRes.status).toBe(200);
+        const syncJson = await syncRes.json();
+        expect(syncJson.ok).toBe(true);
+        expect(syncJson.results.every((r: any) => r.ok)).toBe(true);
+
+        const serverSnapshot: Snapshot = syncJson.snapshot;
+
+        // 3. Comparación canónica: coincidencia exacta entre serverSnapshot y clientProjected
+        const serverParcel = serverSnapshot.parcels.find((p) => p.id === parcel1Id);
+        const projectedParcel = clientProjected.parcels.find((p) => p.id === parcel1Id);
+        expect(serverParcel?.name).toBe(projectedParcel?.name);
+        expect(serverParcel?.irrigationType).toBe(projectedParcel?.irrigationType);
+        expect(serverParcel?.altitudeMsnm).toBe(projectedParcel?.altitudeMsnm);
+
+        const serverLot = serverSnapshot.lots.find((l) => l.id === lot1Id);
+        const projectedLot = clientProjected.lots.find((l) => l.id === lot1Id);
+        expect(serverLot?.rootstock).toBe(projectedLot?.rootstock);
+        expect(serverLot?.treeCount).toBe(projectedLot?.treeCount);
+        expect(serverLot?.isPublicTraceActive).toBe(projectedLot?.isPublicTraceActive);
+      });
+    });
+
+    describe('Issue #6: Resolución de Colisiones DNI / FK en PRODUCER_CREATE y USER_CREATE', () => {
+      let syncAdminToken: string;
+
+      beforeEach(() => {
+        syncAdminToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: syncAdminToken,
+          user_id: adminUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+      });
+
+      it('1. USER_CREATE (productor, DNI X) seguido de PRODUCER_CREATE (DNI X) no rompe FK y genera 1 solo usuario y 1 solo productor', async () => {
+        const dni = '71234561';
+        const producerId = crypto.randomUUID();
+        const userActionId = crypto.randomUUID();
+
+        // 1. Alta vía USER_CREATE
+        const userAction: ClientAction = {
+          id: userActionId,
+          type: 'USER_CREATE',
+          payload: {
+            dni,
+            name: 'Productor Primario',
+            role: 'productor',
+            producerId,
+            community: 'Huancas',
+            sector: 'Centro',
+          },
+        };
+
+        const res1 = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [userAction] }),
+        });
+        expect(res1.status).toBe(200);
+        const json1 = await res1.json();
+        expect(json1.ok).toBe(true);
+        expect(json1.results[0].ok).toBe(true);
+        expect(json1.results[0].affectedId).toBe(producerId);
+
+        // Verificar 1 usuario y 1 productor
+        const usersPost1 = mockDb.users.filter((u) => u.dni === dni);
+        expect(usersPost1.length).toBe(1);
+        const producersPost1 = mockDb.producers.filter((p) => p.user_id === usersPost1[0].id);
+        expect(producersPost1.length).toBe(1);
+        expect(producersPost1[0].id).toBe(producerId);
+
+        // 2. Ejecución posterior de PRODUCER_CREATE con el mismo DNI pero nuevo userId cliente
+        const producerActionId = crypto.randomUUID();
+        const clientGeneratedUserId = crypto.randomUUID();
+        const producerAction: ClientAction = {
+          id: producerActionId,
+          type: 'PRODUCER_CREATE',
+          payload: {
+            dni,
+            fullName: 'Productor Primario Nombre Modificado',
+            phone: '984555666',
+            community: 'Huancas',
+            sector: 'Sector Alto',
+            totalParcels: 0,
+            status: 'ACTIVO',
+            userId: clientGeneratedUserId,
+          },
+        };
+
+        const res2 = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [producerAction] }),
+        });
+        expect(res2.status).toBe(200);
+        const json2 = await res2.json();
+        expect(json2.ok).toBe(true);
+        expect(json2.results[0].ok).toBe(true);
+        // Debe retornar el ID canónico preexistente sin duplicar
+        expect(json2.results[0].affectedId).toBe(producerId);
+
+        // Verificar que sigue habiendo exactamente 1 usuario y 1 productor
+        const usersPost2 = mockDb.users.filter((u) => u.dni === dni);
+        expect(usersPost2.length).toBe(1);
+        expect(usersPost2[0].name).toBe('Productor Primario Nombre Modificado');
+
+        const producersPost2 = mockDb.producers.filter((p) => p.user_id === usersPost2[0].id);
+        expect(producersPost2.length).toBe(1);
+        expect(producersPost2[0].id).toBe(producerId);
+        expect(producersPost2[0].sector).toBe('Sector Alto');
+      });
+
+      it('2. Reenviar PRODUCER_CREATE idéntico es totalmente idempotente y no genera registros duplicados', async () => {
+        const dni = '71234562';
+        const actionId = crypto.randomUUID();
+        const userId = crypto.randomUUID();
+
+        const action: ClientAction = {
+          id: actionId,
+          type: 'PRODUCER_CREATE',
+          payload: {
+            dni,
+            fullName: 'Segundo Productor Idempotente',
+            phone: '984111222',
+            community: 'Huancas',
+            sector: 'Pampa',
+            totalParcels: 0,
+            status: 'ACTIVO',
+            userId,
+          },
+        };
+
+        // Primer envío
+        const res1 = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+        const json1 = await res1.json();
+        expect(json1.ok).toBe(true);
+        expect(json1.results[0].ok).toBe(true);
+        const canonicalProducerId = json1.results[0].affectedId;
+
+        // Reenvío exacto de la misma acción: deduplicado por applied_actions sin re-ejecutar
+        const res2 = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+        const json2 = await res2.json();
+        expect(json2.ok).toBe(true);
+        expect(json2.results[0].ok).toBe(true);
+        expect(json2.results[0].id).toBe(action.id);
+
+        // Reenvío con nuevo action.id pero mismo DNI
+        const actionRepeated: ClientAction = {
+          ...action,
+          id: crypto.randomUUID(),
+        };
+        const res3 = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [actionRepeated] }),
+        });
+        const json3 = await res3.json();
+        expect(json3.ok).toBe(true);
+        expect(json3.results[0].ok).toBe(true);
+        expect(json3.results[0].affectedId).toBe(canonicalProducerId);
+
+        // Verificar unicidad en base de datos
+        const users = mockDb.users.filter((u) => u.dni === dni);
+        expect(users.length).toBe(1);
+        const producers = mockDb.producers.filter((p) => p.user_id === users[0].id);
+        expect(producers.length).toBe(1);
+        expect(producers[0].id).toBe(canonicalProducerId);
+      });
+
+      it('3. Un PARCEL_CREATE encolado offline que referencia un productor recién creado offline funciona tras sincronizar', async () => {
+        const dni = '71234563';
+        const userActionId = crypto.randomUUID();
+        const offlineProducerId = crypto.randomUUID();
+        const parcelActionId = crypto.randomUUID();
+
+        // 1. Acción encolada de creación de usuario/productor con producerId explícito
+        const userAction: ClientAction = {
+          id: userActionId,
+          type: 'USER_CREATE',
+          payload: {
+            dni,
+            name: 'Productor Offline Con Parcela',
+            role: 'productor',
+            producerId: offlineProducerId,
+            community: 'Andarapa',
+            sector: 'Centro',
+          },
+        };
+
+        // 2. Acción encolada de creación de parcela que referencia offlineProducerId
+        const parcelAction: ClientAction = {
+          id: parcelActionId,
+          type: 'PARCEL_CREATE',
+          payload: {
+            producerId: offlineProducerId,
+            name: 'Parcela Creada Offline',
+            latitude: -13.55,
+            longitude: -73.33,
+            altitudeMsnm: 2800,
+            totalAreaM2: 7500,
+            irrigationType: 'GOTEO',
+            status: 'ACTIVA',
+          },
+        };
+
+        // Enviar ambas acciones juntas en el outbox de sincronización
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [userAction, parcelAction] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results.length).toBe(2);
+
+        // Ambas acciones deben ser exitosas y sin violar FK
+        expect(json.results[0].id).toBe(userActionId);
+        expect(json.results[0].ok).toBe(true);
+        expect(json.results[0].affectedId).toBe(offlineProducerId);
+
+        expect(json.results[1].id).toBe(parcelActionId);
+        expect(json.results[1].ok).toBe(true);
+
+        // Verificar en base de datos
+        const createdParcel = mockDb.parcels.find((p) => p.id === parcelActionId);
+        expect(createdParcel).toBeDefined();
+        expect(createdParcel!.producer_id).toBe(offlineProducerId);
+
+        const createdProducer = mockDb.producers.find((p) => p.id === offlineProducerId);
+        expect(createdProducer).toBeDefined();
+      });
+
+      it('4. USER_CREATE con el DNI de un admin existente no le cambia el rol y retorna ROLE_CONFLICT', async () => {
+        const adminDni = '10000001'; // DNI del admin inicial
+        const userBefore = mockDb.users.find((u) => u.dni === adminDni);
+        expect(userBefore).toBeDefined();
+        expect(userBefore!.role).toBe('admin');
+
+        const conflictAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'USER_CREATE',
+          payload: {
+            dni: adminDni,
+            name: 'Intento de Sobreescritura',
+            role: 'productor',
+            producerId: crypto.randomUUID(),
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [conflictAction] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('ROLE_CONFLICT');
+        expect(json.results[0].error).toContain('rol admin');
+
+        // Verificar que el admin intacto no cambió de rol
+        const userAfter = mockDb.users.find((u) => u.dni === adminDni);
+        expect(userAfter!.role).toBe('admin');
+      });
+
+      it('5. PRODUCER_CREATE con el DNI de un admin existente retorna ROLE_CONFLICT y no muta su rol', async () => {
+        const adminDni = '10000001';
+        const userBefore = mockDb.users.find((u) => u.dni === adminDni);
+        expect(userBefore).toBeDefined();
+        expect(userBefore!.role).toBe('admin');
+
+        const conflictAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PRODUCER_CREATE',
+          payload: {
+            dni: adminDni,
+            fullName: 'Intento Productor Sobre Admin',
+            phone: '984000000',
+            community: 'Huancas',
+            sector: 'Centro',
+            totalParcels: 0,
+            status: 'ACTIVO',
+            userId: crypto.randomUUID(),
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [conflictAction] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('ROLE_CONFLICT');
+        expect(json.results[0].error).toContain('otro rol');
+
+        // Verificar que el admin no cambió de rol ni se le asignó registro de productor
+        const userAfter = mockDb.users.find((u) => u.dni === adminDni);
+        expect(userAfter!.role).toBe('admin');
+        const producerAssigned = mockDb.producers.find((p) => p.user_id === userAfter!.id);
+        expect(producerAssigned).toBeUndefined();
+      });
+    });
+
+    describe('Issue #3: Revalidación Estricta de ACTIVITY_UPDATE y RN-03 en VPS Backend', () => {
+      const actTestId = crypto.randomUUID();
+      let producerToken: string;
+      let adminToken: string;
+
+      beforeEach(() => {
+        adminToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: adminToken,
+          user_id: adminUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+
+        producerToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: producerToken,
+          user_id: prodUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+
+        mockDb.activities = mockDb.activities.filter((a) => a.id !== actTestId);
+        mockDb.activities.push({
+          id: actTestId,
+          lot_id: lot1Id,
+          producer_id: producer1Id,
+          type: 'COSECHA',
+          date: getTodayLimaKey(),
+          description: 'Cosecha original para mercado nacional',
+          specific_data: {
+            totalKg: 1000,
+            boxCount: 100,
+            dryMatterPercentage: 19.5,
+            destiny: 'NACIONAL',
+          },
+          is_audited: false,
+          created_at: new Date().toISOString(),
+          deleted_at: null,
+          deleted_by: null,
+          delete_reason: null,
+        });
+      });
+
+      it('rechaza modificar una actividad con campos no autorizados (lotId, isAudited) a nivel de esquema (400)', async () => {
+        const payloadWithForbidden = {
+          actions: [
+            {
+              id: crypto.randomUUID(),
+              type: 'ACTIVITY_UPDATE',
+              payload: {
+                id: actTestId,
+                changes: {
+                  description: 'Intento de modificar lotId',
+                  lotId: crypto.randomUUID(),
+                },
+              },
+            },
+          ],
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify(payloadWithForbidden),
+        });
+
+        expect(res.status).toBe(400);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toBe('Estructura de sincronización inválida');
+      });
+
+      it('rechaza edición de labor auditada (is_audited: true) por productor con errorCode AUDITED_LOCKED y errorKind REJECTED', async () => {
+        const act = mockDb.activities.find((a) => a.id === actTestId);
+        if (act) act.is_audited = true;
+
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actTestId,
+            changes: {
+              description: 'Intento no autorizado de editar labor auditada',
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('AUDITED_LOCKED');
+
+        // La descripción en base de datos debe conservarse intacta
+        const actAfter = mockDb.activities.find((a) => a.id === actTestId);
+        expect(actAfter?.description).toBe('Cosecha original para mercado nacional');
+      });
+
+      it('permite edición de labor auditada (is_audited: true) por administrador', async () => {
+        const act = mockDb.activities.find((a) => a.id === actTestId);
+        if (act) act.is_audited = true;
+
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actTestId,
+            changes: {
+              description: 'Corrección agronómica realizada por admin',
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': adminToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(true);
+
+        const actAfter = mockDb.activities.find((a) => a.id === actTestId);
+        expect(actAfter?.description).toBe('Corrección agronómica realizada por admin');
+      });
+
+      it('rechaza edición con fecha futura con errorCode RN-02 y errorKind REJECTED', async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actTestId,
+            changes: {
+              date: '2099-01-01',
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('RN-02');
+      });
+
+      it('atomicidad: garantiza cero escrituras parciales si date o specificData fallan validación', async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actTestId,
+            changes: {
+              description: 'Descripción alterada que NUNCA debe guardarse',
+              date: '2099-05-15', // Fecha futura inválida
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+
+        const json = await res.json();
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorCode).toBe('RN-02');
+
+        // Comprobar que en la base de datos no hubo escritura parcial de description
+        const actAfter = mockDb.activities.find((a) => a.id === actTestId);
+        expect(actAfter?.description).toBe('Cosecha original para mercado nacional');
+        expect(actAfter?.date).toBe(getTodayLimaKey());
+      });
+
+      it('RN-03: rechaza actualizar COSECHA a EXPORTACION con materia seca < 21.5% con errorCode RN-03', async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actTestId,
+            changes: {
+              specificData: {
+                totalKg: 1200,
+                boxCount: 120,
+                dryMatterPercentage: 20.1, // Menor a 21.5%
+                destiny: 'EXPORTACION',
+              },
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+
+        const json = await res.json();
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('RN-03');
+
+        // Base de datos no modificada
+        const actAfter = mockDb.activities.find((a) => a.id === actTestId);
+        expect(actAfter?.specific_data.destiny).toBe('NACIONAL');
+      });
+
+      it('RN-03: permite actualizar COSECHA a EXPORTACION con materia seca >= 21.5%', async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actTestId,
+            changes: {
+              specificData: {
+                totalKg: 1200,
+                boxCount: 120,
+                dryMatterPercentage: 22.8, // Cumple RN-03
+                destiny: 'EXPORTACION',
+              },
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+
+        const json = await res.json();
+        expect(json.results[0].ok).toBe(true);
+
+        const actAfter = mockDb.activities.find((a) => a.id === actTestId);
+        expect(actAfter?.specific_data.destiny).toBe('EXPORTACION');
+        expect(actAfter?.specific_data.dryMatterPercentage).toBe(22.8);
+      });
+
+      it('revalida specificData para cada uno de los 7 tipos de labores agrícolas en ACTIVITY_UPDATE', async () => {
+        const labors = [
+          {
+            type: 'RIEGO',
+            init: { method: 'GOTEO', durationHours: 2 },
+            validUpd: { method: 'GOTEO', durationHours: 4, volumeM3: 60 },
+            invalidUpd: { method: 'METODO_INVALIDO', durationHours: -2 },
+          },
+          {
+            type: 'FERTILIZACION',
+            init: { fertilizerName: 'Urea', fertilizerType: 'QUIMICO', doseKg: 50, applicationMethod: 'AL_SUELO' },
+            validUpd: { fertilizerName: 'Guano de Isla', fertilizerType: 'ORGANICO', doseKg: 100, applicationMethod: 'AL_SUELO' },
+            invalidUpd: { fertilizerName: '', doseKg: -5 },
+          },
+          {
+            type: 'PODA',
+            init: { pruningType: 'FORMACION', toolsDisinfected: true, wasteTreated: true },
+            validUpd: { pruningType: 'MANTENIMIENTO', toolsDisinfected: true, wasteTreated: false },
+            invalidUpd: { pruningType: 'PODA_INVENTADA' },
+          },
+          {
+            type: 'SANIDAD',
+            init: { targetPest: 'Trips', productName: 'Aceite Agrícola', activeIngredient: 'Aceite', dosePerCylinder: '1 L / 200 L', waitingPeriodDays: 0 },
+            validUpd: { targetPest: 'Queresa', productName: 'Jabón Potásico', activeIngredient: 'Jabón', dosePerCylinder: '2 L / 200 L', waitingPeriodDays: 1 },
+            invalidUpd: { targetPest: 'Trips', waitingPeriodDays: -1 },
+          },
+          {
+            type: 'COSECHA',
+            init: { totalKg: 500, boxCount: 50, dryMatterPercentage: 20.0, destiny: 'NACIONAL' },
+            validUpd: { totalKg: 600, boxCount: 60, dryMatterPercentage: 23.0, destiny: 'EXPORTACION' },
+            invalidUpd: { totalKg: 600, boxCount: 60, dryMatterPercentage: 18.0, destiny: 'EXPORTACION' },
+          },
+          {
+            type: 'POSTCOSECHA',
+            init: { packagingBatch: 'LOTE-A', washDisinfection: true, temperatureCelsius: 6.0, storageDays: 5 },
+            validUpd: { packagingBatch: 'LOTE-B', washDisinfection: true, temperatureCelsius: 5.5, storageDays: 8 },
+            invalidUpd: { packagingBatch: '', temperatureCelsius: 100 },
+          },
+          {
+            type: 'APLICACION_INSUMOS',
+            init: { productType: 'BIOESTIMULANTE', productName: 'Folimax', doseTotal: '500 ml', purpose: 'Floración' },
+            validUpd: { productType: 'REGULADOR_CRECIMIENTO', productName: 'Rootex', doseTotal: '1 L', purpose: 'Enraizamiento' },
+            invalidUpd: { productType: 'DESCONOCIDO' },
+          },
+        ];
+
+        for (const labor of labors) {
+          const lActId = crypto.randomUUID();
+          mockDb.activities.push({
+            id: lActId,
+            lot_id: lot1Id,
+            producer_id: producer1Id,
+            type: labor.type,
+            date: getTodayLimaKey(),
+            description: `Labor inicial ${labor.type}`,
+            specific_data: labor.init,
+            is_audited: false,
+            created_at: new Date().toISOString(),
+            deleted_at: null,
+            deleted_by: null,
+            delete_reason: null,
+          });
+
+          // 1. Intento con datos inválidos: debe ser REJECTED
+          const invAction: ClientAction = {
+            id: crypto.randomUUID(),
+            type: 'ACTIVITY_UPDATE',
+            payload: {
+              id: lActId,
+              changes: { specificData: labor.invalidUpd },
+            },
+          };
+          const resInv = await app.request('/api/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+            body: JSON.stringify({ actions: [invAction] }),
+          });
+          const jsonInv = await resInv.json();
+          expect(jsonInv.results[0].ok).toBe(false);
+          expect(jsonInv.results[0].errorKind).toBe('REJECTED');
+
+          // 2. Intento con datos válidos: debe ser ok: true
+          const valAction: ClientAction = {
+            id: crypto.randomUUID(),
+            type: 'ACTIVITY_UPDATE',
+            payload: {
+              id: lActId,
+              changes: { specificData: labor.validUpd },
+            },
+          };
+          const resVal = await app.request('/api/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+            body: JSON.stringify({ actions: [valAction] }),
+          });
+          const jsonVal = await resVal.json();
+          expect(jsonVal.results[0].ok).toBe(true);
+        }
+      });
+
+      it('revalida specificData en ACTIVITY_CREATE rechazando datos inválidos con VALIDATION_ERROR', async () => {
+        const invalidAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_CREATE',
+          payload: {
+            lotId: lot1Id,
+            producerId: producer1Id,
+            type: 'SANIDAD',
+            date: getTodayLimaKey(),
+            description: 'Sanidad con periodo de carencia negativo',
+            specificData: {
+              targetPest: 'Gusano',
+              productName: 'Insecticida',
+              activeIngredient: 'Clorpirifos',
+              dosePerCylinder: '200 ml',
+              waitingPeriodDays: -10, // Inválido
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [invalidAction] }),
+        });
+        const json = await res.json();
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('VALIDATION_ERROR');
       });
     });
 
