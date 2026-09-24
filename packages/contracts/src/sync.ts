@@ -23,10 +23,12 @@ export interface LocalEvidenceInput {
 
 export type LotCreatePayload = Omit<
   Lot,
-  'id' | 'createdAt' | 'qrToken' | 'producerId'
+  'id' | 'createdAt' | 'qrToken' | 'producerId' | 'isPublicTraceActive' | 'status'
 > & {
   producerId?: string;
   qrToken?: string;
+  isPublicTraceActive?: boolean;
+  status?: Lot['status'];
 };
 
 export type ClientAction =

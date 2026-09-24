@@ -8,7 +8,8 @@
     "start": "bun run src/index.ts",
     "dev": "bun --watch src/index.ts",
     "test": "bun test",
-    "migrate:passwords": "bun run scripts/migrate-password-hashes.ts"
+    "migrate:passwords": "bun run scripts/migrate-password-hashes.ts",
+    "seed:admin": "bun run scripts/seed-admin.ts"
   },
   "dependencies": {
     "@agronex/contracts": "workspace:*",

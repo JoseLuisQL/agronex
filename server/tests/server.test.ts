@@ -12,6 +12,7 @@ import { SPSS_SYNTAX_CONTENT } from '../src/routes/export';
 import { clearAllRateLimits } from '../src/auth/rateLimit';
 import { hashPassword, verifyPassword, generateTemporaryPassword } from '../src/security/password';
 import { migratePasswordHashes } from '../scripts/migrate-password-hashes';
+import { seedAdmin, parseCliArgs, validateSeedAdminInput, resolveEnvVars } from '../scripts/seed-admin';
 import bcrypt from 'bcryptjs';
 import type { User, ClientAction } from '../../packages/contracts/src';
 import { getTodayLimaKey } from '../../packages/contracts/src';
@@ -157,6 +158,18 @@ class MockPgDatabase implements IDbClient {
       const target = this.users.find((u) => u.id === values[1]);
       if (target) {
         target.password_hash = values[0];
+        target.must_change_password = false;
+      }
+      return { rowCount: target ? 1 : 0, rows: [] };
+    }
+    if (q.includes('UPDATE USERS') && q.includes("ROLE = 'ADMIN'") && q.includes('WHERE ID = $4')) {
+      const target = this.users.find((u) => u.id === values[3]);
+      if (target) {
+        target.password_hash = values[0];
+        target.name = values[1];
+        if (values[2]) target.phone = values[2];
+        target.role = 'admin';
+        target.is_active = true;
         target.must_change_password = false;
       }
       return { rowCount: target ? 1 : 0, rows: [] };
@@ -3461,6 +3474,168 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(createdLot.code).toBe('LOTE-AND-110');
         expect(createdLot.qr_token).toBe(clientQr);
         expect(createdLot.producer_id).toBe(activeProducerId);
+      });
+    });
+
+    describe('Script seed-admin: Aprovisionamiento Idempotente del Primer Administrador (Issue #8)', () => {
+      it('validateSeedAdminInput valida correctamente campos obligatorios y formatos', () => {
+        expect(() => validateSeedAdminInput({})).toThrow('El DNI es obligatorio');
+        expect(() => validateSeedAdminInput({ dni: '123' })).toThrow('8 digitos numericos');
+        expect(() => validateSeedAdminInput({ dni: '1234567a' })).toThrow('8 digitos numericos');
+        expect(() => validateSeedAdminInput({ dni: '12345678' })).toThrow('El nombre es obligatorio');
+        expect(() => validateSeedAdminInput({ dni: '12345678', name: 'A' })).toThrow('entre 2 y 128');
+        expect(() => validateSeedAdminInput({ dni: '12345678', name: 'Admin Agronex' })).toThrow('La contraseña es obligatoria');
+        expect(() => validateSeedAdminInput({ dni: '12345678', name: 'Admin Agronex', password: '123' })).toThrow('al menos 8 caracteres');
+        expect(() => validateSeedAdminInput({ dni: '12345678', name: 'Admin Agronex', password: 'PasswordValido123', phone: '12' })).toThrow('entre 6 y 15');
+
+        const valid = validateSeedAdminInput({
+          dni: ' 12345678 ',
+          name: '  Ing. Administrador Principal  ',
+          password: 'PasswordValido123',
+          phone: ' 987654321 ',
+        });
+        expect(valid.dni).toBe('12345678');
+        expect(valid.name).toBe('Ing. Administrador Principal');
+        expect(valid.password).toBe('PasswordValido123');
+        expect(valid.phone).toBe('987654321');
+      });
+
+      it('parseCliArgs interpreta argumentos con espacios y con signo igual', () => {
+        const parsed = parseCliArgs([
+          '--dni', '11223344',
+          '--name=Administrador de Campo',
+          '--password', 'ClaveSegura2026*',
+          '--phone=984112233',
+        ]);
+        expect(parsed.dni).toBe('11223344');
+        expect(parsed.name).toBe('Administrador de Campo');
+        expect(parsed.password).toBe('ClaveSegura2026*');
+        expect(parsed.phone).toBe('984112233');
+      });
+
+      it('resolveEnvVars lee variables de entorno del sistema', () => {
+        const prevDni = process.env.ADMIN_DNI;
+        const prevPass = process.env.ADMIN_PASSWORD;
+        try {
+          process.env.ADMIN_DNI = '99887766';
+          process.env.ADMIN_PASSWORD = 'ClavePorEnv2026*';
+          const env = resolveEnvVars();
+          expect(env.dni).toBe('99887766');
+          expect(env.password).toBe('ClavePorEnv2026*');
+        } finally {
+          if (prevDni !== undefined) process.env.ADMIN_DNI = prevDni;
+          else delete process.env.ADMIN_DNI;
+          if (prevPass !== undefined) process.env.ADMIN_PASSWORD = prevPass;
+          else delete process.env.ADMIN_PASSWORD;
+        }
+      });
+
+      it('crea exitosamente un nuevo administrador y permite login con sus credenciales', async () => {
+        const adminDni = '10203040';
+        const adminPass = 'AdminAndarapa2026*';
+        const adminName = 'Ing. Roberto Huamán';
+
+        const result = await seedAdmin(
+          {
+            dni: adminDni,
+            name: adminName,
+            password: adminPass,
+            phone: '984556677',
+          },
+          mockDb
+        );
+
+        expect(result.action).toBe('CREATED');
+        expect(result.dni).toBe(adminDni);
+        expect(result.name).toBe(adminName);
+        expect(result.role).toBe('admin');
+        expect(result.userId).toBeDefined();
+
+        // Verificar registro en la base de datos
+        const userInDb = mockDb.users.find((u) => u.dni === adminDni);
+        expect(userInDb).toBeDefined();
+        expect(userInDb.role).toBe('admin');
+        expect(userInDb.is_active).toBe(true);
+        expect(userInDb.password_hash.startsWith('$2')).toBe(true);
+        expect(await verifyPassword(adminPass, userInDb.password_hash)).toBe(true);
+
+        // Verificar login real mediante endpoint de auth
+        const loginRes = await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: adminDni, password: adminPass }),
+        });
+        expect(loginRes.status).toBe(200);
+        const loginJson = await loginRes.json();
+        expect(loginJson.ok).toBe(true);
+        expect(loginJson.user.dni).toBe(adminDni);
+        expect(loginJson.user.role).toBe('admin');
+      });
+
+      it('idempotencia: si el administrador ya existe, actualiza credenciales y retorna UPDATED', async () => {
+        const adminDni = '10000001';
+        const newPass = 'NuevaClaveAdmin2026*';
+        const newName = 'Ing. Administrador Agrícola Actualizado';
+
+        const updateResult = await seedAdmin(
+          {
+            dni: adminDni,
+            name: newName,
+            password: newPass,
+          },
+          mockDb
+        );
+
+        expect(updateResult.action).toBe('UPDATED');
+        expect(updateResult.dni).toBe(adminDni);
+        expect(updateResult.name).toBe(newName);
+
+        // Verificar login con la nueva contraseña
+        const loginRes = await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dni: adminDni, password: newPass }),
+        });
+        expect(loginRes.status).toBe(200);
+        const loginJson = await loginRes.json();
+        expect(loginJson.ok).toBe(true);
+        expect(loginJson.user.name).toBe(newName);
+      });
+
+      it('si el usuario existe con rol productor, lo promueve a admin y actualiza credenciales', async () => {
+        const prodDni = '30405060';
+        const initialPass = 'ClaveProductor2026*';
+        const prodUserId = crypto.randomUUID();
+
+        // Crear productor previo
+        mockDb.users.push({
+          id: prodUserId,
+          dni: prodDni,
+          password_hash: await hashPassword(initialPass),
+          name: 'Productor Ascendido',
+          phone: '984112233',
+          role: 'productor',
+          is_active: true,
+          must_change_password: false,
+          created_at: new Date().toISOString(),
+        });
+
+        const promotedPass = 'ClavePromovidaAdmin2026*';
+        const promoteResult = await seedAdmin(
+          {
+            dni: prodDni,
+            name: 'Productor Ahora Administrador',
+            password: promotedPass,
+          },
+          mockDb
+        );
+
+        expect(promoteResult.action).toBe('PROMOTED');
+        expect(promoteResult.role).toBe('admin');
+
+        const promotedUser = mockDb.users.find((u) => u.dni === prodDni);
+        expect(promotedUser.role).toBe('admin');
+        expect(await verifyPassword(promotedPass, promotedUser.password_hash)).toBe(true);
       });
     });
   });

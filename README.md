@@ -1,71 +1,342 @@
-# AGRONEX OS
+# AGRONEX
 
-Sistema Multiplataforma de Trazabilidad y Gestión Agrícola para Palto Hass en Andarapa (Andahuaylas, Apurímac, Perú).
+Sistema Multiplataforma de Trazabilidad y Gestion Agricola para Palto Hass en el Distrito de Andarapa (Andahuaylas, Apurimac, Peru).
 
----
-
-## 1. Stack Tecnológico
-
-- **Backend VPS**: Bun (v1.2+) + Hono (v4+)
-- **Base de Datos**: PostgreSQL 17 con cliente nativo `pg` y transacciones atómicas `withTx`
-- **Serverless Edge**: Cloudflare Workers + Durable Objects (`AgronexStore`)
-- **Frontend**: Expo SDK 54 / React Native 0.81.5 con Expo Router v6
-- **Estado y Sincronización**: TanStack Query v5 + Context API modular (@nkzw/create-context-hook) + Outbox Offline-First
-- **Validación de Contratos**: Zod unificado en `packages/contracts`
-- **Seguridad Criptográfica**: `bcryptjs` (cost factor = 12) y tokens UUID v4
+AGRONEX es una plataforma tecnologica disenada para operar en condiciones de conectividad nula o intermitente en valles interandinos. Proporciona a los productores y administradores una herramienta integral de registro de cuaderno de campo, georreferenciacion de parcelas, pasaportes digitales de trazabilidad publica mediante codigos QR y gestion cientifica de variables agronomicas y de investigacion.
 
 ---
 
-## 2. Seguridad y Autenticación
+## Arquitectura
 
-### Hashing de Contraseñas con bcrypt
-Todas las contraseñas del sistema son procesadas mediante `bcryptjs` con 12 rondas de salt antes de su almacenamiento en la tabla `users` (columna `password_hash`).
+El sistema esta construido bajo un diseno modular y tolerante a fallos, articulado en torno a cinco pilares de ingenieria de software:
 
-El módulo central de seguridad se ubica en `server/src/security/password.ts`:
-- `hashPassword(plain: string): Promise<string>`: Genera un hash con formato estándar `$2a$12$...` o `$2b$12$...`.
-- `verifyPassword(plain: string, hash: string): Promise<boolean>`: Compara en tiempo constante y rechaza de forma estricta cualquier valor que no cuente con el prefijo `$2` (mitigando riesgos de texto plano no migrado).
+### 1. Estructura de Monorepo
+El repositorio utiliza workspaces nativos de Bun para compartir tipos, logica y contratos de forma estricta:
 
-### Migración de Contraseñas Existentes
-Para bases de datos con registros heredados en texto plano, se dispone de un script de migración idempotente:
+- `packages/contracts`: Paquete agnostico que define el modelo de dominio, esquemas de validacion Zod, tipos TypeScript compartidos y el reductor funcional puro de sincronizacion optimista.
+- `server`: Backend principal para servidores dedicados (VPS) desarrollado con Bun v1.2+, Hono v4 y PostgreSQL 17 con cliente nativo `pg`.
+- `functions`: Backend serverless edge desplegable en Cloudflare Workers con Durable Objects (`AgronexStore`), manteniendo simetria de contratos con el backend VPS.
+- `expo`: Aplicacion cliente multiplataforma desarrollada con Expo SDK 54 / React Native 0.81.5 y Expo Router v6, compilable como aplicacion Android (APK) y Web SPA de alto rendimiento.
+
+### 2. Motor Offline-First Radical (Snapshot + Outbox)
+Para garantizar 0 ms de latencia visual y permitir el trabajo continuo en zonas sin cobertura celular en Andarapa:
+- **Cero Bloqueo de Red**: Las mutaciones realizadas por el productor en campo no ejecutan llamadas de red bloqueantes (`await fetch`). Cada accion se almacena inmediatamente en memoria y se persiste en `AsyncStorage` particionado por DNI (`agro_snap_v1_{dni}`).
+- **Reduccion Funcional Pura**: La vista del cliente se proyecta de manera inmutable mediante la funcion pura `applyOutbox(snapshot, outbox, user)` ubicada en `packages/contracts/src/sync.ts`.
+- **Reconciliacion y Purga**: Tras una sincronizacion exitosa, el servidor retorna el `Snapshot` canónico consolidado y el cliente purga unicamente las acciones confirmadas con `ok: true`.
+
+### 3. Canal Unico de Mutaciones (POST /api/sync)
+- No existen endpoints REST convencionales de creacion o edicion individual (como `POST /api/activities` o `PUT /api/parcels`).
+- Todas las operaciones del cliente se envian en lote a `POST /api/sync` dentro de una estructura `{ actions: ClientAction[], presence: ... }`.
+- **Idempotencia Transaccional**: El backend procesa cada accion dentro de una transaccion atomica `withTx(async client => ...)`. Si el identificador `action.id` (UUID v4) ya existe en la tabla `applied_actions`, se confirma inmediatamente sin duplicar inserciones.
+
+### 4. Backend Dual
+- **VPS Autonomo (`server`)**: Diseñado para despliegue en infraestructura propia mediante Bun y PostgreSQL 17, optimizado para alto volumen de almacenamiento local de evidencias fotograficas (`/uploads`).
+- **Edge Serverless (`functions`)**: Diseñado para distribucion global en Cloudflare Workers y Durable Objects, garantizando coordinacion distribuida con el actor `AgronexStore`.
+
+### 5. Frontend Multiplataforma
+- **Expo SDK 54 / React Native 0.81.5**: Provee una base de codigo unificada para dispositivos moviles Android y navegadores de escritorio.
+- **Expo Router v6**: Enrutamiento declarativo basado en sistema de archivos (`expo/app/`).
+- **TanStack Query v5 + Context API Modular**: Gestion de cache y sincronizacion en segundo plano con refresco adaptativo.
+- **Directiva Visual**: Prohibicion absoluta de caracteres emoji; la simbologia se implementa exclusivamente mediante iconografia vectorial profesional (`@expo/vector-icons`) y diseno enterprise agritech.
+
+### 6. Control de Acceso Basado en Roles (RBAC)
+- **`productor`**: Acceso restringido estrictamente a sus parcelas, lotes y actividades (`ownProducerId`). Captura offline de cuaderno de campo y evidencias fotograficas.
+- **`admin`**: Acceso integral al padron de productores, autorizacion de lotes, generacion de codigos QR, auditoria agronomica de actividades y modulo de investigacion cientifica (Pretest/Postest, matrices SPSS y exportaciones XLSX).
+- **`publico`**: Acceso de solo lectura sin autenticacion a la ruta `/trace/[token]` para consultar la ficha de trazabilidad y certificacion de origen del lote.
+
+### 7. Reglas de Negocio Agronomicas (Palto Hass Andarapa)
+- **RN-01**: El codigo de lote (ej: `LOTE-AND-001`) y el identificador `qrToken` (UUID v4) son estrictamente inmutables.
+- **RN-02**: Ninguna labor del cuaderno de campo (`activities`) puede registrarse con fecha futura (`date > todayKey` en zona horaria `America/Lima`).
+- **RN-03**: En la labor de `COSECHA`, el porcentaje de materia seca (`dryMatterPercentage`) debe ser mayor o igual al 21.5% para autorizar lote de exportacion.
+- **RN-04**: Las parcelas del distrito de Andarapa deben situarse en el rango altitudinal reglamentario de 2,000 a 3,800 m s.n.m.
+- **RN-05**: Los lotes con labores registradas no se eliminan fisicamente; se procesan mediante eliminacion logica (`status = 'ELIMINADO_LOGICO'`).
+
+---
+
+## Requisitos
+
+Para compilar, ejecutar y probar el proyecto se requiere el siguiente software en el entorno anfitrion:
+
+- **Bun**: Version 1.2 o superior (gestor de paquetes principal y runtime del backend VPS).
+- **PostgreSQL**: Version 17 (directamente en el sistema operativo o mediante contenedor Docker).
+- **Node.js**: Version 20 LTS o superior (opcional, necesario si se compilan bundles nativos de Expo mediante herramientas de Node).
+- **Docker y Docker Compose**: Opcional pero altamente recomendado para levantar la base de datos y la pila completa de desarrollo con un solo comando.
+
+---
+
+## Puesta en Marcha Local
+
+### Opcion A: Entorno de Desarrollo Local con Bun y Docker (Recomendado)
+
+1. **Clonar el repositorio**:
+   ```bash
+   git clone https://github.com/JoseLuisQL/agronex.git
+   cd agronex
+   ```
+
+2. **Instalar dependencias del monorepo**:
+   ```bash
+   bun install
+   ```
+
+3. **Configurar variables de entorno**:
+   Copie la plantilla `.env.example` en la raiz y en los directorios de los componentes correspondientes:
+   ```bash
+   # En Windows PowerShell
+   Copy-Item .env.example server\.env
+   Copy-Item .env.example expo\.env
+
+   # En Linux / macOS / Git Bash
+   cp .env.example server/.env
+   cp .env.example expo/.env
+   ```
+
+4. **Iniciar la base de datos PostgreSQL 17**:
+   Levante el contenedor de base de datos definido en `docker-compose.yml`:
+   ```bash
+   docker compose up -d agronex-db
+   ```
+   El contenedor aplicara automaticamente el script `server/src/schema.sql` durante la inicializacion.
+
+   *Nota para PostgreSQL local sin Docker*: Cree la base de datos `agronex_db` y ejecute el schema:
+   ```bash
+   psql -U postgres -d postgres -c "CREATE DATABASE agronex_db;"
+   psql -U postgres -d agronex_db -f server/src/schema.sql
+   ```
+
+5. **Aprovisionar el usuario administrador inicial**:
+   Ejecute el script de inicializacion para crear o actualizar al superadministrador con contrasena cifrada en `bcrypt`:
+   ```bash
+   bun run seed:admin
+   ```
+   *Tambien puede especificar credenciales directamente por CLI*:
+   ```bash
+   bun run seed:admin -- --dni 10000001 --name "Ing. Administrador" --password "AdminPass2026*"
+   ```
+
+6. **Iniciar el servidor backend VPS**:
+   ```bash
+   bun run dev:server
+   ```
+   El servidor Hono iniciara en modo observador (`--watch`) en `http://localhost:3000`.
+   Verifique la salud del backend en `http://localhost:3000/api/health`.
+
+7. **Iniciar el cliente frontend**:
+   - Para ejecutar la aplicacion web (Web SPA en navegador):
+     ```bash
+     bun run dev:web
+     ```
+   - Para iniciar el entorno Expo Metro (Android / Web / Dispositivo fisico):
+     ```bash
+     bun run dev:expo
+     ```
+
+### Opcion B: Despliegue Completo con Docker Compose
+
+Si desea ejecutar la totalidad de los servicios (PostgreSQL 17, Backend API Hono y Web SPA en Nginx) en contenedores:
 
 ```bash
-# Ejecución directa desde el backend
-bun run --cwd server migrate:passwords
+# Construir y levantar todos los servicios en segundo plano
+docker compose up -d --build
 
-# O mediante el atajo de la raíz del monorepo
-bun run migrate:passwords
+# Monitorear logs de los servicios
+docker compose logs -f
+
+# Detener los servicios
+docker compose down
 ```
 
-El script localiza todos los registros donde `password_hash NOT LIKE '$2%'`, calcula su hash con bcrypt y los actualiza de forma atómica dentro de una transacción PostgreSQL (`withTx`).
-
-### Política de Restricción de Orígenes Cruzados (CORS)
-Para prevenir ataques entre sitios (CSRF, invocaciones no autorizadas y robo de tokens desde navegadores web en el cliente Web SPA), ambos backends (`server` VPS y `functions` Serverless Edge) restringen estrictamente los orígenes permitidos mediante la variable de entorno `CORS_ORIGINS`.
-
-- **Variable de Entorno**: `CORS_ORIGINS` (lista de orígenes permitidos separados por comas, ej: `https://agronex.pe,http://localhost:8080,http://localhost:8081`).
-- **Valores por Defecto (Desarrollo)**: `http://localhost:8080,http://localhost:8081` (permite la ejecución local de la Web SPA tanto en servidor estático como en Expo Metro web).
-- **Métodos HTTP Permitidos**: `['GET', 'POST', 'OPTIONS']` (reducción de superficie de ataque; el canal único de mutación opera exclusivamente por `POST /api/sync`).
-- **Cabeceras Permitidas**: `['Content-Type', 'Authorization', 'X-AGRO-Token']`.
-- **Cabeceras Expuestas**: `['Content-Disposition']` (para descargas de archivos exportados).
-- **Caché Preflight**: `maxAge: 600` (10 minutos para optimizar peticiones OPTIONS).
-- **Excepción de Trazabilidad Pública**: La ruta pública de consulta y certificado de trazabilidad (`/api/trace/*`) mantiene `origin: '*'` para permitir la visualización ciudadana y escaneo de códigos QR desde cualquier navegador o dominio público.
+Accesos en Docker Compose:
+- **Web SPA**: `http://localhost:8080`
+- **Backend API**: `http://localhost:3000`
+- **PostgreSQL 17**: `localhost:5432`
 
 ---
 
-## 3. Comandos de Desarrollo y Pruebas
+## Variables de Entorno
+
+A continuacion se detallan todas las variables de configuracion del sistema. El archivo `.env.example` en la raiz provee una plantilla lista para usar.
+
+| Variable | Descripcion | Valor por Defecto | Componente |
+|---|---|---|---|
+| `PORT` | Puerto HTTP donde escucha el backend VPS Hono | `3000` | `server`, `docker` |
+| `NODE_ENV` | Entorno de ejecucion (`development`, `production`, `test`) | `development` | `server`, `docker` |
+| `DATABASE_URL` | Cadena de conexion PostgreSQL con credenciales | `postgresql://agronex:agronex_pass@localhost:5432/agronex_db` | `server` |
+| `CORS_ORIGINS` | Lista blanca de origenes web permitidos separados por coma | `http://localhost:8080,http://localhost:8081` | `server`, `functions`, `docker` |
+| `UPLOADS_DIR` | Directorio en disco para evidencias fotograficas | `./uploads` (`/app/uploads` en Docker) | `server`, `docker` |
+| `PUBLIC_TRACE_URL`| URL base para el pasaporte de trazabilidad publica QR | `http://localhost:8080/trace/` | `server`, `docker` |
+| `POSTGRES_USER` | Usuario de base de datos PostgreSQL | `agronex` | `docker`, local |
+| `POSTGRES_PASSWORD`| Contrasena del usuario de base de datos | `agronex_pass` | `docker`, local |
+| `POSTGRES_DB` | Nombre de la base de datos relacional | `agronex_db` | `docker`, local |
+| `POSTGRES_PORT` | Puerto de escucha de PostgreSQL expuesto al host | `5432` | `docker`, local |
+| `WEB_PORT` | Puerto expuesto para el contenedor Web SPA | `8080` | `docker` |
+| `EXPO_PUBLIC_API_URL`| URL del backend que consumira la aplicacion Expo | `http://localhost:3000` | `expo` |
+| `ADMIN_DNI` | DNI de 8 digitos para aprovisionamiento con `seed:admin` | Opcional | `server` (CLI/Script) |
+| `ADMIN_NAME` | Nombre completo para aprovisionamiento con `seed:admin` | Opcional | `server` (CLI/Script) |
+| `ADMIN_PASSWORD` | Contrasena inicial (minimo 8 car.) para `seed:admin` | Opcional | `server` (CLI/Script) |
+| `ADMIN_PHONE` | Telefono celular opcional para `seed:admin` | Opcional | `server` (CLI/Script) |
+
+---
+
+## Tests
+
+El proyecto implementa una amplia suite de pruebas unitarias y de integracion que cubren validacion de contratos, reduccion funcional optimista, transacciones PostgreSQL, idempotencia, hashing seguro y compatibilidad serverless edge:
 
 ```bash
-# Instalar dependencias
-bun install
-
-# Ejecutar backend VPS
-bun run dev:server
-
-# Ejecutar cliente web
-bun run dev:web
-
-# Ejecutar suite de pruebas completa
+# Ejecutar todas las suites de prueba del monorepo
 bun test
 
-# Ejecutar pruebas específicas del backend
+# Ejecutar pruebas exclusivas del paquete de contratos (dominio, Zod, reductor outbox)
+bun run test:contracts
+
+# Ejecutar pruebas del backend VPS (Hono, rutas, auth, sincronizacion, uploads, seed)
 bun run test:server
+
+# Ejecutar pruebas del backend serverless edge (Cloudflare Durable Objects)
+bun run test:functions
+
+# Ejecutar pruebas de la aplicacion Expo
+bun run test:expo
 ```
+
+### Verificacion de Tipos Estaticos (Typecheck)
+Para validar la integridad de tipos en todos los workspaces sin emitir archivos JavaScript:
+```bash
+bunx tsc --noEmit
+```
+
+---
+
+## Base de Datos
+
+El almacenamiento relacional reside en **PostgreSQL 17**. La interaccion con la base de datos se realiza mediante el cliente nativo `pg` (sin ORMs pesados) utilizando el helper transaccional atomico `withTx`:
+
+```typescript
+import { withTx } from './db';
+
+await withTx(async (client) => {
+  await client.query('UPDATE ...', [...]);
+  await client.query('INSERT ...', [...]);
+});
+```
+
+### Tablas Principales (`server/src/schema.sql`)
+
+1. **`applied_actions`**:
+   - Registro de deduplicacion e idempotencia para el motor Offline-First.
+   - Columnas: `id` (UUID, llave primaria que coincide con `action.id`), `user_id` (UUID), `action_type` (VARCHAR), `applied_at` (TIMESTAMP).
+2. **`users`**:
+   - Cuentas de usuario y credenciales de acceso con hashing criptografico `bcrypt` (12 rondas de salt).
+   - Columnas: `id` (UUID), `dni` (VARCHAR 8 unico), `password_hash`, `name`, `phone`, `role` (`'admin'` o `'productor'`), `is_active`, `must_change_password`, `created_at`.
+3. **`sessions`**:
+   - Gestion de sesiones activas identificadas mediante tokens `X-AGRO-Token`.
+   - Columnas: `token` (UUID), `user_id`, `created_at`, `expires_at`.
+4. **`producers`**:
+   - Padron oficial de productores de palto Hass de Andarapa.
+   - Columnas: `id` (UUID), `user_id` (UUID unico con llave foranea a `users`), `community`, `sector`, `status` (`'ACTIVO'` o `'INACTIVO'`), `created_at`.
+5. **`parcels`**:
+   - Parcelas agricolas georreferenciadas con restriccion de altitud RN-04.
+   - Columnas: `id` (UUID), `producer_id` (UUID), `name`, `latitude`, `longitude`, `altitude_msnm` (CHECK entre 2000 y 3800), `total_area_m2`, `irrigation_type`, `status`, `created_at`.
+6. **`lots`**:
+   - Lotes agronomicos de cultivo de palto Hass.
+   - Columnas: `id` (UUID), `parcel_id` (UUID), `producer_id` (UUID), `code` (VARCHAR unico), `variety` (`'HASS'`), `rootstock`, `tree_count`, `year_planted`, `area_m2`, `qr_token` (UUID inmutable RN-01), `is_public_trace_active`, `status` (`'ACTIVO'`, `'INACTIVO'`, `'ELIMINADO_LOGICO'` RN-05), `created_at`.
+7. **`activities`**:
+   - Cuaderno de campo digital con las 7 labores agronomicas reglamentarias.
+   - Columnas: `id` (UUID), `lot_id` (UUID), `producer_id` (UUID), `type` (VARCHAR), `date` (DATE no futura RN-02), `description`, `specific_data` (JSONB con parametros tecnicos y materia seca RN-03), `is_audited`, `audited_by`, `deleted_at`, `deleted_by`, `delete_reason`, `created_at`.
+8. **`evidences`**:
+   - Registro de fotografias y evidencias recolectadas en campo.
+   - Columnas: `id` (UUID), `activity_id` (UUID con `ON DELETE RESTRICT`), `lot_id` (UUID), `remote_url` (URL de descarga servida en `/api/upload/:id/file`), `upload_status` (`'PENDING'`, `'UPLOADED'`, `'FAILED'`), `caption`, `captured_at`, `uploaded_at`.
+9. **`research_assessments`**:
+   - Evaluaciones cientificas del estudio de investigacion en Andarapa (muestra N=14 / N=60).
+   - Columnas: `id` (UUID), `producer_id` (UUID), `instrument_type`, `phase` (`'PRETEST'` o `'POSTEST'`), `responses` (JSONB), `total_score`, `evaluated_at`, `evaluated_by`.
+
+El script DDL idempotente se ubica en `server/src/schema.sql`.
+
+---
+
+## Usuarios Iniciales
+
+El sistema implementa un script de aprovisionamiento seguro e idempotente para crear o actualizar al usuario administrador inicial.
+
+### Creacion del Administrador con `seed:admin`
+
+El script se encuentra en `server/scripts/seed-admin.ts` y cuenta con un atajo en la raiz del monorepo:
+
+```bash
+# Modo Interactivo: Si la terminal es interactiva (TTY), solicitara los datos por consola
+bun run seed:admin
+```
+
+Tambien puede ejecutarse proporcionando argumentos CLI:
+```bash
+bun run seed:admin -- --dni 10000001 --name "Ing. Administrador Andarapa" --password "AdminClave2026*" --phone 987654321
+```
+
+O mediante variables de entorno:
+```bash
+ADMIN_DNI=10000001 ADMIN_NAME="Ing. Administrador Andarapa" ADMIN_PASSWORD="AdminClave2026*" bun run seed:admin
+```
+
+El script realiza lo siguiente:
+- Valida que el DNI posea 8 digitos exactos y que la contrasena tenga al menos 8 caracteres.
+- Cifra la contrasena con `bcryptjs` utilizando 12 rondas de salt.
+- Si el usuario no existe, lo inserta en `users` con rol `admin` y estado activo.
+- Si el usuario ya existe, actualiza sus credenciales y nombre de forma segura e idempotente.
+
+### Credenciales de Prueba para Desarrollo Local
+
+Para pruebas locales en entornos de desarrollo nuevos o bases de datos recien creadas, puede inicializar las siguientes credenciales estandar:
+
+| Rol | DNI | Contrasena de Prueba | Descripcion |
+|---|---|---|---|
+| Administrador | `10000001` | `AdminPass2026*` | Acceso total al sistema y gestion cientifica |
+| Productor Demo | `40000001` | `Productor2026*` | Productor con parcelas en Huancas, Andarapa |
+
+*Nota de Seguridad*: Ninguna contrasena real o de entornos de produccion se versiona en el repositorio. En despliegues reales, utilice siempre contrasenas robustas mediante `bun run seed:admin`.
+
+---
+
+## Flujo de Contribucion
+
+Para mantener la estabilidad arquitectonica y la integridad del codigo fuente, todas las contribuciones deben seguir el siguiente flujo de trabajo:
+
+### 1. Ramas y Flujo Git
+- Cree una rama especifica a partir de `master` siguiendo la convencion de nomenclatura del proyecto:
+  ```bash
+  git checkout -b <tu-usuario>/p<prioridad>-<tipo>-<descripcion-corta>
+  # Ejemplo:
+  git checkout -b JoseLuisQL/p3-docs-crear-readme-md
+  ```
+- Nunca realice commits directamente sobre la rama `master`.
+
+### 2. Convencion de Commits
+Los mensajes de commit deben seguir el estandar de **Conventional Commits**:
+- `feat(<modulo>): descripcion clara de la nueva funcionalidad`
+- `fix(<modulo>): correccion de defecto o bug verificado`
+- `docs(<modulo>): cambios exclusivos en documentacion`
+- `test(<modulo>): adicion o modificacion de suites de prueba`
+- `refactor(<modulo>): refactorizacion de codigo sin cambio de comportamiento`
+- `ci(<modulo>): cambios en pipelines o flujos de integracion continua`
+
+Ejemplo:
+```bash
+git commit -m "docs(readme): agregar guia de arquitectura y puesta en marcha local (Issue #8)"
+```
+
+### 3. Chequeos Requeridos Antes de Solicitar Revision (PR)
+Antes de abrir un Pull Request, ejecute y verifique exitosamente los siguientes comandos:
+
+1. **Verificacion de Tipos (TypeScript)**:
+   ```bash
+   bunx tsc --noEmit
+   ```
+   Debe completar con 0 errores de tipado. El uso de `any` no justificado esta estrictamente prohibido.
+
+2. **Suite de Pruebas Automatizadas**:
+   ```bash
+   bun test
+   ```
+   Todas las pruebas unitarias y de integracion deben finalizar en estado exitoso.
+
+3. **Cumplimiento Estricto de la Regla Anti-Emojis (Regla 7 de AGENTS.md)**:
+   Queda terminantemente prohibido el uso de caracteres emoji en cualquier parte del codigo fuente, interfaces de usuario, logs de consola, mensajes de commit o documentacion.
