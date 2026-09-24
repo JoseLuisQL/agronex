@@ -914,7 +914,7 @@ describe('FASE 1: Contratos y Reglas de Negocio Agronómico (Andarapa)', () => {
       };
 
       const projected = applyOutbox(initialSnapshot, [action], mockUser);
-      expect(projected.users.some((u) => u.id === userId)).toBe(true);
+      expect(projected.users!.some((u) => u.id === userId)).toBe(true);
       const prod = projected.producers.find((p) => p.dni === '70000001');
       expect(prod).toBeDefined();
       expect(prod!.id).toBe(producerId);

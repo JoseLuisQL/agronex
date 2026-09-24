@@ -438,7 +438,7 @@ export class AgronexStore {
               ...actRecord,
               description: act.payload.changes.description !== undefined ? act.payload.changes.description : actRecord.description,
               date: act.payload.changes.date !== undefined ? act.payload.changes.date : actRecord.date,
-              specificData: act.payload.changes.specificData !== undefined ? (act.payload.changes.specificData as ActivitySpecificData) : actRecord.specificData,
+              specificData: act.payload.changes.specificData !== undefined ? (act.payload.changes.specificData as unknown as ActivitySpecificData) : actRecord.specificData,
             };
             await this.storage.put(`activity_${act.payload.id}`, updated);
             break;
