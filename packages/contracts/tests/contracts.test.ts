@@ -16,6 +16,8 @@ import {
   ClientActionSchema,
   SyncRequestSchema,
   ActionResultSchema,
+  ActivityUpdateChangesSchema,
+  getSpecificDataSchema,
   getTodayLimaKey,
   validateNonFutureDate,
   applyOutbox,
@@ -733,11 +735,480 @@ describe('FASE 1: Contratos y Reglas de Negocio Agronómico (Andarapa)', () => {
         id: '12345678-1234-4234-8234-123456789012',
         ok: false,
         error: 'Socket timeout en PostgreSQL',
-        errorKind: 'RETRYABLE' as const,
+        errorKind: 'REJECTED' as const,
         errorCode: 'DB_ERROR',
       };
       const res = ActionResultSchema.safeParse(retryableResult);
       expect(res.success).toBe(true);
+    });
+  });
+
+  describe('Issue #6: Alineación de IDs de productor, erradicación de prod- y consistencia offline', () => {
+    it('USER_CREATE con rol productor y producerId UUID asigna el producerId exacto en applyOutbox', () => {
+      const userId = '11111111-2222-4333-8444-555555555551';
+      const producerId = '22222222-3333-4444-8555-666666666662';
+      const action: ClientAction = {
+        id: userId,
+        type: 'USER_CREATE',
+        payload: {
+          dni: '70000001',
+          name: 'Nemesio Rojas',
+          phone: '987112233',
+          role: 'productor',
+          community: 'Huancas',
+          sector: 'Centro',
+          producerId,
+        },
+      };
+
+      const projected = applyOutbox(initialSnapshot, [action], mockUser);
+      expect(projected.users.some((u) => u.id === userId)).toBe(true);
+      const prod = projected.producers.find((p) => p.dni === '70000001');
+      expect(prod).toBeDefined();
+      expect(prod!.id).toBe(producerId);
+      expect(prod!.userId).toBe(userId);
+      expect(prod!.id.startsWith('prod-')).toBe(false);
+    });
+
+    it('USER_CREATE con rol productor sin producerId usa el id de la acción sin prefijo prod-', () => {
+      const actionId = '33333333-4444-4555-8666-777777777773';
+      const action: ClientAction = {
+        id: actionId,
+        type: 'USER_CREATE',
+        payload: {
+          dni: '70000002',
+          name: 'Flora Mendoza',
+          role: 'productor',
+        },
+      };
+
+      const projected = applyOutbox(initialSnapshot, [action], mockUser);
+      const prod = projected.producers.find((p) => p.dni === '70000002');
+      expect(prod).toBeDefined();
+      expect(prod!.id).toBe(actionId);
+      expect(prod!.id.startsWith('prod-')).toBe(false);
+    });
+
+    it('PARCEL_CREATE encolado tras USER_CREATE referencia el producerId consistente en outbox', () => {
+      const userId = '44444444-5555-4666-8777-888888888884';
+      const producerId = '55555555-6666-4777-8888-999999999995';
+      const parcelId = '66666666-7777-4888-8999-000000000006';
+
+      const userAction: ClientAction = {
+        id: userId,
+        type: 'USER_CREATE',
+        payload: {
+          dni: '70000003',
+          name: 'Eulogio Cárdenas',
+          role: 'productor',
+          producerId,
+        },
+      };
+
+      const parcelAction: ClientAction = {
+        id: parcelId,
+        type: 'PARCEL_CREATE',
+        payload: {
+          producerId,
+          name: 'Parcela Santa Rosa',
+          latitude: -13.56,
+          longitude: -73.34,
+          altitudeMsnm: 2850,
+          totalAreaM2: 5000,
+          irrigationType: 'GOTEO',
+          status: 'ACTIVA',
+        },
+      };
+
+      const projected = applyOutbox(initialSnapshot, [userAction, parcelAction], mockUser);
+      const prod = projected.producers.find((p) => p.id === producerId);
+      const parcel = projected.parcels.find((p) => p.id === parcelId);
+      expect(prod).toBeDefined();
+      expect(parcel).toBeDefined();
+      expect(parcel!.producerId).toBe(prod!.id);
+    });
+
+    it('PRODUCER_CREATE respeta el userId del usuario preexistente por DNI', () => {
+      const existingUserId = '77777777-8888-4999-8000-111111111117';
+      const producerActionId = '88888888-9999-4000-8111-222222222228';
+
+      const snapWithUser: Snapshot = {
+        ...initialSnapshot,
+        users: [
+          {
+            id: existingUserId,
+            dni: '70000004',
+            name: 'Usuario Preexistente',
+            role: 'productor',
+            isActive: true,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      };
+
+      const producerAction: ClientAction = {
+        id: producerActionId,
+        type: 'PRODUCER_CREATE',
+        payload: {
+          userId: '99999999-0000-4111-8222-333333333339', // Id distinto enviado por cliente
+          dni: '70000004',
+          fullName: 'Usuario Preexistente Actualizado',
+          phone: '999111222',
+          community: 'Huancas',
+          sector: 'Centro',
+          totalParcels: 0,
+          status: 'ACTIVO',
+        },
+      };
+
+      const projected = applyOutbox(snapWithUser, [producerAction], mockUser);
+      const prod = projected.producers.find((p) => p.dni === '70000004');
+      expect(prod).toBeDefined();
+      expect(prod!.userId).toBe(existingUserId); // Preserva el userId original
+      expect(prod!.fullName).toBe('Usuario Preexistente Actualizado');
+    });
+
+    it('ClientActionSchema valida USER_CREATE con producerId UUID y rechaza no-UUID', () => {
+      const valid = {
+        id: '11111111-1111-4111-8111-111111111111',
+        type: 'USER_CREATE',
+        payload: {
+          dni: '12345678',
+          name: 'Carlos Ruiz',
+          role: 'productor',
+          producerId: '22222222-2222-4222-8222-222222222222',
+        },
+      };
+      expect(ClientActionSchema.safeParse(valid).success).toBe(true);
+
+      const invalidWithProdPrefix = {
+        id: '11111111-1111-4111-8111-111111111111',
+        type: 'USER_CREATE',
+        payload: {
+          dni: '12345678',
+          name: 'Carlos Ruiz',
+          role: 'productor',
+          producerId: 'prod-12345678', // No es UUID
+        },
+      };
+      expect(ClientActionSchema.safeParse(invalidWithProdPrefix).success).toBe(false);
+    });
+  });
+
+  describe('Issue #3: Validación estricta y Revalidación de ACTIVITY_UPDATE y RN-03', () => {
+    describe('ActivityUpdateChangesSchema (.strict())', () => {
+      it('permite únicamente cambios autorizados (description, date, specificData)', () => {
+        const validChanges = {
+          description: 'Riego complementario de tarde',
+          date: '2026-09-20',
+          specificData: {
+            method: 'GOTEO',
+            durationHours: 2.5,
+            volumeM3: 20,
+          },
+        };
+        const parse = ActivityUpdateChangesSchema.safeParse(validChanges);
+        expect(parse.success).toBe(true);
+      });
+
+      it('rechaza con .strict() si se envían campos no autorizados (lotId, producerId, type, isAudited)', () => {
+        const forbiddenFields = [
+          { lotId: dummyLotId },
+          { producerId: dummyProducerId },
+          { type: 'COSECHA' },
+          { isAudited: true },
+          { createdAt: new Date().toISOString() },
+          { deletedAt: new Date().toISOString() },
+          { deletedBy: dummyUserId },
+        ];
+
+        for (const extra of forbiddenFields) {
+          const payload = {
+            description: 'Intento de manipulación de campo inmutable',
+            ...extra,
+          };
+          const parse = ActivityUpdateChangesSchema.safeParse(payload);
+          expect(parse.success).toBe(false);
+        }
+      });
+    });
+
+    describe('getSpecificDataSchema para las 7 labores agronómicas', () => {
+      it('asocia el esquema correcto a cada tipo de labor', () => {
+        expect(getSpecificDataSchema('RIEGO')).toBe(RiegoDataSchema);
+        expect(getSpecificDataSchema('FERTILIZACION')).toBe(FertilizacionDataSchema);
+        expect(getSpecificDataSchema('PODA')).toBe(PodaDataSchema);
+        expect(getSpecificDataSchema('SANIDAD')).toBe(SanidadDataSchema);
+        expect(getSpecificDataSchema('COSECHA')).toBe(CosechaDataSchema);
+        expect(getSpecificDataSchema('POSTCOSECHA')).toBe(PostcosechaDataSchema);
+        expect(getSpecificDataSchema('APLICACION_INSUMOS')).toBe(AplicacionInsumosDataSchema);
+      });
+    });
+
+    describe('applyOutbox: Revalidación agronómica y RBAC en ACTIVITY_UPDATE', () => {
+      const actCosechaId = 'c05ec4a0-0000-4000-8000-000000000001';
+      const snapWithCosecha: Snapshot = {
+        ...initialSnapshot,
+        activities: [
+          {
+            id: actCosechaId,
+            lotId: dummyLotId,
+            producerId: dummyProducerId,
+            type: 'COSECHA',
+            date: getTodayLimaKey(),
+            description: 'Cosecha inicial para mercado nacional',
+            specificData: {
+              totalKg: 1500,
+              boxCount: 150,
+              dryMatterPercentage: 19.8,
+              destiny: 'NACIONAL',
+            },
+            evidenceCount: 0,
+            isAudited: false,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      };
+
+      it('rechaza modificar a EXPORTACION si materia seca es < 21.5% (RN-03)', () => {
+        const updateAction: ClientAction = {
+          id: '11110000-0000-4000-8000-000000000001',
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actCosechaId,
+            changes: {
+              specificData: {
+                totalKg: 1500,
+                boxCount: 150,
+                dryMatterPercentage: 19.8, // Menor a 21.5% para EXPORTACION
+                destiny: 'EXPORTACION',
+              },
+            },
+          },
+        };
+
+        const result = applyOutbox(snapWithCosecha, [updateAction], mockUser);
+        // Debe mantener el estado previo sin aplicar la mutación inválida
+        expect((result.activities[0].specificData as any).destiny).toBe('NACIONAL');
+      });
+
+      it('permite actualizar a EXPORTACION si materia seca es >= 21.5% (RN-03)', () => {
+        const updateAction: ClientAction = {
+          id: '11110000-0000-4000-8000-000000000002',
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actCosechaId,
+            changes: {
+              specificData: {
+                totalKg: 2000,
+                boxCount: 200,
+                dryMatterPercentage: 23.5, // >= 21.5%
+                destiny: 'EXPORTACION',
+              },
+            },
+          },
+        };
+
+        const result = applyOutbox(snapWithCosecha, [updateAction], mockUser);
+        expect((result.activities[0].specificData as any).destiny).toBe('EXPORTACION');
+        expect((result.activities[0].specificData as any).dryMatterPercentage).toBe(23.5);
+      });
+
+      it('bloquea edición de labores auditadas para el rol productor (AUDITED_LOCKED)', () => {
+        const auditedSnapshot: Snapshot = {
+          ...snapWithCosecha,
+          activities: [
+            {
+              ...snapWithCosecha.activities[0],
+              isAudited: true,
+            },
+          ],
+        };
+
+        const updateAction: ClientAction = {
+          id: '11110000-0000-4000-8000-000000000003',
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actCosechaId,
+            changes: {
+              description: 'Intento de modificar labor ya auditada por SENASA/Agrónomo',
+            },
+          },
+        };
+
+        const result = applyOutbox(auditedSnapshot, [updateAction], mockUser); // mockUser is productor
+        expect(result.activities[0].description).toBe('Cosecha inicial para mercado nacional');
+      });
+
+      it('permite edición de labores auditadas al rol admin', () => {
+        const auditedSnapshot: Snapshot = {
+          ...snapWithCosecha,
+          activities: [
+            {
+              ...snapWithCosecha.activities[0],
+              isAudited: true,
+            },
+          ],
+        };
+
+        const updateAction: ClientAction = {
+          id: '11110000-0000-4000-8000-000000000004',
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actCosechaId,
+            changes: {
+              description: 'Corrección administrativa aprobada por auditor',
+            },
+          },
+        };
+
+        const adminUser: User = { ...mockUser, role: 'admin' };
+        const result = applyOutbox(auditedSnapshot, [updateAction], adminUser);
+        expect(result.activities[0].description).toBe('Corrección administrativa aprobada por auditor');
+      });
+
+      it('rechaza actualizar con fecha futura (RN-02)', () => {
+        const updateAction: ClientAction = {
+          id: '11110000-0000-4000-8000-000000000005',
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actCosechaId,
+            changes: {
+              date: '2099-12-31',
+            },
+          },
+        };
+
+        const result = applyOutbox(snapWithCosecha, [updateAction], mockUser);
+        expect(result.activities[0].date).toBe(getTodayLimaKey());
+      });
+
+      it('revalida specificData para las 7 labores agrícolas en applyOutbox', () => {
+        const laborTypes: Array<{
+          type: any;
+          validData: any;
+          invalidData: any;
+        }> = [
+          {
+            type: 'RIEGO',
+            validData: { method: 'GOTEO', durationHours: 3, volumeM3: 40 },
+            invalidData: { method: 'DESCONOCIDO', durationHours: -1 },
+          },
+          {
+            type: 'FERTILIZACION',
+            validData: {
+              fertilizerName: 'Compost maduro',
+              fertilizerType: 'ORGANICO',
+              doseKg: 300,
+              applicationMethod: 'AL_SUELO',
+            },
+            invalidData: { doseKg: -10 },
+          },
+          {
+            type: 'PODA',
+            validData: {
+              pruningType: 'SANITARIA',
+              toolsDisinfected: true,
+              wasteTreated: true,
+            },
+            invalidData: { pruningType: 'DESPUNTE_NO_VALIDO' },
+          },
+          {
+            type: 'SANIDAD',
+            validData: {
+              targetPest: 'Bicho del cesto',
+              productName: 'Bacillus thuringiensis',
+              activeIngredient: 'B. thuringiensis',
+              dosePerCylinder: '500 g / 200 L',
+              waitingPeriodDays: 3,
+            },
+            invalidData: { waitingPeriodDays: -5 },
+          },
+          {
+            type: 'COSECHA',
+            validData: {
+              totalKg: 800,
+              boxCount: 80,
+              dryMatterPercentage: 22.0,
+              destiny: 'EXPORTACION',
+            },
+            invalidData: {
+              totalKg: 800,
+              boxCount: 80,
+              dryMatterPercentage: 18.0,
+              destiny: 'EXPORTACION',
+            },
+          },
+          {
+            type: 'POSTCOSECHA',
+            validData: {
+              packagingBatch: 'LOT-POST-01',
+              washDisinfection: true,
+              temperatureCelsius: 6.0,
+              storageDays: 10,
+            },
+            invalidData: { temperatureCelsius: 50 },
+          },
+          {
+            type: 'APLICACION_INSUMOS',
+            validData: {
+              productType: 'BIOESTIMULANTE',
+              productName: 'BioAlgas Andinas',
+              doseTotal: '1 L / cilindro',
+              purpose: 'Cuajado floral',
+            },
+            invalidData: { productType: 'TIPO_INVENTADO' },
+          },
+        ];
+
+        for (const labor of laborTypes) {
+          const actId = `act-${labor.type.toLowerCase()}`;
+          const currentSnap: Snapshot = {
+            ...initialSnapshot,
+            activities: [
+              {
+                id: actId,
+                lotId: dummyLotId,
+                producerId: dummyProducerId,
+                type: labor.type,
+                date: getTodayLimaKey(),
+                description: `Labor inicial ${labor.type}`,
+                specificData: labor.validData,
+                evidenceCount: 0,
+                isAudited: false,
+                createdAt: new Date().toISOString(),
+              },
+            ],
+          };
+
+          // Intentar actualización inválida: no debe aplicarse
+          const invalidAction: ClientAction = {
+            id: `act-upd-inv-${labor.type.toLowerCase()}`,
+            type: 'ACTIVITY_UPDATE',
+            payload: {
+              id: actId,
+              changes: { specificData: labor.invalidData },
+            },
+          };
+          const afterInvalid = applyOutbox(currentSnap, [invalidAction], mockUser);
+          expect(afterInvalid.activities[0].specificData).toEqual(labor.validData);
+
+          // Actualización válida con nueva descripción: debe aplicarse
+          const validUpdateAction: ClientAction = {
+            id: `act-upd-val-${labor.type.toLowerCase()}`,
+            type: 'ACTIVITY_UPDATE',
+            payload: {
+              id: actId,
+              changes: {
+                description: `Labor actualizada ${labor.type}`,
+                specificData: labor.validData,
+              },
+            },
+          };
+          const afterValid = applyOutbox(currentSnap, [validUpdateAction], mockUser);
+          expect(afterValid.activities[0].description).toBe(`Labor actualizada ${labor.type}`);
+        }
+      });
     });
   });
 });

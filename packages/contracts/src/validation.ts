@@ -195,6 +195,30 @@ export const AplicacionInsumosDataSchema = z.object({
   purpose: z.string().min(2, 'Propósito agronómico de la aplicación requerido'),
 });
 
+/**
+ * Obtiene el esquema de validación Zod correspondiente al tipo de labor agronómica de Palto Hass en Andarapa.
+ */
+export function getSpecificDataSchema(type: ActivityType): z.ZodTypeAny {
+  switch (type) {
+    case 'RIEGO':
+      return RiegoDataSchema;
+    case 'FERTILIZACION':
+      return FertilizacionDataSchema;
+    case 'PODA':
+      return PodaDataSchema;
+    case 'SANIDAD':
+      return SanidadDataSchema;
+    case 'COSECHA':
+      return CosechaDataSchema;
+    case 'POSTCOSECHA':
+      return PostcosechaDataSchema;
+    case 'APLICACION_INSUMOS':
+      return AplicacionInsumosDataSchema;
+    default:
+      return z.never();
+  }
+}
+
 // -------------------------------------------------------------
 // Validación de Actividades (RN-02)
 // -------------------------------------------------------------
@@ -250,24 +274,7 @@ export const ActivitySchema = z
   .refine(
     (data) => {
       // Validar correspondencia estricta entre tipo y specificData
-      switch (data.type) {
-        case 'RIEGO':
-          return RiegoDataSchema.safeParse(data.specificData).success;
-        case 'FERTILIZACION':
-          return FertilizacionDataSchema.safeParse(data.specificData).success;
-        case 'PODA':
-          return PodaDataSchema.safeParse(data.specificData).success;
-        case 'SANIDAD':
-          return SanidadDataSchema.safeParse(data.specificData).success;
-        case 'COSECHA':
-          return CosechaDataSchema.safeParse(data.specificData).success;
-        case 'POSTCOSECHA':
-          return PostcosechaDataSchema.safeParse(data.specificData).success;
-        case 'APLICACION_INSUMOS':
-          return AplicacionInsumosDataSchema.safeParse(data.specificData).success;
-        default:
-          return false;
-      }
+      return getSpecificDataSchema(data.type).safeParse(data.specificData).success;
     },
     {
       message: 'Los datos específicos no corresponden al tipo de labor seleccionado',
@@ -318,6 +325,16 @@ export const ResearchAssessmentSchema = z.object({
 // -------------------------------------------------------------
 // Validación de ClientAction (Sincronización)
 // -------------------------------------------------------------
+export const ActivityUpdateChangesSchema = z
+  .object({
+    description: z.string().max(1000).optional(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD requerido').optional(),
+    specificData: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+
+export type ActivityUpdateChanges = z.infer<typeof ActivityUpdateChangesSchema>;
+
 export const ClientActionSchema = z.discriminatedUnion('type', [
   z.object({
     id: z.string().uuid(),
@@ -355,6 +372,7 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
       isActive: z.boolean().optional(),
       community: z.string().optional(),
       sector: z.string().optional(),
+      producerId: z.string().uuid('El producerId debe ser un UUID v4 válido').optional(),
     }),
   }),
   z.object({
@@ -446,11 +464,7 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
     type: z.literal('ACTIVITY_UPDATE'),
     payload: z.object({
       id: z.string().uuid(),
-      changes: z.object({
-        description: z.string().optional(),
-        date: z.string().optional(),
-        specificData: z.any().optional(),
-      }),
+      changes: ActivityUpdateChangesSchema,
     }),
   }),
   z.object({

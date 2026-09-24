@@ -11,6 +11,7 @@ import type {
 import {
   validateNonFutureDate,
   CosechaDataSchema,
+  getSpecificDataSchema,
 } from '../../../packages/contracts/src';
 import { hashPassword, generateTemporaryPassword } from '../security/password';
 
@@ -22,6 +23,31 @@ export function toSafeMessage(err: unknown): string {
   const errMsg = err instanceof Error ? err.message : String(err);
   console.error(`[SYNC_ACTION_ERROR] Error transaccional en acción: ${errMsg}`);
   return 'DB_ERROR';
+}
+
+interface UpsertProducerParams {
+  id: string;
+  userId: string;
+  community: string;
+  sector: string;
+  status: 'ACTIVO' | 'INACTIVO';
+}
+
+async function upsertProducerRecord(
+  client: IDbClient,
+  params: UpsertProducerParams
+): Promise<string> {
+  const res = await client.query<{ id: string }>(
+    `INSERT INTO producers (id, user_id, community, sector, status, created_at)
+     VALUES ($1, $2, $3, $4, $5, NOW())
+     ON CONFLICT (user_id) DO UPDATE SET
+       community = EXCLUDED.community,
+       sector = EXCLUDED.sector,
+       status = EXCLUDED.status
+     RETURNING id`,
+    [params.id, params.userId, params.community, params.sector, params.status]
+  );
+  return res.rows[0].id;
 }
 
 export async function processClientAction(
@@ -39,6 +65,7 @@ export async function processClientAction(
   }
 
   let actionTemporaryPassword: string | undefined = undefined;
+  let affectedProducerId: string | undefined = undefined;
 
   // 2. Control de Permisos (RBAC) y Ejecución Transaccional según tipo de acción
   switch (action.type) {
@@ -56,18 +83,23 @@ export async function processClientAction(
           };
         }
 
-        // Validar RN-03: Cosecha exportación >= 21.5% materia seca
-        if (p.type === 'COSECHA') {
-          const cosechaCheck = CosechaDataSchema.safeParse(p.specificData);
-          if (!cosechaCheck.success) {
-            return {
-              id: action.id,
-              ok: false,
-              error: cosechaCheck.error.issues[0]?.message || 'Datos de cosecha inválidos',
-              errorKind: 'REJECTED',
-              errorCode: 'RN-03',
-            };
-          }
+        // Validar specificData según el tipo de labor agronómica (RN-03 y esquemas por labor)
+        const specificSchema = getSpecificDataSchema(p.type);
+        const specificCheck = specificSchema.safeParse(p.specificData);
+        if (!specificCheck.success) {
+          const isRn03 =
+            p.type === 'COSECHA' &&
+            ((p.specificData as any)?.destiny === 'EXPORTACION' ||
+             specificCheck.error.issues.some((i) => i.message.includes('RN-03')) ||
+             ((p.specificData as any)?.dryMatterPercentage !== undefined &&
+              Number((p.specificData as any).dryMatterPercentage) < 21.5));
+          return {
+            id: action.id,
+            ok: false,
+            error: specificCheck.error.issues[0]?.message || 'Datos específicos de la labor inválidos',
+            errorKind: 'REJECTED',
+            errorCode: isRn03 ? 'RN-03' : 'VALIDATION_ERROR',
+          };
         }
 
         // Obtener el lote y validar pertenencia
@@ -164,7 +196,7 @@ export async function processClientAction(
       case 'ACTIVITY_UPDATE': {
         const p = action.payload;
         const actRes = await client.query(
-          'SELECT producer_id FROM activities WHERE id = $1',
+          'SELECT id, producer_id, type, is_audited, deleted_at FROM activities WHERE id = $1',
           [p.id]
         );
         if (!actRes.rowCount || actRes.rowCount === 0) {
@@ -177,6 +209,18 @@ export async function processClientAction(
           };
         }
 
+        const act = actRes.rows[0];
+
+        if (act.deleted_at) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Actividad no encontrada o eliminada',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
+        }
+
         if (user.role === 'productor') {
           const prodCheck = await client.query(
             'SELECT id FROM producers WHERE user_id = $1',
@@ -184,7 +228,7 @@ export async function processClientAction(
           );
           if (
             !prodCheck.rowCount ||
-            prodCheck.rows[0].id !== actRes.rows[0].producer_id
+            prodCheck.rows[0].id !== act.producer_id
           ) {
             return {
               id: action.id,
@@ -194,35 +238,67 @@ export async function processClientAction(
               errorCode: 'FORBIDDEN',
             };
           }
-        }
 
-        if (p.changes.description !== undefined) {
-          await client.query(
-            'UPDATE activities SET description = $1 WHERE id = $2',
-            [p.changes.description, p.id]
-          );
-        }
-        if (p.changes.date !== undefined) {
-          if (!validateNonFutureDate(p.changes.date)) {
+          // Protección de labores auditadas por administradores o auditores técnicos
+          if (act.is_audited) {
             return {
               id: action.id,
               ok: false,
-              error: 'Fecha futura inválida (RN-02)',
+              error: 'No se pueden modificar labores auditadas (AUDITED_LOCKED)',
               errorKind: 'REJECTED',
-              errorCode: 'RN-02',
+              errorCode: 'AUDITED_LOCKED',
             };
           }
-          await client.query(
-            'UPDATE activities SET date = $1 WHERE id = $2',
-            [p.changes.date, p.id]
-          );
         }
+
+        // Validar fecha (RN-02) antes de escribir
+        if (p.changes.date !== undefined && !validateNonFutureDate(p.changes.date)) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Fecha futura inválida (RN-02)',
+            errorKind: 'REJECTED',
+            errorCode: 'RN-02',
+          };
+        }
+
+        // Validar specificData según el tipo agronómico de la actividad (RN-03 y esquemas)
         if (p.changes.specificData !== undefined) {
-          await client.query(
-            'UPDATE activities SET specific_data = $1 WHERE id = $2',
-            [JSON.stringify(p.changes.specificData), p.id]
-          );
+          const specificSchema = getSpecificDataSchema(act.type);
+          const specificCheck = specificSchema.safeParse(p.changes.specificData);
+          if (!specificCheck.success) {
+            const isRn03 =
+              act.type === 'COSECHA' &&
+              ((p.changes.specificData as any)?.destiny === 'EXPORTACION' ||
+               specificCheck.error.issues.some((i) => i.message.includes('RN-03')) ||
+               ((p.changes.specificData as any)?.dryMatterPercentage !== undefined &&
+                Number((p.changes.specificData as any).dryMatterPercentage) < 21.5));
+            return {
+              id: action.id,
+              ok: false,
+              error: specificCheck.error.issues[0]?.message || 'Datos específicos de la labor inválidos',
+              errorKind: 'REJECTED',
+              errorCode: isRn03 ? 'RN-03' : 'VALIDATION_ERROR',
+            };
+          }
         }
+
+        // Escritura atómica única: todas las validaciones pasaron satisfactoriamente
+        const descriptionParam = p.changes.description !== undefined ? p.changes.description : null;
+        const dateParam = p.changes.date !== undefined ? p.changes.date : null;
+        const specificDataParam =
+          p.changes.specificData !== undefined
+            ? JSON.stringify(p.changes.specificData)
+            : null;
+
+        await client.query(
+          `UPDATE activities SET
+            description = COALESCE($2, description),
+            date = COALESCE($3, date),
+            specific_data = COALESCE($4, specific_data)
+          WHERE id = $1`,
+          [p.id, descriptionParam, dateParam, specificDataParam]
+        );
         break;
       }
 
@@ -320,11 +396,20 @@ export async function processClientAction(
           };
         }
 
-        const existingUserRes = await client.query<{ id: string; password_hash: string }>(
-          'SELECT id, password_hash FROM users WHERE dni = $1',
+        const existingUserRes = await client.query<{ id: string; role: string; password_hash: string }>(
+          'SELECT id, role, password_hash FROM users WHERE dni = $1',
           [p.dni]
         );
         const userExists = Boolean(existingUserRes.rowCount && existingUserRes.rowCount > 0);
+        if (userExists && existingUserRes.rows[0].role !== 'productor') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'El DNI pertenece a un usuario con otro rol',
+            errorKind: 'REJECTED',
+            errorCode: 'ROLE_CONFLICT',
+          };
+        }
         const effectiveUserId = userExists ? existingUserRes.rows[0].id : p.userId;
 
         let passwordHashToInsert: string;
@@ -370,23 +455,14 @@ export async function processClientAction(
           ]
         );
 
-        const existingProdRes = await client.query(
-          'SELECT id FROM producers WHERE user_id = $1',
-          [effectiveUserId]
-        );
-        if (existingProdRes.rowCount && existingProdRes.rowCount > 0) {
-          await client.query(
-            'UPDATE producers SET community = $1, sector = $2, status = $3 WHERE id = $4',
-            [p.community, p.sector, p.status || 'ACTIVO', existingProdRes.rows[0].id]
-          );
-        } else {
-          await client.query(
-            `INSERT INTO producers (id, user_id, community, sector, status, created_at)
-             VALUES ($1, $2, $3, $4, $5, NOW())
-             ON CONFLICT (id) DO UPDATE SET community = EXCLUDED.community, sector = EXCLUDED.sector, status = EXCLUDED.status`,
-            [action.id, effectiveUserId, p.community, p.sector, p.status || 'ACTIVO']
-          );
-        }
+        const realProducerId = await upsertProducerRecord(client, {
+          id: action.id,
+          userId: effectiveUserId,
+          community: p.community,
+          sector: p.sector,
+          status: p.status || 'ACTIVO',
+        });
+        affectedProducerId = realProducerId;
         break;
       }
 
@@ -529,11 +605,20 @@ export async function processClientAction(
           };
         }
 
-        const existingUserRes = await client.query<{ id: string; password_hash: string }>(
-          'SELECT id, password_hash FROM users WHERE dni = $1',
+        const existingUserRes = await client.query<{ id: string; role: string; password_hash: string }>(
+          'SELECT id, role, password_hash FROM users WHERE dni = $1',
           [p.dni]
         );
         const userExists = Boolean(existingUserRes.rowCount && existingUserRes.rowCount > 0);
+        if (userExists && existingUserRes.rows[0].role !== p.role) {
+          return {
+            id: action.id,
+            ok: false,
+            error: `El DNI ya pertenece a un usuario con rol ${existingUserRes.rows[0].role}`,
+            errorKind: 'REJECTED',
+            errorCode: 'ROLE_CONFLICT',
+          };
+        }
 
         let passwordHashToInsert: string;
         let mustChangeToInsert: boolean;
@@ -557,7 +642,7 @@ export async function processClientAction(
           explicitHashToUpdate = null;
         }
 
-        const userId = action.id;
+        const effectiveUserId = userExists ? existingUserRes.rows[0].id : action.id;
 
         await client.query(
           `INSERT INTO users (id, dni, password_hash, name, phone, role, is_active, must_change_password, created_at)
@@ -565,12 +650,11 @@ export async function processClientAction(
            ON CONFLICT (dni) DO UPDATE SET
              name = EXCLUDED.name,
              phone = EXCLUDED.phone,
-             role = EXCLUDED.role,
              is_active = EXCLUDED.is_active,
              password_hash = COALESCE($9, users.password_hash),
              must_change_password = CASE WHEN $9 IS NOT NULL THEN EXCLUDED.must_change_password ELSE users.must_change_password END`,
           [
-            userId,
+            effectiveUserId,
             p.dni,
             passwordHashToInsert,
             p.name,
@@ -583,21 +667,15 @@ export async function processClientAction(
         );
 
         if (p.role === 'productor') {
-          await client.query(
-            `INSERT INTO producers (id, user_id, community, sector, status, created_at)
-             VALUES ($1, $2, $3, $4, $5, NOW())
-             ON CONFLICT (user_id) DO UPDATE SET
-               community = EXCLUDED.community,
-               sector = EXCLUDED.sector,
-               status = EXCLUDED.status`,
-            [
-              crypto.randomUUID(),
-              userId,
-              p.community || 'Andarapa Centro',
-              p.sector || 'Sector Principal',
-              isActive ? 'ACTIVO' : 'INACTIVO',
-            ]
-          );
+          const candidateProducerId = p.producerId || action.id;
+          const realProducerId = await upsertProducerRecord(client, {
+            id: candidateProducerId,
+            userId: effectiveUserId,
+            community: p.community || 'Andarapa Centro',
+            sector: p.sector || 'Sector Principal',
+            status: isActive ? 'ACTIVO' : 'INACTIVO',
+          });
+          affectedProducerId = realProducerId;
         }
         break;
       }
@@ -1025,6 +1103,7 @@ export async function processClientAction(
     return {
       id: action.id,
       ok: true,
+      ...(affectedProducerId ? { affectedId: affectedProducerId } : {}),
       ...(actionTemporaryPassword ? { temporaryPassword: actionTemporaryPassword } : {}),
     };
   }
