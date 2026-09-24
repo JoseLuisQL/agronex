@@ -114,6 +114,137 @@ describe('FASE 1: Contratos y Reglas de Negocio Agronómico (Andarapa)', () => {
       const res = LotSchema.safeParse(invalidLot);
       expect(res.success).toBe(false);
     });
+
+    it('debe validar límites estrictos en treeCount, yearPlanted y areaM2 en LotSchema', () => {
+      const currentYear = new Date().getFullYear();
+      const baseLot = {
+        id: dummyLotId,
+        parcelId: dummyParcelId,
+        producerId: dummyProducerId,
+        code: 'LOTE-AND-010',
+        variety: 'HASS',
+        rootstock: 'Zutano',
+        treeCount: 100,
+        yearPlanted: 2020,
+        areaM2: 3000,
+        qrToken: dummyQrToken,
+        status: 'ACTIVO',
+        createdAt: new Date().toISOString(),
+      };
+
+      // treeCount <= 0
+      expect(LotSchema.safeParse({ ...baseLot, treeCount: 0 }).success).toBe(false);
+      expect(LotSchema.safeParse({ ...baseLot, treeCount: -5 }).success).toBe(false);
+
+      // yearPlanted < 1950 o futuro
+      expect(LotSchema.safeParse({ ...baseLot, yearPlanted: 1949 }).success).toBe(false);
+      expect(LotSchema.safeParse({ ...baseLot, yearPlanted: currentYear + 1 }).success).toBe(false);
+      expect(LotSchema.safeParse({ ...baseLot, yearPlanted: 1950 }).success).toBe(true);
+      expect(LotSchema.safeParse({ ...baseLot, yearPlanted: currentYear }).success).toBe(true);
+
+      // areaM2 <= 0
+      expect(LotSchema.safeParse({ ...baseLot, areaM2: 0 }).success).toBe(false);
+      expect(LotSchema.safeParse({ ...baseLot, areaM2: -100 }).success).toBe(false);
+    });
+
+    it('ClientActionSchema debe validar la acción LOT_CREATE permitiendo qrToken opcional UUID v4', () => {
+      const validCreateWithQr = {
+        id: '11111111-2222-4333-8444-555555555555',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: dummyParcelId,
+          producerId: dummyProducerId,
+          code: 'LOTE-AND-011',
+          variety: 'HASS',
+          rootstock: 'Duke 7',
+          treeCount: 120,
+          yearPlanted: 2021,
+          areaM2: 4000,
+          qrToken: '66666666-7777-4888-8999-000000000000',
+          status: 'ACTIVO',
+        },
+      };
+      expect(ClientActionSchema.safeParse(validCreateWithQr).success).toBe(true);
+
+      const validCreateWithoutQr = {
+        id: '11111111-2222-4333-8444-555555555555',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: dummyParcelId,
+          producerId: dummyProducerId,
+          code: 'LOTE-AND-012',
+          variety: 'HASS',
+          rootstock: 'Duke 7',
+          treeCount: 120,
+          yearPlanted: 2021,
+          areaM2: 4000,
+          status: 'ACTIVO',
+        },
+      };
+      expect(ClientActionSchema.safeParse(validCreateWithoutQr).success).toBe(true);
+
+      const invalidQrToken = {
+        id: '11111111-2222-4333-8444-555555555555',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: dummyParcelId,
+          producerId: dummyProducerId,
+          code: 'LOTE-AND-013',
+          variety: 'HASS',
+          rootstock: 'Duke 7',
+          treeCount: 120,
+          yearPlanted: 2021,
+          areaM2: 4000,
+          qrToken: 'not-a-valid-uuid',
+          status: 'ACTIVO',
+        },
+      };
+      expect(ClientActionSchema.safeParse(invalidQrToken).success).toBe(false);
+    });
+
+    it('applyOutbox debe preservar el qrToken emitido por el cliente o generar fallback temp-qr', () => {
+      const clientQr = '77777777-8888-4999-8aaa-bbbbbbbbbbbb';
+      const actionWithQr: ClientAction = {
+        id: '12121212-3434-4545-8686-787878787878',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: dummyParcelId,
+          producerId: dummyProducerId,
+          code: 'LOTE-AND-020',
+          variety: 'HASS',
+          rootstock: 'Zutano',
+          treeCount: 150,
+          yearPlanted: 2022,
+          areaM2: 3500,
+          qrToken: clientQr,
+          status: 'ACTIVO',
+        },
+      };
+
+      const snap1 = applyOutbox(initialSnapshot, [actionWithQr], mockUser);
+      expect(snap1.lots.length).toBe(1);
+      expect(snap1.lots[0].qrToken).toBe(clientQr);
+
+      const actionWithoutQr: ClientAction = {
+        id: '23232323-4545-4646-8787-898989898989',
+        type: 'LOT_CREATE',
+        payload: {
+          parcelId: dummyParcelId,
+          producerId: dummyProducerId,
+          code: 'LOTE-AND-021',
+          variety: 'HASS',
+          rootstock: 'Zutano',
+          treeCount: 150,
+          yearPlanted: 2022,
+          areaM2: 3500,
+          status: 'ACTIVO',
+        },
+      };
+
+      const snap2 = applyOutbox(initialSnapshot, [actionWithoutQr], mockUser);
+      expect(snap2.lots.length).toBe(1);
+      expect(snap2.lots[0].qrToken).toBe('temp-qr-23232323-4545-4646-8787-898989898989');
+    });
   });
 
   describe('RN-02: Prohibición de Fechas Futuras en Labores Agrícolas (America/Lima)', () => {
