@@ -61,20 +61,27 @@ export default function LotsScreen() {
     }
 
     const parcel = parcels.find((p) => p.id === selectedParcelId) || parcels[0];
-    const producerId = parcel?.producerId || producers[0]?.id || crypto.randomUUID();
+    if (!parcel) {
+      const msg = 'Debe seleccionar una parcela válida para emitir el lote';
+      setErrorMsg(msg);
+      toast.error('Parcela Requerida', msg);
+      return;
+    }
 
+    const qrToken = crypto.randomUUID();
     const action: ClientAction = {
       id: crypto.randomUUID(),
       type: 'LOT_CREATE',
       payload: {
-        parcelId: parcel?.id || crypto.randomUUID(),
-        producerId,
+        parcelId: parcel.id,
+        producerId: parcel.producerId,
         code,
         variety,
         rootstock,
         treeCount: Number(treeCount) || 50,
         yearPlanted: Number(yearPlanted) || 2020,
         areaM2: Number(areaM2) || 2000,
+        qrToken,
         isPublicTraceActive: true,
         status: 'ACTIVO',
       },
@@ -164,6 +171,35 @@ export default function LotsScreen() {
                   placeholder="LOTE-AND-002"
                 />
               </View>
+
+              {parcels.length > 0 && (
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>PARCELA ASOCIADA *</Text>
+                  <View style={styles.parcelSelector}>
+                    {parcels.map((p) => {
+                      const isSelected = (selectedParcelId === p.id) || (!selectedParcelId && parcels[0]?.id === p.id);
+                      return (
+                        <TouchableOpacity
+                          key={p.id}
+                          style={[styles.parcelChip, isSelected && styles.parcelChipSelected]}
+                          onPress={() => setSelectedParcelId(p.id)}
+                          activeOpacity={0.8}
+                        >
+                          <MaterialIcons
+                            name="terrain"
+                            size={16}
+                            color={isSelected ? '#FFFFFF' : Colors.primary}
+                            style={{ marginRight: 4 }}
+                          />
+                          <Text style={[styles.parcelChipText, isSelected && styles.parcelChipTextSelected]}>
+                            {p.name} ({p.altitudeMsnm} msnm)
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
 
               <View style={styles.twoCol}>
                 <View style={[styles.inputGroup, { flex: 1 }]}>
@@ -486,6 +522,33 @@ const styles = StyleSheet.create({
   twoCol: {
     flexDirection: 'row',
     gap: Spacing.sm,
+  },
+  parcelSelector: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
+  },
+  parcelChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: '#CBD5CF',
+    backgroundColor: '#FFFFFF',
+  },
+  parcelChipSelected: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  parcelChipText: {
+    ...Typography.labelMicro,
+    color: '#062011',
+    fontWeight: '700',
+  },
+  parcelChipTextSelected: {
+    color: '#FFFFFF',
   },
   lotCard: {
     marginBottom: Spacing.sm,
