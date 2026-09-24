@@ -13,6 +13,7 @@ import {
   CosechaDataSchema,
   ParcelUpdateChangesSchema,
   LotUpdateChangesSchema,
+  getSpecificDataSchema,
 } from '../../../packages/contracts/src';
 import { hashPassword, generateTemporaryPassword } from '../security/password';
 
@@ -71,18 +72,23 @@ export async function processClientAction(
           };
         }
 
-        // Validar RN-03: Cosecha exportación >= 21.5% materia seca
-        if (p.type === 'COSECHA') {
-          const cosechaCheck = CosechaDataSchema.safeParse(p.specificData);
-          if (!cosechaCheck.success) {
-            return {
-              id: action.id,
-              ok: false,
-              error: cosechaCheck.error.issues[0]?.message || 'Datos de cosecha inválidos',
-              errorKind: 'REJECTED',
-              errorCode: 'RN-03',
-            };
-          }
+        // Validar specificData según el tipo de labor agronómica (RN-03 y esquemas por labor)
+        const specificSchema = getSpecificDataSchema(p.type);
+        const specificCheck = specificSchema.safeParse(p.specificData);
+        if (!specificCheck.success) {
+          const isRn03 =
+            p.type === 'COSECHA' &&
+            ((p.specificData as any)?.destiny === 'EXPORTACION' ||
+             specificCheck.error.issues.some((i) => i.message.includes('RN-03')) ||
+             ((p.specificData as any)?.dryMatterPercentage !== undefined &&
+              Number((p.specificData as any).dryMatterPercentage) < 21.5));
+          return {
+            id: action.id,
+            ok: false,
+            error: specificCheck.error.issues[0]?.message || 'Datos específicos de la labor inválidos',
+            errorKind: 'REJECTED',
+            errorCode: isRn03 ? 'RN-03' : 'VALIDATION_ERROR',
+          };
         }
 
         // Obtener el lote y validar pertenencia
@@ -179,7 +185,7 @@ export async function processClientAction(
       case 'ACTIVITY_UPDATE': {
         const p = action.payload;
         const actRes = await client.query(
-          'SELECT producer_id FROM activities WHERE id = $1',
+          'SELECT id, producer_id, type, is_audited, deleted_at FROM activities WHERE id = $1',
           [p.id]
         );
         if (!actRes.rowCount || actRes.rowCount === 0) {
@@ -192,6 +198,18 @@ export async function processClientAction(
           };
         }
 
+        const act = actRes.rows[0];
+
+        if (act.deleted_at) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Actividad no encontrada o eliminada',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
+        }
+
         if (user.role === 'productor') {
           const prodCheck = await client.query(
             'SELECT id FROM producers WHERE user_id = $1',
@@ -199,7 +217,7 @@ export async function processClientAction(
           );
           if (
             !prodCheck.rowCount ||
-            prodCheck.rows[0].id !== actRes.rows[0].producer_id
+            prodCheck.rows[0].id !== act.producer_id
           ) {
             return {
               id: action.id,
@@ -209,35 +227,67 @@ export async function processClientAction(
               errorCode: 'FORBIDDEN',
             };
           }
-        }
 
-        if (p.changes.description !== undefined) {
-          await client.query(
-            'UPDATE activities SET description = $1 WHERE id = $2',
-            [p.changes.description, p.id]
-          );
-        }
-        if (p.changes.date !== undefined) {
-          if (!validateNonFutureDate(p.changes.date)) {
+          // Protección de labores auditadas por administradores o auditores técnicos
+          if (act.is_audited) {
             return {
               id: action.id,
               ok: false,
-              error: 'Fecha futura inválida (RN-02)',
+              error: 'No se pueden modificar labores auditadas (AUDITED_LOCKED)',
               errorKind: 'REJECTED',
-              errorCode: 'RN-02',
+              errorCode: 'AUDITED_LOCKED',
             };
           }
-          await client.query(
-            'UPDATE activities SET date = $1 WHERE id = $2',
-            [p.changes.date, p.id]
-          );
         }
+
+        // Validar fecha (RN-02) antes de escribir
+        if (p.changes.date !== undefined && !validateNonFutureDate(p.changes.date)) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Fecha futura inválida (RN-02)',
+            errorKind: 'REJECTED',
+            errorCode: 'RN-02',
+          };
+        }
+
+        // Validar specificData según el tipo agronómico de la actividad (RN-03 y esquemas)
         if (p.changes.specificData !== undefined) {
-          await client.query(
-            'UPDATE activities SET specific_data = $1 WHERE id = $2',
-            [JSON.stringify(p.changes.specificData), p.id]
-          );
+          const specificSchema = getSpecificDataSchema(act.type);
+          const specificCheck = specificSchema.safeParse(p.changes.specificData);
+          if (!specificCheck.success) {
+            const isRn03 =
+              act.type === 'COSECHA' &&
+              ((p.changes.specificData as any)?.destiny === 'EXPORTACION' ||
+               specificCheck.error.issues.some((i) => i.message.includes('RN-03')) ||
+               ((p.changes.specificData as any)?.dryMatterPercentage !== undefined &&
+                Number((p.changes.specificData as any).dryMatterPercentage) < 21.5));
+            return {
+              id: action.id,
+              ok: false,
+              error: specificCheck.error.issues[0]?.message || 'Datos específicos de la labor inválidos',
+              errorKind: 'REJECTED',
+              errorCode: isRn03 ? 'RN-03' : 'VALIDATION_ERROR',
+            };
+          }
         }
+
+        // Escritura atómica única: todas las validaciones pasaron satisfactoriamente
+        const descriptionParam = p.changes.description !== undefined ? p.changes.description : null;
+        const dateParam = p.changes.date !== undefined ? p.changes.date : null;
+        const specificDataParam =
+          p.changes.specificData !== undefined
+            ? JSON.stringify(p.changes.specificData)
+            : null;
+
+        await client.query(
+          `UPDATE activities SET
+            description = COALESCE($2, description),
+            date = COALESCE($3, date),
+            specific_data = COALESCE($4, specific_data)
+          WHERE id = $1`,
+          [p.id, descriptionParam, dateParam, specificDataParam]
+        );
         break;
       }
 
