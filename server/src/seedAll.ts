@@ -103,10 +103,10 @@ export async function seedDatabase() {
     }
 
     await client.query('COMMIT');
-    console.log('✅ Base de datos real sembrada exitosamente con N=14 productores, parcelas, lotes y SPSS.');
+    console.log('[OK] Base de datos real sembrada exitosamente con N=14 productores, parcelas, lotes y SPSS.');
   } catch (err: any) {
     await client.query('ROLLBACK');
-    console.error('❌ Error al sembrar base de datos:', err.message);
+    console.error('[ERROR] Error al sembrar base de datos:', err.message);
     throw err;
   } finally {
     client.release();
