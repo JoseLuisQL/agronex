@@ -13,7 +13,7 @@ export interface IDbClient {
 export const pool = new Pool({
   connectionString:
     process.env.DATABASE_URL ||
-    'postgresql://agronex:agronex_pass@localhost:5432/agronex_db',
+    'postgresql://agronex:agronex_pass@localhost:5432/agronex_v2',
   max: 20,
   idleTimeoutMillis: 30000,
 });

@@ -71,7 +71,13 @@ export async function seedAdmin(
   const passwordHash = await hashPassword(validated.password);
 
   const runner = async (client: IDbClient): Promise<SeedAdminResult> => {
-    // 0. Asegurar compatibilidad DDL para columna must_change_password (idempotente)
+    // 0. Asegurar compatibilidad DDL para columnas necesarias (idempotente)
+    await client.query(
+      'ALTER TABLE users ADD COLUMN IF NOT EXISTS name VARCHAR(128)'
+    );
+    await client.query(
+      'ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(15)'
+    );
     await client.query(
       'ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE'
     );

@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 -- Migración idempotente para entornos preexistentes
+ALTER TABLE users ADD COLUMN IF NOT EXISTS name VARCHAR(128);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(15);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE;
 
 -- 3. Sesiones activas del sistema (X-AGRO-Token)
@@ -124,6 +126,11 @@ BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint WHERE conname = 'check_remote_url_clean'
     ) THEN
+        -- Limpiar URLs de evidencias heredadas con formato local o base64 antes de activar el constraint
+        UPDATE evidences
+        SET remote_url = NULL, upload_status = 'PENDING'
+        WHERE remote_url LIKE 'data:%' OR remote_url LIKE 'file:%';
+
         ALTER TABLE evidences ADD CONSTRAINT check_remote_url_clean
             CHECK (remote_url IS NULL OR (remote_url NOT LIKE 'data:%' AND remote_url NOT LIKE 'file:%'));
     END IF;

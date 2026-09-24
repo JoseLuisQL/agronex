@@ -50,6 +50,7 @@ export async function seedDatabase() {
         ON CONFLICT (dni) DO UPDATE SET
           name = EXCLUDED.name,
           phone = EXCLUDED.phone,
+          password_hash = EXCLUDED.password_hash,
           is_active = EXCLUDED.is_active;
       `, [p.userId, p.dni, seedHash, p.name, p.phone]);
 
