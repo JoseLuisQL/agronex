@@ -135,6 +135,32 @@ export function EvidenceInspectModal({
 
                     <View style={styles.telemetryItem}>
                       <View style={styles.itemHeader}>
+                        <MaterialIcons
+                          name={evidence.uploadStatus === 'UPLOADED' ? 'cloud-done' : 'cloud-queue'}
+                          size={14}
+                          color={evidence.uploadStatus === 'UPLOADED' ? Colors.primary : Colors.secondary}
+                        />
+                        <Text style={styles.itemLabel}>ESTADO DE CARGA</Text>
+                      </View>
+                      <Text
+                        style={[
+                          styles.itemValue,
+                          {
+                            color:
+                              evidence.uploadStatus === 'UPLOADED'
+                                ? Colors.primary
+                                : Colors.secondary,
+                          },
+                        ]}
+                      >
+                        {evidence.uploadStatus === 'UPLOADED'
+                          ? 'Sincronizado'
+                          : 'Pendiente (Offline)'}
+                      </Text>
+                    </View>
+
+                    <View style={styles.telemetryItem}>
+                      <View style={styles.itemHeader}>
                         <MaterialIcons name="security" size={14} color={Colors.secondary} />
                         <Text style={styles.itemLabel}>ESTADO SENASA</Text>
                       </View>

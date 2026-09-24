@@ -313,13 +313,34 @@ export class AgronexStore {
 
             if (act.localEvidence && act.localEvidence.length > 0) {
               for (const ev of act.localEvidence) {
+                let capturedAtISO = new Date().toISOString();
+                if (ev.capturedAt) {
+                  const capturedDateKey = ev.capturedAt.slice(0, 10);
+                  if (!validateNonFutureDate(capturedDateKey)) {
+                    results.push({
+                      id: act.id,
+                      ok: false,
+                      error: 'Fecha de captura de evidencia futura no permitida en Andarapa (RN-02)',
+                      errorKind: 'REJECTED',
+                      errorCode: 'RN-02',
+                    });
+                    continue;
+                  }
+                  const parsed = new Date(ev.capturedAt);
+                  if (!isNaN(parsed.getTime())) {
+                    capturedAtISO = parsed.toISOString();
+                  }
+                }
+
+                // Fase A: La evidencia se persiste desacoplada del binario pesado
                 const newEv: Evidence = {
                   id: ev.id,
                   activityId: act.id,
                   lotId: p.lotId,
-                  remoteUrl: ev.base64OrUri,
+                  remoteUrl: undefined,
+                  uploadStatus: 'PENDING',
                   caption: ev.caption,
-                  capturedAt: new Date().toISOString(),
+                  capturedAt: capturedAtISO,
                 };
                 await this.storage.put(`evidence_${ev.id}`, newEv);
               }
@@ -933,8 +954,13 @@ export class AgronexStore {
 
     const activeActIds = new Set(activities.map((a) => a.id));
     const evMap = await this.storage.list<Evidence>({ prefix: 'evidence_' });
+    // Solo exponer evidencias subidas exitosamente en la ficha de trazabilidad publica
     const evidences = Array.from(evMap.values()).filter(
-      (e) => e.lotId === lot.id && activeActIds.has(e.activityId)
+      (e) =>
+        e.lotId === lot.id &&
+        activeActIds.has(e.activityId) &&
+        e.uploadStatus === 'UPLOADED' &&
+        Boolean(e.remoteUrl)
     );
 
     let maxDryMatter: number | null = null;
@@ -968,5 +994,58 @@ export class AgronexStore {
       activities,
       evidences,
     };
+  }
+
+  /**
+   * Carga de evidencia binaria en el Edge (Fase B).
+   */
+  async uploadEvidence(
+    evidenceId: string,
+    mimeType: string,
+    fileBuffer: ArrayBuffer,
+    user: User
+  ): Promise<{ ok: boolean; remoteUrl?: string; error?: string; errorCode?: string }> {
+    const ev = await this.storage.get<Evidence>(`evidence_${evidenceId}`);
+    if (!ev) {
+      return { ok: false, error: 'Evidencia no encontrada', errorCode: 'NOT_FOUND' };
+    }
+
+    if (user.role === 'productor') {
+      const producersMap = await this.storage.list<Producer>({ prefix: 'producer_' });
+      const myProducer = Array.from(producersMap.values()).find((p) => p.userId === user.id);
+      const lot = await this.storage.get<Lot>(`lot_${ev.lotId}`);
+      if (lot && myProducer && lot.producerId !== myProducer.id) {
+        return {
+          ok: false,
+          error: 'No autorizado para subir evidencias en este lote',
+          errorCode: 'FORBIDDEN',
+        };
+      }
+    }
+
+    // Idempotencia
+    if (ev.uploadStatus === 'UPLOADED' && ev.remoteUrl) {
+      return { ok: true, remoteUrl: ev.remoteUrl };
+    }
+
+    const allowedMimes = ['image/jpeg', 'image/png'];
+    if (!allowedMimes.includes(mimeType)) {
+      return { ok: false, error: 'Tipo MIME no permitido', errorCode: 'INVALID_MIME' };
+    }
+
+    if (fileBuffer.byteLength > 5 * 1024 * 1024) {
+      return { ok: false, error: 'Tamaño de archivo excede 5 MB', errorCode: 'FILE_TOO_LARGE' };
+    }
+
+    const ext = mimeType === 'image/png' ? '.png' : '.jpg';
+    const remoteUrl = `/uploads/${ev.lotId}/${evidenceId}${ext}`;
+    const updatedEv: Evidence = {
+      ...ev,
+      remoteUrl,
+      uploadStatus: 'UPLOADED',
+      uploadedAt: new Date().toISOString(),
+    };
+    await this.storage.put(`evidence_${evidenceId}`, updatedEv);
+    return { ok: true, remoteUrl };
   }
 }

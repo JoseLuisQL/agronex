@@ -251,4 +251,88 @@ export async function clearLocalData(dni: string): Promise<void> {
   await removeItem(getSnapshotStorageKey(dni));
   await removeItem(getOutboxStorageKey(dni));
   await removeItem(getRejectedStorageKey(dni));
+  await removeItem(getUploadQueueStorageKey(dni));
+}
+
+// -------------------------------------------------------------
+// Cola Particionada de Subida de Evidencias (agro_uploads_v1_{dni})
+// -------------------------------------------------------------
+
+export interface PendingUpload {
+  evidenceId: string;
+  localUri: string;
+  lotId: string;
+  mimeType: 'image/jpeg' | 'image/png';
+  sizeBytes?: number;
+  attemptCount: number;
+  lastAttemptAt?: string;
+  error?: string;
+}
+
+export function getUploadQueueStorageKey(dni: string): string {
+  return `agro_uploads_v1_${dni}`;
+}
+
+export async function loadUploadQueue(dni: string): Promise<PendingUpload[]> {
+  const raw = await getItem(getUploadQueueStorageKey(dni));
+  if (!raw) return [];
+  try {
+    return JSON.parse(raw) as PendingUpload[];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveUploadQueue(
+  dni: string,
+  queue: PendingUpload[]
+): Promise<void> {
+  await setItem(getUploadQueueStorageKey(dni), JSON.stringify(queue));
+}
+
+export async function enqueueUploads(
+  dni: string,
+  uploads: PendingUpload[]
+): Promise<PendingUpload[]> {
+  const current = await loadUploadQueue(dni);
+  const byId = new Set(current.map((u) => u.evidenceId));
+  const toAdd = uploads.filter((u) => !byId.has(u.evidenceId));
+  const updated = [...current, ...toAdd];
+  await saveUploadQueue(dni, updated);
+  return updated;
+}
+
+export async function dequeueUpload(
+  dni: string,
+  evidenceId: string
+): Promise<PendingUpload[]> {
+  const current = await loadUploadQueue(dni);
+  const updated = current.filter((u) => u.evidenceId !== evidenceId);
+  await saveUploadQueue(dni, updated);
+  return updated;
+}
+
+export async function updateUploadAttempt(
+  dni: string,
+  evidenceId: string,
+  error?: string
+): Promise<PendingUpload[]> {
+  const current = await loadUploadQueue(dni);
+  const updated = current.map((u) => {
+    if (u.evidenceId === evidenceId) {
+      return {
+        ...u,
+        attemptCount: u.attemptCount + 1,
+        lastAttemptAt: new Date().toISOString(),
+        error: error || u.error,
+      };
+    }
+    return u;
+  });
+  await saveUploadQueue(dni, updated);
+  return updated;
+}
+
+export async function clearUploadQueue(dni: string): Promise<void> {
+  await removeItem(getUploadQueueStorageKey(dni));
 }

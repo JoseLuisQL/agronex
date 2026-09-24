@@ -11,6 +11,16 @@ import type {
   ResearchAssessment,
 } from './domain';
 
+export interface LocalEvidenceInput {
+  id: string;
+  localUri?: string;
+  caption?: string;
+  capturedAt?: string;
+  mimeType?: 'image/jpeg' | 'image/png';
+  sizeBytes?: number;
+  base64OrUri?: string; // Retrocompatibilidad
+}
+
 export type ClientAction =
   | {
       id: string;
@@ -93,7 +103,7 @@ export type ClientAction =
         | 'deletedBy'
         | 'deleteReason'
       >;
-      localEvidence?: { id: string; base64OrUri: string; caption?: string }[];
+      localEvidence?: LocalEvidenceInput[];
     }
   | {
       id: string;
@@ -370,9 +380,10 @@ export function applyOutbox(
             id: ev.id,
             activityId: act.id,
             lotId: act.payload.lotId,
-            localUri: ev.base64OrUri,
+            localUri: ev.localUri || ev.base64OrUri,
+            uploadStatus: 'PENDING',
             caption: ev.caption,
-            capturedAt: new Date().toISOString(),
+            capturedAt: ev.capturedAt || new Date().toISOString(),
           }));
           evidences = [...tempEvidences, ...evidences];
         }

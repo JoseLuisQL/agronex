@@ -12,6 +12,7 @@ import {
   loadRejected,
   discardRejected,
   enqueueAction,
+  enqueueUploads,
   purgeConfirmedActions,
   applyOutbox,
   saveAuthSession,
@@ -170,6 +171,33 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
 
       // 5.2 Persistir en AsyncStorage particionado
       await enqueueAction(user.dni, action);
+
+      // Encolar evidencias locales en la cola particionada de subidas
+      if (
+        action.type === 'ACTIVITY_CREATE' &&
+        action.localEvidence &&
+        action.localEvidence.length > 0
+      ) {
+        const lotId = (action.payload as any)?.lotId || '';
+        const uploadsToEnqueue = action.localEvidence
+          .filter((ev) => ev.localUri || ev.base64OrUri)
+          .map((ev) => ({
+            evidenceId: ev.id,
+            localUri: ev.localUri || ev.base64OrUri || '',
+            lotId,
+            mimeType:
+              ev.mimeType ||
+              (ev.localUri?.endsWith('.png') ||
+              ev.base64OrUri?.startsWith('data:image/png')
+                ? ('image/png' as const)
+                : ('image/jpeg' as const)),
+            sizeBytes: ev.sizeBytes,
+            attemptCount: 0,
+          }));
+        if (uploadsToEnqueue.length > 0) {
+          await enqueueUploads(user.dni, uploadsToEnqueue);
+        }
+      }
 
       // 5.3 Si hay red, sincronizar en segundo plano sin bloquear la UI
       if (isOnline) {

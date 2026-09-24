@@ -32,6 +32,9 @@ services:
       DATABASE_URL: postgresql://agronex:agronex_pass@agronex-db:5432/agronex_db
       PORT: 3000
       CORS_ORIGINS: http://localhost:8080,http://localhost:8081
+      UPLOADS_DIR: /app/uploads
+    volumes:
+      - uploads_dev:/app/uploads
     ports:
       - "3000:3000"
     depends_on:
@@ -51,3 +54,4 @@ services:
 
 volumes:
   pgdata_dev:
+  uploads_dev:

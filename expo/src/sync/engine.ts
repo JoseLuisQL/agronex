@@ -8,6 +8,10 @@ import {
   saveCachedSnapshot,
   reconcileResults,
   loadRejected,
+  loadUploadQueue,
+  dequeueUpload,
+  updateUploadAttempt,
+  type PendingUpload,
 } from './outbox';
 import type {
   User,
@@ -109,10 +113,110 @@ export async function syncNow(
   queryClient.setQueryData(['outbox', user.dni], remainingOutbox);
   queryClient.setQueryData(['rejected', user.dni], rejected);
 
+  // 4. Tras sincronización exitosa de acciones estructuradas, procesar en segundo plano la cola de subidas
+  processUploadQueue(user).catch((err) => {
+    console.warn('[AGRONEX] Error en subida de evidencias en segundo plano:', err);
+  });
+
   return {
     ok: true,
     snapshot,
     remainingOutbox,
     rejected,
   };
+}
+
+/**
+ * Procesa la cola de subidas de evidencias fotográficas en segundo plano de manera asíncrona e independiente.
+ * Cada archivo binario se envía vía POST /api/upload/:evidenceId con multipart/form-data.
+ * Al completar exitosamente, se retira de la cola mediante dequeueUpload.
+ * Si falla, se incrementa el contador de reintentos mediante updateUploadAttempt.
+ */
+export async function processUploadQueue(
+  user: User,
+  token?: string | null
+): Promise<{ uploaded: string[]; failed: string[] }> {
+  if (!isDeviceOnline()) {
+    return { uploaded: [], failed: [] };
+  }
+
+  const queue = await loadUploadQueue(user.dni);
+  if (queue.length === 0) {
+    return { uploaded: [], failed: [] };
+  }
+
+  const uploaded: string[] = [];
+  const failed: string[] = [];
+
+  for (const item of queue) {
+    // Si ha superado 5 intentos fallidos, omitir para no saturar la red
+    if (item.attemptCount >= 5) {
+      failed.push(item.evidenceId);
+      continue;
+    }
+
+    try {
+      const formData = new FormData();
+      const ext = item.mimeType === 'image/png' ? 'png' : 'jpg';
+      const filename = `${item.evidenceId}.${ext}`;
+
+      // En entornos web o donde fetch pueda resolver el blob/uri (data: o blob: o http:)
+      if (
+        typeof fetch !== 'undefined' &&
+        (item.localUri.startsWith('data:') ||
+          item.localUri.startsWith('blob:') ||
+          item.localUri.startsWith('http'))
+      ) {
+        try {
+          const blobRes = await fetch(item.localUri);
+          const blob = await blobRes.blob();
+          formData.append('file', blob, filename);
+        } catch {
+          formData.append('file', {
+            uri: item.localUri,
+            name: filename,
+            type: item.mimeType,
+          } as any);
+        }
+      } else {
+        // En React Native móvil estándar
+        formData.append('file', {
+          uri: item.localUri,
+          name: filename,
+          type: item.mimeType,
+        } as any);
+      }
+
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['X-AGRO-Token'] = token;
+      }
+
+      const res = await apiRequest<{ ok: boolean; evidenceId: string; remoteUrl: string }>(
+        `/api/upload/${item.evidenceId}`,
+        {
+          method: 'POST',
+          body: formData,
+          headers,
+        }
+      );
+
+      if (res.ok) {
+        await dequeueUpload(user.dni, item.evidenceId);
+        uploaded.push(item.evidenceId);
+      } else {
+        await updateUploadAttempt(user.dni, item.evidenceId, res.error);
+        failed.push(item.evidenceId);
+      }
+    } catch (err: any) {
+      await updateUploadAttempt(
+        user.dni,
+        item.evidenceId,
+        err.message || 'Error desconocido al subir evidencia'
+      );
+      failed.push(item.evidenceId);
+    }
+  }
+
+  return { uploaded, failed };
 }

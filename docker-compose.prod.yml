@@ -31,6 +31,9 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://${DB_USER:-agronex}:${DB_PASSWORD}@agronex-db:5432/${DB_NAME:-agronex_db}
       PORT: 3000
+      UPLOADS_DIR: /app/uploads
+    volumes:
+      - uploads_prod:/app/uploads
     depends_on:
       agronex-db:
         condition: service_healthy
@@ -63,6 +66,7 @@ services:
 
 volumes:
   pgdata_prod:
+  uploads_prod:
 
 networks:
   internal:

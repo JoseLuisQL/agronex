@@ -194,4 +194,50 @@ app.get('/api/trace/:token', async (c) => {
   });
 });
 
+// POST /api/upload/:evidenceId en el Edge
+app.post('/api/upload/:evidenceId', async (c) => {
+  const token =
+    c.req.header('X-AGRO-Token') ||
+    c.req.header('Authorization')?.replace('Bearer ', '');
+
+  const store = getStore(c.env);
+  const user = await store.authenticateToken(token);
+  if (!user) {
+    return c.json({ ok: false, error: 'No autorizado para subir archivos' }, 401);
+  }
+
+  const evidenceId = c.req.param('evidenceId');
+  if (!evidenceId) {
+    return c.json({ ok: false, error: 'Identificador de evidencia requerido' }, 400);
+  }
+
+  try {
+    const body = await c.req.parseBody();
+    const file = body['file'] || body['photo'];
+    if (!file || typeof file !== 'object' || !('arrayBuffer' in file)) {
+      return c.json({ ok: false, error: 'Archivo requerido en el campo "file"' }, 400);
+    }
+
+    const mimeType = (file as any).type || 'image/jpeg';
+    const buffer = await (file as any).arrayBuffer();
+
+    const uploadRes = await store.uploadEvidence(evidenceId, mimeType, buffer, user);
+    if (!uploadRes.ok) {
+      const status =
+        uploadRes.errorCode === 'NOT_FOUND'
+          ? 404
+          : uploadRes.errorCode === 'FORBIDDEN'
+          ? 403
+          : uploadRes.errorCode === 'FILE_TOO_LARGE'
+          ? 413
+          : 400;
+      return c.json({ ok: false, error: uploadRes.error }, status as any);
+    }
+
+    return c.json({ ok: true, evidenceId, remoteUrl: uploadRes.remoteUrl });
+  } catch (err: any) {
+    return c.json({ ok: false, error: err.message }, 500);
+  }
+});
+
 export default app;

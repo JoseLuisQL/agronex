@@ -107,11 +107,27 @@ CREATE TABLE IF NOT EXISTS evidences (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     activity_id UUID NOT NULL REFERENCES activities(id) ON DELETE RESTRICT,
     lot_id UUID NOT NULL REFERENCES lots(id) ON DELETE CASCADE,
-    remote_url TEXT NOT NULL,
+    remote_url TEXT,
+    upload_status VARCHAR(16) DEFAULT 'PENDING' CHECK (upload_status IN ('PENDING', 'UPLOADED', 'FAILED')),
     caption TEXT,
     captured_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    uploaded_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    uploaded_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT check_remote_url_clean CHECK (remote_url IS NULL OR (remote_url NOT LIKE 'data:%' AND remote_url NOT LIKE 'file:%'))
 );
+
+-- Migración segura para bases de datos existentes
+ALTER TABLE evidences ALTER COLUMN remote_url DROP NOT NULL;
+ALTER TABLE evidences ADD COLUMN IF NOT EXISTS upload_status VARCHAR(16) DEFAULT 'PENDING'
+    CHECK (upload_status IN ('PENDING', 'UPLOADED', 'FAILED'));
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'check_remote_url_clean'
+    ) THEN
+        ALTER TABLE evidences ADD CONSTRAINT check_remote_url_clean
+            CHECK (remote_url IS NULL OR (remote_url NOT LIKE 'data:%' AND remote_url NOT LIKE 'file:%'));
+    END IF;
+END $$;
 
 -- 9. Instrumentos Científicos de Investigación (Tesis Andarapa N=14 muestra / N=60 total)
 CREATE TABLE IF NOT EXISTS research_assessments (
@@ -131,5 +147,6 @@ CREATE INDEX IF NOT EXISTS idx_activities_lot_date ON activities(lot_id, date DE
 CREATE INDEX IF NOT EXISTS idx_activities_not_deleted ON activities(lot_id, date DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_lots_qr_token ON lots(qr_token);
 CREATE INDEX IF NOT EXISTS idx_evidences_activity ON evidences(activity_id);
+CREATE INDEX IF NOT EXISTS idx_evidences_upload_status ON evidences(upload_status);
 CREATE INDEX IF NOT EXISTS idx_parcels_producer ON parcels(producer_id);
 CREATE INDEX IF NOT EXISTS idx_lots_producer ON lots(producer_id);

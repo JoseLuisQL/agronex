@@ -55,13 +55,13 @@ traceRouter.get('/:token', async (c) => {
         [lotData.id]
       );
 
-      // 3. Obtener evidencias fotográficas (excluyendo labores anuladas)
+      // 3. Obtener evidencias fotográficas certificadas y subidas (excluyendo labores anuladas y uploads pendientes)
       const evRes = await client.query(
         `SELECT e.id, e.activity_id as "activityId", e.remote_url as "remoteUrl",
                 caption, e.captured_at as "capturedAt"
          FROM evidences e
          JOIN activities a ON a.id = e.activity_id
-         WHERE e.lot_id = $1 AND a.deleted_at IS NULL
+         WHERE e.lot_id = $1 AND a.deleted_at IS NULL AND e.upload_status = 'UPLOADED' AND e.remote_url IS NOT NULL
          ORDER BY e.captured_at ASC`,
         [lotData.id]
       );

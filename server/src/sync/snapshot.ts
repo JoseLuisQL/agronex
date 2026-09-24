@@ -86,7 +86,7 @@ export async function buildSnapshot(
 
     const evRows = await client.query(`
       SELECT id, activity_id as "activityId", lot_id as "lotId",
-             remote_url as "remoteUrl", caption,
+             remote_url as "remoteUrl", upload_status as "uploadStatus", caption,
              captured_at as "capturedAt", uploaded_at as "uploadedAt"
       FROM evidences
       ORDER BY captured_at DESC
@@ -158,7 +158,7 @@ export async function buildSnapshot(
 
       const evRows = await client.query(
         `SELECT e.id, e.activity_id as "activityId", e.lot_id as "lotId",
-                e.remote_url as "remoteUrl", e.caption,
+                e.remote_url as "remoteUrl", e.upload_status as "uploadStatus", e.caption,
                 e.captured_at as "capturedAt", e.uploaded_at as "uploadedAt"
          FROM evidences e
          JOIN activities a ON a.id = e.activity_id
