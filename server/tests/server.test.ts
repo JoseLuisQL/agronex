@@ -521,9 +521,37 @@ class MockPgDatabase implements IDbClient {
     }
 
     // 8. ACTIVITIES
+    if (q.includes('SELECT ID, PRODUCER_ID, TYPE, IS_AUDITED, DELETED_AT FROM ACTIVITIES WHERE ID = $1')) {
+      const act = this.activities.find((a) => a.id === values[0]);
+      if (!act) return { rowCount: 0, rows: [] };
+      return {
+        rowCount: 1,
+        rows: [
+          {
+            id: act.id,
+            producer_id: act.producer_id,
+            type: act.type,
+            is_audited: act.is_audited,
+            deleted_at: act.deleted_at,
+          },
+        ],
+      };
+    }
     if (q.includes('SELECT PRODUCER_ID FROM ACTIVITIES WHERE ID = $1')) {
       const act = this.activities.find((a) => a.id === values[0]);
       return { rowCount: act ? 1 : 0, rows: act ? [{ producer_id: act.producer_id }] : [] };
+    }
+    if (q.includes('UPDATE ACTIVITIES SET') && q.includes('COALESCE')) {
+      const act = this.activities.find((a) => a.id === values[0]);
+      if (act) {
+        if (values[1] !== null && values[1] !== undefined) act.description = values[1];
+        if (values[2] !== null && values[2] !== undefined) act.date = values[2];
+        if (values[3] !== null && values[3] !== undefined) {
+          act.specific_data = typeof values[3] === 'string' ? JSON.parse(values[3]) : values[3];
+        }
+        return { rowCount: 1, rows: [act] };
+      }
+      return { rowCount: 0, rows: [] };
     }
     if (q.includes('UPDATE ACTIVITIES SET DESCRIPTION = $1 WHERE ID = $2')) {
       const act = this.activities.find((a) => a.id === values[1]);
@@ -2909,6 +2937,390 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         const nonExistentFile = crypto.randomUUID() + '.jpg';
         const res = await app.request(`/uploads/${lot1Id}/${nonExistentFile}`);
         expect(res.status).toBe(404);
+      });
+    });
+
+    describe('Issue #3: Revalidación Estricta de ACTIVITY_UPDATE y RN-03 en VPS Backend', () => {
+      const actTestId = crypto.randomUUID();
+      let producerToken: string;
+      let adminToken: string;
+
+      beforeEach(() => {
+        adminToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: adminToken,
+          user_id: adminUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+
+        producerToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: producerToken,
+          user_id: prodUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+
+        mockDb.activities = mockDb.activities.filter((a) => a.id !== actTestId);
+        mockDb.activities.push({
+          id: actTestId,
+          lot_id: lot1Id,
+          producer_id: producer1Id,
+          type: 'COSECHA',
+          date: getTodayLimaKey(),
+          description: 'Cosecha original para mercado nacional',
+          specific_data: {
+            totalKg: 1000,
+            boxCount: 100,
+            dryMatterPercentage: 19.5,
+            destiny: 'NACIONAL',
+          },
+          is_audited: false,
+          created_at: new Date().toISOString(),
+          deleted_at: null,
+          deleted_by: null,
+          delete_reason: null,
+        });
+      });
+
+      it('rechaza modificar una actividad con campos no autorizados (lotId, isAudited) a nivel de esquema (400)', async () => {
+        const payloadWithForbidden = {
+          actions: [
+            {
+              id: crypto.randomUUID(),
+              type: 'ACTIVITY_UPDATE',
+              payload: {
+                id: actTestId,
+                changes: {
+                  description: 'Intento de modificar lotId',
+                  lotId: crypto.randomUUID(),
+                },
+              },
+            },
+          ],
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify(payloadWithForbidden),
+        });
+
+        expect(res.status).toBe(400);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toBe('Estructura de sincronización inválida');
+      });
+
+      it('rechaza edición de labor auditada (is_audited: true) por productor con errorCode AUDITED_LOCKED y errorKind REJECTED', async () => {
+        const act = mockDb.activities.find((a) => a.id === actTestId);
+        if (act) act.is_audited = true;
+
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actTestId,
+            changes: {
+              description: 'Intento no autorizado de editar labor auditada',
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('AUDITED_LOCKED');
+
+        // La descripción en base de datos debe conservarse intacta
+        const actAfter = mockDb.activities.find((a) => a.id === actTestId);
+        expect(actAfter?.description).toBe('Cosecha original para mercado nacional');
+      });
+
+      it('permite edición de labor auditada (is_audited: true) por administrador', async () => {
+        const act = mockDb.activities.find((a) => a.id === actTestId);
+        if (act) act.is_audited = true;
+
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actTestId,
+            changes: {
+              description: 'Corrección agronómica realizada por admin',
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': adminToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(true);
+
+        const actAfter = mockDb.activities.find((a) => a.id === actTestId);
+        expect(actAfter?.description).toBe('Corrección agronómica realizada por admin');
+      });
+
+      it('rechaza edición con fecha futura con errorCode RN-02 y errorKind REJECTED', async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actTestId,
+            changes: {
+              date: '2099-01-01',
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('RN-02');
+      });
+
+      it('atomicidad: garantiza cero escrituras parciales si date o specificData fallan validación', async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actTestId,
+            changes: {
+              description: 'Descripción alterada que NUNCA debe guardarse',
+              date: '2099-05-15', // Fecha futura inválida
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+
+        const json = await res.json();
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorCode).toBe('RN-02');
+
+        // Comprobar que en la base de datos no hubo escritura parcial de description
+        const actAfter = mockDb.activities.find((a) => a.id === actTestId);
+        expect(actAfter?.description).toBe('Cosecha original para mercado nacional');
+        expect(actAfter?.date).toBe(getTodayLimaKey());
+      });
+
+      it('RN-03: rechaza actualizar COSECHA a EXPORTACION con materia seca < 21.5% con errorCode RN-03', async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actTestId,
+            changes: {
+              specificData: {
+                totalKg: 1200,
+                boxCount: 120,
+                dryMatterPercentage: 20.1, // Menor a 21.5%
+                destiny: 'EXPORTACION',
+              },
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+
+        const json = await res.json();
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('RN-03');
+
+        // Base de datos no modificada
+        const actAfter = mockDb.activities.find((a) => a.id === actTestId);
+        expect(actAfter?.specific_data.destiny).toBe('NACIONAL');
+      });
+
+      it('RN-03: permite actualizar COSECHA a EXPORTACION con materia seca >= 21.5%', async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_UPDATE',
+          payload: {
+            id: actTestId,
+            changes: {
+              specificData: {
+                totalKg: 1200,
+                boxCount: 120,
+                dryMatterPercentage: 22.8, // Cumple RN-03
+                destiny: 'EXPORTACION',
+              },
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+
+        const json = await res.json();
+        expect(json.results[0].ok).toBe(true);
+
+        const actAfter = mockDb.activities.find((a) => a.id === actTestId);
+        expect(actAfter?.specific_data.destiny).toBe('EXPORTACION');
+        expect(actAfter?.specific_data.dryMatterPercentage).toBe(22.8);
+      });
+
+      it('revalida specificData para cada uno de los 7 tipos de labores agrícolas en ACTIVITY_UPDATE', async () => {
+        const labors = [
+          {
+            type: 'RIEGO',
+            init: { method: 'GOTEO', durationHours: 2 },
+            validUpd: { method: 'GOTEO', durationHours: 4, volumeM3: 60 },
+            invalidUpd: { method: 'METODO_INVALIDO', durationHours: -2 },
+          },
+          {
+            type: 'FERTILIZACION',
+            init: { fertilizerName: 'Urea', fertilizerType: 'QUIMICO', doseKg: 50, applicationMethod: 'AL_SUELO' },
+            validUpd: { fertilizerName: 'Guano de Isla', fertilizerType: 'ORGANICO', doseKg: 100, applicationMethod: 'AL_SUELO' },
+            invalidUpd: { fertilizerName: '', doseKg: -5 },
+          },
+          {
+            type: 'PODA',
+            init: { pruningType: 'FORMACION', toolsDisinfected: true, wasteTreated: true },
+            validUpd: { pruningType: 'MANTENIMIENTO', toolsDisinfected: true, wasteTreated: false },
+            invalidUpd: { pruningType: 'PODA_INVENTADA' },
+          },
+          {
+            type: 'SANIDAD',
+            init: { targetPest: 'Trips', productName: 'Aceite Agrícola', activeIngredient: 'Aceite', dosePerCylinder: '1 L / 200 L', waitingPeriodDays: 0 },
+            validUpd: { targetPest: 'Queresa', productName: 'Jabón Potásico', activeIngredient: 'Jabón', dosePerCylinder: '2 L / 200 L', waitingPeriodDays: 1 },
+            invalidUpd: { targetPest: 'Trips', waitingPeriodDays: -1 },
+          },
+          {
+            type: 'COSECHA',
+            init: { totalKg: 500, boxCount: 50, dryMatterPercentage: 20.0, destiny: 'NACIONAL' },
+            validUpd: { totalKg: 600, boxCount: 60, dryMatterPercentage: 23.0, destiny: 'EXPORTACION' },
+            invalidUpd: { totalKg: 600, boxCount: 60, dryMatterPercentage: 18.0, destiny: 'EXPORTACION' },
+          },
+          {
+            type: 'POSTCOSECHA',
+            init: { packagingBatch: 'LOTE-A', washDisinfection: true, temperatureCelsius: 6.0, storageDays: 5 },
+            validUpd: { packagingBatch: 'LOTE-B', washDisinfection: true, temperatureCelsius: 5.5, storageDays: 8 },
+            invalidUpd: { packagingBatch: '', temperatureCelsius: 100 },
+          },
+          {
+            type: 'APLICACION_INSUMOS',
+            init: { productType: 'BIOESTIMULANTE', productName: 'Folimax', doseTotal: '500 ml', purpose: 'Floración' },
+            validUpd: { productType: 'REGULADOR_CRECIMIENTO', productName: 'Rootex', doseTotal: '1 L', purpose: 'Enraizamiento' },
+            invalidUpd: { productType: 'DESCONOCIDO' },
+          },
+        ];
+
+        for (const labor of labors) {
+          const lActId = crypto.randomUUID();
+          mockDb.activities.push({
+            id: lActId,
+            lot_id: lot1Id,
+            producer_id: producer1Id,
+            type: labor.type,
+            date: getTodayLimaKey(),
+            description: `Labor inicial ${labor.type}`,
+            specific_data: labor.init,
+            is_audited: false,
+            created_at: new Date().toISOString(),
+            deleted_at: null,
+            deleted_by: null,
+            delete_reason: null,
+          });
+
+          // 1. Intento con datos inválidos: debe ser REJECTED
+          const invAction: ClientAction = {
+            id: crypto.randomUUID(),
+            type: 'ACTIVITY_UPDATE',
+            payload: {
+              id: lActId,
+              changes: { specificData: labor.invalidUpd },
+            },
+          };
+          const resInv = await app.request('/api/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+            body: JSON.stringify({ actions: [invAction] }),
+          });
+          const jsonInv = await resInv.json();
+          expect(jsonInv.results[0].ok).toBe(false);
+          expect(jsonInv.results[0].errorKind).toBe('REJECTED');
+
+          // 2. Intento con datos válidos: debe ser ok: true
+          const valAction: ClientAction = {
+            id: crypto.randomUUID(),
+            type: 'ACTIVITY_UPDATE',
+            payload: {
+              id: lActId,
+              changes: { specificData: labor.validUpd },
+            },
+          };
+          const resVal = await app.request('/api/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+            body: JSON.stringify({ actions: [valAction] }),
+          });
+          const jsonVal = await resVal.json();
+          expect(jsonVal.results[0].ok).toBe(true);
+        }
+      });
+
+      it('revalida specificData en ACTIVITY_CREATE rechazando datos inválidos con VALIDATION_ERROR', async () => {
+        const invalidAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'ACTIVITY_CREATE',
+          payload: {
+            lotId: lot1Id,
+            producerId: producer1Id,
+            type: 'SANIDAD',
+            date: getTodayLimaKey(),
+            description: 'Sanidad con periodo de carencia negativo',
+            specificData: {
+              targetPest: 'Gusano',
+              productName: 'Insecticida',
+              activeIngredient: 'Clorpirifos',
+              dosePerCylinder: '200 ml',
+              waitingPeriodDays: -10, // Inválido
+            },
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': producerToken },
+          body: JSON.stringify({ actions: [invalidAction] }),
+        });
+        const json = await res.json();
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('VALIDATION_ERROR');
       });
     });
   });
