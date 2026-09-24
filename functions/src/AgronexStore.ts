@@ -11,6 +11,7 @@ import type {
   Parcel,
   Lot,
   Activity,
+  ActivitySpecificData,
   Evidence,
   ResearchAssessment,
 } from '../../packages/contracts/src';
@@ -18,6 +19,7 @@ import {
   getTodayLimaKey,
   validateNonFutureDate,
   CosechaDataSchema,
+  getSpecificDataSchema,
 } from '../../packages/contracts/src';
 
 export interface IDurableStorage {
@@ -260,18 +262,24 @@ export class AgronexStore {
               continue;
             }
 
-            if (p.type === 'COSECHA') {
-              const chk = CosechaDataSchema.safeParse(p.specificData);
-              if (!chk.success) {
-                results.push({
-                  id: act.id,
-                  ok: false,
-                  error: chk.error.issues[0]?.message || 'Datos de cosecha inválidos',
-                  errorKind: 'REJECTED',
-                  errorCode: 'RN-03',
-                });
-                continue;
-              }
+            // Validar specificData según el tipo de labor agronómica (RN-03 y esquemas por labor)
+            const specificSchema = getSpecificDataSchema(p.type);
+            const specificCheck = specificSchema.safeParse(p.specificData);
+            if (!specificCheck.success) {
+              const isRn03 =
+                p.type === 'COSECHA' &&
+                ((p.specificData as any)?.destiny === 'EXPORTACION' ||
+                 specificCheck.error.issues.some((i) => i.message.includes('RN-03')) ||
+                 ((p.specificData as any)?.dryMatterPercentage !== undefined &&
+                  Number((p.specificData as any).dryMatterPercentage) < 21.5));
+              results.push({
+                id: act.id,
+                ok: false,
+                error: specificCheck.error.issues[0]?.message || 'Datos específicos de la labor inválidos',
+                errorKind: 'REJECTED',
+                errorCode: isRn03 ? 'RN-03' : 'VALIDATION_ERROR',
+              });
+              continue;
             }
 
             const lot = await this.storage.get<Lot>(`lot_${p.lotId}`);
@@ -351,7 +359,7 @@ export class AgronexStore {
 
           case 'ACTIVITY_UPDATE': {
             const actRecord = await this.storage.get<Activity>(`activity_${act.payload.id}`);
-            if (!actRecord) {
+            if (!actRecord || actRecord.deletedAt) {
               results.push({
                 id: act.id,
                 ok: false,
@@ -374,9 +382,21 @@ export class AgronexStore {
                 });
                 continue;
               }
+
+              // Protección de labores auditadas por administradores o auditores técnicos
+              if (actRecord.isAudited) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'No se pueden modificar labores auditadas (AUDITED_LOCKED)',
+                  errorKind: 'REJECTED',
+                  errorCode: 'AUDITED_LOCKED',
+                });
+                continue;
+              }
             }
 
-            if (act.payload.changes.date && !validateNonFutureDate(act.payload.changes.date)) {
+            if (act.payload.changes.date !== undefined && !validateNonFutureDate(act.payload.changes.date)) {
               results.push({
                 id: act.id,
                 ok: false,
@@ -387,7 +407,33 @@ export class AgronexStore {
               continue;
             }
 
-            const updated = { ...actRecord, ...act.payload.changes };
+            if (act.payload.changes.specificData !== undefined) {
+              const specificSchema = getSpecificDataSchema(actRecord.type);
+              const specificCheck = specificSchema.safeParse(act.payload.changes.specificData);
+              if (!specificCheck.success) {
+                const isRn03 =
+                  actRecord.type === 'COSECHA' &&
+                  ((act.payload.changes.specificData as any)?.destiny === 'EXPORTACION' ||
+                   specificCheck.error.issues.some((i) => i.message.includes('RN-03')) ||
+                   ((act.payload.changes.specificData as any)?.dryMatterPercentage !== undefined &&
+                    Number((act.payload.changes.specificData as any).dryMatterPercentage) < 21.5));
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: specificCheck.error.issues[0]?.message || 'Datos específicos de la labor inválidos',
+                  errorKind: 'REJECTED',
+                  errorCode: isRn03 ? 'RN-03' : 'VALIDATION_ERROR',
+                });
+                continue;
+              }
+            }
+
+            const updated: Activity = {
+              ...actRecord,
+              description: act.payload.changes.description !== undefined ? act.payload.changes.description : actRecord.description,
+              date: act.payload.changes.date !== undefined ? act.payload.changes.date : actRecord.date,
+              specificData: act.payload.changes.specificData !== undefined ? (act.payload.changes.specificData as ActivitySpecificData) : actRecord.specificData,
+            };
             await this.storage.put(`activity_${act.payload.id}`, updated);
             break;
           }

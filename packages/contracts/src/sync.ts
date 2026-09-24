@@ -7,9 +7,15 @@ import type {
   Parcel,
   Lot,
   Activity,
+  ActivitySpecificData,
   Evidence,
   ResearchAssessment,
 } from './domain';
+import {
+  type ActivityUpdateChanges,
+  getSpecificDataSchema,
+  validateNonFutureDate,
+} from './validation';
 
 export interface LocalEvidenceInput {
   id: string;
@@ -109,7 +115,7 @@ export type ClientAction =
   | {
       id: string;
       type: 'ACTIVITY_UPDATE';
-      payload: { id: string; changes: Partial<Activity> };
+      payload: { id: string; changes: ActivityUpdateChanges };
     }
   | {
       id: string;
@@ -396,9 +402,23 @@ export function applyOutbox(
       }
 
       case 'ACTIVITY_UPDATE': {
-        activities = activities.map((a) =>
-          a.id === act.payload.id ? { ...a, ...act.payload.changes } : a
-        );
+        const target = activities.find((a) => a.id === act.payload.id);
+        if (!target || target.deletedAt) break;
+        if (user?.role === 'productor' && target.isAudited) break;
+        if (act.payload.changes.date !== undefined && !validateNonFutureDate(act.payload.changes.date)) break;
+        if (act.payload.changes.specificData !== undefined) {
+          const schema = getSpecificDataSchema(target.type);
+          if (!schema.safeParse(act.payload.changes.specificData).success) break;
+        }
+        activities = activities.map((a) => {
+          if (a.id !== act.payload.id) return a;
+          return {
+            ...a,
+            description: act.payload.changes.description !== undefined ? act.payload.changes.description : a.description,
+            date: act.payload.changes.date !== undefined ? act.payload.changes.date : a.date,
+            specificData: act.payload.changes.specificData !== undefined ? (act.payload.changes.specificData as ActivitySpecificData) : a.specificData,
+          };
+        });
         break;
       }
 
