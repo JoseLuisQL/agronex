@@ -145,6 +145,11 @@ export type ClientAction =
     }
   | {
       id: string;
+      type: 'EVIDENCE_AUDIT';
+      payload: { evidenceId: string; approved: boolean; note?: string };
+    }
+  | {
+      id: string;
       type: 'ASSESSMENT_RECORD';
       payload: Omit<ResearchAssessment, 'id' | 'evaluatedAt'>;
     };
@@ -503,6 +508,24 @@ export function applyOutbox(
         lots = lots.map((l) =>
           l.id === act.payload.id ? { ...l, ...act.payload.changes } : l
         );
+        break;
+      }
+
+      case 'EVIDENCE_AUDIT': {
+        // Solo admin audita evidencias; el badge optimista refleja la decision
+        // inmediatamente en la consola de auditoria (0 ms de latencia)
+        if (user?.role === 'admin') {
+          evidences = evidences.map((e) =>
+            e.id === act.payload.evidenceId
+              ? {
+                  ...e,
+                  auditStatus: act.payload.approved ? 'APROBADO' : 'RECHAZADO',
+                  auditedBy: user?.id,
+                  auditedAt: new Date().toISOString(),
+                }
+              : e
+          );
+        }
         break;
       }
 

@@ -24,6 +24,7 @@ interface EvidenceInspectModalProps {
   evidence: Evidence | null;
   lotCode?: string;
   onAuditApprove?: (evidenceId: string) => void;
+  onAuditReject?: (evidenceId: string) => void;
   canAudit?: boolean;
 }
 
@@ -33,6 +34,7 @@ export function EvidenceInspectModal({
   evidence,
   lotCode = 'LOTE-AND-001',
   onAuditApprove,
+  onAuditReject,
   canAudit = false,
 }: EvidenceInspectModalProps) {
   const imageUrl = evidence?.remoteUrl || evidence?.localUri || '';
@@ -161,11 +163,43 @@ export function EvidenceInspectModal({
 
                     <View style={styles.telemetryItem}>
                       <View style={styles.itemHeader}>
-                        <MaterialIcons name="security" size={14} color={Colors.secondary} />
-                        <Text style={styles.itemLabel}>ESTADO SENASA</Text>
+                        <MaterialIcons
+                          name={
+                            evidence.auditStatus === 'APROBADO'
+                              ? 'verified'
+                              : evidence.auditStatus === 'RECHAZADO'
+                              ? 'gpp-bad'
+                              : 'hourglass-empty'
+                          }
+                          size={14}
+                          color={
+                            evidence.auditStatus === 'APROBADO'
+                              ? Colors.primary
+                              : evidence.auditStatus === 'RECHAZADO'
+                              ? Colors.error
+                              : Colors.secondary
+                          }
+                        />
+                        <Text style={styles.itemLabel}>AUDITORÍA TÉCNICA</Text>
                       </View>
-                      <Text style={[styles.itemValue, { color: Colors.primary }]}>
-                        Auditoría BPA Válida
+                      <Text
+                        style={[
+                          styles.itemValue,
+                          {
+                            color:
+                              evidence.auditStatus === 'APROBADO'
+                                ? Colors.primary
+                                : evidence.auditStatus === 'RECHAZADO'
+                                ? Colors.error
+                                : Colors.secondary,
+                          },
+                        ]}
+                      >
+                        {evidence.auditStatus === 'APROBADO'
+                          ? 'Aprobada (publicada en QR)'
+                          : evidence.auditStatus === 'RECHAZADO'
+                          ? 'Rechazada'
+                          : 'Pendiente de auditoría'}
                       </Text>
                     </View>
                   </View>
@@ -188,6 +222,20 @@ export function EvidenceInspectModal({
                 <TouchableOpacity style={styles.cancelBtn} activeOpacity={0.8} onPress={onClose}>
                   <Text style={styles.cancelBtnText}>Cerrar</Text>
                 </TouchableOpacity>
+
+                {canAudit && onAuditReject && (
+                  <TouchableOpacity
+                    style={styles.rejectBtn}
+                    activeOpacity={0.85}
+                    onPress={() => {
+                      onAuditReject(evidence.id);
+                      onClose();
+                    }}
+                  >
+                    <MaterialIcons name="gpp-bad" size={18} color={Colors.error} style={{ marginRight: 6 }} />
+                    <Text style={styles.rejectBtnText}>Rechazar</Text>
+                  </TouchableOpacity>
+                )}
 
                 {canAudit && onAuditApprove && (
                   <TouchableOpacity
@@ -413,6 +461,21 @@ const styles = StyleSheet.create({
   approveBtnText: {
     ...Typography.labelBadge,
     color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  rejectBtn: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: 10,
+    borderRadius: Radius.DEFAULT,
+    backgroundColor: '#FEE2E2',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  rejectBtnText: {
+    ...Typography.labelBadge,
+    color: Colors.error,
     fontWeight: '800',
   },
 });

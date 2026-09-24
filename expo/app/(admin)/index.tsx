@@ -29,7 +29,7 @@ import type { Evidence, Producer } from '../../../packages/contracts/src';
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const { snapshot, isOnline, syncNow, isSyncing } = useApp();
+  const { snapshot, isOnline, syncNow, isSyncing, dispatch } = useApp();
   const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -534,13 +534,31 @@ export default function AdminDashboard() {
         visible={inspectModalVisible}
         onClose={() => setInspectModalVisible(false)}
         evidence={inspectEvidence}
-        canAudit={true}
-        onAuditApprove={() => {
+        canAudit={
+          Boolean(inspectEvidence) &&
+          evidences.some((e) => e.id === inspectEvidence?.id)
+        }
+        onAuditApprove={(evidenceId) => {
+          dispatch({
+            id: crypto.randomUUID(),
+            type: 'EVIDENCE_AUDIT',
+            payload: { evidenceId, approved: true },
+          });
           toast.success(
-            'Auditoría Registrada',
-            'Evidencia fotográfica verificada y sellada con estado APROBADO.'
+            'Auditoría Registrada (0 ms)',
+            'Evidencia certificada con estado APROBADO: se publicará en la ficha pública de trazabilidad al sincronizar.'
           );
-          setInspectModalVisible(false);
+        }}
+        onAuditReject={(evidenceId) => {
+          dispatch({
+            id: crypto.randomUUID(),
+            type: 'EVIDENCE_AUDIT',
+            payload: { evidenceId, approved: false },
+          });
+          toast.warning(
+            'Auditoría Registrada (0 ms)',
+            'Evidencia marcada como RECHAZADA: no se publicará en el portal público de trazabilidad.'
+          );
         }}
       />
     </View>

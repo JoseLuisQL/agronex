@@ -11,20 +11,35 @@
       "backgroundColor": "#F9F8F3"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "AGRONEX utiliza la camara para capturar evidencias fotograficas de las labores agricolas de campo.",
+        "NSPhotoLibraryUsageDescription": "AGRONEX accede a la galeria para adjuntar evidencias fotograficas de las labores agricolas."
+      }
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#1E4D2B"
       },
-      "package": "pe.agronex.app"
+      "package": "pe.agronex.app",
+      "permissions": [
+        "CAMERA",
+        "READ_MEDIA_IMAGES",
+        "READ_EXTERNAL_STORAGE"
+      ]
     },
     "web": {
       "bundler": "metro",
       "output": "single"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "AGRONEX utiliza la camara para capturar evidencias fotograficas de las labores agricolas de campo."
+        }
+      ]
     ]
   }
 }

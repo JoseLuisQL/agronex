@@ -157,6 +157,11 @@ export interface Evidence {
   caption?: string;
   capturedAt: string;
   uploadedAt?: string;
+  // Auditoria tecnica de evidencias (solo admin, via accion EVIDENCE_AUDIT):
+  // solo las APROBADO se publican en el portal publico de trazabilidad.
+  auditStatus?: 'APROBADO' | 'RECHAZADO';
+  auditedBy?: string;
+  auditedAt?: string;
 }
 
 // Instrumento Científico de Investigación (Tesis Andarapa N=14 muestra / N=60 total)

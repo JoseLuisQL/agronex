@@ -5,7 +5,7 @@
 // REGLAS: Cero emojis. Cero em-dashes ni en-dashes. Iconografía vectorial con MaterialIcons.
 // Datos 100% reales conectados al Snapshot y Contratos de AGRONEX.
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -28,6 +28,8 @@ import { UserAvatar } from '../../src/components/UserAvatar';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
 import { apiRequest } from '../../src/api/client';
+import { loadUploadQueue, type PendingUpload } from '../../src/sync/outbox';
+import { processUploadQueue } from '../../src/sync/engine';
 import {
   getTodayLimaKey,
   type Evidence,
@@ -55,13 +57,33 @@ export default function OfflineQueueScreen() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
 
-  const [activeTab, setActiveTab] = useState<'pending' | 'rejected'>(
-    tab === 'rejected' ? 'rejected' : 'pending'
+  const [activeTab, setActiveTab] = useState<'pending' | 'rejected' | 'uploads'>(
+    tab === 'rejected' ? 'rejected' : tab === 'uploads' ? 'uploads' : 'pending'
   );
   const [handshakeStatus, setHandshakeStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle');
   const [realLatency, setRealLatency] = useState<number | null>(null);
   const [inspectModalVisible, setInspectModalVisible] = useState(false);
   const [inspectEvidence, setInspectEvidence] = useState<Evidence | null>(null);
+
+  // Cola de subidas binarias de evidencias (agro_uploads_v1_{dni})
+  const [uploadQueue, setUploadQueue] = useState<PendingUpload[]>([]);
+  const [isUploading, setIsUploading] = useState<boolean>(false);
+  const uploadQueueRef = useCallback(
+    (dni?: string) => {
+      if (!dni) {
+        setUploadQueue([]);
+        return;
+      }
+      loadUploadQueue(dni)
+        .then(setUploadQueue)
+        .catch(() => setUploadQueue([]));
+    },
+    []
+  );
+
+  useEffect(() => {
+    uploadQueueRef(user?.dni);
+  }, [user?.dni, uploadQueueRef]);
 
   // Estados para corrección de registros rechazados
   const [correctingItem, setCorrectingItem] = useState<RejectedAction | null>(null);
@@ -86,6 +108,40 @@ export default function OfflineQueueScreen() {
       toast.success('Sincronización Exitosa', 'Cola de acciones procesada y datos actualizados.');
     } catch {
       toast.error('Error de Sincronización', 'No se pudo completar el ciclo con el servidor.');
+    }
+  };
+
+  const handleRetryUploads = async () => {
+    if (!user) return;
+    if (!isOnline) {
+      toast.warning(
+        'Modo Sin Cobertura',
+        'Las evidencias permanecen seguras en el dispositivo y se subirán automáticamente al recuperar señal.'
+      );
+      return;
+    }
+    setIsUploading(true);
+    toast.info('Subiendo Evidencias', 'Transmitiendo fotos de campo al servidor...');
+    try {
+      const res = await processUploadQueue(user);
+      uploadQueueRef(user.dni);
+      if (res.uploaded.length > 0 && res.failed.length === 0) {
+        toast.success(
+          'Evidencias Enviadas',
+          `${res.uploaded.length} evidencia(s) subida(s) correctamente al servidor.`
+        );
+      } else if (res.uploaded.length === 0 && res.failed.length === 0) {
+        toast.info('Nada por Subir', 'La cola de evidencias ya fue procesada.');
+      } else {
+        toast.warning(
+          'Subida Parcial',
+          `${res.uploaded.length} exitosa(s), ${res.failed.length} con error. Revise el detalle e intente nuevamente.`
+        );
+      }
+    } catch {
+      toast.error('Error de Subida', 'No se pudo completar la transmisión de evidencias.');
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -464,6 +520,22 @@ export default function OfflineQueueScreen() {
                   Rechazados ({rejectedCount})
                 </Text>
               </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.tabButton, activeTab === 'uploads' && styles.tabButtonActive]}
+                activeOpacity={0.8}
+                onPress={() => setActiveTab('uploads')}
+              >
+                <MaterialIcons
+                  name="photo-library"
+                  size={18}
+                  color={activeTab === 'uploads' ? Colors.primary : Colors.onSurfaceVariant}
+                  style={{ marginRight: 6 }}
+                />
+                <Text style={[styles.tabButtonText, activeTab === 'uploads' && styles.tabButtonTextActive]}>
+                  Evidencias ({uploadQueue.length})
+                </Text>
+              </TouchableOpacity>
             </View>
 
             {activeTab === 'pending' ? (
@@ -584,6 +656,130 @@ export default function OfflineQueueScreen() {
                                 ID: {item.id ? item.id.substring(0, 13) : '---'}...
                               </Text>
                               <Text style={styles.queueItemTypeBadge}>{item.type}</Text>
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
+                </View>
+              </>
+            ) : activeTab === 'uploads' ? (
+              <>
+                {/* Hero Card de Cola de Subidas Binarias */}
+                <View style={styles.card}>
+                  <View style={styles.cardHeaderRow}>
+                    <View style={styles.flexRow}>
+                      <MaterialIcons name="photo-library" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
+                      <Text style={styles.cardTitle}>Subida de Evidencias Fotográficas</Text>
+                    </View>
+                    <View style={styles.pendingCounterPill}>
+                      <Text style={styles.pendingCounterText}>{uploadQueue.length} en Cola</Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.cardDescription}>
+                    {uploadQueue.length === 0
+                      ? 'No hay evidencias pendientes de subida. Las fotos adjuntas a sus labores ya fueron transmitidas al servidor.'
+                      : 'Las fotografías se transmiten de forma independiente a las acciones (POST /api/upload) tras sincronizar el outbox. Puede reintentar la transmisión manualmente.'}
+                  </Text>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.syncAllButton,
+                      (isUploading || uploadQueue.length === 0) && styles.syncAllButtonDisabled,
+                    ]}
+                    activeOpacity={0.85}
+                    onPress={handleRetryUploads}
+                    disabled={isUploading || uploadQueue.length === 0}
+                  >
+                    {isUploading ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: 8 }} />
+                    ) : (
+                      <MaterialIcons name="cloud-upload" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
+                    )}
+                    <Text style={styles.syncAllButtonText}>
+                      {isUploading
+                        ? 'Subiendo evidencias...'
+                        : uploadQueue.length === 0
+                        ? 'Evidencias al Día'
+                        : 'Reintentar Subida Ahora'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Listado de Subidas Pendientes */}
+                <View style={styles.card}>
+                  <View style={styles.cardHeaderRow}>
+                    <Text style={styles.cardTitle}>Detalle de Evidencias en Cola</Text>
+                    <Text style={styles.queueOrderNote}>Maximo 5 reintentos por evidencia</Text>
+                  </View>
+
+                  {uploadQueue.length === 0 ? (
+                    <View style={styles.emptyQueueCard}>
+                      <MaterialIcons name="check-circle" size={36} color={Colors.primary} />
+                      <Text style={styles.emptyQueueTitle}>Sin Fotos Pendientes</Text>
+                      <Text style={styles.emptyQueueDesc}>
+                        Todas las evidencias fotograficas de campo fueron transmitidas al servidor central.
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={styles.queueItemsList}>
+                      {uploadQueue.map((up) => {
+                        const exhausted = up.attemptCount >= 5;
+                        return (
+                          <View key={up.evidenceId} style={[styles.queueItemCard, exhausted && styles.rejectedItemCard]}>
+                            <View style={styles.queueItemTop}>
+                              <View style={styles.flexRow}>
+                                <View style={[styles.queueIconBox, exhausted && styles.rejectedIconBox]}>
+                                  <MaterialIcons
+                                    name="image"
+                                    size={18}
+                                    color={exhausted ? '#BA1A1A' : Colors.primary}
+                                  />
+                                </View>
+                                <View style={{ marginLeft: 8, flex: 1 }}>
+                                  <Text style={styles.queueItemTitle} numberOfLines={1}>
+                                    Evidencia {up.evidenceId.substring(0, 13)}...
+                                  </Text>
+                                  <Text style={styles.queueItemSub} numberOfLines={1}>
+                                    Lote {up.lotId || '---'} • {up.mimeType === 'image/png' ? 'PNG' : 'JPEG'}
+                                    {up.sizeBytes ? ` • ${(up.sizeBytes / 1024).toFixed(0)} KB` : ''}
+                                  </Text>
+                                </View>
+                              </View>
+                              <View
+                                style={[
+                                  exhausted ? styles.rejectedCodeBadge : styles.queueStatusBadge,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    exhausted ? styles.rejectedCodeBadgeText : styles.queueStatusBadgeText,
+                                  ]}
+                                >
+                                  {exhausted ? 'FALLO DEFINITIVO' : `Intento ${up.attemptCount}/5`}
+                                </Text>
+                              </View>
+                            </View>
+
+                            {up.error && (
+                              <View style={styles.rejectedReasonBox}>
+                                <MaterialIcons name="error-outline" size={16} color="#BA1A1A" style={{ marginRight: 6, marginTop: 1 }} />
+                                <View style={{ flex: 1 }}>
+                                  <Text style={styles.rejectedReasonLabel}>ULTIMO ERROR DE SUBIDA:</Text>
+                                  <Text style={styles.rejectedReasonText}>{up.error}</Text>
+                                </View>
+                              </View>
+                            )}
+
+                            <View style={styles.queueItemFooter}>
+                              <Text style={styles.queueItemUuid}>
+                                {up.lastAttemptAt
+                                  ? `Ultimo intento: ${new Date(up.lastAttemptAt).toLocaleTimeString('es-PE')}`
+                                  : 'Sin intentos de transmision'}
+                              </Text>
+                              <Text style={styles.queueItemTypeBadge}>POST /api/upload</Text>
                             </View>
                           </View>
                         );

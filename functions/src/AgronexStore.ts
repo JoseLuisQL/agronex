@@ -1210,6 +1210,68 @@ export class AgronexStore {
             break;
           }
 
+          case 'EVIDENCE_AUDIT': {
+            // Auditoria tecnica de evidencias: exclusiva de administradores.
+            // Solo evidencias APROBADO se publican en el portal publico.
+            if (user.role !== 'admin') {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden auditar evidencias',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
+              continue;
+            }
+
+            const evidence = await this.storage.get<Evidence>(
+              `evidence_${act.payload.evidenceId}`
+            );
+            if (!evidence) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Evidencia no encontrada',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
+              continue;
+            }
+
+            if (evidence.uploadStatus !== 'UPLOADED') {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo se auditan evidencias con binario recibido (UPLOADED)',
+                errorKind: 'REJECTED',
+                errorCode: 'VALIDATION_ERROR',
+              });
+              continue;
+            }
+
+            const evidenceActivity = await this.storage.get<Activity>(
+              `activity_${evidence.activityId}`
+            );
+            if (!evidenceActivity || evidenceActivity.deletedAt) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'La labor asociada fue anulada logicamente',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
+              continue;
+            }
+
+            await this.storage.put(`evidence_${act.payload.evidenceId}`, {
+              ...evidence,
+              auditStatus: act.payload.approved ? 'APROBADO' : 'RECHAZADO',
+              auditedBy: user.id,
+              auditedAt: new Date().toISOString(),
+            });
+            break;
+          }
+
           default:
             results.push({
               id: (act as any).id,
@@ -1340,13 +1402,14 @@ export class AgronexStore {
 
     const activeActIds = new Set(activities.map((a) => a.id));
     const evMap = await this.storage.list<Evidence>({ prefix: 'evidence_' });
-    // Solo exponer evidencias subidas exitosamente en la ficha de trazabilidad publica
+    // Solo exponer evidencias subidas y APROBADAS por auditoria tecnica en la ficha publica
     const evidences = Array.from(evMap.values()).filter(
       (e) =>
         e.lotId === lot.id &&
         activeActIds.has(e.activityId) &&
         e.uploadStatus === 'UPLOADED' &&
-        Boolean(e.remoteUrl)
+        Boolean(e.remoteUrl) &&
+        e.auditStatus === 'APROBADO'
     );
 
     let maxDryMatter: number | null = null;

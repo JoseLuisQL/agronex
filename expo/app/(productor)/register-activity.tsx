@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
@@ -29,16 +30,19 @@ import { UserAvatar } from '../../src/components/UserAvatar';
 import { SelectLotModal } from '../../src/components/modals/SelectLotModal';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
 import {
+  MAX_EVIDENCE_PHOTOS,
+  mapPickerAssetsToEvidences,
+  type PickerAssetLike,
+} from '../../src/utils/photoEvidence';
+import {
   getTodayLimaKey,
   validateNonFutureDate,
   type ActivityType,
   type ActivitySpecificData,
   type ClientAction,
   type Evidence,
+  type LocalEvidenceInput,
 } from '../../../packages/contracts/src';
-
-const SAMPLE_AVOCADO_HARVEST_PHOTO =
-  'https://lh3.googleusercontent.com/aida/AEtjO1WZ1H0wNyvGoI8K3ZOkAc4r583aM-dXgrIOla-ZS3PM0yaZxzL7KMfdgkgdHEFSBlx-OqPkWborkMses-6kJYf48DCWQEMFfdRF3MAI8zLgo1zlpuvfDswlqaqrci3KnBBvgqV51ZljmnlteVnAmhSjeR8irIo2ctktNoWFCOsixIj1hTNJe-kav256i1CdIFZAUjcMs6WmCIQR-G3R04GOFQgXNHb6wj2b3UKAd3435chmQ7bifFPo02g';
 
 interface LaborOption {
   key: ActivityType;
@@ -77,7 +81,8 @@ export default function RegisterActivityScreen() {
   // General Activity State
   const [activityType, setActivityType] = useState<ActivityType>('COSECHA');
   const [date, setDate] = useState(getTodayLimaKey());
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<LocalEvidenceInput[]>([]);
+  const [inspectIndex, setInspectIndex] = useState(0);
   const [photoError, setPhotoError] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -136,44 +141,121 @@ export default function RegisterActivityScreen() {
   const isDryMatterExportPass = Number(dryMatter) >= 21.5;
   const estimatedKg = cratesCount * 20;
 
-  const currentInspectEvidence: Evidence | null = photoUri
+  const inspectPhoto = photos[Math.min(inspectIndex, Math.max(0, photos.length - 1))] || null;
+  const currentInspectEvidence: Evidence | null = inspectPhoto
     ? {
-        id: 'inspect-temp',
+        id: inspectPhoto.id,
         activityId: 'current-act',
         lotId: selectedLotId,
-        localUri: photoUri,
+        localUri: inspectPhoto.localUri,
         remoteUrl: undefined,
         uploadStatus: 'PENDING',
-        caption: `Evidencia de ${activityType} - Lote ${activeLot?.code || '01'}`,
-        capturedAt: new Date().toISOString(),
+        caption:
+          inspectPhoto.caption ||
+          `Evidencia de ${activityType} - Lote ${activeLot?.code || '01'}`,
+        capturedAt: inspectPhoto.capturedAt || new Date().toISOString(),
       }
     : null;
 
-  const handleCapturePhoto = () => {
-    if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = 'image/*';
+  const appendPhotos = (incoming: LocalEvidenceInput[]) => {
+    if (incoming.length === 0) return;
+    setPhotos((prev) => {
+      const merged = [...prev, ...incoming].slice(0, MAX_EVIDENCE_PHOTOS);
+      if (prev.length + incoming.length > MAX_EVIDENCE_PHOTOS) {
+        toast.info(
+          'Limite de evidencias',
+          `Se admiten hasta ${MAX_EVIDENCE_PHOTOS} fotos por labor; se conservaron las primeras ${merged.length}.`
+        );
+      }
+      return merged;
+    });
+    setPhotoError(false);
+  };
+
+  // Fallback web: input DOM con capture=environment (camara) o multiple (galeria)
+  const openWebFilePicker = (withCapture: boolean) => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.multiple = true;
+    if (withCapture) {
       input.setAttribute('capture', 'environment');
-      input.onchange = (e: Event) => {
-        const target = e.target as HTMLInputElement;
-        const file = target.files?.[0];
-        if (file) {
-          const reader = new FileReader();
-          reader.onload = () => {
-            if (typeof reader.result === 'string') {
-              setPhotoUri(reader.result);
-              setPhotoError(false);
-            }
-          };
-          reader.readAsDataURL(file);
-        }
-      };
-      input.click();
-    } else {
-      setPhotoUri(SAMPLE_AVOCADO_HARVEST_PHOTO);
-      setPhotoError(false);
     }
+    input.onchange = (e: Event) => {
+      const target = e.target as HTMLInputElement;
+      const files = Array.from(target.files || []);
+      if (files.length === 0) return;
+      let pending = files.length;
+      const collected: PickerAssetLike[] = [];
+      files.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          pending -= 1;
+          if (typeof reader.result === 'string') {
+            collected.push({
+              uri: reader.result,
+              mimeType: file.type,
+              fileSize: file.size,
+              fileName: file.name,
+            });
+          }
+          if (pending === 0) {
+            appendPhotos(mapPickerAssetsToEvidences(collected));
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    };
+    input.click();
+  };
+
+  const handleLaunchCamera = async () => {
+    if (Platform.OS === 'web') {
+      openWebFilePicker(true);
+      return;
+    }
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      toast.warning(
+        'Permiso de cámara requerido',
+        'Habilite el permiso de cámara en la configuración del dispositivo para registrar evidencias fotográficas.'
+      );
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({ quality: 0.7 });
+    if (!result.canceled && result.assets && result.assets.length > 0) {
+      appendPhotos(mapPickerAssetsToEvidences(result.assets, { caption: 'Captura de campo' }));
+    }
+  };
+
+  const handlePickFromGallery = async () => {
+    if (Platform.OS === 'web') {
+      openWebFilePicker(false);
+      return;
+    }
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      toast.warning(
+        'Permiso de galería requerido',
+        'Habilite el permiso de almacenamiento para adjuntar evidencias desde la galería.'
+      );
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.7,
+      allowsMultipleSelection: true,
+      selectionLimit: MAX_EVIDENCE_PHOTOS,
+    });
+    if (!result.canceled && result.assets && result.assets.length > 0) {
+      appendPhotos(mapPickerAssetsToEvidences(result.assets));
+    }
+  };
+
+  const removePhoto = (id: string) => {
+    setPhotos((prev) => prev.filter((p) => p.id !== id));
+    setInspectIndex(0);
   };
 
   const handleSubmit = (registerAnother = false) => {
@@ -257,7 +339,6 @@ export default function RegisterActivityScreen() {
         break;
     }
 
-    const evidenceId = crypto.randomUUID();
     const action: ClientAction = {
       id: crypto.randomUUID(),
       type: 'ACTIVITY_CREATE',
@@ -269,20 +350,15 @@ export default function RegisterActivityScreen() {
         description: `Labor de ${activityType} registrada en ${activeLot?.code || 'LOTE-AND-001'} - Andarapa`,
         specificData,
       },
-      localEvidence: photoUri
-        ? [
-            {
-              id: evidenceId,
-              localUri: photoUri,
-              caption: `Evidencia fotográfica ${activityType} - ${activeLot?.code || 'LOTE-AND-001'}`,
-              capturedAt: new Date().toISOString(),
-              mimeType:
-                photoUri.endsWith('.png') || photoUri.startsWith('data:image/png')
-                  ? 'image/png'
-                  : 'image/jpeg',
-            },
-          ]
-        : undefined,
+      localEvidence:
+        photos.length > 0
+          ? photos.map((p) => ({
+              ...p,
+              caption:
+                p.caption ||
+                `Evidencia fotográfica ${activityType} - ${activeLot?.code || 'LOTE-AND-001'}`,
+            }))
+          : undefined,
     };
 
     dispatch(action);
@@ -1017,40 +1093,62 @@ export default function RegisterActivityScreen() {
               </View>
 
               <View style={styles.photoContainer}>
-                {photoUri && !photoError ? (
-                  <View style={styles.photoWrapper}>
-                    <Image
-                      source={{ uri: photoUri }}
-                      style={styles.photoImg}
-                      resizeMode="cover"
-                      onError={() => setPhotoError(true)}
-                    />
-                    <View style={styles.photoActionsOverlay}>
-                      <TouchableOpacity
-                        style={styles.photoInspectBtn}
-                        activeOpacity={0.8}
-                        onPress={() => setInspectModalVisible(true)}
-                        accessibilityRole="button"
-                        accessibilityLabel="Inspeccionar foto capturada"
-                      >
-                        <MaterialIcons name="zoom-in" size={18} color="#FFFFFF" style={{ marginRight: 4 }} />
-                        <Text style={styles.photoInspectBtnText}>Ver</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={styles.photoDeleteBtn}
-                        activeOpacity={0.8}
-                        onPress={() => {
-                          setPhotoUri(null);
-                          setPhotoError(false);
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel="Eliminar foto capturada"
-                      >
-                        <MaterialIcons name="delete" size={18} color={Colors.error} style={{ marginRight: 4 }} />
-                        <Text style={styles.photoDeleteBtnText}>Quitar</Text>
-                      </TouchableOpacity>
+                {inspectPhoto && !photoError ? (
+                  <>
+                    <View style={styles.photoWrapper}>
+                      <Image
+                        source={{ uri: inspectPhoto.localUri }}
+                        style={styles.photoImg}
+                        resizeMode="cover"
+                        onError={() => setPhotoError(true)}
+                      />
+                      <View style={styles.photoActionsOverlay}>
+                        <TouchableOpacity
+                          style={styles.photoInspectBtn}
+                          activeOpacity={0.8}
+                          onPress={() => setInspectModalVisible(true)}
+                          accessibilityRole="button"
+                          accessibilityLabel="Inspeccionar foto capturada"
+                        >
+                          <MaterialIcons name="zoom-in" size={18} color="#FFFFFF" style={{ marginRight: 4 }} />
+                          <Text style={styles.photoInspectBtnText}>Ver</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.photoDeleteBtn}
+                          activeOpacity={0.8}
+                          onPress={() => removePhoto(inspectPhoto.id)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Eliminar foto ${photos.indexOf(inspectPhoto) + 1} de ${photos.length}`}
+                        >
+                          <MaterialIcons name="delete" size={18} color={Colors.error} style={{ marginRight: 4 }} />
+                          <Text style={styles.photoDeleteBtnText}>Quitar</Text>
+                        </TouchableOpacity>
+                      </View>
+                      {photos.length > 1 && (
+                        <View style={styles.photoCountBadge}>
+                          <Text style={styles.photoCountBadgeText}>
+                            {photos.indexOf(inspectPhoto) + 1} / {photos.length}
+                          </Text>
+                        </View>
+                      )}
                     </View>
-                  </View>
+
+                    {photos.length > 1 && (
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbnailsRow}>
+                        {photos.map((p, index) => (
+                          <TouchableOpacity
+                            key={p.id}
+                            style={[styles.thumbnailBox, p.id === inspectPhoto.id && styles.thumbnailBoxActive]}
+                            onPress={() => setInspectIndex(index)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Ver foto ${index + 1}`}
+                          >
+                            <Image source={{ uri: p.localUri }} style={styles.thumbnailImg} resizeMode="cover" />
+                          </TouchableOpacity>
+                        ))}
+                      </ScrollView>
+                    )}
+                  </>
                 ) : (
                   <View style={styles.photoEmptyCard}>
                     <MaterialIcons
@@ -1064,20 +1162,32 @@ export default function RegisterActivityScreen() {
                     <Text style={styles.photoEmptySub}>
                       {photoError
                         ? 'Reintente capturar la foto con la camara de campo.'
-                        : 'Registro de evidencia visual para auditoria técnica.'}
+                        : `Registro de evidencia visual para auditoria tecnica (hasta ${MAX_EVIDENCE_PHOTOS} fotos).`}
                     </Text>
-                    <TouchableOpacity
-                      style={styles.photoCaptureActionBtn}
-                      activeOpacity={0.85}
-                      onPress={handleCapturePhoto}
-                      accessibilityRole="button"
-                      accessibilityLabel="Capturar Foto Testigo de Campo"
-                    >
-                      <MaterialIcons name="camera-alt" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-                      <Text style={styles.photoCaptureActionBtnText}>
-                        {photoError ? 'Reintentar Captura' : 'Capturar Foto'}
-                      </Text>
-                    </TouchableOpacity>
+                    <View style={styles.photoActionsRow}>
+                      <TouchableOpacity
+                        style={styles.photoCaptureActionBtn}
+                        activeOpacity={0.85}
+                        onPress={handleLaunchCamera}
+                        accessibilityRole="button"
+                        accessibilityLabel="Capturar Foto Testigo con la Camara"
+                      >
+                        <MaterialIcons name="camera-alt" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+                        <Text style={styles.photoCaptureActionBtnText}>
+                          {photoError ? 'Reintentar Captura' : 'Cámara'}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.photoGalleryBtn}
+                        activeOpacity={0.85}
+                        onPress={handlePickFromGallery}
+                        accessibilityRole="button"
+                        accessibilityLabel="Adjuntar Evidencia desde la Galeria"
+                      >
+                        <MaterialIcons name="photo-library" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
+                        <Text style={styles.photoGalleryBtnText}>Galería</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 )}
               </View>
@@ -1726,6 +1836,62 @@ const styles = StyleSheet.create({
     ...Typography.labelMedium,
     color: '#FFFFFF',
     fontWeight: '700',
+  },
+  photoActionsRow: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+    marginTop: 4,
+  },
+  photoGalleryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E8F5E9',
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 8,
+    borderRadius: Radius.sm,
+    marginTop: 4,
+  },
+  photoGalleryBtnText: {
+    ...Typography.labelMedium,
+    color: Colors.primary,
+    fontWeight: '700',
+  },
+  photoCountBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: 'rgba(6, 32, 17, 0.75)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.xs,
+  },
+  photoCountBadgeText: {
+    ...Typography.labelMicro,
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  thumbnailsRow: {
+    flexDirection: 'row',
+    marginTop: Spacing.xs,
+  },
+  thumbnailBox: {
+    width: 56,
+    height: 56,
+    borderRadius: Radius.sm,
+    overflow: 'hidden',
+    marginRight: Spacing.xs,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  thumbnailBoxActive: {
+    borderColor: Colors.primary,
+  },
+  thumbnailImg: {
+    width: '100%',
+    height: '100%',
   },
   parcelGeoRow: {
     flexDirection: 'row',

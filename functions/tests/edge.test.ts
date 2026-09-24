@@ -564,6 +564,57 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
       }
     });
 
+    it('EVIDENCE_AUDIT: solo admin audita, exige evidencia UPLOADED y persiste auditStatus', async () => {
+      const auditActId = '92000000-0000-4000-8000-000000000001';
+      const auditEvId = '92000000-0000-4000-8000-0000000000aa';
+      const auditActivityId = '92000000-0000-4000-8000-0000000000bb';
+
+      await storage.put(`activity_${auditActivityId}`, {
+        id: auditActivityId,
+        lotId: lotEntityId,
+        producerId: mockProducerEntity.id,
+        type: 'RIEGO',
+        date: getTodayLimaKey(),
+        specificData: { method: 'GOTEO', durationHours: 1 },
+        isAudited: false,
+        createdAt: new Date().toISOString(),
+      });
+      await storage.put(`evidence_${auditEvId}`, {
+        id: auditEvId,
+        activityId: auditActivityId,
+        lotId: lotEntityId,
+        remoteUrl: '/uploads/lot/ev.jpg',
+        uploadStatus: 'UPLOADED',
+        capturedAt: new Date().toISOString(),
+      });
+
+      // Productor: FORBIDDEN
+      const loginProd = await store.login('20000002', TEST_PASSWORD);
+      expect(loginProd.ok).toBe(true);
+      if (loginProd.ok) {
+        const res = await store.sync(
+          [{ id: auditActId, type: 'EVIDENCE_AUDIT', payload: { evidenceId: auditEvId, approved: true } }],
+          loginProd.user
+        );
+        expect(res.results[0].ok).toBe(false);
+        expect(res.results[0].errorCode).toBe('FORBIDDEN');
+      }
+
+      // Admin: aprueba y persiste
+      const loginAdmin = await store.login('10000001', TEST_PASSWORD);
+      expect(loginAdmin.ok).toBe(true);
+      if (loginAdmin.ok) {
+        const res = await store.sync(
+          [{ id: auditActId, type: 'EVIDENCE_AUDIT', payload: { evidenceId: auditEvId, approved: true } }],
+          loginAdmin.user
+        );
+        expect(res.results[0].ok).toBe(true);
+        const audited = await storage.get<any>(`evidence_${auditEvId}`);
+        expect(audited.auditStatus).toBe('APROBADO');
+        expect(audited.auditedBy).toBe(loginAdmin.user.id);
+      }
+    });
+
     it('un administrador autenticado en el Edge SÍ puede crear parcelas y lotes', async () => {
       const loginAdmin = await store.login('10000001', TEST_PASSWORD);
       expect(loginAdmin.ok).toBe(true);

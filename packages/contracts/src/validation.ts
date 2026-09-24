@@ -342,6 +342,9 @@ export const EvidenceSchema = z.object({
   caption: z.string().max(200).optional(),
   capturedAt: z.string().datetime(),
   uploadedAt: z.string().datetime().optional(),
+  auditStatus: z.enum(['APROBADO', 'RECHAZADO']).optional(),
+  auditedBy: z.string().uuid().optional(),
+  auditedAt: z.string().datetime().optional(),
 });
 
 // -------------------------------------------------------------
@@ -510,6 +513,15 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
         .string()
         .trim()
         .min(5, 'El motivo de anulación debe tener al menos 5 caracteres'),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('EVIDENCE_AUDIT'),
+    payload: z.object({
+      evidenceId: z.string().uuid(),
+      approved: z.boolean(),
+      note: z.string().max(300).optional(),
     }),
   }),
   z.object({

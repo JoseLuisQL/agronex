@@ -87,7 +87,8 @@ export async function buildSnapshot(
     const evRows = await client.query(`
       SELECT id, activity_id as "activityId", lot_id as "lotId",
              remote_url as "remoteUrl", upload_status as "uploadStatus", caption,
-             captured_at as "capturedAt", uploaded_at as "uploadedAt"
+             captured_at as "capturedAt", uploaded_at as "uploadedAt",
+             audit_status as "auditStatus", audited_by as "auditedBy", audited_at as "auditedAt"
       FROM evidences
       ORDER BY captured_at DESC
     `);
@@ -159,7 +160,8 @@ export async function buildSnapshot(
       const evRows = await client.query(
         `SELECT e.id, e.activity_id as "activityId", e.lot_id as "lotId",
                 e.remote_url as "remoteUrl", e.upload_status as "uploadStatus", e.caption,
-                e.captured_at as "capturedAt", e.uploaded_at as "uploadedAt"
+                e.captured_at as "capturedAt", e.uploaded_at as "uploadedAt",
+                e.audit_status as "auditStatus", e.audited_by as "auditedBy", e.audited_at as "auditedAt"
          FROM evidences e
          JOIN activities a ON a.id = e.activity_id
          WHERE a.producer_id = $1 AND a.deleted_at IS NULL

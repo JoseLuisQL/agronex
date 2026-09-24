@@ -136,6 +136,14 @@ BEGIN
     END IF;
 END $$;
 
+-- Auditoria tecnica de evidencias (accion EVIDENCE_AUDIT, solo admin):
+-- solo evidencias con audit_status = 'APROBADO' se publican en el portal publico
+ALTER TABLE evidences ADD COLUMN IF NOT EXISTS audit_status VARCHAR(16)
+    CHECK (audit_status IS NULL OR audit_status IN ('APROBADO', 'RECHAZADO'));
+ALTER TABLE evidences ADD COLUMN IF NOT EXISTS audited_by UUID REFERENCES users(id);
+ALTER TABLE evidences ADD COLUMN IF NOT EXISTS audited_at TIMESTAMP WITH TIME ZONE;
+CREATE INDEX IF NOT EXISTS idx_evidences_audit_status ON evidences (audit_status) WHERE audit_status IS NOT NULL;
+
 -- 9. Instrumentos Científicos de Investigación (Tesis Andarapa N=14 muestra / N=60 total)
 CREATE TABLE IF NOT EXISTS research_assessments (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

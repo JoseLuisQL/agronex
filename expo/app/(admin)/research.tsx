@@ -18,23 +18,21 @@ import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
 import { Card, Badge, Button, Header, StatCard, useToast } from '../../src/components';
 import { getBaseApiUrl } from '../../src/api/client';
+import {
+  computePairedT,
+  mean,
+  pairedTVerdict,
+} from '../../src/utils/statistics';
 
-const SAMPLE_14_RESULTS = [
-  { id: 1, dni: '20000001', name: 'Fortunato Quispe Huamán', viPre: 18, viPost: 45, vdPre: 19, vdPost: 47, sus: 85 },
-  { id: 2, dni: '20000002', name: 'Benancio Alcarraz Rojas', viPre: 17, viPost: 44, vdPre: 18, vdPost: 46, sus: 82 },
-  { id: 3, dni: '20000003', name: 'Saturnino Cárdenas Vega', viPre: 19, viPost: 46, vdPre: 20, vdPost: 48, sus: 88 },
-  { id: 4, dni: '20000004', name: 'Teófila Mendoza Palomino', viPre: 16, viPost: 42, vdPre: 17, vdPost: 44, sus: 80 },
-  { id: 5, dni: '20000005', name: 'Celedonio Huamán Bendezú', viPre: 20, viPost: 47, vdPre: 21, vdPost: 49, sus: 90 },
-  { id: 6, dni: '20000006', name: 'Justina Vivanco Barrientos', viPre: 18, viPost: 45, vdPre: 19, vdPost: 47, sus: 85 },
-  { id: 7, dni: '20000007', name: 'Flabio Gómez Altamirano', viPre: 15, viPost: 41, vdPre: 16, vdPost: 43, sus: 78 },
-  { id: 8, dni: '20000008', name: 'Primitiva Carrasco Lima', viPre: 19, viPost: 46, vdPre: 20, vdPost: 48, sus: 88 },
-  { id: 9, dni: '20000009', name: 'Bonifacio Pillaca Pérez', viPre: 17, viPost: 43, vdPre: 18, vdPost: 45, sus: 80 },
-  { id: 10, dni: '20000010', name: 'Herminia Gutiérrez Ramos', viPre: 18, viPost: 44, vdPre: 19, vdPost: 46, sus: 82 },
-  { id: 11, dni: '20000011', name: 'Nemesio Sauñe Ccahuana', viPre: 20, viPost: 48, vdPre: 22, vdPost: 50, sus: 92 },
-  { id: 12, dni: '20000012', name: 'Rosalía Yupanqui Allcca', viPre: 16, viPost: 42, vdPre: 17, vdPost: 44, sus: 80 },
-  { id: 13, dni: '20000013', name: 'Wenceslao Cuadros Meza', viPre: 19, viPost: 45, vdPre: 20, vdPost: 47, sus: 85 },
-  { id: 14, dni: '20000014', name: 'Epifania Miranda Valenzuela', viPre: 17, viPost: 43, vdPre: 18, vdPost: 45, sus: 82 },
-];
+interface ResearchRow {
+  id: number;
+  name: string;
+  viPre: number | null;
+  viPost: number | null;
+  vdPre: number | null;
+  vdPost: number | null;
+  sus: number | null;
+}
 
 export default function ResearchScreen() {
   const { token, snapshot } = useApp();
@@ -59,52 +57,70 @@ export default function ResearchScreen() {
     if (typeof window !== 'undefined') {
       window.open(url, '_blank');
     }
-    const msg = 'Descarga iniciada: agronex_matriz_datos.csv (Matriz de datos N=14)';
+    const msg = 'Descarga iniciada: agronex_matriz_datos.csv (Matriz de datos del estudio cuasi-experimental)';
     setDownloadMsg(msg);
-    toast.success('Descarga Iniciada', 'Matriz de datos cuasi-experimental N=14 exportada en CSV.');
+    toast.success('Descarga Iniciada', 'Matriz de datos cuasi-experimental exportada en CSV.');
   };
 
-  const dynamicResults = useMemo(() => {
-    const base = [...SAMPLE_14_RESULTS];
-    if (!snapshot?.assessments || snapshot.assessments.length === 0) {
-      return base;
-    }
-    return base.map((item) => {
-      const prod = snapshot.producers.find((p) => p.dni === item.dni);
-      if (!prod) return item;
-      const prodAssessments = snapshot.assessments?.filter((a) => a.producerId === prod.id) || [];
-      let viPre = item.viPre;
-      let viPost = item.viPost;
-      let vdPre = item.vdPre;
-      let vdPost = item.vdPost;
-      let sus = item.sus;
-
-      for (const ass of prodAssessments) {
-        if (ass.instrumentType === 'VI_SISTEMA_QR') {
-          if (ass.phase === 'PRETEST') viPre = Number(ass.totalScore);
-          if (ass.phase === 'POSTEST') viPost = Number(ass.totalScore);
-        } else if (ass.instrumentType === 'VD_GESTION_AGRICOLA') {
-          if (ass.phase === 'PRETEST') vdPre = Number(ass.totalScore);
-          if (ass.phase === 'POSTEST') vdPost = Number(ass.totalScore);
-        } else if (ass.instrumentType === 'SUS_USABILIDAD') {
-          sus = Number(ass.totalScore);
-        }
-      }
-      return { ...item, viPre, viPost, vdPre, vdPost, sus };
+  const dynamicResults = useMemo((): ResearchRow[] => {
+    const producers = snapshot?.producers || [];
+    const assessments = snapshot?.assessments || [];
+    return producers.map((p, idx) => {
+      const mine = assessments.filter((a) => a.producerId === p.id);
+      const pick = (instrument: string, phase: string): number | null => {
+        const found = mine.find(
+          (a) => a.instrumentType === instrument && a.phase === phase
+        );
+        return found ? Number(found.totalScore) : null;
+      };
+      const susAssessment = mine.find((a) => a.instrumentType === 'SUS_USABILIDAD');
+      return {
+        id: idx + 1,
+        name: p.fullName,
+        viPre: pick('VI_SISTEMA_QR', 'PRETEST'),
+        viPost: pick('VI_SISTEMA_QR', 'POSTEST'),
+        vdPre: pick('VD_GESTION_AGRICOLA', 'PRETEST'),
+        vdPost: pick('VD_GESTION_AGRICOLA', 'POSTEST'),
+        sus: susAssessment ? Number(susAssessment.totalScore) : null,
+      };
     });
   }, [snapshot?.assessments, snapshot?.producers]);
 
-  const avgViPre = (dynamicResults.reduce((a, b) => a + b.viPre, 0) / 14).toFixed(1);
-  const avgViPost = (dynamicResults.reduce((a, b) => a + b.viPost, 0) / 14).toFixed(1);
-  const avgVdPre = (dynamicResults.reduce((a, b) => a + b.vdPre, 0) / 14).toFixed(1);
-  const avgVdPost = (dynamicResults.reduce((a, b) => a + b.vdPost, 0) / 14).toFixed(1);
-  const avgSus = (dynamicResults.reduce((a, b) => a + b.sus, 0) / 14).toFixed(1);
+  const rowsWithData = useMemo(
+    () =>
+      dynamicResults.filter(
+        (r) =>
+          r.viPre !== null ||
+          r.viPost !== null ||
+          r.vdPre !== null ||
+          r.vdPost !== null ||
+          r.sus !== null
+      ),
+    [dynamicResults]
+  );
+
+  const avgViPre = mean(dynamicResults.map((r) => r.viPre).filter((v): v is number => v !== null));
+  const avgViPost = mean(dynamicResults.map((r) => r.viPost).filter((v): v is number => v !== null));
+  const avgVdPre = mean(dynamicResults.map((r) => r.vdPre).filter((v): v is number => v !== null));
+  const avgVdPost = mean(dynamicResults.map((r) => r.vdPost).filter((v): v is number => v !== null));
+  const avgSus = mean(dynamicResults.map((r) => r.sus).filter((v): v is number => v !== null));
+
+  const formatAvg = (value: number | null): string =>
+    value === null ? '-' : value.toFixed(1);
+
+  // t de Student para muestras relacionadas sobre pares completos (datos reales)
+  const viPairs = dynamicResults
+    .filter((r) => r.viPre !== null && r.viPost !== null)
+    .map((r) => ({ pre: r.viPre as number, post: r.viPost as number }));
+  const viTest = computePairedT(viPairs);
+  const viVerdict = pairedTVerdict(viTest);
+  const hasData = rowsWithData.length > 0;
 
   return (
     <View style={styles.screen}>
       <Header
         title="Investigación Científica"
-        subtitle="Matriz de Contrastación SPSS • Muestra N=14"
+        subtitle={`Matriz de Contrastación SPSS • ${rowsWithData.length} sujeto(s) con datos`}
         showBack
       />
       <ScrollView style={styles.container} contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}>
@@ -126,9 +142,19 @@ export default function ResearchScreen() {
               <View style={styles.desktopBadgesCol}>
                 <View style={styles.senasaDesktopBadge}>
                   <MaterialIcons name="science" size={14} color="#FFFFFF" style={{ marginRight: 4 }} />
-                  <Text style={styles.senasaDesktopBadgeText}>T DE STUDENT: p {'<'} 0.001</Text>
+                  <Text style={styles.senasaDesktopBadgeText}>
+                    {viTest
+                      ? `T DE STUDENT: gl = ${viTest.gl} • n = ${viTest.n}`
+                      : 'T DE STUDENT: DATOS EN CURSO'}
+                  </Text>
                 </View>
-                <Text style={styles.cotaText}>gl = 13 • RECHAZO H0 CONFIRMADO</Text>
+                <Text style={styles.cotaText}>
+                  {viVerdict === 'SIGNIFICANT'
+                    ? 'RECHAZO DE H0 (p < 0.05)'
+                    : viVerdict === 'NOT_SIGNIFICANT'
+                    ? 'SIN EVIDENCIA SUFICIENTE (p >= 0.05)'
+                    : 'COMPLETAR INSTRUMENTOS PARA CONTRASTAR'}
+                </Text>
               </View>
             </View>
           )}
@@ -146,27 +172,31 @@ export default function ResearchScreen() {
           <View style={isDesktop ? styles.statsGridDesktop : styles.statsGrid}>
             <StatCard
               label="Variable Indep. (VI)"
-              value={`${avgViPre} -> ${avgViPost}`}
-              subtext="+153% Trazabilidad Digital"
+              value={`${formatAvg(avgViPre)} -> ${formatAvg(avgViPost)}`}
+              subtext={
+                viTest
+                  ? `Delta media de ${viTest.meanDiff >= 0 ? '+' : ''}${viTest.meanDiff.toFixed(1)} puntos`
+                  : 'Sin pares pretest/postest completos'
+              }
               iconName="trending-up"
               variant="highlight"
             />
             <StatCard
               label="Variable Dep. (VD)"
-              value={`${avgVdPre} -> ${avgVdPost}`}
-              subtext="+144% Gestión de Palto"
+              value={`${formatAvg(avgVdPre)} -> ${formatAvg(avgVdPost)}`}
+              subtext="Gestión agrícola del palto Hass"
               iconName="eco"
               variant="highlight"
             />
             <StatCard
               label="Usabilidad SUS"
-              value={`${avgSus} / 100`}
-              subtext="Nivel Excelente (A+)"
+              value={avgSus === null ? '-' : `${avgSus.toFixed(1)} / 100`}
+              subtext="System Usability Scale"
               iconName="star"
             />
             <StatCard
-              label="Muestra N"
-              value="14"
+              label="Sujetos con Datos"
+              value={String(rowsWithData.length)}
               subtext="Población N=60 Andarapa"
               iconName="people"
             />
@@ -190,8 +220,23 @@ export default function ResearchScreen() {
                   La implementación del sistema de trazabilidad MEJORA significativamente la gestión agrícola del palto Hass en Andarapa.
                 </Text>
                 <View style={styles.pValRow}>
-                  <Badge size="sm" variant="success" iconName="verified" label="Rechazo H0 (p < 0.001)" />
-                  <Text style={styles.pValText}>Diferencia estadísticamente muy significativa (t = -21.43, gl = 13)</Text>
+                  <Badge
+                    size="sm"
+                    variant={viVerdict === 'SIGNIFICANT' ? 'success' : 'warning'}
+                    iconName={viVerdict === 'SIGNIFICANT' ? 'verified' : 'hourglass-empty'}
+                    label={
+                      viVerdict === 'SIGNIFICANT'
+                        ? 'Rechazo H0 (p < 0.05)'
+                        : viVerdict === 'NOT_SIGNIFICANT'
+                        ? 'Sin rechazo de H0 (p >= 0.05)'
+                        : 'Datos insuficientes'
+                    }
+                  />
+                  <Text style={styles.pValText}>
+                    {viTest
+                      ? `t = ${viTest.t.toFixed(2)} • gl = ${viTest.gl} • n = ${viTest.n} pares completos (VI)`
+                      : 'Complete los pares pretest/postest del instrumento VI para contrastar la hipótesis.'}
+                  </Text>
                 </View>
               </View>
             </Card>
@@ -229,12 +274,28 @@ export default function ResearchScreen() {
           {/* Tabla de Resultados de la Muestra */}
           <View style={styles.sectionHeader}>
             <View>
-              <Text style={styles.sectionTitle}>Matriz de Datos Individuales (N = 14)</Text>
+              <Text style={styles.sectionTitle}>Matriz de Datos Individuales</Text>
               <Text style={styles.sectionSub}>Puntajes directos de los instrumentos validados por juicio de expertos</Text>
             </View>
-            <Badge size="sm" variant="success" iconName="check" label="14 SUJETOS VALIDADOS" />
+            <Badge
+              size="sm"
+              variant={hasData ? 'success' : 'warning'}
+              iconName={hasData ? 'check' : 'hourglass-empty'}
+              label={hasData ? `${rowsWithData.length} SUJETOS CON DATOS` : 'SIN EVALUACIONES REGISTRADAS'}
+            />
           </View>
 
+          {!hasData ? (
+            <Card style={styles.tableCard}>
+              <View style={styles.emptyResearchBox}>
+                <MaterialIcons name="science" size={40} color={Colors.primary} />
+                <Text style={styles.emptyResearchTitle}>Sin Evaluaciones Registradas</Text>
+                <Text style={styles.emptyResearchDesc}>
+                  Aplique los instrumentos Pretest/Postest desde la consola de administración para construir la matriz de datos de la tesis. Los resultados se calculan automáticamente sobre las evaluaciones reales registradas en el sistema.
+                </Text>
+              </View>
+            </Card>
+          ) : (
           <Card style={styles.tableCard}>
             <View style={styles.tableHeaderRow}>
               <Text style={[styles.th, { width: 32 }]}>#</Text>
@@ -248,39 +309,42 @@ export default function ResearchScreen() {
               <Text style={[styles.th, { width: 60, textAlign: 'right' }]}>SUS</Text>
             </View>
 
-            {dynamicResults.map((row) => {
-              const deltaVi = row.viPost - row.viPre;
-              const deltaVd = row.vdPost - row.vdPre;
+            {rowsWithData.map((row) => {
+              const deltaVi = row.viPre !== null && row.viPost !== null ? row.viPost - row.viPre : null;
+              const deltaVd = row.vdPre !== null && row.vdPost !== null ? row.vdPost - row.vdPre : null;
+              const fmt = (v: number | null) => (v === null ? '-' : String(v));
+              const fmtDelta = (v: number | null) => (v === null ? '-' : `+${v}`);
 
               return (
-                <View key={row.id} style={styles.tableRow}>
+                <View key={`${row.id}-${row.name}`} style={styles.tableRow}>
                   <Text style={[styles.td, { width: 32 }]}>{row.id}</Text>
                   <Text style={[styles.td, { flex: 1, fontWeight: '700' }]}>{row.name}</Text>
                   <Text style={[styles.td, { width: 64, textAlign: 'center', color: Colors.textMuted }]}>
-                    {row.viPre}
+                    {fmt(row.viPre)}
                   </Text>
                   <Text style={[styles.td, { width: 64, textAlign: 'center', color: Colors.primaryDark, fontWeight: '800' }]}>
-                    {row.viPost}
+                    {fmt(row.viPost)}
                   </Text>
                   <Text style={[styles.tdDelta, { width: 50, textAlign: 'center' }]}>
-                    +{deltaVi}
+                    {fmtDelta(deltaVi)}
                   </Text>
                   <Text style={[styles.td, { width: 64, textAlign: 'center', color: Colors.textMuted }]}>
-                    {row.vdPre}
+                    {fmt(row.vdPre)}
                   </Text>
                   <Text style={[styles.td, { width: 64, textAlign: 'center', color: Colors.primaryDark, fontWeight: '800' }]}>
-                    {row.vdPost}
+                    {fmt(row.vdPost)}
                   </Text>
                   <Text style={[styles.tdDelta, { width: 50, textAlign: 'center' }]}>
-                    +{deltaVd}
+                    {fmtDelta(deltaVd)}
                   </Text>
                   <Text style={[styles.td, { width: 60, textAlign: 'right', fontWeight: '800', color: Colors.onSurface }]}>
-                    {row.sus}
+                    {fmt(row.sus)}
                   </Text>
                 </View>
               );
             })}
           </Card>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -553,5 +617,23 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: Colors.primary,
     fontWeight: '800',
+  },
+  emptyResearchBox: {
+    alignItems: 'center',
+    paddingVertical: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
+    gap: 8,
+  },
+  emptyResearchTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#062011',
+  },
+  emptyResearchDesc: {
+    fontSize: 12,
+    color: '#6F7A6F',
+    textAlign: 'center',
+    lineHeight: 18,
+    maxWidth: 420,
   },
 });

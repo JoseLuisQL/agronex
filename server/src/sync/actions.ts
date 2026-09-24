@@ -1185,6 +1185,67 @@ export async function processClientAction(
         break;
       }
 
+      case 'EVIDENCE_AUDIT': {
+        // Auditoria tecnica de evidencias: exclusiva de administradores.
+        // Solo evidencias APROBADO se publican en el portal publico de trazabilidad.
+        if (user.role !== 'admin') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Solo administradores pueden auditar evidencias',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
+          };
+        }
+
+        const { evidenceId, approved } = action.payload;
+        const evCheck = await client.query(
+          `SELECT e.upload_status, a.deleted_at
+             FROM evidences e
+             JOIN activities a ON a.id = e.activity_id
+            WHERE e.id = $1`,
+          [evidenceId]
+        );
+
+        if (evCheck.rowCount === 0) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Evidencia no encontrada',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
+        }
+
+        if (evCheck.rows[0].upload_status !== 'UPLOADED') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Solo se auditan evidencias con binario recibido (UPLOADED)',
+            errorKind: 'REJECTED',
+            errorCode: 'VALIDATION_ERROR',
+          };
+        }
+
+        if (evCheck.rows[0].deleted_at) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'La labor asociada fue anulada logicamente',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
+        }
+
+        await client.query(
+          `UPDATE evidences
+              SET audit_status = $2, audited_by = $3, audited_at = NOW()
+            WHERE id = $1`,
+          [evidenceId, approved ? 'APROBADO' : 'RECHAZADO', user.id]
+        );
+        break;
+      }
+
       default:
         return {
           id: (action as any).id,

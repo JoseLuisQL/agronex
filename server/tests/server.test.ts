@@ -847,6 +847,37 @@ class MockPgDatabase implements IDbClient {
       }
       return { rowCount: 0, rows: [] };
     }
+    // SELECT de validación de la acción EVIDENCE_AUDIT (upload_status + deleted_at de la labor)
+    if (
+      q.includes('FROM EVIDENCES E') &&
+      q.includes('JOIN ACTIVITIES A') &&
+      q.includes('UPLOAD_STATUS, A.DELETED_AT') &&
+      q.includes('WHERE E.ID = $1')
+    ) {
+      const ev = this.evidences.find((e) => e.id === values[0]);
+      if (!ev) return { rowCount: 0, rows: [] };
+      const act = this.activities.find((a) => a.id === ev.activity_id);
+      return {
+        rowCount: 1,
+        rows: [
+          {
+            upload_status: ev.upload_status || (ev.remote_url ? 'UPLOADED' : 'PENDING'),
+            deleted_at: act?.deleted_at ?? null,
+          },
+        ],
+      };
+    }
+    // UPDATE de auditoría de evidencia (EVIDENCE_AUDIT)
+    if (q.includes('UPDATE EVIDENCES') && q.includes('SET AUDIT_STATUS = $2, AUDITED_BY = $3, AUDITED_AT = NOW()')) {
+      const ev = this.evidences.find((e) => e.id === values[0]);
+      if (ev) {
+        ev.audit_status = values[1];
+        ev.audited_by = values[2];
+        ev.audited_at = new Date().toISOString();
+        return { rowCount: 1, rows: [] };
+      }
+      return { rowCount: 0, rows: [] };
+    }
     if (q.includes('FROM EVIDENCES') && q.includes('JOIN ACTIVITIES A')) {
       const rows = this.evidences
         .filter((e) => {
@@ -1360,6 +1391,115 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       const resForbidden = await processClientAction(mockDb, forbiddenAction, otherUser);
       expect(resForbidden.ok).toBe(false);
       expect(resForbidden.error).toBe('FORBIDDEN');
+    });
+  });
+
+  describe('EVIDENCE_AUDIT: Auditoría Técnica de Evidencias (solo admin, trazabilidad pública)', () => {
+    const actId = 'act-audit-0000-0000-0000-000000000001';
+    const evidenceId = 'ev-audit-0000-0000-0000-000000000001';
+
+    beforeEach(() => {
+      mockDb.activities.push({
+        id: actId,
+        lot_id: lot1Id,
+        producer_id: producer1Id,
+        type: 'COSECHA',
+        date: getTodayLimaKey(),
+        description: 'Cosecha de calibre uniforme',
+        specific_data: { totalKg: 400, boxCount: 20, dryMatterPercentage: 22.5, destiny: 'EXPORTACION' },
+        is_audited: false,
+        created_at: new Date().toISOString(),
+        deleted_at: null,
+        deleted_by: null,
+        delete_reason: null,
+      });
+      mockDb.evidences.push({
+        id: evidenceId,
+        activity_id: actId,
+        lot_id: lot1Id,
+        remote_url: 'https://agronex.pe/evidences/cosecha_01.jpg',
+        caption: 'Jabas con palta Hass calibre 16',
+        captured_at: new Date().toISOString(),
+      });
+    });
+
+    it('un productor NO puede auditar evidencias (FORBIDDEN)', async () => {
+      const action: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'EVIDENCE_AUDIT',
+        payload: { evidenceId, approved: true },
+      };
+      const res = await processClientAction(mockDb, action, productorUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('FORBIDDEN');
+      expect(mockDb.evidences[0].audit_status).toBeUndefined();
+    });
+
+    it('rechaza evidencias inexistentes (NOT_FOUND) o sin binario recibido (VALIDATION_ERROR)', async () => {
+      const missing: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'EVIDENCE_AUDIT',
+        payload: { evidenceId: 'ev-inexistente-0000-0000-0000-000000000001', approved: true },
+      };
+      const resMissing = await processClientAction(mockDb, missing, adminUser);
+      expect(resMissing.ok).toBe(false);
+      expect(resMissing.errorCode).toBe('NOT_FOUND');
+
+      mockDb.evidences.push({
+        id: 'ev-pend-0000-0000-0000-000000000002',
+        activity_id: actId,
+        lot_id: lot1Id,
+        remote_url: null,
+        upload_status: 'PENDING',
+        caption: 'Sin binario recibido',
+        captured_at: new Date().toISOString(),
+      });
+      const pending: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'EVIDENCE_AUDIT',
+        payload: { evidenceId: 'ev-pend-0000-0000-0000-000000000002', approved: true },
+      };
+      const resPending = await processClientAction(mockDb, pending, adminUser);
+      expect(resPending.ok).toBe(false);
+      expect(resPending.errorCode).toBe('VALIDATION_ERROR');
+    });
+
+    it('el admin aprueba y rechaza evidencias registrando audit_status, audited_by y audited_at', async () => {
+      const approve: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'EVIDENCE_AUDIT',
+        payload: { evidenceId, approved: true },
+      };
+      const resApprove = await processClientAction(mockDb, approve, adminUser);
+      expect(resApprove.ok).toBe(true);
+      expect(mockDb.evidences[0].audit_status).toBe('APROBADO');
+      expect(mockDb.evidences[0].audited_by).toBe(adminUser.id);
+      expect(mockDb.evidences[0].audited_at).toBeDefined();
+
+      const reject: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'EVIDENCE_AUDIT',
+        payload: { evidenceId, approved: false },
+      };
+      const resReject = await processClientAction(mockDb, reject, adminUser);
+      expect(resReject.ok).toBe(true);
+      expect(mockDb.evidences[0].audit_status).toBe('RECHAZADO');
+    });
+
+    it('la auditoría es idempotente: reenvío con el mismo id de acción no duplica efectos', async () => {
+      const action: ClientAction = {
+        id: 'act-audit-idem-0000-0000-0000-0000000001',
+        type: 'EVIDENCE_AUDIT',
+        payload: { evidenceId, approved: true },
+      };
+      const res1 = await processClientAction(mockDb, action, adminUser);
+      expect(res1.ok).toBe(true);
+
+      mockDb.evidences[0].audit_status = 'RECHAZADO';
+      const res2 = await processClientAction(mockDb, action, adminUser);
+      expect(res2.ok).toBe(true);
+      // No re-ejecutó la mutación: conservó el estado alterado manualmente
+      expect(mockDb.evidences[0].audit_status).toBe('RECHAZADO');
     });
   });
 
