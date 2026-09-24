@@ -7,6 +7,7 @@ import fs from 'fs';
 import fsPromises from 'fs/promises';
 import { authenticateToken } from './auth';
 import { withTx } from '../db';
+import { errorMessage } from '../../../packages/contracts/src';
 
 export const uploadRouter = new Hono();
 
@@ -17,6 +18,25 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+
+/** Forma común de un archivo multipart en Bun/Hono (File de fetch API). */
+interface UploadedFileLike {
+  type?: string;
+  size?: number;
+  name?: string;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
+function asUploadedFile(value: unknown): UploadedFileLike | null {
+  if (
+    value !== null &&
+    typeof value === 'object' &&
+    'arrayBuffer' in (value as Record<string, unknown>)
+  ) {
+    return value as UploadedFileLike;
+  }
+  return null;
+}
 
 /**
  * POST /api/upload/:evidenceId
@@ -88,7 +108,7 @@ uploadRouter.post('/:evidenceId', async (c) => {
 
       // 4. Extracción y validación del archivo binario
       const body = await c.req.parseBody();
-      const file = body['file'] || body['photo'];
+      const file = asUploadedFile(body['file'] || body['photo']);
       if (!file) {
         return c.json(
           { ok: false, error: 'Archivo no encontrado en el campo "file"' },
@@ -100,14 +120,10 @@ uploadRouter.post('/:evidenceId', async (c) => {
       let mimeType = '';
       let size = 0;
 
-      if (typeof file === 'object' && 'arrayBuffer' in file) {
-        mimeType = (file as any).type || '';
-        size = (file as any).size || 0;
-        fileBuffer = await (file as any).arrayBuffer();
-        if (!size) size = fileBuffer.byteLength;
-      } else {
-        return c.json({ ok: false, error: 'Formato de archivo binario no válido' }, 400);
-      }
+      fileBuffer = await file.arrayBuffer();
+      mimeType = file.type || '';
+      size = file.size || 0;
+      if (!size) size = fileBuffer.byteLength;
 
       const allowedMimes = ['image/jpeg', 'image/png'];
       if (!allowedMimes.includes(mimeType)) {
@@ -155,8 +171,8 @@ uploadRouter.post('/:evidenceId', async (c) => {
         remoteUrl,
       });
     });
-  } catch (err: any) {
-    return c.json({ ok: false, error: err.message }, 500);
+  } catch (err) {
+    return c.json({ ok: false, error: errorMessage(err) }, 500);
   }
 });
 
@@ -190,12 +206,9 @@ uploadRouter.post('/', async (c) => {
     }
 
     const body = await c.req.parseBody();
-    const file = body['file'];
+    const file = asUploadedFile(body['file']);
     const photoId = crypto.randomUUID();
-    const filename =
-      typeof file === 'object' && 'name' in file
-        ? (file as any).name
-        : 'evidencia.jpg';
+    const filename = file?.name || 'evidencia.jpg';
     const remoteUrl = `/uploads/${photoId}_${filename}`;
 
     return c.json({
@@ -203,7 +216,7 @@ uploadRouter.post('/', async (c) => {
       photoId,
       remoteUrl,
     });
-  } catch (err: any) {
-    return c.json({ ok: false, error: err.message }, 500);
+  } catch (err) {
+    return c.json({ ok: false, error: errorMessage(err) }, 500);
   }
 });

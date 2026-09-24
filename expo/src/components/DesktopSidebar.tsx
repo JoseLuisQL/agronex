@@ -13,6 +13,7 @@ import { Colors } from '../theme/colors';
 import { Radius, Spacing, Typography } from '../theme/tokens';
 import { Badge } from './Badge';
 import { UserAvatar } from './UserAvatar';
+import type { UserRole } from '../../../packages/contracts/src';
 
 interface DesktopSidebarProps {
   forcedRole?: 'admin' | 'productor';
@@ -172,9 +173,9 @@ export function DesktopSidebar({
       {/* 3. Tarjeta de Usuario y Rol */}
       <View style={styles.userCard}>
         <UserAvatar
-          uri={(user as any)?.avatar || null}
+          uri={(user as { avatar?: string } | null)?.avatar || null}
           size={42}
-          role={role as any}
+          role={role as UserRole}
           name={user?.name || (role === 'admin' ? 'Ing. Administrador Agrícola' : 'Don Fortunato Quispe')}
           isOnline={isOnline}
           showOnlinePip={true}

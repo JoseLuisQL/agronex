@@ -4,7 +4,7 @@
 import { Hono } from 'hono';
 import { withTx } from '../db';
 import { buildSnapshot } from '../sync/snapshot';
-import { LoginRequestSchema, type User } from '../../../packages/contracts/src';
+import { LoginRequestSchema, errorMessage, type User } from '../../../packages/contracts/src';
 import { verifyPassword } from '../security/password';
 import {
   checkLoginRateLimit,
@@ -115,8 +115,8 @@ authRouter.post('/login', async (c) => {
         snapshot,
       });
     });
-  } catch (err: any) {
-    return c.json({ ok: false, error: err.message }, 500);
+  } catch (err) {
+    return c.json({ ok: false, error: errorMessage(err) }, 500);
   }
 });
 

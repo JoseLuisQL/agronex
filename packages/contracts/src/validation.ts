@@ -450,7 +450,11 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
     type: z.literal('PARCEL_UPDATE'),
     payload: z.object({
       id: z.string().uuid(),
-      changes: z.record(z.any()),
+      // z.unknown() + validacion de negocio por accion en el backend
+      // (ParcelUpdateChangesSchema): endurecer aqui rechazaria el lote
+      // completo con 400 y envenenaria el outbox, rompiendo la cola de
+      // rechazados del patron offline-first
+      changes: z.record(z.unknown()),
     }),
   }),
   z.object({
@@ -463,7 +467,9 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
     type: z.literal('LOT_UPDATE'),
     payload: z.object({
       id: z.string().uuid(),
-      changes: z.record(z.any()),
+      // z.unknown(): la validacion estricta (LotUpdateChangesSchema) y el
+      // rechazo RN-01 de code/qrToken se aplican por accion en el backend
+      changes: z.record(z.unknown()),
     }),
   }),
   z.object({
@@ -475,7 +481,10 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
       type: ActivityTypeSchema,
       date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD requerido'),
       description: z.string().max(500).optional(),
-      specificData: z.any(),
+      // z.unknown(): el esquema por labor (getSpecificDataSchema) y RN-02/RN-03
+      // se validan por accion en applyOutbox y en el backend para poder
+      // rechazar acciones individuales sin invalidar el lote completo
+      specificData: z.unknown(),
     }),
     localEvidence: z
       .array(

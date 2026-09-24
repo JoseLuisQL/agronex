@@ -34,6 +34,7 @@ import type {
   RejectedAction,
   SyncResponse,
 } from '../../../packages/contracts/src';
+import { errorMessage } from '../../../packages/contracts/src';
 
 export interface AppContextValue {
   user: User | null;
@@ -49,7 +50,7 @@ export interface AppContextValue {
   lastSyncTime: string | null;
   dispatch: (action: ClientAction) => Promise<void>;
   discardRejectedAction: (actionId: string) => Promise<void>;
-  retryRejectedAction: (rejected: RejectedAction, modifiedPayload?: any) => Promise<void>;
+  retryRejectedAction: (rejected: RejectedAction, modifiedPayload?: unknown) => Promise<void>;
   syncNow: () => Promise<void>;
   login: (dni: string, password?: string) => Promise<{ ok: boolean; error?: string; user?: User }>;
   logout: () => Promise<void>;
@@ -192,7 +193,8 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
         action.localEvidence &&
         action.localEvidence.length > 0
       ) {
-        const lotId = (action.payload as any)?.lotId || '';
+        const lotId =
+          action.type === 'ACTIVITY_CREATE' ? action.payload.lotId : '';
         const uploadsToEnqueue = action.localEvidence
           .filter((ev) => ev.localUri || ev.base64OrUri)
           .map((ev) => ({
@@ -231,17 +233,20 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
   );
 
   const retryRejectedAction = useCallback(
-    async (rejected: RejectedAction, modifiedPayload?: any) => {
+    async (rejected: RejectedAction, modifiedPayload?: unknown) => {
       if (!user) return;
       await discardRejected(user.dni, rejected.action.id);
       const updatedRejected = await loadRejected(user.dni);
       setRejectedActions(updatedRejected);
 
-      const newAction: ClientAction = {
+      // El payload corregido pertenece al mismo tipo de accion rechazada
+      // (asi se construyo en el servidor); el cast preserva esa correlacion
+      // que TypeScript no puede verificar tras el spread.
+      const newAction = {
         ...rejected.action,
         id: crypto.randomUUID(),
-        payload: (modifiedPayload || rejected.action.payload) as any,
-      };
+        payload: modifiedPayload ?? rejected.action.payload,
+      } as ClientAction;
 
       await dispatch(newAction);
     },
@@ -321,8 +326,8 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
           ok: false,
           error: res.error || 'Credenciales inválidas o sin datos locales para este DNI',
         };
-      } catch (err: any) {
-        return { ok: false, error: err.message };
+      } catch (err: unknown) {
+        return { ok: false, error: errorMessage(err) };
       }
     },
     [isOnline]

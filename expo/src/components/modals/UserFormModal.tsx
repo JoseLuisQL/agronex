@@ -19,7 +19,7 @@ import { Colors } from '../../theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../theme/tokens';
 import { useApp } from '../../context/AppProvider';
 import { useToast } from '../../context/ToastContext';
-import type { ClientAction, User } from '../../../../packages/contracts/src';
+import { errorMessage, type ClientAction, type User } from '../../../../packages/contracts/src';
 
 const COMMUNITIES = [
   'Huancas',
@@ -236,8 +236,8 @@ export function UserFormModal({
         );
       }
       onClose();
-    } catch (err: any) {
-      const msg = err.message || 'Error al guardar el usuario';
+    } catch (err) {
+      const msg = errorMessage(err) || 'Error al guardar el usuario';
       setErrorMsg(msg);
       toast.error('Error al Guardar', msg);
     }

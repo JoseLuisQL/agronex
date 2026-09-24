@@ -38,6 +38,77 @@ const SAMPLE_AVOCADO_IMG =
 const SAMPLE_DRIP_IMG =
   'https://lh3.googleusercontent.com/aida/AEtjO1X68bNUqe2PFO-Wf0ZPTDdaXuVJ5-JYKjPkjWldEUj9qGNODNvSkscilO11a6PTPa8bkdFHfmDkMDqpT3zbJ6MAvtVqG-qwTjMUiwOBdk8h2Cxomsa-ndQ7DapQomkhNaBl9hTM2PTq956G0TflsLZDGocwi_dRurq1ikSsiJWPxSghpjRoFDQ0EYzJhfuSP8Bll4AZwJ8_YepFGv54r5BztDJgLbW2VvOIvveLMj-N4g-qAICFY2YdWG4';
 
+/** Ficha de trazabilidad publica servida por GET /api/trace/:token (VPS o Edge). */
+interface TraceActivity {
+  id?: string;
+  type?: string;
+  date?: string;
+  time?: string;
+  title?: string;
+  description?: string;
+  auditor?: string;
+  metricsBadge?: string;
+}
+
+interface TraceEvidence {
+  id?: string;
+  type?: string;
+  remoteUrl?: string | null;
+  caption?: string;
+  capturedAt?: string;
+  gps?: { lat?: number; lng?: number };
+}
+
+interface TraceData {
+  lot?: {
+    id?: string;
+    code?: string;
+    areaM2?: number;
+    qrToken?: string;
+    variety?: string;
+    rootstock?: string;
+    treeCount?: number;
+    yearPlanted?: number;
+  };
+  parcel?: {
+    name?: string;
+    latitude?: number;
+    longitude?: number;
+    altitudeMsnm?: number;
+  };
+  producer?: {
+    fullName?: string;
+    bpaCode?: string;
+    community?: string;
+    sector?: string;
+    dni?: string;
+  };
+  metrics?: {
+    maxDryMatterPercentage?: number | null;
+    meetsExportStandard?: boolean;
+    totalActivities?: number;
+    totalEvidences?: number;
+    cratesCount?: number;
+    totalKg?: number;
+  };
+  activities?: Array<{
+    id?: string;
+    type?: string;
+    date?: string;
+    time?: string;
+    title?: string;
+    description?: string;
+    auditor?: string;
+    metricsBadge?: string;
+  }>;
+  evidences?: Array<{
+    id?: string;
+    remoteUrl?: string | null;
+    caption?: string;
+    capturedAt?: string;
+  }>;
+}
+
 export default function PublicTraceScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const toast = useToast();
@@ -45,7 +116,7 @@ export default function PublicTraceScreen() {
   const isDesktop = width >= 1024;
 
   const [loading, setLoading] = useState(true);
-  const [traceData, setTraceData] = useState<any | null>(null);
+  const [traceData, setTraceData] = useState<TraceData | null>(null);
 
   // Formulario interactivo de agradecimiento
   const [consumerMessage, setConsumerMessage] = useState('');
@@ -65,7 +136,7 @@ export default function PublicTraceScreen() {
     (async () => {
       setLoading(true);
       try {
-        const res = await apiRequest<{ ok: boolean; traceData: any }>(
+        const res = await apiRequest<{ ok: boolean; traceData: TraceData | null }>(
           `/api/trace/${token}`
         );
         if (isMounted) {
@@ -230,14 +301,14 @@ export default function PublicTraceScreen() {
     }
   };
 
-  const handleOpenEvidence = (ev: any) => {
+  const handleOpenEvidence = (ev: NonNullable<TraceData['evidences']>[number]) => {
     setInspectEvidence({
-      id: ev.id,
+      id: ev.id || crypto.randomUUID(),
       activityId: 'trace-act',
       lotId: '1',
-      remoteUrl: ev.remoteUrl,
+      remoteUrl: ev.remoteUrl || undefined,
       caption: ev.caption,
-      capturedAt: ev.capturedAt,
+      capturedAt: ev.capturedAt || new Date().toISOString(),
     });
     setInspectModalVisible(true);
   };
@@ -697,7 +768,7 @@ export default function PublicTraceScreen() {
                 <View style={styles.timelineContainer}>
                   <View style={styles.timelineTrackLine} />
 
-                  {(activities || []).map((act: any, idx: number) => {
+                  {(activities || []).map((act: TraceActivity, idx: number) => {
                     const isHarvest = act.type === 'COSECHA';
                     const isPrune = act.type === 'PODA';
                     const nodeColor = isHarvest ? Colors.primary : isPrune ? '#187A41' : '#3D8F5D';
@@ -754,7 +825,7 @@ export default function PublicTraceScreen() {
                 </View>
 
                 <View style={styles.evidenceGrid}>
-                  {(evidences || []).map((ev: any, idx: number) => (
+                  {(evidences || []).map((ev: TraceEvidence, idx: number) => (
                     <TouchableOpacity
                       key={ev.id || idx}
                       activeOpacity={0.88}
@@ -785,7 +856,9 @@ export default function PublicTraceScreen() {
                         <View style={styles.evidenceGpsRow}>
                           <MaterialIcons name="verified" size={12} color={Colors.primary} />
                           <Text style={styles.evidenceGpsText}>
-                            {ev.gps || 'GPS: -13.582310, -73.354120 • 2,850 msnm'}
+                            {ev.gps
+                              ? `GPS: ${ev.gps.lat ?? '-13.582310'}, ${ev.gps.lng ?? '-73.354120'}`
+                              : 'GPS: -13.582310, -73.354120 • 2,850 msnm'}
                           </Text>
                         </View>
                       </View>

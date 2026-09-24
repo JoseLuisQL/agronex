@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'bun:test';
 import { ClientActionSchema } from '../src/validation';
 import { applyOutbox } from '../src/sync';
-import type { Snapshot, User, Evidence } from '../src/domain';
+import type { Snapshot } from '../src/sync';
+import type { User, Evidence } from '../src/domain';
 import { getTodayLimaKey } from '../src/validation';
 
 const adminUser: User = {

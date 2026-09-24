@@ -4,6 +4,7 @@
 
 import { pool } from './db';
 import { hashPassword } from './security/password';
+import { errorMessage } from '../../packages/contracts/src';
 
 export async function seedDatabase() {
   const client = await pool.connect();
@@ -114,9 +115,9 @@ export async function seedDatabase() {
 
     await client.query('COMMIT');
     console.log('[OK] Base de datos real sembrada exitosamente con N=14 productores, parcelas, lotes y SPSS.');
-  } catch (err: any) {
+  } catch (err) {
     await client.query('ROLLBACK');
-    console.error('[ERROR] Error al sembrar base de datos:', err.message);
+    console.error('[ERROR] Error al sembrar base de datos:', errorMessage(err));
     throw err;
   } finally {
     client.release();

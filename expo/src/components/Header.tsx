@@ -125,7 +125,7 @@ export function Header({
             </TouchableOpacity>
           ) : showAvatar ? (
             <UserAvatar
-              uri={(user as any)?.avatar || null}
+              uri={(user as { avatar?: string } | null)?.avatar || null}
               size={38}
               role={user?.role || 'productor'}
               name={user?.name || 'Operador'}

@@ -1,6 +1,8 @@
 // expo/src/api/client.ts
 // Cliente HTTP Tipado para AGRONEX con Soporte Dual-Backend (VPS y Cloudflare Edge)
 
+import { errorMessage } from '../../../packages/contracts/src';
+
 let activeAuthToken: string | null = null;
 
 export function setAuthToken(token: string | null) {
@@ -31,14 +33,14 @@ export function getBaseApiUrl(): string {
   return 'http://localhost:3000';
 }
 
-export interface ApiResponse<T = any> {
+export interface ApiResponse<T = unknown> {
   ok: boolean;
   data?: T;
   error?: string;
   status: number;
 }
 
-export async function apiRequest<T = any>(
+export async function apiRequest<T = unknown>(
   path: string,
   options: RequestInit = {}
 ): Promise<ApiResponse<T>> {
@@ -66,9 +68,13 @@ export async function apiRequest<T = any>(
     const data = isJson ? await res.json() : await res.text();
 
     if (!res.ok) {
+      const serverError =
+        data && typeof data === 'object' && 'error' in data
+          ? String((data as { error: unknown }).error)
+          : undefined;
       return {
         ok: false,
-        error: (data as any)?.error || `Error ${res.status}: ${res.statusText}`,
+        error: serverError || `Error ${res.status}: ${res.statusText}`,
         status: res.status,
       };
     }
@@ -78,10 +84,10 @@ export async function apiRequest<T = any>(
       data: data as T,
       status: res.status,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     return {
       ok: false,
-      error: err.message || 'Error de red o sin conexión',
+      error: errorMessage(err),
       status: 0,
     };
   }

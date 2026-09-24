@@ -19,7 +19,7 @@ import { Colors } from '../../theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../theme/tokens';
 import { useApp } from '../../context/AppProvider';
 import { useToast } from '../../context/ToastContext';
-import type { ClientAction, Producer } from '../../../../packages/contracts/src';
+import { errorMessage, type ClientAction, type Producer } from '../../../../packages/contracts/src';
 
 const COMMUNITIES = [
   'Huancas',
@@ -198,8 +198,8 @@ export function ProducerFormModal({
         );
       }
       onClose();
-    } catch (err: any) {
-      const msg = err.message || 'Error al guardar el productor';
+    } catch (err) {
+      const msg = errorMessage(err) || 'Error al guardar el productor';
       setErrorMsg(msg);
       toast.error('Error al Guardar', msg);
     }

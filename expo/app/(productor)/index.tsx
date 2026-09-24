@@ -24,7 +24,19 @@ import { LaborThumbnail } from '../../src/components/LaborThumbnail';
 import { UserAvatar } from '../../src/components/UserAvatar';
 import { SelectLotModal } from '../../src/components/modals/SelectLotModal';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
-import type { Evidence, Activity, ActivityType } from '../../../packages/contracts/src';
+import type {
+  Evidence,
+  Activity,
+  ActivityType,
+  CosechaData,
+  RiegoData,
+  FertilizacionData,
+  PodaData,
+  SanidadData,
+  PostcosechaData,
+  AplicacionInsumosData,
+} from '../../../packages/contracts/src';
+import { asCosechaDataLike } from '../../../packages/contracts/src';
 
 const getLaborVisualConfig = (type: ActivityType) => {
   switch (type) {
@@ -152,7 +164,7 @@ export default function ProductorDashboard() {
     let dryMatterCount = 0;
 
     harvestActs.forEach((act) => {
-      const data = act.specificData as any;
+      const data = act.specificData as CosechaData | undefined;
       const boxes = Number(data?.boxCount) || 0;
       const kg = Number(data?.totalKg) || (boxes > 0 ? boxes * 20 : 0);
       const dm = Number(data?.dryMatterPercentage);
@@ -185,31 +197,33 @@ export default function ProductorDashboard() {
   const renderActivityMeta = (act: Activity) => {
     switch (act.type) {
       case 'COSECHA': {
-        const d = act.specificData as any;
+        const d = act.specificData as CosechaData | undefined;
         return `${d?.boxCount || 28} jabas • ~${d?.totalKg || 560} kg • ${d?.dryMatterPercentage || 23.4}% materia seca`;
       }
       case 'RIEGO': {
-        const d = act.specificData as any;
+        const d = act.specificData as RiegoData | undefined;
         return `Goteo • ${d?.durationHours || 2.5} hrs • ${d?.volumeM3 || 18} m³`;
       }
       case 'FERTILIZACION': {
-        const d = act.specificData as any;
+        const d = act.specificData as FertilizacionData | undefined;
         return `${d?.fertilizerName || 'Biol Foliar'} • ${d?.doseKg || 25} kg • ${d?.applicationMethod || 'Drench'}`;
       }
       case 'PODA': {
-        const d = act.specificData as any;
+        const d = act.specificData as PodaData | undefined;
         return `Poda ${d?.pruningType || 'Sanitaria'} • Desinfectado`;
       }
       case 'SANIDAD': {
-        const d = act.specificData as any;
+        const d = act.specificData as SanidadData | undefined;
         return `Control ${d?.targetPest || 'Trips'} • Carencia: ${d?.waitingPeriodDays || 14} días`;
       }
       case 'POSTCOSECHA': {
-        const d = act.specificData as any;
+        // El esquema canonico de postcosecha no registra calibre: campo visual heredado
+        const d = act.specificData as PostcosechaData & { caliber?: string };
         return `Selección y pesado • Calibre ${d?.caliber || '18-20'}`;
       }
       case 'APLICACION_INSUMOS': {
-        const d = act.specificData as any;
+        // El esquema canonico usa doseTotal; dose es formato visual heredado
+        const d = act.specificData as AplicacionInsumosData & { dose?: string };
         return `${d?.productName || 'Bioestimulante'} • Dosis: ${d?.dose || '1.5 L/ha'}`;
       }
       default:

@@ -14,6 +14,7 @@ import {
   ParcelUpdateChangesSchema,
   LotUpdateChangesSchema,
   getSpecificDataSchema,
+  cosechaRn03Signal,
 } from '../../../packages/contracts/src';
 import { hashPassword, generateTemporaryPassword } from '../security/password';
 
@@ -103,11 +104,8 @@ export async function processClientAction(
         const specificCheck = specificSchema.safeParse(p.specificData);
         if (!specificCheck.success) {
           const isRn03 =
-            p.type === 'COSECHA' &&
-            ((p.specificData as any)?.destiny === 'EXPORTACION' ||
-             specificCheck.error.issues.some((i) => i.message.includes('RN-03')) ||
-             ((p.specificData as any)?.dryMatterPercentage !== undefined &&
-              Number((p.specificData as any).dryMatterPercentage) < 21.5));
+            cosechaRn03Signal(p.type, p.specificData) ||
+            specificCheck.error.issues.some((i) => i.message.includes('RN-03'));
           return {
             id: action.id,
             ok: false,
@@ -283,11 +281,8 @@ export async function processClientAction(
           const specificCheck = specificSchema.safeParse(p.changes.specificData);
           if (!specificCheck.success) {
             const isRn03 =
-              act.type === 'COSECHA' &&
-              ((p.changes.specificData as any)?.destiny === 'EXPORTACION' ||
-               specificCheck.error.issues.some((i) => i.message.includes('RN-03')) ||
-               ((p.changes.specificData as any)?.dryMatterPercentage !== undefined &&
-                Number((p.changes.specificData as any).dryMatterPercentage) < 21.5));
+              cosechaRn03Signal(act.type, p.changes.specificData) ||
+              specificCheck.error.issues.some((i) => i.message.includes('RN-03'));
             return {
               id: action.id,
               ok: false,
@@ -1095,7 +1090,7 @@ export async function processClientAction(
         }
 
         // RN-01: Código y qrToken son inmutables
-        if ((changes as any).code !== undefined || (changes as any).qrToken !== undefined) {
+        if ('code' in changes || 'qrToken' in changes) {
           return {
             id: action.id,
             ok: false,
@@ -1246,14 +1241,17 @@ export async function processClientAction(
         break;
       }
 
-      default:
+      default: {
+        // Todos los tipos de la union estan cubiertos: defensa tipada
+        const unknownAct = action as { id: string };
         return {
-          id: (action as any).id,
+          id: unknownAct.id,
           ok: false,
           error: 'Acción no soportada',
           errorKind: 'REJECTED',
           errorCode: 'UNSUPPORTED_ACTION',
         };
+      }
     }
 
     // 3. Registrar acción en applied_actions para deduplicación idempotente

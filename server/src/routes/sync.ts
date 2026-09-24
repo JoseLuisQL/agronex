@@ -7,6 +7,7 @@ import { authenticateToken } from './auth';
 import { processClientAction, toSafeMessage } from '../sync/actions';
 import { buildSnapshot } from '../sync/snapshot';
 import {
+  errorMessage,
   SyncRequestSchema,
   type SyncResponse,
   type ActionResult,
@@ -84,7 +85,7 @@ syncRouter.post('/', async (c) => {
 
       return c.json(response, 200);
     });
-  } catch (err: any) {
-    return c.json({ ok: false, error: err.message }, 500);
+  } catch (err) {
+    return c.json({ ok: false, error: errorMessage(err) }, 500);
   }
 });

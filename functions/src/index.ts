@@ -2,17 +2,23 @@
 // Router Hono en Cloudflare Worker Edge con Durable Object AgronexStore
 
 import { Hono } from 'hono';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { cors } from 'hono/cors';
 import { AgronexStore } from './AgronexStore';
 import {
   LoginRequestSchema,
   SyncRequestSchema,
+  errorMessage,
   type ClientAction,
 } from '../../packages/contracts/src';
 
+export interface DurableObjectIdLike {
+  toString(): string;
+}
+
 export interface DurableObjectNamespaceLike<T> {
-  idFromName(name: string): any;
-  get(id: any): T;
+  idFromName(name: string): DurableObjectIdLike;
+  get(id: DurableObjectIdLike): T;
 }
 
 export interface Env {
@@ -87,7 +93,10 @@ app.post('/api/auth/login', async (c) => {
     const loginResult = await store.login(dni, password);
 
     if (!loginResult.ok) {
-      return c.json({ ok: false, error: loginResult.error }, (loginResult.status ?? 401) as any);
+      return c.json(
+        { ok: false, error: loginResult.error },
+        (loginResult.status ?? 401) as ContentfulStatusCode
+      );
     }
 
     return c.json({
@@ -97,8 +106,9 @@ app.post('/api/auth/login', async (c) => {
       mustChangePassword: loginResult.mustChangePassword,
       snapshot: loginResult.snapshot,
     });
-  } catch (err: any) {
+  } catch (err) {
     // Sanitizacion: nunca se propaga el mensaje crudo del runtime al cliente
+    void err;
     return c.json({ ok: false, error: 'EDGE_ERROR' }, 500);
   }
 });
@@ -220,17 +230,21 @@ app.post('/api/upload/:evidenceId', async (c) => {
 
   try {
     const body = await c.req.parseBody();
-    const file = body['file'] || body['photo'];
-    if (!file || typeof file !== 'object' || !('arrayBuffer' in file)) {
+    const rawFile = body['file'] || body['photo'];
+    const file =
+      rawFile && typeof rawFile === 'object' && 'arrayBuffer' in rawFile
+        ? (rawFile as File)
+        : null;
+    if (!file) {
       return c.json({ ok: false, error: 'Archivo requerido en el campo "file"' }, 400);
     }
 
-    const mimeType = (file as any).type || 'image/jpeg';
-    const buffer = await (file as any).arrayBuffer();
+    const mimeType = file.type || 'image/jpeg';
+    const buffer = await file.arrayBuffer();
 
     const uploadRes = await store.uploadEvidence(evidenceId, mimeType, buffer, user);
     if (!uploadRes.ok) {
-      const status =
+      const status: ContentfulStatusCode =
         uploadRes.errorCode === 'NOT_FOUND'
           ? 404
           : uploadRes.errorCode === 'FORBIDDEN'
@@ -238,12 +252,13 @@ app.post('/api/upload/:evidenceId', async (c) => {
           : uploadRes.errorCode === 'FILE_TOO_LARGE'
           ? 413
           : 400;
-      return c.json({ ok: false, error: uploadRes.error }, status as any);
+      return c.json({ ok: false, error: uploadRes.error }, status);
     }
 
     return c.json({ ok: true, evidenceId, remoteUrl: uploadRes.remoteUrl });
-  } catch (err: any) {
+  } catch (err) {
     // Sanitizacion: nunca se propaga el mensaje crudo del runtime al cliente
+    void err;
     return c.json({ ok: false, error: 'EDGE_ERROR' }, 500);
   }
 });

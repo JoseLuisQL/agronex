@@ -22,6 +22,8 @@ import {
   ParcelUpdateChangesSchema,
   LotUpdateChangesSchema,
   getSpecificDataSchema,
+  cosechaRn03Signal,
+  asCosechaDataLike,
 } from '../../packages/contracts/src';
 
 export interface IDurableStorage {
@@ -134,11 +136,17 @@ export function clearEdgeRateLimits(): void {
   edgeLoginAttempts.clear();
 }
 
+/** Bindings del Worker que el DO consume directamente (resto ignorado). */
+export interface AgronexEnv {
+  CORS_ORIGINS?: string;
+  ENABLE_DEMO_SEED?: string;
+}
+
 export class AgronexStore {
   storage: IDurableStorage;
-  env: any;
+  env?: AgronexEnv;
 
-  constructor(ctx: { storage: IDurableStorage }, env?: any) {
+  constructor(ctx: { storage: IDurableStorage }, env?: AgronexEnv) {
     this.storage = ctx.storage;
     this.env = env;
   }
@@ -362,11 +370,8 @@ export class AgronexStore {
             const specificCheck = specificSchema.safeParse(p.specificData);
             if (!specificCheck.success) {
               const isRn03 =
-                p.type === 'COSECHA' &&
-                ((p.specificData as any)?.destiny === 'EXPORTACION' ||
-                 specificCheck.error.issues.some((i) => i.message.includes('RN-03')) ||
-                 ((p.specificData as any)?.dryMatterPercentage !== undefined &&
-                  Number((p.specificData as any).dryMatterPercentage) < 21.5));
+                cosechaRn03Signal(p.type, p.specificData) ||
+                specificCheck.error.issues.some((i) => i.message.includes('RN-03'));
               results.push({
                 id: act.id,
                 ok: false,
@@ -511,11 +516,8 @@ export class AgronexStore {
               const specificCheck = specificSchema.safeParse(act.payload.changes.specificData);
               if (!specificCheck.success) {
                 const isRn03 =
-                  actRecord.type === 'COSECHA' &&
-                  ((act.payload.changes.specificData as any)?.destiny === 'EXPORTACION' ||
-                   specificCheck.error.issues.some((i) => i.message.includes('RN-03')) ||
-                   ((act.payload.changes.specificData as any)?.dryMatterPercentage !== undefined &&
-                    Number((act.payload.changes.specificData as any).dryMatterPercentage) < 21.5));
+                  cosechaRn03Signal(actRecord.type, act.payload.changes.specificData) ||
+                  specificCheck.error.issues.some((i) => i.message.includes('RN-03'));
                 results.push({
                   id: act.id,
                   ok: false,
@@ -1159,8 +1161,8 @@ export class AgronexStore {
               continue;
             }
             if (
-              (act.payload.changes as any).code !== undefined ||
-              (act.payload.changes as any).qrToken !== undefined
+              'code' in act.payload.changes ||
+              'qrToken' in act.payload.changes
             ) {
               results.push({
                 id: act.id,
@@ -1272,15 +1274,19 @@ export class AgronexStore {
             break;
           }
 
-          default:
+          default: {
+            // Todos los tipos de la union estan cubiertos: nunca deberia
+            // alcanzarse, pero se mantiene como defensa tipada.
+            const unknownAct = act as { id: string };
             results.push({
-              id: (act as any).id,
+              id: unknownAct.id,
               ok: false,
               error: 'Acción no soportada',
               errorKind: 'REJECTED',
               errorCode: 'UNSUPPORTED_ACTION',
             });
             continue;
+          }
         }
 
         // Marcar acción como aplicada
@@ -1291,7 +1297,8 @@ export class AgronexStore {
           ...(affectedId ? { affectedId } : {}),
           ...(temporaryPassword ? { temporaryPassword } : {}),
         });
-      } catch (err: any) {
+      } catch (err) {
+        void err;
         results.push({
           id: act.id,
           ok: false,
@@ -1416,8 +1423,11 @@ export class AgronexStore {
     let meetsExportStandard = false;
 
     for (const a of activities) {
-      if (a.type === 'COSECHA' && (a.specificData as any)?.dryMatterPercentage) {
-        const dm = Number((a.specificData as any).dryMatterPercentage);
+      const cosechaSd = a.type === 'COSECHA'
+        ? asCosechaDataLike(a.specificData)
+        : null;
+      if (cosechaSd && cosechaSd.dryMatterPercentage !== undefined) {
+        const dm = Number(cosechaSd.dryMatterPercentage);
         if (maxDryMatter === null || dm > maxDryMatter) maxDryMatter = dm;
         if (dm >= 21.5) meetsExportStandard = true;
       }

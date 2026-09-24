@@ -165,3 +165,14 @@ CREATE INDEX IF NOT EXISTS idx_evidences_activity ON evidences(activity_id);
 CREATE INDEX IF NOT EXISTS idx_evidences_upload_status ON evidences(upload_status);
 CREATE INDEX IF NOT EXISTS idx_parcels_producer ON parcels(producer_id);
 CREATE INDEX IF NOT EXISTS idx_lots_producer ON lots(producer_id);
+
+
+-- Feedback publico del portal de trazabilidad (POST /api/trace/:token/feedback)
+CREATE TABLE IF NOT EXISTS consumer_feedback (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    lot_id UUID REFERENCES lots(id) ON DELETE CASCADE,
+    qr_token UUID NOT NULL,
+    message TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_consumer_feedback_qr_token ON consumer_feedback (qr_token);

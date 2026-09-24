@@ -18,7 +18,7 @@ import { Colors } from '../../theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../theme/tokens';
 import { useApp } from '../../context/AppProvider';
 import { useToast } from '../../context/ToastContext';
-import type { Activity, ClientAction } from '../../../../packages/contracts/src';
+import { errorMessage, type Activity, type ClientAction } from '../../../../packages/contracts/src';
 
 interface DeleteActivityModalProps {
   visible: boolean;
@@ -91,8 +91,8 @@ export function DeleteActivityModal({
       );
       if (onDeleted) onDeleted();
       onClose();
-    } catch (err: any) {
-      toast.error('Error al anular labor', err.message || 'Error desconocido');
+    } catch (err) {
+      toast.error('Error al anular labor', errorMessage(err) || 'Error desconocido');
     } finally {
       setSubmitting(false);
     }

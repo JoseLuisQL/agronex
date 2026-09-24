@@ -3,6 +3,7 @@
 
 import { Hono } from 'hono';
 import { withTx } from '../db';
+import { errorMessage } from '../../../packages/contracts/src';
 
 export const traceRouter = new Hono();
 
@@ -129,8 +130,8 @@ traceRouter.get('/:token', async (c) => {
         },
       });
     });
-  } catch (err: any) {
-    return c.json({ ok: false, error: err.message }, 500);
+  } catch (err) {
+    return c.json({ ok: false, error: errorMessage(err) }, 500);
   }
 });
 
@@ -149,17 +150,7 @@ traceRouter.post('/:token/feedback', async (c) => {
     }
 
     return await withTx(async (client) => {
-      // Verificar existencia de tabla consumer_feedback
-      await client.query(`
-        CREATE TABLE IF NOT EXISTS consumer_feedback (
-          id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-          lot_id UUID REFERENCES lots(id) ON DELETE CASCADE,
-          qr_token UUID NOT NULL,
-          message TEXT NOT NULL,
-          created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-        )
-      `);
-
+      // La tabla consumer_feedback se crea en schema.sql (DDL centralizado)
       // Obtener lote asociado
       const lotRes = await client.query(
         `SELECT id FROM lots WHERE qr_token = $1`,
@@ -178,8 +169,8 @@ traceRouter.post('/:token/feedback', async (c) => {
         message: 'Mensaje transmitido exitosamente a la Cooperativa Andarapa.',
       });
     });
-  } catch (err: any) {
-    return c.json({ ok: false, error: err.message }, 500);
+  } catch (err) {
+    return c.json({ ok: false, error: errorMessage(err) }, 500);
   }
 });
 
@@ -292,7 +283,7 @@ traceRouter.get('/:token/certificate', async (c) => {
 
       return c.html(html);
     });
-  } catch (err: any) {
-    return c.text(`Error generando certificado: ${err.message}`, 500);
+  } catch (err) {
+    return c.text('Error generando el certificado', 500);
   }
 });

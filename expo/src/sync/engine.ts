@@ -13,13 +13,21 @@ import {
   updateUploadAttempt,
   type PendingUpload,
 } from './outbox';
-import type {
-  User,
-  Snapshot,
-  SyncResponse,
-  ClientAction,
-  RejectedAction,
+import {
+  errorMessage,
+  type User,
+  type Snapshot,
+  type SyncResponse,
+  type ClientAction,
+  type RejectedAction,
 } from '../../../packages/contracts/src';
+
+/** Parte de archivo en el formato nativo de FormData en React Native. */
+interface RNFilePart {
+  uri: string;
+  name: string;
+  type: string;
+}
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -184,6 +192,10 @@ export async function syncNow(
   };
 }
 
+function rnPart(uri: string, filename: string, mimeType: string): RNFilePart {
+  return { uri, name: filename, type: mimeType };
+}
+
 /**
  * Procesa la cola de subidas de evidencias fotográficas en segundo plano de manera asíncrona e independiente.
  * Cada archivo binario se envía vía POST /api/upload/:evidenceId con multipart/form-data.
@@ -229,19 +241,11 @@ export async function processUploadQueue(
           const blob = await blobRes.blob();
           formData.append('file', blob, filename);
         } catch {
-          formData.append('file', {
-            uri: item.localUri,
-            name: filename,
-            type: item.mimeType,
-          } as any);
+          formData.append('file', rnPart(item.localUri, filename, item.mimeType) as unknown as Blob);
         }
       } else {
         // En React Native móvil estándar
-        formData.append('file', {
-          uri: item.localUri,
-          name: filename,
-          type: item.mimeType,
-        } as any);
+        formData.append('file', rnPart(item.localUri, filename, item.mimeType) as unknown as Blob);
       }
 
       // La cabecera X-AGRO-Token la inyecta apiRequest desde el estado
@@ -261,11 +265,11 @@ export async function processUploadQueue(
         await updateUploadAttempt(user.dni, item.evidenceId, res.error);
         failed.push(item.evidenceId);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       await updateUploadAttempt(
         user.dni,
         item.evidenceId,
-        err.message || 'Error desconocido al subir evidencia'
+        errorMessage(err)
       );
       failed.push(item.evidenceId);
     }

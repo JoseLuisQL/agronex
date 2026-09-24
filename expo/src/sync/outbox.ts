@@ -6,6 +6,7 @@ import type {
   ActionResult,
   RejectedAction,
   Snapshot,
+  User,
 } from '../../../packages/contracts/src';
 export { applyOutbox } from '../../../packages/contracts/src';
 
@@ -68,7 +69,7 @@ export function getRejectedStorageKey(dni: string): string {
 export const AUTH_SESSION_STORAGE_KEY = 'agro_auth_session_v1';
 
 export async function saveAuthSession(
-  user: any,
+  user: User,
   token: string | null
 ): Promise<void> {
   await setItem(
@@ -78,15 +79,21 @@ export async function saveAuthSession(
 }
 
 export async function loadAuthSession(): Promise<{
-  user: any;
+  user: User;
   token: string | null;
 } | null> {
   const raw = await getItem(AUTH_SESSION_STORAGE_KEY);
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw);
-    if (parsed && parsed.user) {
-      return { user: parsed.user, token: parsed.token || null };
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      'user' in parsed &&
+      typeof (parsed as { user: unknown }).user === 'object'
+    ) {
+      const record = parsed as { user: User; token?: unknown };
+      return { user: record.user, token: typeof record.token === 'string' ? record.token : null };
     }
     return null;
   } catch {

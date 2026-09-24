@@ -19,7 +19,7 @@ ON CONFLICT (user_id) DO NOTHING;
 -- 3. Parcela de Palto Hass en Andarapa (RN-04: altitud entre 2000 y 3800)
 INSERT INTO parcels (id, producer_id, name, latitude, longitude, altitude_msnm, total_area_m2, irrigation_type, status)
 VALUES 
-    ('d0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'Parcela Chuspi Alta', -13.5823000, -73.3541000, 2850, 12500.00, 'Goteo tecnificado', 'ACTIVA')
+    ('d0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'Parcela Chuspi Alta', -13.5823000, -73.3541000, 2850, 12500.00, 'GOTEO', 'ACTIVA')
 ON CONFLICT (id) DO NOTHING;
 
 -- 4. Lote de Palto Hass con QR Token
@@ -31,8 +31,8 @@ ON CONFLICT (code) DO NOTHING;
 -- 5. Actividad inicial de Poda y Cosecha de muestra
 INSERT INTO activities (id, lot_id, producer_id, type, date, description, specific_data, is_audited)
 VALUES 
-    ('f0000000-0000-4000-8000-000000000001', 'e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'PODA', CURRENT_DATE - INTERVAL '15 days', 'Poda de aclareo y mantenimiento post-cosecha', '{"pruningType": "Mantenimiento", "toolsUsed": "Tijera telescópica y pasta cicatrizante"}', TRUE),
-    ('f0000000-0000-4000-8000-000000000002', 'e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'COSECHA', CURRENT_DATE - INTERVAL '2 days', 'Cosecha de exportación calibrada', '{"dryMatterPercentage": 23.4, "cratesCount": 85, "destination": "Exportación Europa"}', TRUE)
+    ('f0000000-0000-4000-8000-000000000001', 'e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'PODA', CURRENT_DATE - INTERVAL '15 days', 'Poda de aclareo y mantenimiento post-cosecha', '{"pruningType": "MANTENIMIENTO", "toolsDisinfected": true, "wasteTreated": true}', TRUE),
+    ('f0000000-0000-4000-8000-000000000002', 'e0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'COSECHA', CURRENT_DATE - INTERVAL '2 days', 'Cosecha de exportación calibrada', '{"totalKg": 1700, "boxCount": 85, "dryMatterPercentage": 23.4, "destiny": "EXPORTACION"}', TRUE)
 ON CONFLICT (id) DO NOTHING;
 
 -- 6. Evidencias fotográficas de muestra
