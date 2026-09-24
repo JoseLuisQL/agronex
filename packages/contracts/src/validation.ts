@@ -114,13 +114,37 @@ export const LotSchema = z.object({
   variety: z.enum(['HASS', 'FUERTE']).default('HASS'),
   rootstock: z.string().min(2, 'Portainjerto requerido (ej: Topa Topa, Zutano)'),
   treeCount: z.number().int().positive('El lote debe contar con al menos 1 árbol plantado'),
-  yearPlanted: z.number().int().min(1980).max(new Date().getFullYear()),
+  yearPlanted: z
+    .number()
+    .int()
+    .min(1950, 'El año de plantación debe ser mayor o igual a 1950')
+    .max(new Date().getFullYear(), 'El año de plantación no puede ser futuro'),
   areaM2: z.number().positive('El área del lote debe ser positiva'),
   qrToken: z.string().uuid('El token QR de trazabilidad debe ser un UUID v4 (RN-01)'),
   isPublicTraceActive: z.boolean().default(true),
   // RN-05: Eliminación lógica obligatoria
   status: z.enum(['ACTIVO', 'EN_DESCANSO', 'ELIMINADO_LOGICO']).default('ACTIVO'),
   createdAt: z.string().datetime(),
+});
+
+export const LotCreatePayloadSchema = LotSchema.omit({
+  id: true,
+  createdAt: true,
+  qrToken: true,
+  producerId: true,
+}).extend({
+  code: z.string(),
+  treeCount: z.number(),
+  yearPlanted: z.number(),
+  areaM2: z.number(),
+  producerId: z
+    .string()
+    .uuid('El ID del productor debe ser un UUID válido')
+    .optional(),
+  qrToken: z
+    .string()
+    .uuid('El token QR de trazabilidad debe ser un UUID v4 (RN-01)')
+    .optional(),
 });
 
 export const LotUpdateChangesSchema = z
@@ -429,7 +453,7 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
   z.object({
     id: z.string().uuid(),
     type: z.literal('LOT_CREATE'),
-    payload: LotSchema.omit({ id: true, createdAt: true, qrToken: true }),
+    payload: LotCreatePayloadSchema,
   }),
   z.object({
     id: z.string().uuid(),

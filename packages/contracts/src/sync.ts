@@ -31,6 +31,14 @@ export interface LocalEvidenceInput {
   base64OrUri?: string; // Retrocompatibilidad
 }
 
+export type LotCreatePayload = Omit<
+  Lot,
+  'id' | 'createdAt' | 'qrToken' | 'producerId'
+> & {
+  producerId?: string;
+  qrToken?: string;
+};
+
 export type ClientAction =
   | {
       id: string;
@@ -84,7 +92,9 @@ export type ClientAction =
   | {
       id: string;
       type: 'PARCEL_CREATE';
-      payload: Omit<Parcel, 'id' | 'createdAt'>;
+      payload: Omit<Parcel, 'id' | 'createdAt' | 'status'> & {
+        status?: 'ACTIVA' | 'INACTIVA';
+      };
     }
   | {
       id: string;
@@ -94,7 +104,7 @@ export type ClientAction =
   | {
       id: string;
       type: 'LOT_CREATE';
-      payload: Omit<Lot, 'id' | 'createdAt' | 'qrToken'>;
+      payload: LotCreatePayload;
     }
   | {
       id: string;
@@ -454,6 +464,7 @@ export function applyOutbox(
       case 'PARCEL_CREATE': {
         const tempParcel: Parcel = {
           ...act.payload,
+          status: act.payload.status ?? 'ACTIVA',
           id: act.id,
           createdAt: new Date().toISOString(),
         };
@@ -469,12 +480,17 @@ export function applyOutbox(
       }
 
       case 'LOT_CREATE': {
+        const targetParcel = parcels.find((p) => p.id === act.payload.parcelId);
+        const resolvedProducerId =
+          act.payload.producerId || targetParcel?.producerId || '';
+
         const tempLot: Lot = {
           ...act.payload,
           id: act.id,
-          qrToken: 'temp-qr-' + act.id,
-          isPublicTraceActive: true,
-          status: 'ACTIVO',
+          producerId: resolvedProducerId,
+          qrToken: act.payload.qrToken || ('temp-qr-' + act.id),
+          isPublicTraceActive: act.payload.isPublicTraceActive ?? true,
+          status: act.payload.status || 'ACTIVO',
           createdAt: new Date().toISOString(),
         };
         lots = [...lots, tempLot];

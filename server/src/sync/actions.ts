@@ -932,22 +932,138 @@ export async function processClientAction(
           };
         }
 
-        // Generar qr_token inmutable si no viene en payload
-        const qrToken = crypto.randomUUID();
+        if (typeof p.treeCount !== 'number' || !Number.isInteger(p.treeCount) || p.treeCount <= 0) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'El conteo de árboles debe ser un número entero mayor a 0',
+            errorKind: 'REJECTED',
+            errorCode: 'VALIDATION_ERROR',
+          };
+        }
+
+        const currentYear = new Date().getFullYear();
+        if (typeof p.yearPlanted !== 'number' || !Number.isInteger(p.yearPlanted) || p.yearPlanted < 1950 || p.yearPlanted > currentYear) {
+          return {
+            id: action.id,
+            ok: false,
+            error: `El año de plantación debe estar entre 1950 y ${currentYear}`,
+            errorKind: 'REJECTED',
+            errorCode: 'VALIDATION_ERROR',
+          };
+        }
+
+        if (typeof p.areaM2 !== 'number' || p.areaM2 <= 0) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'El área del lote debe ser mayor a 0 m²',
+            errorKind: 'REJECTED',
+            errorCode: 'VALIDATION_ERROR',
+          };
+        }
+
+        // Validar existencia y estado de la parcela, coherencia con productor y estado del productor
+        const parcelRes = await client.query(
+          `SELECT pa.producer_id, pa.status AS parcel_status, pr.status AS producer_status
+             FROM parcels pa
+             LEFT JOIN producers pr ON pr.id = pa.producer_id
+            WHERE pa.id = $1`,
+          [p.parcelId]
+        );
+        if (!parcelRes.rowCount || parcelRes.rowCount === 0) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Parcela no encontrada',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
+        }
+
+        const parcelRow = parcelRes.rows[0];
+        if (p.producerId && parcelRow.producer_id !== p.producerId) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'La parcela no pertenece al productor indicado',
+            errorKind: 'REJECTED',
+            errorCode: 'INCONSISTENT',
+          };
+        }
+
+        if (parcelRow.parcel_status !== 'ACTIVA') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'La parcela no se encuentra activa',
+            errorKind: 'REJECTED',
+            errorCode: 'INACTIVE_PARCEL',
+          };
+        }
+
+        if (parcelRow.producer_status !== 'ACTIVO') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'El productor no se encuentra activo',
+            errorKind: 'REJECTED',
+            errorCode: 'INACTIVE_PRODUCER',
+          };
+        }
+
+        // Comprobar unicidad del código de lote antes de INSERT
+        const existingCodeRes = await client.query(
+          'SELECT 1 FROM lots WHERE code = $1',
+          [p.code]
+        );
+        if (existingCodeRes.rowCount && existingCodeRes.rowCount > 0) {
+          return {
+            id: action.id,
+            ok: false,
+            error: `Ya existe un lote registrado con el código ${p.code}`,
+            errorKind: 'REJECTED',
+            errorCode: 'DUPLICATE_CODE',
+          };
+        }
+
+        // Validar o generar qr_token inmutable
+        let effectiveQrToken: string;
+        const isUuid = p.qrToken && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.qrToken);
+        if (isUuid) {
+          const existingQrRes = await client.query(
+            'SELECT 1 FROM lots WHERE qr_token = $1',
+            [p.qrToken]
+          );
+          if (existingQrRes.rowCount && existingQrRes.rowCount > 0) {
+            return {
+              id: action.id,
+              ok: false,
+              error: 'El token QR ya se encuentra asignado a otro lote',
+              errorKind: 'REJECTED',
+              errorCode: 'DUPLICATE_QR',
+            };
+          }
+          effectiveQrToken = p.qrToken!;
+        } else {
+          effectiveQrToken = crypto.randomUUID();
+        }
+
+        // Inserción atómica en PostgreSQL con producer_id derivado de la parcela
         await client.query(
           `INSERT INTO lots (id, parcel_id, producer_id, code, variety, rootstock, tree_count, year_planted, area_m2, qr_token, is_public_trace_active, status, created_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW())`,
           [
             action.id,
             p.parcelId,
-            p.producerId,
+            parcelRow.producer_id,
             p.code,
             p.variety || 'HASS',
             p.rootstock,
             p.treeCount,
             p.yearPlanted,
             p.areaM2,
-            qrToken,
+            effectiveQrToken,
             p.isPublicTraceActive ?? true,
             p.status || 'ACTIVO',
           ]

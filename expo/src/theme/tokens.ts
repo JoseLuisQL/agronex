@@ -20,6 +20,7 @@ export const Radius = {
   lg: 12, // 0.75rem
   xl: 16, // 1rem
   full: 9999,
+  pill: 9999,
 };
 
 const fontChivo = Platform.select({
@@ -184,6 +185,24 @@ export const Typography = {
     lineHeight: 18,
   },
   labelSmall: {
+    fontFamily: fontSourceSans,
+    fontSize: 12,
+    fontWeight: '600' as const,
+    lineHeight: 16,
+  },
+  bodySm: {
+    fontFamily: fontSourceSans,
+    fontSize: 13,
+    fontWeight: '500' as const,
+    lineHeight: 18,
+  },
+  bodyXs: {
+    fontFamily: fontSourceSans,
+    fontSize: 11,
+    fontWeight: '500' as const,
+    lineHeight: 15,
+  },
+  labelSm: {
     fontFamily: fontSourceSans,
     fontSize: 12,
     fontWeight: '600' as const,

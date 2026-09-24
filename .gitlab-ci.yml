@@ -1,0 +1,88 @@
+# .gitlab-ci.yml
+# Pipeline de CI/CD para AGRONEX (Andean Agritech Traceability Platform)
+# Validacion integral: Typecheck, Pruebas por Workspace, PostgreSQL 17 y Reglas de Negocio
+
+stages:
+  - install
+  - check
+  - test
+  - build
+
+default:
+  image: oven/bun:1.2-alpine
+  cache:
+    key:
+      files:
+        - bun.lock
+    paths:
+      - node_modules/
+      - "**/node_modules/"
+
+variables:
+  POSTGRES_DB: agronex_test
+  POSTGRES_USER: agronex
+  POSTGRES_PASSWORD: agronex_test_pass
+  DATABASE_URL: "postgresql://agronex:agronex_test_pass@postgres:5432/agronex_test"
+
+install:
+  stage: install
+  script:
+    - bun install --frozen-lockfile
+
+typecheck:
+  stage: check
+  needs: [install]
+  script:
+    - bunx tsc --noEmit -p packages/contracts
+    - bunx tsc --noEmit -p server
+    - bunx tsc --noEmit -p functions
+    - bunx tsc --noEmit -p expo
+
+lint-no-emoji:
+  stage: check
+  needs: []
+  image: alpine:3.20
+  script:
+    # Regla 7 de AGENTS.md: sin emojis en el codigo fuente
+    - apk add --no-cache grep
+    - '! grep -rPn "[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]" --include=*.ts --include=*.tsx server functions expo/app expo/src packages'
+
+test:contracts:
+  stage: test
+  needs: [install]
+  script:
+    - bun run test:contracts
+
+test:server:
+  stage: test
+  needs: [install]
+  services:
+    - name: postgres:17-alpine
+      alias: postgres
+  script:
+    - apk add --no-cache postgresql17-client
+    - until pg_isready -h postgres -p 5432 -U "$POSTGRES_USER"; do echo "Esperando disponibilidad de PostgreSQL 17..."; sleep 1; done
+    - psql "$DATABASE_URL" -f server/src/schema.sql
+    - bun run test:server
+
+test:functions:
+  stage: test
+  needs: [install]
+  script:
+    - bun run test:functions
+
+test:expo:
+  stage: test
+  needs: [install]
+  script:
+    - bun run test:expo
+
+build:api-image:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - docker build -f server/Dockerfile -t $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA .

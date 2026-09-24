@@ -7,10 +7,16 @@ import { AgronexStore } from './AgronexStore';
 import {
   LoginRequestSchema,
   SyncRequestSchema,
+  type ClientAction,
 } from '../../packages/contracts/src';
 
+export interface DurableObjectNamespaceLike<T> {
+  idFromName(name: string): any;
+  get(id: any): T;
+}
+
 export interface Env {
-  AGRONEX_STORE: DurableObjectNamespace<AgronexStore>;
+  AGRONEX_STORE: DurableObjectNamespaceLike<AgronexStore>;
   CORS_ORIGINS?: string;
 }
 
@@ -37,10 +43,10 @@ app.use(
         return null;
       }
       const originsStr =
-        c.env?.CORS_ORIGINS ?? 'http://localhost:8080,http://localhost:8081';
-      const allowed = originsStr
+        ((c.env as Env)?.CORS_ORIGINS) ?? 'http://localhost:8080,http://localhost:8081';
+      const allowed = (originsStr as string)
         .split(',')
-        .map((s) => s.trim())
+        .map((s: string) => s.trim())
         .filter(Boolean);
       return origin && allowed.includes(origin) ? origin : null;
     },
@@ -61,7 +67,7 @@ app.get('/api/health', (c) => {
 });
 
 // Helper para obtener el Actor singleton 'main' de AgronexStore
-export function getStore(env: Env): DurableObjectStub<AgronexStore> {
+export function getStore(env: Env): AgronexStore {
   const id = env.AGRONEX_STORE.idFromName('main');
   return env.AGRONEX_STORE.get(id);
 }
@@ -168,7 +174,7 @@ app.post('/api/sync', async (c) => {
     );
   }
 
-  const syncResult = await store.sync(parseResult.data.actions, user);
+  const syncResult = await store.sync(parseResult.data.actions as unknown as ClientAction[], user);
 
   return c.json({
     ok: true,

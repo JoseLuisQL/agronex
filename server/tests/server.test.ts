@@ -426,6 +426,22 @@ class MockPgDatabase implements IDbClient {
       });
       return { rowCount: 1, rows: [] };
     }
+    if (q.includes('FROM PARCELS PA') && q.includes('LEFT JOIN PRODUCERS PR')) {
+      const parcelId = values[0];
+      const parc = this.parcels.find((p) => p.id === parcelId);
+      if (!parc) return { rowCount: 0, rows: [] };
+      const prod = this.producers.find((pr) => pr.id === parc.producer_id);
+      return {
+        rowCount: 1,
+        rows: [
+          {
+            producer_id: parc.producer_id,
+            parcel_status: parc.status,
+            producer_status: prod ? prod.status : null,
+          },
+        ],
+      };
+    }
     if (q.includes('FROM PARCELS WHERE PRODUCER_ID = $1')) {
       const rows = this.parcels
         .filter((p) => p.producer_id === values[0])
@@ -480,6 +496,16 @@ class MockPgDatabase implements IDbClient {
     if (q.includes('SELECT PRODUCER_ID FROM LOTS WHERE ID = $1')) {
       const lot = this.lots.find((l) => l.id === values[0]);
       return { rowCount: lot ? 1 : 0, rows: lot ? [{ producer_id: lot.producer_id }] : [] };
+    }
+    if (q.includes('SELECT 1 FROM LOTS WHERE CODE = $1')) {
+      const code = values[0];
+      const exists = this.lots.some((l) => l.code === code);
+      return { rowCount: exists ? 1 : 0, rows: exists ? [{ '?column?': 1 }] : [] };
+    }
+    if (q.includes('SELECT 1 FROM LOTS WHERE QR_TOKEN = $1')) {
+      const qr = values[0];
+      const exists = this.lots.some((l) => l.qr_token === qr);
+      return { rowCount: exists ? 1 : 0, rows: exists ? [{ '?column?': 1 }] : [] };
     }
     if (q.includes('INSERT INTO LOTS')) {
       this.lots.push({
@@ -3932,6 +3958,531 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(json.results[0].errorCode).toBe('VALIDATION_ERROR');
       });
     });
+
+    describe('LOT_CREATE: Validación de Dominio y Generación Estable de Pasaporte QR (Issue #4)', () => {
+      let adminToken: string;
+      let producerToken: string;
+      let activeParcelId: string;
+      let activeProducerId: string;
+      let inactiveParcelId: string;
+      let inactiveProducerId: string;
+      let parcelOfOtherProducerId: string;
+
+      beforeEach(() => {
+        adminToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: adminToken,
+          user_id: adminUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+
+        producerToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: producerToken,
+          user_id: prodUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+
+        activeProducerId = crypto.randomUUID();
+        inactiveProducerId = crypto.randomUUID();
+
+        // Productores
+        mockDb.producers.push({
+          id: activeProducerId,
+          user_id: prodUserId,
+          community: 'Huancas',
+          sector: 'Centro',
+          status: 'ACTIVO',
+          created_at: new Date().toISOString(),
+        });
+
+        mockDb.producers.push({
+          id: inactiveProducerId,
+          user_id: prodUserId,
+          community: 'Huancas',
+          sector: 'Sur',
+          status: 'INACTIVO',
+          created_at: new Date().toISOString(),
+        });
+
+        // Parcelas
+        activeParcelId = crypto.randomUUID();
+        mockDb.parcels.push({
+          id: activeParcelId,
+          producer_id: activeProducerId,
+          name: 'Parcela Chuspi Alta Activa',
+          latitude: -13.582,
+          longitude: -73.354,
+          altitude_msnm: 2850,
+          total_area_m2: 10000,
+          irrigation_type: 'GOTEO',
+          status: 'ACTIVA',
+          created_at: new Date().toISOString(),
+        });
+
+        inactiveParcelId = crypto.randomUUID();
+        mockDb.parcels.push({
+          id: inactiveParcelId,
+          producer_id: activeProducerId,
+          name: 'Parcela Inactiva',
+          latitude: -13.582,
+          longitude: -73.354,
+          altitude_msnm: 2850,
+          total_area_m2: 10000,
+          irrigation_type: 'GOTEO',
+          status: 'INACTIVA',
+          created_at: new Date().toISOString(),
+        });
+
+        parcelOfOtherProducerId = crypto.randomUUID();
+        mockDb.parcels.push({
+          id: parcelOfOtherProducerId,
+          producer_id: inactiveProducerId,
+          name: 'Parcela de Productor Inactivo',
+          latitude: -13.582,
+          longitude: -73.354,
+          altitude_msnm: 2850,
+          total_area_m2: 10000,
+          irrigation_type: 'GOTEO',
+          status: 'ACTIVA',
+          created_at: new Date().toISOString(),
+        });
+      });
+
+      it('rechaza LOT_CREATE si el usuario no es admin devolviendo errorCode FORBIDDEN', async () => {
+        const actionId = crypto.randomUUID();
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': producerToken,
+          },
+          body: JSON.stringify({
+            actions: [
+              {
+                id: actionId,
+                type: 'LOT_CREATE',
+                payload: {
+                  parcelId: activeParcelId,
+                  producerId: activeProducerId,
+                  code: 'LOTE-AND-100',
+                  variety: 'HASS',
+                  rootstock: 'Zutano',
+                  treeCount: 200,
+                  yearPlanted: 2021,
+                  areaM2: 5000,
+                  status: 'ACTIVO',
+                },
+              },
+            ],
+          }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        const actResult = json.results.find((r: any) => r.id === actionId);
+        expect(actResult).toBeDefined();
+        expect(actResult.ok).toBe(false);
+        expect(actResult.errorKind).toBe('REJECTED');
+        expect(actResult.errorCode).toBe('FORBIDDEN');
+      });
+
+      it('rechaza LOT_CREATE con formato de código inválido con errorCode RN-01', async () => {
+        const actionId = crypto.randomUUID();
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': adminToken,
+          },
+          body: JSON.stringify({
+            actions: [
+              {
+                id: actionId,
+                type: 'LOT_CREATE',
+                payload: {
+                  parcelId: activeParcelId,
+                  producerId: activeProducerId,
+                  code: 'CODIGO-INVALIDO',
+                  variety: 'HASS',
+                  rootstock: 'Zutano',
+                  treeCount: 200,
+                  yearPlanted: 2021,
+                  areaM2: 5000,
+                  status: 'ACTIVO',
+                },
+              },
+            ],
+          }),
+        });
+
+        const json = await res.json();
+        const actResult = json.results.find((r: any) => r.id === actionId);
+        expect(actResult.ok).toBe(false);
+        expect(actResult.errorKind).toBe('REJECTED');
+        expect(actResult.errorCode).toBe('RN-01');
+      });
+
+      it('rechaza LOT_CREATE con validaciones numéricas inválidas (treeCount, yearPlanted, areaM2)', async () => {
+        const actionTreeZero = crypto.randomUUID();
+        const res1 = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': adminToken,
+          },
+          body: JSON.stringify({
+            actions: [
+              {
+                id: actionTreeZero,
+                type: 'LOT_CREATE',
+                payload: {
+                  parcelId: activeParcelId,
+                  producerId: activeProducerId,
+                  code: 'LOTE-AND-101',
+                  variety: 'HASS',
+                  rootstock: 'Zutano',
+                  treeCount: 0,
+                  yearPlanted: 2021,
+                  areaM2: 5000,
+                  status: 'ACTIVO',
+                },
+              },
+            ],
+          }),
+        });
+
+        const json1 = await res1.json();
+        const actResult1 = json1.results.find((r: any) => r.id === actionTreeZero);
+        expect(actResult1.ok).toBe(false);
+        expect(actResult1.errorCode).toBe('VALIDATION_ERROR');
+
+        const actionYearFuture = crypto.randomUUID();
+        const res2 = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': adminToken,
+          },
+          body: JSON.stringify({
+            actions: [
+              {
+                id: actionYearFuture,
+                type: 'LOT_CREATE',
+                payload: {
+                  parcelId: activeParcelId,
+                  producerId: activeProducerId,
+                  code: 'LOTE-AND-102',
+                  variety: 'HASS',
+                  rootstock: 'Zutano',
+                  treeCount: 150,
+                  yearPlanted: new Date().getFullYear() + 1,
+                  areaM2: 5000,
+                  status: 'ACTIVO',
+                },
+              },
+            ],
+          }),
+        });
+
+        const json2 = await res2.json();
+        const actResult2 = json2.results.find((r: any) => r.id === actionYearFuture);
+        expect(actResult2.ok).toBe(false);
+        expect(actResult2.errorCode).toBe('VALIDATION_ERROR');
+      });
+
+      it('rechaza LOT_CREATE si la parcela no existe con errorCode NOT_FOUND', async () => {
+        const actionId = crypto.randomUUID();
+        const nonExistentParcelId = crypto.randomUUID();
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': adminToken,
+          },
+          body: JSON.stringify({
+            actions: [
+              {
+                id: actionId,
+                type: 'LOT_CREATE',
+                payload: {
+                  parcelId: nonExistentParcelId,
+                  producerId: activeProducerId,
+                  code: 'LOTE-AND-103',
+                  variety: 'HASS',
+                  rootstock: 'Zutano',
+                  treeCount: 200,
+                  yearPlanted: 2021,
+                  areaM2: 5000,
+                  status: 'ACTIVO',
+                },
+              },
+            ],
+          }),
+        });
+
+        const json = await res.json();
+        const actResult = json.results.find((r: any) => r.id === actionId);
+        expect(actResult.ok).toBe(false);
+        expect(actResult.errorCode).toBe('NOT_FOUND');
+      });
+
+      it('rechaza LOT_CREATE si la parcela no pertenece al productor indicado con errorCode INCONSISTENT', async () => {
+        const actionId = crypto.randomUUID();
+        const otherProducerId = crypto.randomUUID();
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': adminToken,
+          },
+          body: JSON.stringify({
+            actions: [
+              {
+                id: actionId,
+                type: 'LOT_CREATE',
+                payload: {
+                  parcelId: activeParcelId,
+                  producerId: otherProducerId, // No coincide con activeProducerId de la parcela
+                  code: 'LOTE-AND-104',
+                  variety: 'HASS',
+                  rootstock: 'Zutano',
+                  treeCount: 200,
+                  yearPlanted: 2021,
+                  areaM2: 5000,
+                  status: 'ACTIVO',
+                },
+              },
+            ],
+          }),
+        });
+
+        const json = await res.json();
+        const actResult = json.results.find((r: any) => r.id === actionId);
+        expect(actResult.ok).toBe(false);
+        expect(actResult.errorCode).toBe('INCONSISTENT');
+      });
+
+      it('rechaza LOT_CREATE si la parcela no está activa con errorCode INACTIVE_PARCEL', async () => {
+        const actionId = crypto.randomUUID();
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': adminToken,
+          },
+          body: JSON.stringify({
+            actions: [
+              {
+                id: actionId,
+                type: 'LOT_CREATE',
+                payload: {
+                  parcelId: inactiveParcelId,
+                  producerId: activeProducerId,
+                  code: 'LOTE-AND-105',
+                  variety: 'HASS',
+                  rootstock: 'Zutano',
+                  treeCount: 200,
+                  yearPlanted: 2021,
+                  areaM2: 5000,
+                  status: 'ACTIVO',
+                },
+              },
+            ],
+          }),
+        });
+
+        const json = await res.json();
+        const actResult = json.results.find((r: any) => r.id === actionId);
+        expect(actResult.ok).toBe(false);
+        expect(actResult.errorCode).toBe('INACTIVE_PARCEL');
+      });
+
+      it('rechaza LOT_CREATE si el productor no está activo con errorCode INACTIVE_PRODUCER', async () => {
+        const actionId = crypto.randomUUID();
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': adminToken,
+          },
+          body: JSON.stringify({
+            actions: [
+              {
+                id: actionId,
+                type: 'LOT_CREATE',
+                payload: {
+                  parcelId: parcelOfOtherProducerId, // Parcela de productor inactivo
+                  code: 'LOTE-AND-106',
+                  variety: 'HASS',
+                  rootstock: 'Zutano',
+                  treeCount: 200,
+                  yearPlanted: 2021,
+                  areaM2: 5000,
+                  status: 'ACTIVO',
+                },
+              },
+            ],
+          }),
+        });
+
+        const json = await res.json();
+        const actResult = json.results.find((r: any) => r.id === actionId);
+        expect(actResult.ok).toBe(false);
+        expect(actResult.errorCode).toBe('INACTIVE_PRODUCER');
+      });
+
+      it('rechaza LOT_CREATE si ya existe un lote con el mismo código con errorCode DUPLICATE_CODE', async () => {
+        mockDb.lots.push({
+          id: crypto.randomUUID(),
+          parcel_id: activeParcelId,
+          producer_id: activeProducerId,
+          code: 'LOTE-AND-107',
+          variety: 'HASS',
+          rootstock: 'Zutano',
+          tree_count: 100,
+          year_planted: 2020,
+          area_m2: 3000,
+          qr_token: crypto.randomUUID(),
+          is_public_trace_active: true,
+          status: 'ACTIVO',
+          created_at: new Date().toISOString(),
+        });
+
+        const actionId = crypto.randomUUID();
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': adminToken,
+          },
+          body: JSON.stringify({
+            actions: [
+              {
+                id: actionId,
+                type: 'LOT_CREATE',
+                payload: {
+                  parcelId: activeParcelId,
+                  producerId: activeProducerId,
+                  code: 'LOTE-AND-107', // Duplicado
+                  variety: 'HASS',
+                  rootstock: 'Zutano',
+                  treeCount: 150,
+                  yearPlanted: 2021,
+                  areaM2: 4000,
+                  status: 'ACTIVO',
+                },
+              },
+            ],
+          }),
+        });
+
+        const json = await res.json();
+        const actResult = json.results.find((r: any) => r.id === actionId);
+        expect(actResult.ok).toBe(false);
+        expect(actResult.errorCode).toBe('DUPLICATE_CODE');
+      });
+
+      it('rechaza LOT_CREATE si el token QR ya existe con errorCode DUPLICATE_QR', async () => {
+        const existingQr = crypto.randomUUID();
+        mockDb.lots.push({
+          id: crypto.randomUUID(),
+          parcel_id: activeParcelId,
+          producer_id: activeProducerId,
+          code: 'LOTE-AND-108',
+          variety: 'HASS',
+          rootstock: 'Zutano',
+          tree_count: 100,
+          year_planted: 2020,
+          area_m2: 3000,
+          qr_token: existingQr,
+          is_public_trace_active: true,
+          status: 'ACTIVO',
+          created_at: new Date().toISOString(),
+        });
+
+        const actionId = crypto.randomUUID();
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': adminToken,
+          },
+          body: JSON.stringify({
+            actions: [
+              {
+                id: actionId,
+                type: 'LOT_CREATE',
+                payload: {
+                  parcelId: activeParcelId,
+                  producerId: activeProducerId,
+                  code: 'LOTE-AND-109',
+                  variety: 'HASS',
+                  rootstock: 'Zutano',
+                  treeCount: 150,
+                  yearPlanted: 2021,
+                  areaM2: 4000,
+                  qrToken: existingQr, // Mismo QR
+                  status: 'ACTIVO',
+                },
+              },
+            ],
+          }),
+        });
+
+        const json = await res.json();
+        const actResult = json.results.find((r: any) => r.id === actionId);
+        expect(actResult.ok).toBe(false);
+        expect(actResult.errorCode).toBe('DUPLICATE_QR');
+      });
+
+      it('crea exitosamente el lote preservando el qrToken del cliente y asignando producer_id de la parcela', async () => {
+        const actionId = crypto.randomUUID();
+        const clientQr = crypto.randomUUID();
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': adminToken,
+          },
+          body: JSON.stringify({
+            actions: [
+              {
+                id: actionId,
+                type: 'LOT_CREATE',
+                payload: {
+                  parcelId: activeParcelId,
+                  code: 'LOTE-AND-110',
+                  variety: 'HASS',
+                  rootstock: 'Duke 7',
+                  treeCount: 300,
+                  yearPlanted: 2022,
+                  areaM2: 8000,
+                  qrToken: clientQr,
+                  isPublicTraceActive: true,
+                  status: 'ACTIVO',
+                },
+              },
+            ],
+          }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        const actResult = json.results.find((r: any) => r.id === actionId);
+        expect(actResult.ok).toBe(true);
+
+        const createdLot = mockDb.lots.find((l) => l.id === actionId);
+        expect(createdLot).toBeDefined();
+        expect(createdLot.code).toBe('LOTE-AND-110');
+        expect(createdLot.qr_token).toBe(clientQr);
+        expect(createdLot.producer_id).toBe(activeProducerId);
+      });
+    });
   });
 });
-

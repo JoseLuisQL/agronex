@@ -221,6 +221,10 @@ export class AgronexStore {
     };
   }
 
+  async authenticateToken(token: string | undefined): Promise<User | null> {
+    return this.authenticate(token);
+  }
+
   /**
    * Cierre de sesión e invalidación del token.
    */
@@ -904,11 +908,129 @@ export class AgronexStore {
               });
               continue;
             }
+
+            if (typeof p.treeCount !== 'number' || !Number.isInteger(p.treeCount) || p.treeCount <= 0) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'El conteo de árboles debe ser un número entero mayor a 0',
+                errorKind: 'REJECTED',
+                errorCode: 'VALIDATION_ERROR',
+              });
+              continue;
+            }
+
+            const currentYear = new Date().getFullYear();
+            if (typeof p.yearPlanted !== 'number' || !Number.isInteger(p.yearPlanted) || p.yearPlanted < 1950 || p.yearPlanted > currentYear) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: `El año de plantación debe estar entre 1950 y ${currentYear}`,
+                errorKind: 'REJECTED',
+                errorCode: 'VALIDATION_ERROR',
+              });
+              continue;
+            }
+
+            if (typeof p.areaM2 !== 'number' || p.areaM2 <= 0) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'El área del lote debe ser mayor a 0 m²',
+                errorKind: 'REJECTED',
+                errorCode: 'VALIDATION_ERROR',
+              });
+              continue;
+            }
+
+            // Validar existencia y estado de parcela
+            const parcel = await this.storage.get<Parcel>(`parcel_${p.parcelId}`);
+            if (!parcel) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Parcela no encontrada',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
+              continue;
+            }
+
+            if (p.producerId && parcel.producerId !== p.producerId) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'La parcela no pertenece al productor indicado',
+                errorKind: 'REJECTED',
+                errorCode: 'INCONSISTENT',
+              });
+              continue;
+            }
+
+            if (parcel.status !== 'ACTIVA') {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'La parcela no se encuentra activa',
+                errorKind: 'REJECTED',
+                errorCode: 'INACTIVE_PARCEL',
+              });
+              continue;
+            }
+
+            const producer = await this.storage.get<Producer>(`producer_${parcel.producerId}`);
+            if (!producer || producer.status !== 'ACTIVO') {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'El productor no se encuentra activo',
+                errorKind: 'REJECTED',
+                errorCode: 'INACTIVE_PRODUCER',
+              });
+              continue;
+            }
+
+            // Validar unicidad de código y QR
+            const lotsMap = await this.storage.list<Lot>({ prefix: 'lot_' });
+            const existingLots = Array.from(lotsMap.values());
+            const duplicateCode = existingLots.some((l) => l.code === p.code);
+            if (duplicateCode) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: `Ya existe un lote registrado con el código ${p.code}`,
+                errorKind: 'REJECTED',
+                errorCode: 'DUPLICATE_CODE',
+              });
+              continue;
+            }
+
+            let effectiveQrToken: string;
+            const isUuid = p.qrToken && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.qrToken);
+            if (isUuid) {
+              const duplicateQr = existingLots.some((l) => l.qrToken === p.qrToken);
+              if (duplicateQr) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'El token QR ya se encuentra asignado a otro lote',
+                  errorKind: 'REJECTED',
+                  errorCode: 'DUPLICATE_QR',
+                });
+                continue;
+              }
+              effectiveQrToken = p.qrToken!;
+            } else {
+              effectiveQrToken = crypto.randomUUID();
+            }
+
             const newLot: Lot = {
               ...p,
+              variety: p.variety || 'HASS',
               id: act.id,
-              qrToken: crypto.randomUUID(),
-              isPublicTraceActive: true,
+              producerId: parcel.producerId,
+              qrToken: effectiveQrToken,
+              isPublicTraceActive: p.isPublicTraceActive ?? true,
               status: p.status || 'ACTIVO',
               createdAt: new Date().toISOString(),
             };
