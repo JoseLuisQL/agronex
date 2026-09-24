@@ -125,15 +125,35 @@ export async function processClientAction(
         // Si incluye evidencias fotográficas locales capturadas offline
         if (action.localEvidence && action.localEvidence.length > 0) {
           for (const ev of action.localEvidence) {
+            let capturedAtISO = new Date().toISOString();
+            if (ev.capturedAt) {
+              const capturedDateKey = ev.capturedAt.slice(0, 10);
+              if (!validateNonFutureDate(capturedDateKey)) {
+                return {
+                  id: action.id,
+                  ok: false,
+                  error: 'Fecha de captura de evidencia futura no permitida en Andarapa (RN-02)',
+                  errorKind: 'REJECTED',
+                  errorCode: 'RN-02',
+                };
+              }
+              const parsedDate = new Date(ev.capturedAt);
+              if (!isNaN(parsedDate.getTime())) {
+                capturedAtISO = parsedDate.toISOString();
+              }
+            }
+
+            // Fase A: La evidencia se persiste desacoplada del binario pesado,
+            // con remote_url = NULL y upload_status = 'PENDING'.
             await client.query(
-              `INSERT INTO evidences (id, activity_id, lot_id, remote_url, caption, captured_at)
-               VALUES ($1, $2, $3, $4, $5, NOW())`,
+              `INSERT INTO evidences (id, activity_id, lot_id, remote_url, upload_status, caption, captured_at)
+               VALUES ($1, $2, $3, NULL, 'PENDING', $4, $5)`,
               [
                 ev.id,
                 action.id,
                 p.lotId,
-                ev.base64OrUri,
                 ev.caption || null,
+                capturedAtISO,
               ]
             );
           }

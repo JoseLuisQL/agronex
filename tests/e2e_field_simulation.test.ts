@@ -130,15 +130,76 @@ class MockE2EDatabase implements IDbClient {
     }
 
     if (q.includes('INSERT INTO EVIDENCES')) {
-      this.evidences.push({
-        id: values[0],
-        activity_id: values[1],
-        lot_id: values[2],
-        remote_url: values[3],
-        caption: values[4],
-        captured_at: new Date().toISOString(),
-      });
+      if (q.includes("'PENDING'")) {
+        this.evidences.push({
+          id: values[0],
+          activity_id: values[1],
+          lot_id: values[2],
+          remote_url: null,
+          upload_status: 'PENDING',
+          caption: values[3] || null,
+          captured_at: values[4] || new Date().toISOString(),
+          uploaded_at: null,
+        });
+      } else if (q.includes('UPLOAD_STATUS')) {
+        this.evidences.push({
+          id: values[0],
+          activity_id: values[1],
+          lot_id: values[2],
+          remote_url: values[3] || null,
+          upload_status: values[4] || (values[3] ? 'UPLOADED' : 'PENDING'),
+          caption: values[5] || null,
+          captured_at: values[6] || new Date().toISOString(),
+          uploaded_at: values[3] ? new Date().toISOString() : null,
+        });
+      } else {
+        this.evidences.push({
+          id: values[0],
+          activity_id: values[1],
+          lot_id: values[2],
+          remote_url: values[3] || null,
+          upload_status: values[3] ? 'UPLOADED' : 'PENDING',
+          caption: values[4] || null,
+          captured_at: new Date().toISOString(),
+          uploaded_at: values[3] ? new Date().toISOString() : null,
+        });
+      }
       return { rowCount: 1, rows: [] };
+    }
+    if (
+      q.includes('FROM EVIDENCES E') &&
+      q.includes('JOIN ACTIVITIES A') &&
+      q.includes('JOIN LOTS L') &&
+      q.includes('WHERE E.ID = $1')
+    ) {
+      const ev = this.evidences.find((e) => e.id === values[0]);
+      if (!ev) return { rowCount: 0, rows: [] };
+      const act = this.activities.find((a) => a.id === ev.activity_id);
+      const lot = this.lots.find((l) => l.id === ev.lot_id);
+      return {
+        rowCount: 1,
+        rows: [
+          {
+            id: ev.id,
+            activity_id: ev.activity_id,
+            lot_id: ev.lot_id,
+            remote_url: ev.remote_url,
+            upload_status: ev.upload_status || (ev.remote_url ? 'UPLOADED' : 'PENDING'),
+            activityProducerId: act?.producer_id,
+            lotProducerId: lot?.producer_id,
+          },
+        ],
+      };
+    }
+    if (q.includes('UPDATE EVIDENCES') && q.includes('SET REMOTE_URL = $1, UPLOAD_STATUS = \'UPLOADED\'')) {
+      const ev = this.evidences.find((e) => e.id === values[1]);
+      if (ev) {
+        ev.remote_url = values[0];
+        ev.upload_status = 'UPLOADED';
+        ev.uploaded_at = new Date().toISOString();
+        return { rowCount: 1, rows: [] };
+      }
+      return { rowCount: 0, rows: [] };
     }
 
     if (q.includes('FROM ACTIVITIES A') && q.includes('WHERE A.PRODUCER_ID = $1')) {
@@ -212,7 +273,10 @@ class MockE2EDatabase implements IDbClient {
         .filter((e) => {
           if (q.includes('A.DELETED_AT IS NULL')) {
             const act = this.activities.find((a) => a.id === e.activity_id);
-            return act && !act.deleted_at;
+            if (!act || act.deleted_at) return false;
+          }
+          if (q.includes("UPLOAD_STATUS = 'UPLOADED'")) {
+            return e.upload_status === 'UPLOADED' && Boolean(e.remote_url);
           }
           return true;
         })
@@ -220,8 +284,10 @@ class MockE2EDatabase implements IDbClient {
           id: e.id,
           activityId: e.activity_id,
           remoteUrl: e.remote_url,
+          uploadStatus: e.upload_status || (e.remote_url ? 'UPLOADED' : 'PENDING'),
           caption: e.caption,
           capturedAt: e.captured_at,
+          uploadedAt: e.uploaded_at,
         }));
       return { rowCount: rows.length, rows };
     }
@@ -485,6 +551,8 @@ describe('FASE 6: Simulación End-to-End de Campo (Andarapa)', () => {
     // -------------------------------------------------------------
     expect(mockDb.activities.length).toBe(3);
     expect(mockDb.evidences.length).toBe(1);
+    expect(mockDb.evidences[0].upload_status).toBe('PENDING');
+    expect(mockDb.evidences[0].remote_url).toBeNull();
     expect(mockDb.appliedActions.size).toBe(3);
 
     // -------------------------------------------------------------
@@ -502,8 +570,9 @@ describe('FASE 6: Simulación End-to-End de Campo (Andarapa)', () => {
     expect(updatedLocalSnap?.activities.length).toBe(3);
 
     // -------------------------------------------------------------
-    // PASO 7: Consulta Pública de Trazabilidad por Código QR (Sin Auth)
+    // PASO 7: Consulta Pública de Trazabilidad por Código QR (Sin Auth) - Fase A (PENDING)
     // -------------------------------------------------------------
+    // La evidencia aún no se ha subido por POST /api/upload/:id, por lo que NO se expone en trazabilidad pública
     const traceResponse = await app.request(`/api/trace/${qrTokenField}`);
     expect(traceResponse.status).toBe(200);
 
@@ -513,7 +582,44 @@ describe('FASE 6: Simulación End-to-End de Campo (Andarapa)', () => {
     expect(traceJson.traceData.metrics.meetsExportStandard).toBe(true);
     expect(traceJson.traceData.metrics.maxDryMatterPercentage).toBe(23.4);
     expect(traceJson.traceData.activities.length).toBe(3);
-    expect(traceJson.traceData.evidences.length).toBe(1);
+    expect(traceJson.traceData.evidences.length).toBe(0);
+
+    // -------------------------------------------------------------
+    // PASO 7.1: Fase B - Carga Binaria Multipart Independiente vía POST /api/upload/:evidenceId
+    // -------------------------------------------------------------
+    const formData = new FormData();
+    formData.append(
+      'file',
+      new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])], 'cosecha_andarapa.jpg', {
+        type: 'image/jpeg',
+      })
+    );
+
+    const uploadResponse = await app.request(`/api/upload/${photoId}`, {
+      method: 'POST',
+      headers: {
+        'X-AGRO-Token': sessionToken,
+      },
+      body: formData,
+    });
+
+    expect(uploadResponse.status).toBe(200);
+    const uploadJson = await uploadResponse.json();
+    expect(uploadJson.ok).toBe(true);
+    expect(uploadJson.evidenceId).toBe(photoId);
+    expect(uploadJson.remoteUrl).toBe(`/uploads/${lotEntity.id}/${photoId}.jpg`);
+
+    expect(mockDb.evidences[0].upload_status).toBe('UPLOADED');
+    expect(mockDb.evidences[0].remote_url).toBe(`/uploads/${lotEntity.id}/${photoId}.jpg`);
+
+    // Al consultar nuevamente la trazabilidad pública por QR, ahora sí se expone la evidencia con remoteUrl limpio
+    const traceResponseUploaded = await app.request(`/api/trace/${qrTokenField}`);
+    expect(traceResponseUploaded.status).toBe(200);
+    const traceJsonUploaded = await traceResponseUploaded.json();
+    expect(traceJsonUploaded.ok).toBe(true);
+    expect(traceJsonUploaded.traceData.evidences.length).toBe(1);
+    expect(traceJsonUploaded.traceData.evidences[0].remoteUrl).toBe(`/uploads/${lotEntity.id}/${photoId}.jpg`);
+    expect(traceJsonUploaded.traceData.evidences[0].uploadStatus).toBe('UPLOADED');
 
     // -------------------------------------------------------------
     // PASO 8: Idempotencia Ante Reintento de Sincronización

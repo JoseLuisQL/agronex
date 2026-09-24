@@ -153,6 +153,7 @@ export interface Evidence {
   lotId: string;
   localUri?: string;     // Para despliegue visual optimista offline
   remoteUrl?: string;    // URL final tras sincronización / subida multipart
+  uploadStatus?: 'PENDING' | 'UPLOADED' | 'FAILED';
   caption?: string;
   capturedAt: string;
   uploadedAt?: string;

@@ -2,6 +2,8 @@
 // Pruebas Unitarias e Integración para Backend VPS (Bun + Hono + PostgreSQL 17)
 
 import { describe, expect, it, beforeEach } from 'bun:test';
+import path from 'path';
+import fs from 'fs';
 import { app } from '../src/index';
 import { setCustomWithTx, type IDbClient } from '../src/db';
 import { processClientAction, toSafeMessage } from '../src/sync/actions';
@@ -651,15 +653,76 @@ class MockPgDatabase implements IDbClient {
 
     // 9. EVIDENCES
     if (q.includes('INSERT INTO EVIDENCES')) {
-      this.evidences.push({
-        id: values[0],
-        activity_id: values[1],
-        lot_id: values[2],
-        remote_url: values[3],
-        caption: values[4],
-        captured_at: new Date().toISOString(),
-      });
+      if (q.includes("'PENDING'")) {
+        this.evidences.push({
+          id: values[0],
+          activity_id: values[1],
+          lot_id: values[2],
+          remote_url: null,
+          upload_status: 'PENDING',
+          caption: values[3] || null,
+          captured_at: values[4] || new Date().toISOString(),
+          uploaded_at: null,
+        });
+      } else if (q.includes('UPLOAD_STATUS')) {
+        this.evidences.push({
+          id: values[0],
+          activity_id: values[1],
+          lot_id: values[2],
+          remote_url: values[3] || null,
+          upload_status: values[4] || (values[3] ? 'UPLOADED' : 'PENDING'),
+          caption: values[5] || null,
+          captured_at: values[6] || new Date().toISOString(),
+          uploaded_at: values[3] ? new Date().toISOString() : null,
+        });
+      } else {
+        this.evidences.push({
+          id: values[0],
+          activity_id: values[1],
+          lot_id: values[2],
+          remote_url: values[3] || null,
+          upload_status: values[3] ? 'UPLOADED' : 'PENDING',
+          caption: values[4] || null,
+          captured_at: new Date().toISOString(),
+          uploaded_at: values[3] ? new Date().toISOString() : null,
+        });
+      }
       return { rowCount: 1, rows: [] };
+    }
+    if (
+      q.includes('FROM EVIDENCES E') &&
+      q.includes('JOIN ACTIVITIES A') &&
+      q.includes('JOIN LOTS L') &&
+      q.includes('WHERE E.ID = $1')
+    ) {
+      const ev = this.evidences.find((e) => e.id === values[0]);
+      if (!ev) return { rowCount: 0, rows: [] };
+      const act = this.activities.find((a) => a.id === ev.activity_id);
+      const lot = this.lots.find((l) => l.id === ev.lot_id);
+      return {
+        rowCount: 1,
+        rows: [
+          {
+            id: ev.id,
+            activity_id: ev.activity_id,
+            lot_id: ev.lot_id,
+            remote_url: ev.remote_url,
+            upload_status: ev.upload_status || (ev.remote_url ? 'UPLOADED' : 'PENDING'),
+            activityProducerId: act?.producer_id,
+            lotProducerId: lot?.producer_id,
+          },
+        ],
+      };
+    }
+    if (q.includes('UPDATE EVIDENCES') && q.includes('SET REMOTE_URL = $1, UPLOAD_STATUS = \'UPLOADED\'')) {
+      const ev = this.evidences.find((e) => e.id === values[1]);
+      if (ev) {
+        ev.remote_url = values[0];
+        ev.upload_status = 'UPLOADED';
+        ev.uploaded_at = new Date().toISOString();
+        return { rowCount: 1, rows: [] };
+      }
+      return { rowCount: 0, rows: [] };
     }
     if (q.includes('FROM EVIDENCES') && q.includes('JOIN ACTIVITIES A')) {
       const rows = this.evidences
@@ -668,15 +731,20 @@ class MockPgDatabase implements IDbClient {
           const actActive = act && !act.deleted_at;
           const matchLot = q.includes('E.LOT_ID = $1') ? e.lot_id === values[0] : true;
           const matchProd = q.includes('A.PRODUCER_ID = $1') ? act?.producer_id === values[0] : true;
-          return actActive && matchLot && matchProd;
+          const matchUploaded = q.includes('UPLOAD_STATUS = \'UPLOADED\'')
+            ? (e.upload_status === 'UPLOADED' && Boolean(e.remote_url))
+            : true;
+          return actActive && matchLot && matchProd && matchUploaded;
         })
         .map((e) => ({
           id: e.id,
           activityId: e.activity_id,
           lotId: e.lot_id,
           remoteUrl: e.remote_url,
+          uploadStatus: e.upload_status || (e.remote_url ? 'UPLOADED' : 'PENDING'),
           caption: e.caption,
           capturedAt: e.captured_at,
+          uploadedAt: e.uploaded_at,
         }));
       return { rowCount: rows.length, rows };
     }
@@ -687,8 +755,10 @@ class MockPgDatabase implements IDbClient {
           id: e.id,
           activityId: e.activity_id,
           remoteUrl: e.remote_url,
+          uploadStatus: e.upload_status || (e.remote_url ? 'UPLOADED' : 'PENDING'),
           caption: e.caption,
           capturedAt: e.captured_at,
+          uploadedAt: e.uploaded_at,
         }));
       return { rowCount: rows.length, rows };
     }
@@ -2544,6 +2614,301 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(json.results[0].ok).toBe(false);
         expect(json.results[0].errorKind).toBe('REJECTED');
         expect(json.results[0].errorCode).toBe('NOT_FOUND');
+      });
+    });
+
+    describe('Subida de Evidencias Fotográficas vía POST /api/upload/:evidenceId e Idempotencia (Issue #2)', () => {
+      let adminToken: string;
+      let producerToken: string;
+      const testEvidenceId = 'eeee0000-0000-4000-8000-000000000001';
+      const testActivityId = 'ffff0000-0000-4000-8000-000000000001';
+
+      beforeEach(() => {
+        adminToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: adminToken,
+          user_id: adminUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+
+        producerToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: producerToken,
+          user_id: prodUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+
+        // Crear una actividad y una evidencia PENDING en mockDb
+        mockDb.activities.push({
+          id: testActivityId,
+          lot_id: lot1Id,
+          producer_id: producer1Id,
+          type: 'COSECHA',
+          date: getTodayLimaKey(),
+          description: 'Cosecha de prueba para subida de fotos',
+          specific_data: { totalKg: 1000, dryMatterPercentage: 22.0 },
+          is_audited: false,
+          created_at: new Date().toISOString(),
+        });
+
+        mockDb.evidences.push({
+          id: testEvidenceId,
+          activity_id: testActivityId,
+          lot_id: lot1Id,
+          remote_url: null,
+          upload_status: 'PENDING',
+          caption: 'Foto testigo de cosecha',
+          captured_at: new Date().toISOString(),
+          uploaded_at: null,
+        });
+      });
+
+      it('rechaza subida sin token de autenticación devolviendo 401', async () => {
+        const formData = new FormData();
+        formData.append('file', new File(['dummy content'], 'foto.jpg', { type: 'image/jpeg' }));
+
+        const res = await app.request(`/api/upload/${testEvidenceId}`, {
+          method: 'POST',
+          body: formData,
+        });
+        expect(res.status).toBe(401);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toContain('No autorizado');
+      });
+
+      it('rechaza evidencia con ID no válido (no UUID) devolviendo 400', async () => {
+        const formData = new FormData();
+        formData.append('file', new File(['dummy content'], 'foto.jpg', { type: 'image/jpeg' }));
+
+        const res = await app.request('/api/upload/id-no-valido-123', {
+          method: 'POST',
+          headers: { 'X-AGRO-Token': producerToken },
+          body: formData,
+        });
+        expect(res.status).toBe(400);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toBe('Identificador de evidencia inválido');
+      });
+
+      it('rechaza evidencia inexistente en base de datos devolviendo 404', async () => {
+        const randomEvidenceId = crypto.randomUUID();
+        const formData = new FormData();
+        formData.append('file', new File(['dummy content'], 'foto.jpg', { type: 'image/jpeg' }));
+
+        const res = await app.request(`/api/upload/${randomEvidenceId}`, {
+          method: 'POST',
+          headers: { 'X-AGRO-Token': producerToken },
+          body: formData,
+        });
+        expect(res.status).toBe(404);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toBe('Evidencia no encontrada');
+      });
+
+      it('rechaza intento de subida por productor que no es dueño del lote/labor devolviendo 403', async () => {
+        mockDb.users.push({
+          id: otherProdUserId,
+          dni: '30000003',
+          password_hash: DEFAULT_PASSWORD_HASH,
+          name: 'Segundo Productor',
+          phone: '984998877',
+          role: 'productor',
+          is_active: true,
+          created_at: new Date().toISOString(),
+        });
+        mockDb.producers.push({
+          id: otherProducerId,
+          user_id: otherProdUserId,
+          community: 'Andarapa',
+          sector: 'Centro',
+          status: 'ACTIVO',
+          created_at: new Date().toISOString(),
+        });
+        const otherToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: otherToken,
+          user_id: otherProdUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+
+        const formData = new FormData();
+        formData.append('file', new File(['dummy content'], 'foto.jpg', { type: 'image/jpeg' }));
+
+        const res = await app.request(`/api/upload/${testEvidenceId}`, {
+          method: 'POST',
+          headers: { 'X-AGRO-Token': otherToken },
+          body: formData,
+        });
+        expect(res.status).toBe(403);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toContain('No autorizado para subir archivos en esta evidencia');
+      });
+
+      it('rechaza petición cuando no se envía archivo en el campo file devolviendo 400', async () => {
+        const formData = new FormData();
+        formData.append('otro_campo', 'valor');
+
+        const res = await app.request(`/api/upload/${testEvidenceId}`, {
+          method: 'POST',
+          headers: { 'X-AGRO-Token': producerToken },
+          body: formData,
+        });
+        expect(res.status).toBe(400);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toContain('Archivo no encontrado');
+      });
+
+      it('rechaza archivo con tipo MIME no permitido (ej: text/plain o image/gif) devolviendo 400', async () => {
+        const formData = new FormData();
+        formData.append('file', new File(['contenido de texto'], 'documento.txt', { type: 'text/plain' }));
+
+        const res = await app.request(`/api/upload/${testEvidenceId}`, {
+          method: 'POST',
+          headers: { 'X-AGRO-Token': producerToken },
+          body: formData,
+        });
+        expect(res.status).toBe(400);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toContain('Solo se acepta image/jpeg o image/png');
+      });
+
+      it('rechaza archivo que excede el tamaño máximo permitido de 5 MB devolviendo 413', async () => {
+        const largeBuffer = new Uint8Array(5 * 1024 * 1024 + 100);
+        const formData = new FormData();
+        formData.append('file', new File([largeBuffer], 'foto_pesada.jpg', { type: 'image/jpeg' }));
+
+        const res = await app.request(`/api/upload/${testEvidenceId}`, {
+          method: 'POST',
+          headers: { 'X-AGRO-Token': producerToken },
+          body: formData,
+        });
+        expect(res.status).toBe(413);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+        expect(json.error).toContain('5 MB');
+      });
+
+      it('sube exitosamente una imagen válida JPEG, guarda en disco y actualiza estado a UPLOADED', async () => {
+        const imageBuffer = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+        const formData = new FormData();
+        formData.append('file', new File([imageBuffer], 'evidencia.jpg', { type: 'image/jpeg' }));
+
+        const res = await app.request(`/api/upload/${testEvidenceId}`, {
+          method: 'POST',
+          headers: { 'X-AGRO-Token': producerToken },
+          body: formData,
+        });
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.evidenceId).toBe(testEvidenceId);
+        expect(json.remoteUrl).toBe(`/uploads/${lot1Id}/${testEvidenceId}.jpg`);
+
+        const evInDb = mockDb.evidences.find((e) => e.id === testEvidenceId);
+        expect(evInDb).toBeDefined();
+        expect(evInDb?.upload_status).toBe('UPLOADED');
+        expect(evInDb?.remote_url).toBe(`/uploads/${lot1Id}/${testEvidenceId}.jpg`);
+      });
+
+      it('permite que un administrador suba la evidencia para cualquier lote', async () => {
+        const adminEvidenceId = crypto.randomUUID();
+        mockDb.evidences.push({
+          id: adminEvidenceId,
+          activity_id: testActivityId,
+          lot_id: lot1Id,
+          remote_url: null,
+          upload_status: 'PENDING',
+          caption: 'Foto subida por admin',
+          captured_at: new Date().toISOString(),
+          uploaded_at: null,
+        });
+
+        const imageBuffer = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+        const formData = new FormData();
+        formData.append('file', new File([imageBuffer], 'admin_evidencia.png', { type: 'image/png' }));
+
+        const res = await app.request(`/api/upload/${adminEvidenceId}`, {
+          method: 'POST',
+          headers: { 'X-AGRO-Token': adminToken },
+          body: formData,
+        });
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.remoteUrl).toBe(`/uploads/${lot1Id}/${adminEvidenceId}.png`);
+      });
+
+      it('idempotencia: responde 200 con alreadyUploaded: true si la evidencia ya está en estado UPLOADED', async () => {
+        const uploadedEvId = crypto.randomUUID();
+        mockDb.evidences.push({
+          id: uploadedEvId,
+          activity_id: testActivityId,
+          lot_id: lot1Id,
+          remote_url: `/uploads/${lot1Id}/${uploadedEvId}.jpg`,
+          upload_status: 'UPLOADED',
+          caption: 'Foto ya sincronizada',
+          captured_at: new Date().toISOString(),
+          uploaded_at: new Date().toISOString(),
+        });
+
+        const formData = new FormData();
+        formData.append('file', new File(['dummy'], 'foto.jpg', { type: 'image/jpeg' }));
+
+        const res = await app.request(`/api/upload/${uploadedEvId}`, {
+          method: 'POST',
+          headers: { 'X-AGRO-Token': producerToken },
+          body: formData,
+        });
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.alreadyUploaded).toBe(true);
+        expect(json.remoteUrl).toBe(`/uploads/${lot1Id}/${uploadedEvId}.jpg`);
+      });
+
+      it('servicio estático /uploads/:lotId/:file sirve la imagen subida con Content-Type adecuado', async () => {
+        const staticEvId = crypto.randomUUID();
+        const imageBuffer = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+        const formData = new FormData();
+        formData.append('file', new File([imageBuffer], 'static.jpg', { type: 'image/jpeg' }));
+
+        mockDb.evidences.push({
+          id: staticEvId,
+          activity_id: testActivityId,
+          lot_id: lot1Id,
+          remote_url: null,
+          upload_status: 'PENDING',
+          caption: 'Para servicio estático',
+          captured_at: new Date().toISOString(),
+          uploaded_at: null,
+        });
+
+        await app.request(`/api/upload/${staticEvId}`, {
+          method: 'POST',
+          headers: { 'X-AGRO-Token': producerToken },
+          body: formData,
+        });
+
+        const getRes = await app.request(`/uploads/${lot1Id}/${staticEvId}.jpg`);
+        expect(getRes.status).toBe(200);
+        expect(getRes.headers.get('Content-Type')).toBe('image/jpeg');
+      });
+
+      it('servicio estático /uploads/:lotId/:file previene directory traversal devolviendo 400', async () => {
+        const res = await app.request('/uploads/..%2F..%2Fetc/passwd.jpg');
+        expect(res.status).toBe(400);
+      });
+
+      it('servicio estático /uploads/:lotId/:file devuelve 404 para archivo inexistente', async () => {
+        const nonExistentFile = crypto.randomUUID() + '.jpg';
+        const res = await app.request(`/uploads/${lot1Id}/${nonExistentFile}`);
+        expect(res.status).toBe(404);
       });
     });
   });

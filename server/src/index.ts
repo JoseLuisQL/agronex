@@ -4,11 +4,13 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
+import path from 'path';
+import fs from 'fs';
 
 import { authRouter } from './routes/auth';
 import { syncRouter } from './routes/sync';
 import { traceRouter } from './routes/trace';
-import { uploadRouter } from './routes/upload';
+import { uploadRouter, UPLOADS_BASE_DIR } from './routes/upload';
 import { exportRouter } from './routes/export';
 import { presenceRouter } from './routes/presence';
 
@@ -69,6 +71,42 @@ app.route('/api/trace', traceRouter);
 app.route('/api/upload', uploadRouter);
 app.route('/api/export', exportRouter);
 app.route('/api/presence', presenceRouter);
+
+// Servir evidencias fotográficas de campo con protección anti directory-traversal
+app.get('/uploads/:lotId/:file', async (c) => {
+  const lotId = c.req.param('lotId');
+  const file = c.req.param('file');
+
+  if (
+    !/^[0-9a-fA-F-]+$/.test(lotId) ||
+    !/^[0-9a-fA-F-]+\.(jpg|jpeg|png)$/i.test(file)
+  ) {
+    return c.text('Ruta de archivo no válida', 400);
+  }
+
+  const resolvedBase = path.resolve(UPLOADS_BASE_DIR);
+  const resolvedPath = path.resolve(resolvedBase, lotId, file);
+
+  if (!resolvedPath.startsWith(resolvedBase)) {
+    return c.text('Acceso no permitido', 403);
+  }
+
+  if (!fs.existsSync(resolvedPath)) {
+    return c.text('Evidencia no encontrada', 404);
+  }
+
+  const ext = path.extname(file).toLowerCase();
+  const contentType = ext === '.png' ? 'image/png' : 'image/jpeg';
+  const fileBytes = await Bun.file(resolvedPath).arrayBuffer();
+
+  return new Response(fileBytes, {
+    headers: {
+      'Content-Type': contentType,
+      'Cache-Control': 'public, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+});
 
 const PORT = Number(process.env.PORT || 3000);
 

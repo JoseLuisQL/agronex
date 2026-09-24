@@ -254,12 +254,21 @@ export const ActivitySchema = z
 // -------------------------------------------------------------
 // Evidencias Fotográficas
 // -------------------------------------------------------------
+export const EvidenceUploadStatusSchema = z.enum(['PENDING', 'UPLOADED', 'FAILED']);
+
 export const EvidenceSchema = z.object({
   id: z.string().uuid(),
   activityId: z.string().uuid(),
   lotId: z.string().uuid(),
   localUri: z.string().optional(),
-  remoteUrl: z.string().url().optional(),
+  remoteUrl: z
+    .string()
+    .refine(
+      (val) => !val.startsWith('data:') && !val.startsWith('file:'),
+      'remoteUrl no debe contener URIs locales ni cadenas base64'
+    )
+    .optional(),
+  uploadStatus: EvidenceUploadStatusSchema.default('PENDING'),
   caption: z.string().max(200).optional(),
   capturedAt: z.string().datetime(),
   uploadedAt: z.string().datetime().optional(),
@@ -391,11 +400,20 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
     }),
     localEvidence: z
       .array(
-        z.object({
-          id: z.string().uuid(),
-          base64OrUri: z.string().min(1),
-          caption: z.string().optional(),
-        })
+        z
+          .object({
+            id: z.string().uuid(),
+            localUri: z.string().optional(),
+            base64OrUri: z.string().optional(),
+            caption: z.string().max(200).optional(),
+            capturedAt: z.string().optional(),
+            mimeType: z.enum(['image/jpeg', 'image/png']).optional(),
+            sizeBytes: z.number().int().positive().optional(),
+          })
+          .refine(
+            (data) => Boolean(data.localUri || data.base64OrUri),
+            'Se requiere localUri o base64OrUri'
+          )
       )
       .optional(),
   }),

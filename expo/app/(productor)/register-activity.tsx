@@ -141,7 +141,9 @@ export default function RegisterActivityScreen() {
         id: 'inspect-temp',
         activityId: 'current-act',
         lotId: selectedLotId,
-        remoteUrl: photoUri,
+        localUri: photoUri,
+        remoteUrl: undefined,
+        uploadStatus: 'PENDING',
         caption: `Evidencia de ${activityType} - Lote ${activeLot?.code || '01'}`,
         capturedAt: new Date().toISOString(),
       }
@@ -255,6 +257,7 @@ export default function RegisterActivityScreen() {
         break;
     }
 
+    const evidenceId = crypto.randomUUID();
     const action: ClientAction = {
       id: crypto.randomUUID(),
       type: 'ACTIVITY_CREATE',
@@ -269,9 +272,14 @@ export default function RegisterActivityScreen() {
       localEvidence: photoUri
         ? [
             {
-              id: crypto.randomUUID(),
-              base64OrUri: photoUri,
+              id: evidenceId,
+              localUri: photoUri,
               caption: `Evidencia fotográfica ${activityType} - ${activeLot?.code || 'LOTE-AND-001'}`,
+              capturedAt: new Date().toISOString(),
+              mimeType:
+                photoUri.endsWith('.png') || photoUri.startsWith('data:image/png')
+                  ? 'image/png'
+                  : 'image/jpeg',
             },
           ]
         : undefined,
