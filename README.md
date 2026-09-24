@@ -175,6 +175,11 @@ A continuacion se detallan todas las variables de configuracion del sistema. El 
 | `ADMIN_NAME` | Nombre completo para aprovisionamiento con `seed:admin` | Opcional | `server` (CLI/Script) |
 | `ADMIN_PASSWORD` | Contrasena inicial (minimo 8 car.) para `seed:admin` | Opcional | `server` (CLI/Script) |
 | `ADMIN_PHONE` | Telefono celular opcional para `seed:admin` | Opcional | `server` (CLI/Script) |
+| `SEED_PRODUCER_PASSWORD`| Contrasena (minimo 8 car.) asignada a los productores del sembrado integral `server/src/seedAll.ts`. Obligatoria para ese script | Sin defecto (obligatoria) | `server` (CLI/Script) |
+| `ENABLE_DEMO_SEED` | `"1"` habilita el sembrado de usuarios demo de evaluacion en el backend Edge | `"0"` (desactivado) | `functions` (wrangler) |
+| `EXPO_PUBLIC_ENABLE_DEMO_ACCESS` | `"1"` muestra los botones de acceso rapido demo en la pantalla de login | `"0"` (desactivado) | `expo` |
+
+Nota de seguridad (Norma 8.2): no existen credenciales por defecto en el codigo. `DATABASE_URL` es obligatoria para el backend VPS y `seed.sql` es exclusivo del desarrollo local con Docker. Los accesos demo (login rapido y sembrado Edge) permanecen ocultos salvo que se activen explicitamente con las banderas anteriores.
 
 ---
 
