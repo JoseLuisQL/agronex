@@ -609,4 +609,156 @@ describe('FASE 1: Contratos y Reglas de Negocio Agronómico (Andarapa)', () => {
       expect(res.success).toBe(true);
     });
   });
+
+  describe('Issue #6: Alineación de IDs de productor, erradicación de prod- y consistencia offline', () => {
+    it('USER_CREATE con rol productor y producerId UUID asigna el producerId exacto en applyOutbox', () => {
+      const userId = '11111111-2222-4333-8444-555555555551';
+      const producerId = '22222222-3333-4444-8555-666666666662';
+      const action: ClientAction = {
+        id: userId,
+        type: 'USER_CREATE',
+        payload: {
+          dni: '70000001',
+          name: 'Nemesio Rojas',
+          phone: '987112233',
+          role: 'productor',
+          community: 'Huancas',
+          sector: 'Centro',
+          producerId,
+        },
+      };
+
+      const projected = applyOutbox(initialSnapshot, [action], mockUser);
+      expect(projected.users.some((u) => u.id === userId)).toBe(true);
+      const prod = projected.producers.find((p) => p.dni === '70000001');
+      expect(prod).toBeDefined();
+      expect(prod!.id).toBe(producerId);
+      expect(prod!.userId).toBe(userId);
+      expect(prod!.id.startsWith('prod-')).toBe(false);
+    });
+
+    it('USER_CREATE con rol productor sin producerId usa el id de la acción sin prefijo prod-', () => {
+      const actionId = '33333333-4444-4555-8666-777777777773';
+      const action: ClientAction = {
+        id: actionId,
+        type: 'USER_CREATE',
+        payload: {
+          dni: '70000002',
+          name: 'Flora Mendoza',
+          role: 'productor',
+        },
+      };
+
+      const projected = applyOutbox(initialSnapshot, [action], mockUser);
+      const prod = projected.producers.find((p) => p.dni === '70000002');
+      expect(prod).toBeDefined();
+      expect(prod!.id).toBe(actionId);
+      expect(prod!.id.startsWith('prod-')).toBe(false);
+    });
+
+    it('PARCEL_CREATE encolado tras USER_CREATE referencia el producerId consistente en outbox', () => {
+      const userId = '44444444-5555-4666-8777-888888888884';
+      const producerId = '55555555-6666-4777-8888-999999999995';
+      const parcelId = '66666666-7777-4888-8999-000000000006';
+
+      const userAction: ClientAction = {
+        id: userId,
+        type: 'USER_CREATE',
+        payload: {
+          dni: '70000003',
+          name: 'Eulogio Cárdenas',
+          role: 'productor',
+          producerId,
+        },
+      };
+
+      const parcelAction: ClientAction = {
+        id: parcelId,
+        type: 'PARCEL_CREATE',
+        payload: {
+          producerId,
+          name: 'Parcela Santa Rosa',
+          latitude: -13.56,
+          longitude: -73.34,
+          altitudeMsnm: 2850,
+          totalAreaM2: 5000,
+          irrigationType: 'GOTEO',
+          status: 'ACTIVA',
+        },
+      };
+
+      const projected = applyOutbox(initialSnapshot, [userAction, parcelAction], mockUser);
+      const prod = projected.producers.find((p) => p.id === producerId);
+      const parcel = projected.parcels.find((p) => p.id === parcelId);
+      expect(prod).toBeDefined();
+      expect(parcel).toBeDefined();
+      expect(parcel!.producerId).toBe(prod!.id);
+    });
+
+    it('PRODUCER_CREATE respeta el userId del usuario preexistente por DNI', () => {
+      const existingUserId = '77777777-8888-4999-8000-111111111117';
+      const producerActionId = '88888888-9999-4000-8111-222222222228';
+
+      const snapWithUser: Snapshot = {
+        ...initialSnapshot,
+        users: [
+          {
+            id: existingUserId,
+            dni: '70000004',
+            name: 'Usuario Preexistente',
+            role: 'productor',
+            isActive: true,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      };
+
+      const producerAction: ClientAction = {
+        id: producerActionId,
+        type: 'PRODUCER_CREATE',
+        payload: {
+          userId: '99999999-0000-4111-8222-333333333339', // Id distinto enviado por cliente
+          dni: '70000004',
+          fullName: 'Usuario Preexistente Actualizado',
+          phone: '999111222',
+          community: 'Huancas',
+          sector: 'Centro',
+          totalParcels: 0,
+          status: 'ACTIVO',
+        },
+      };
+
+      const projected = applyOutbox(snapWithUser, [producerAction], mockUser);
+      const prod = projected.producers.find((p) => p.dni === '70000004');
+      expect(prod).toBeDefined();
+      expect(prod!.userId).toBe(existingUserId); // Preserva el userId original
+      expect(prod!.fullName).toBe('Usuario Preexistente Actualizado');
+    });
+
+    it('ClientActionSchema valida USER_CREATE con producerId UUID y rechaza no-UUID', () => {
+      const valid = {
+        id: '11111111-1111-4111-8111-111111111111',
+        type: 'USER_CREATE',
+        payload: {
+          dni: '12345678',
+          name: 'Carlos Ruiz',
+          role: 'productor',
+          producerId: '22222222-2222-4222-8222-222222222222',
+        },
+      };
+      expect(ClientActionSchema.safeParse(valid).success).toBe(true);
+
+      const invalidWithProdPrefix = {
+        id: '11111111-1111-4111-8111-111111111111',
+        type: 'USER_CREATE',
+        payload: {
+          dni: '12345678',
+          name: 'Carlos Ruiz',
+          role: 'productor',
+          producerId: 'prod-12345678', // No es UUID
+        },
+      };
+      expect(ClientActionSchema.safeParse(invalidWithProdPrefix).success).toBe(false);
+    });
+  });
 });

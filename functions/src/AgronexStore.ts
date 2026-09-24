@@ -244,6 +244,7 @@ export class AgronexStore {
       }
 
       // 2. Control RBAC y validación según tipo de acción
+      let affectedId: string | undefined = undefined;
       try {
         switch (act.type) {
           case 'ACTIVITY_CREATE': {
@@ -470,15 +471,23 @@ export class AgronexStore {
               continue;
             }
             const p = act.payload;
-            const newProducer: Producer = {
-              ...p,
-              id: act.id,
-              createdAt: new Date().toISOString(),
-            };
-            await this.storage.put(`producer_${act.id}`, newProducer);
 
             // Asegurar creación o actualización de usuario asociado
             const existingUserId = await this.storage.get<string>(`user_by_dni_${p.dni}`);
+            if (existingUserId) {
+              const existingUser = await this.storage.get<UserRecord>(`user_${existingUserId}`);
+              if (existingUser && existingUser.role !== 'productor') {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'El DNI pertenece a un usuario con otro rol',
+                  errorKind: 'REJECTED',
+                  errorCode: 'ROLE_CONFLICT',
+                });
+                continue;
+              }
+            }
+
             const targetUserId = existingUserId || p.userId || crypto.randomUUID();
             const existingUser = await this.storage.get<UserRecord>(`user_${targetUserId}`);
 
@@ -499,10 +508,40 @@ export class AgronexStore {
               };
               await this.storage.put(`user_${targetUserId}`, newUserRecord);
               await this.storage.put(`user_by_dni_${p.dni}`, targetUserId);
-            } else if (p.password) {
-              existingUser.passwordHash = await hashPassword(p.password);
-              existingUser.mustChangePassword = false;
+            } else {
+              existingUser.name = p.fullName;
+              existingUser.phone = p.phone || existingUser.phone;
+              existingUser.isActive = p.status !== 'INACTIVO';
+              if (p.password) {
+                existingUser.passwordHash = await hashPassword(p.password);
+                existingUser.mustChangePassword = false;
+              }
               await this.storage.put(`user_${targetUserId}`, existingUser);
+            }
+
+            const prodsMap = await this.storage.list<Producer>({ prefix: 'producer_' });
+            const existingProd = Array.from(prodsMap.values()).find(
+              (pr) => pr.userId === targetUserId || pr.dni === p.dni
+            );
+
+            if (existingProd) {
+              const updatedProd: Producer = {
+                ...existingProd,
+                community: p.community,
+                sector: p.sector,
+                status: p.status || 'ACTIVO',
+              };
+              await this.storage.put(`producer_${existingProd.id}`, updatedProd);
+              affectedId = existingProd.id;
+            } else {
+              const newProducer: Producer = {
+                ...p,
+                id: act.id,
+                userId: targetUserId,
+                createdAt: new Date().toISOString(),
+              };
+              await this.storage.put(`producer_${act.id}`, newProducer);
+              affectedId = act.id;
             }
             break;
           }
@@ -578,8 +617,28 @@ export class AgronexStore {
             const p = act.payload;
             const existingUserId = await this.storage.get<string>(`user_by_dni_${p.dni}`);
             if (existingUserId) {
-              results.push({ id: act.id, ok: true });
-              continue;
+              const existingUser = await this.storage.get<UserRecord>(`user_${existingUserId}`);
+              if (existingUser && existingUser.role !== p.role) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: `El DNI ya pertenece a un usuario con rol ${existingUser.role}`,
+                  errorKind: 'REJECTED',
+                  errorCode: 'ROLE_CONFLICT',
+                });
+                continue;
+              }
+              // Usuario existe con el mismo rol: idempotencia
+              if (p.role === 'productor') {
+                const prodsMap = await this.storage.list<Producer>({ prefix: 'producer_' });
+                const existingProd = Array.from(prodsMap.values()).find(
+                  (pr) => pr.userId === existingUserId || pr.dni === p.dni
+                );
+                if (existingProd) {
+                  affectedId = existingProd.id;
+                }
+              }
+              break;
             }
 
             const rawPass = p.password || generateTemporaryPassword();
@@ -601,19 +660,30 @@ export class AgronexStore {
             await this.storage.put(`user_by_dni_${p.dni}`, act.id);
 
             if (p.role === 'productor') {
-              const newProd: Producer = {
-                id: crypto.randomUUID(),
-                userId: act.id,
-                dni: p.dni,
-                fullName: p.name,
-                phone: p.phone || '',
-                community: p.community || 'Andarapa Centro',
-                sector: p.sector || 'Sector Principal',
-                totalParcels: 0,
-                status: newUser.isActive ? 'ACTIVO' : 'INACTIVO',
-                createdAt: new Date().toISOString(),
-              };
-              await this.storage.put(`producer_${newProd.id}`, newProd);
+              const candidateProducerId = p.producerId || act.id;
+              const prodsMap = await this.storage.list<Producer>({ prefix: 'producer_' });
+              const existingProd = Array.from(prodsMap.values()).find(
+                (pr) => pr.userId === act.id || pr.dni === p.dni
+              );
+
+              if (existingProd) {
+                affectedId = existingProd.id;
+              } else {
+                const newProd: Producer = {
+                  id: candidateProducerId,
+                  userId: act.id,
+                  dni: p.dni,
+                  fullName: p.name,
+                  phone: p.phone || '',
+                  community: p.community || 'Andarapa Centro',
+                  sector: p.sector || 'Sector Principal',
+                  totalParcels: 0,
+                  status: newUser.isActive ? 'ACTIVO' : 'INACTIVO',
+                  createdAt: new Date().toISOString(),
+                };
+                await this.storage.put(`producer_${newProd.id}`, newProd);
+                affectedId = candidateProducerId;
+              }
             }
             break;
           }
@@ -844,7 +914,7 @@ export class AgronexStore {
 
         // Marcar acción como aplicada
         await this.storage.put(`applied_${act.id}`, true);
-        results.push({ id: act.id, ok: true });
+        results.push({ id: act.id, ok: true, ...(affectedId ? { affectedId } : {}) });
       } catch (err: any) {
         results.push({
           id: act.id,

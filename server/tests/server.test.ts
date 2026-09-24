@@ -304,10 +304,12 @@ class MockPgDatabase implements IDbClient {
     }
     if (q.includes('INSERT INTO PRODUCERS')) {
       const existing = this.producers.find((p) => p.id === values[0] || p.user_id === values[1]);
+      let returnedId = values[0];
       if (existing) {
         existing.community = values[2];
         existing.sector = values[3];
         existing.status = values[4] || existing.status;
+        returnedId = existing.id;
       } else {
         this.producers.push({
           id: values[0],
@@ -318,7 +320,7 @@ class MockPgDatabase implements IDbClient {
           created_at: new Date().toISOString(),
         });
       }
-      return { rowCount: 1, rows: [] };
+      return { rowCount: 1, rows: [{ id: returnedId }] };
     }
     if (q.includes('SELECT ID FROM PRODUCERS WHERE USER_ID = $1')) {
       const prod = this.producers.find((p) => p.user_id === values[0]);
@@ -2909,6 +2911,305 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         const nonExistentFile = crypto.randomUUID() + '.jpg';
         const res = await app.request(`/uploads/${lot1Id}/${nonExistentFile}`);
         expect(res.status).toBe(404);
+      });
+    });
+
+    describe('Issue #6: Resolución de Colisiones DNI / FK en PRODUCER_CREATE y USER_CREATE', () => {
+      let syncAdminToken: string;
+
+      beforeEach(() => {
+        syncAdminToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: syncAdminToken,
+          user_id: adminUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+      });
+
+      it('1. USER_CREATE (productor, DNI X) seguido de PRODUCER_CREATE (DNI X) no rompe FK y genera 1 solo usuario y 1 solo productor', async () => {
+        const dni = '71234561';
+        const producerId = crypto.randomUUID();
+        const userActionId = crypto.randomUUID();
+
+        // 1. Alta vía USER_CREATE
+        const userAction: ClientAction = {
+          id: userActionId,
+          type: 'USER_CREATE',
+          payload: {
+            dni,
+            name: 'Productor Primario',
+            role: 'productor',
+            producerId,
+            community: 'Huancas',
+            sector: 'Centro',
+          },
+        };
+
+        const res1 = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [userAction] }),
+        });
+        expect(res1.status).toBe(200);
+        const json1 = await res1.json();
+        expect(json1.ok).toBe(true);
+        expect(json1.results[0].ok).toBe(true);
+        expect(json1.results[0].affectedId).toBe(producerId);
+
+        // Verificar 1 usuario y 1 productor
+        const usersPost1 = mockDb.users.filter((u) => u.dni === dni);
+        expect(usersPost1.length).toBe(1);
+        const producersPost1 = mockDb.producers.filter((p) => p.user_id === usersPost1[0].id);
+        expect(producersPost1.length).toBe(1);
+        expect(producersPost1[0].id).toBe(producerId);
+
+        // 2. Ejecución posterior de PRODUCER_CREATE con el mismo DNI pero nuevo userId cliente
+        const producerActionId = crypto.randomUUID();
+        const clientGeneratedUserId = crypto.randomUUID();
+        const producerAction: ClientAction = {
+          id: producerActionId,
+          type: 'PRODUCER_CREATE',
+          payload: {
+            dni,
+            fullName: 'Productor Primario Nombre Modificado',
+            phone: '984555666',
+            community: 'Huancas',
+            sector: 'Sector Alto',
+            totalParcels: 0,
+            status: 'ACTIVO',
+            userId: clientGeneratedUserId,
+          },
+        };
+
+        const res2 = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [producerAction] }),
+        });
+        expect(res2.status).toBe(200);
+        const json2 = await res2.json();
+        expect(json2.ok).toBe(true);
+        expect(json2.results[0].ok).toBe(true);
+        // Debe retornar el ID canónico preexistente sin duplicar
+        expect(json2.results[0].affectedId).toBe(producerId);
+
+        // Verificar que sigue habiendo exactamente 1 usuario y 1 productor
+        const usersPost2 = mockDb.users.filter((u) => u.dni === dni);
+        expect(usersPost2.length).toBe(1);
+        expect(usersPost2[0].name).toBe('Productor Primario Nombre Modificado');
+
+        const producersPost2 = mockDb.producers.filter((p) => p.user_id === usersPost2[0].id);
+        expect(producersPost2.length).toBe(1);
+        expect(producersPost2[0].id).toBe(producerId);
+        expect(producersPost2[0].sector).toBe('Sector Alto');
+      });
+
+      it('2. Reenviar PRODUCER_CREATE idéntico es totalmente idempotente y no genera registros duplicados', async () => {
+        const dni = '71234562';
+        const actionId = crypto.randomUUID();
+        const userId = crypto.randomUUID();
+
+        const action: ClientAction = {
+          id: actionId,
+          type: 'PRODUCER_CREATE',
+          payload: {
+            dni,
+            fullName: 'Segundo Productor Idempotente',
+            phone: '984111222',
+            community: 'Huancas',
+            sector: 'Pampa',
+            totalParcels: 0,
+            status: 'ACTIVO',
+            userId,
+          },
+        };
+
+        // Primer envío
+        const res1 = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+        const json1 = await res1.json();
+        expect(json1.ok).toBe(true);
+        expect(json1.results[0].ok).toBe(true);
+        const canonicalProducerId = json1.results[0].affectedId;
+
+        // Reenvío exacto de la misma acción: deduplicado por applied_actions sin re-ejecutar
+        const res2 = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [action] }),
+        });
+        const json2 = await res2.json();
+        expect(json2.ok).toBe(true);
+        expect(json2.results[0].ok).toBe(true);
+        expect(json2.results[0].id).toBe(action.id);
+
+        // Reenvío con nuevo action.id pero mismo DNI
+        const actionRepeated: ClientAction = {
+          ...action,
+          id: crypto.randomUUID(),
+        };
+        const res3 = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [actionRepeated] }),
+        });
+        const json3 = await res3.json();
+        expect(json3.ok).toBe(true);
+        expect(json3.results[0].ok).toBe(true);
+        expect(json3.results[0].affectedId).toBe(canonicalProducerId);
+
+        // Verificar unicidad en base de datos
+        const users = mockDb.users.filter((u) => u.dni === dni);
+        expect(users.length).toBe(1);
+        const producers = mockDb.producers.filter((p) => p.user_id === users[0].id);
+        expect(producers.length).toBe(1);
+        expect(producers[0].id).toBe(canonicalProducerId);
+      });
+
+      it('3. Un PARCEL_CREATE encolado offline que referencia un productor recién creado offline funciona tras sincronizar', async () => {
+        const dni = '71234563';
+        const userActionId = crypto.randomUUID();
+        const offlineProducerId = crypto.randomUUID();
+        const parcelActionId = crypto.randomUUID();
+
+        // 1. Acción encolada de creación de usuario/productor con producerId explícito
+        const userAction: ClientAction = {
+          id: userActionId,
+          type: 'USER_CREATE',
+          payload: {
+            dni,
+            name: 'Productor Offline Con Parcela',
+            role: 'productor',
+            producerId: offlineProducerId,
+            community: 'Andarapa',
+            sector: 'Centro',
+          },
+        };
+
+        // 2. Acción encolada de creación de parcela que referencia offlineProducerId
+        const parcelAction: ClientAction = {
+          id: parcelActionId,
+          type: 'PARCEL_CREATE',
+          payload: {
+            producerId: offlineProducerId,
+            name: 'Parcela Creada Offline',
+            latitude: -13.55,
+            longitude: -73.33,
+            altitudeMsnm: 2800,
+            totalAreaM2: 7500,
+            irrigationType: 'GOTEO',
+            status: 'ACTIVA',
+          },
+        };
+
+        // Enviar ambas acciones juntas en el outbox de sincronización
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [userAction, parcelAction] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results.length).toBe(2);
+
+        // Ambas acciones deben ser exitosas y sin violar FK
+        expect(json.results[0].id).toBe(userActionId);
+        expect(json.results[0].ok).toBe(true);
+        expect(json.results[0].affectedId).toBe(offlineProducerId);
+
+        expect(json.results[1].id).toBe(parcelActionId);
+        expect(json.results[1].ok).toBe(true);
+
+        // Verificar en base de datos
+        const createdParcel = mockDb.parcels.find((p) => p.id === parcelActionId);
+        expect(createdParcel).toBeDefined();
+        expect(createdParcel!.producer_id).toBe(offlineProducerId);
+
+        const createdProducer = mockDb.producers.find((p) => p.id === offlineProducerId);
+        expect(createdProducer).toBeDefined();
+      });
+
+      it('4. USER_CREATE con el DNI de un admin existente no le cambia el rol y retorna ROLE_CONFLICT', async () => {
+        const adminDni = '10000001'; // DNI del admin inicial
+        const userBefore = mockDb.users.find((u) => u.dni === adminDni);
+        expect(userBefore).toBeDefined();
+        expect(userBefore!.role).toBe('admin');
+
+        const conflictAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'USER_CREATE',
+          payload: {
+            dni: adminDni,
+            name: 'Intento de Sobreescritura',
+            role: 'productor',
+            producerId: crypto.randomUUID(),
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [conflictAction] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('ROLE_CONFLICT');
+        expect(json.results[0].error).toContain('rol admin');
+
+        // Verificar que el admin intacto no cambió de rol
+        const userAfter = mockDb.users.find((u) => u.dni === adminDni);
+        expect(userAfter!.role).toBe('admin');
+      });
+
+      it('5. PRODUCER_CREATE con el DNI de un admin existente retorna ROLE_CONFLICT y no muta su rol', async () => {
+        const adminDni = '10000001';
+        const userBefore = mockDb.users.find((u) => u.dni === adminDni);
+        expect(userBefore).toBeDefined();
+        expect(userBefore!.role).toBe('admin');
+
+        const conflictAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PRODUCER_CREATE',
+          payload: {
+            dni: adminDni,
+            fullName: 'Intento Productor Sobre Admin',
+            phone: '984000000',
+            community: 'Huancas',
+            sector: 'Centro',
+            totalParcels: 0,
+            status: 'ACTIVO',
+            userId: crypto.randomUUID(),
+          },
+        };
+
+        const res = await app.request('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-AGRO-Token': syncAdminToken },
+          body: JSON.stringify({ actions: [conflictAction] }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorKind).toBe('REJECTED');
+        expect(json.results[0].errorCode).toBe('ROLE_CONFLICT');
+        expect(json.results[0].error).toContain('otro rol');
+
+        // Verificar que el admin no cambió de rol ni se le asignó registro de productor
+        const userAfter = mockDb.users.find((u) => u.dni === adminDni);
+        expect(userAfter!.role).toBe('admin');
+        const producerAssigned = mockDb.producers.find((p) => p.user_id === userAfter!.id);
+        expect(producerAssigned).toBeUndefined();
       });
     });
   });
