@@ -136,6 +136,26 @@ export function clearEdgeRateLimits(): void {
   edgeLoginAttempts.clear();
 }
 
+/** Ficha de trazabilidad publica servida por el Edge (paridad con el VPS). */
+export interface PublicTraceResponse {
+  lot: Lot;
+  parcel?: Parcel;
+  producer: {
+    community?: string;
+    sector?: string;
+    nameInitials: string;
+  };
+  metrics: {
+    maxDryMatterPercentage: number | null;
+    meetsExportStandard: boolean;
+    sanitarySafe: boolean;
+    totalActivities: number;
+    totalEvidences: number;
+  };
+  activities: Activity[];
+  evidences: Evidence[];
+}
+
 /** Bindings del Worker que el DO consume directamente (resto ignorado). */
 export interface AgronexEnv {
   CORS_ORIGINS?: string;
@@ -1392,7 +1412,7 @@ export class AgronexStore {
   /**
    * Consulta pública de trazabilidad por QR Token.
    */
-  async getTrace(qrToken: string): Promise<any | null> {
+  async getTrace(qrToken: string): Promise<PublicTraceResponse | null> {
     const lotsMap = await this.storage.list<Lot>({ prefix: 'lot_' });
     const lot = Array.from(lotsMap.values()).find(
       (l) => l.qrToken === qrToken && l.isPublicTraceActive

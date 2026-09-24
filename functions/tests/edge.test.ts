@@ -850,6 +850,7 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
 
       const trace = await store.getTrace('55555555-5555-4555-8555-555555555555');
       expect(trace).not.toBeNull();
+      if (!trace) return;
       expect(trace.lot.code).toBe('LOTE-AND-001');
       expect(trace.metrics.meetsExportStandard).toBe(true);
       expect(trace.metrics.maxDryMatterPercentage).toBe(23.5);
@@ -1133,6 +1134,7 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
       // Trace Público
       const trace = await store.getTrace(mockLotEntity.qrToken);
       expect(trace).not.toBeNull();
+      if (!trace) return;
       expect(trace.activities.length).toBe(0);
       expect(trace.evidences.length).toBe(0);
     });
