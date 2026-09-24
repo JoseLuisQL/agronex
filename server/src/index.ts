@@ -110,7 +110,7 @@ app.get('/uploads/:lotId/:file', async (c) => {
 
 const PORT = Number(process.env.PORT || 3000);
 
-console.log(`[AGRONEX] Backend VPS configurado en puerto ${PORT}`);
+console.log(`[AGRONEX] Backend VPS escuchando en puerto ${PORT}`);
 
 export default {
   port: PORT,
