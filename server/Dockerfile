@@ -5,7 +5,7 @@ FROM oven/bun:1.2-alpine AS base
 WORKDIR /app
 
 # Copiar manifiestos para aprovechar el caché de capas de Bun
-COPY package.json ./
+COPY package.json bun.lock ./
 COPY packages/contracts/package.json ./packages/contracts/
 COPY server/package.json ./server/
 

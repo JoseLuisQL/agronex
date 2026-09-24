@@ -73,7 +73,9 @@ export type ClientAction =
   | {
       id: string;
       type: 'PARCEL_CREATE';
-      payload: Omit<Parcel, 'id' | 'createdAt'>;
+      payload: Omit<Parcel, 'id' | 'createdAt' | 'status'> & {
+        status?: 'ACTIVA' | 'INACTIVA';
+      };
     }
   | {
       id: string;
@@ -420,6 +422,7 @@ export function applyOutbox(
       case 'PARCEL_CREATE': {
         const tempParcel: Parcel = {
           ...act.payload,
+          status: act.payload.status ?? 'ACTIVA',
           id: act.id,
           createdAt: new Date().toISOString(),
         };

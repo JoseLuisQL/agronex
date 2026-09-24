@@ -23,6 +23,7 @@
     "migrate:passwords": "bun run --cwd server migrate:passwords"
   },
   "devDependencies": {
+    "@types/bun": "^1.4.2",
     "@types/node": "^22.13.0",
     "typescript": "^5.7.3"
   }

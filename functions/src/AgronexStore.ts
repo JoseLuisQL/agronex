@@ -217,6 +217,10 @@ export class AgronexStore {
     };
   }
 
+  async authenticateToken(token: string | undefined): Promise<User | null> {
+    return this.authenticate(token);
+  }
+
   /**
    * Cierre de sesión e invalidación del token.
    */

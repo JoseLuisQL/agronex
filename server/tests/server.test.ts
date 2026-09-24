@@ -2497,7 +2497,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
             producerId: producer1Id,
             type: 'COSECHA',
             date: getTodayLimaKey(),
-            specificData: { totalKg: 300, dryMatterPercentage: 19.5, destiny: 'EXPORTACION' },
+            specificData: { totalKg: 300, boxCount: 15, dryMatterPercentage: 19.5, destiny: 'EXPORTACION' },
           },
         };
 
