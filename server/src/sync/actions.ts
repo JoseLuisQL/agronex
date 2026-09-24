@@ -40,6 +40,31 @@ export async function requireRow(
   return Boolean(r.rowCount && r.rowCount > 0);
 }
 
+interface UpsertProducerParams {
+  id: string;
+  userId: string;
+  community: string;
+  sector: string;
+  status: 'ACTIVO' | 'INACTIVO';
+}
+
+async function upsertProducerRecord(
+  client: IDbClient,
+  params: UpsertProducerParams
+): Promise<string> {
+  const res = await client.query<{ id: string }>(
+    `INSERT INTO producers (id, user_id, community, sector, status, created_at)
+     VALUES ($1, $2, $3, $4, $5, NOW())
+     ON CONFLICT (user_id) DO UPDATE SET
+       community = EXCLUDED.community,
+       sector = EXCLUDED.sector,
+       status = EXCLUDED.status
+     RETURNING id`,
+    [params.id, params.userId, params.community, params.sector, params.status]
+  );
+  return res.rows[0].id;
+}
+
 export async function processClientAction(
   client: IDbClient,
   action: ClientAction,
@@ -55,6 +80,7 @@ export async function processClientAction(
   }
 
   let actionTemporaryPassword: string | undefined = undefined;
+  let affectedProducerId: string | undefined = undefined;
 
   // 2. Control de Permisos (RBAC) y Ejecución Transaccional según tipo de acción
   switch (action.type) {
@@ -385,11 +411,20 @@ export async function processClientAction(
           };
         }
 
-        const existingUserRes = await client.query<{ id: string; password_hash: string }>(
-          'SELECT id, password_hash FROM users WHERE dni = $1',
+        const existingUserRes = await client.query<{ id: string; role: string; password_hash: string }>(
+          'SELECT id, role, password_hash FROM users WHERE dni = $1',
           [p.dni]
         );
         const userExists = Boolean(existingUserRes.rowCount && existingUserRes.rowCount > 0);
+        if (userExists && existingUserRes.rows[0].role !== 'productor') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'El DNI pertenece a un usuario con otro rol',
+            errorKind: 'REJECTED',
+            errorCode: 'ROLE_CONFLICT',
+          };
+        }
         const effectiveUserId = userExists ? existingUserRes.rows[0].id : p.userId;
 
         let passwordHashToInsert: string;
@@ -435,23 +470,14 @@ export async function processClientAction(
           ]
         );
 
-        const existingProdRes = await client.query(
-          'SELECT id FROM producers WHERE user_id = $1',
-          [effectiveUserId]
-        );
-        if (existingProdRes.rowCount && existingProdRes.rowCount > 0) {
-          await client.query(
-            'UPDATE producers SET community = $1, sector = $2, status = $3 WHERE id = $4',
-            [p.community, p.sector, p.status || 'ACTIVO', existingProdRes.rows[0].id]
-          );
-        } else {
-          await client.query(
-            `INSERT INTO producers (id, user_id, community, sector, status, created_at)
-             VALUES ($1, $2, $3, $4, $5, NOW())
-             ON CONFLICT (id) DO UPDATE SET community = EXCLUDED.community, sector = EXCLUDED.sector, status = EXCLUDED.status`,
-            [action.id, effectiveUserId, p.community, p.sector, p.status || 'ACTIVO']
-          );
-        }
+        const realProducerId = await upsertProducerRecord(client, {
+          id: action.id,
+          userId: effectiveUserId,
+          community: p.community,
+          sector: p.sector,
+          status: p.status || 'ACTIVO',
+        });
+        affectedProducerId = realProducerId;
         break;
       }
 
@@ -601,11 +627,20 @@ export async function processClientAction(
           };
         }
 
-        const existingUserRes = await client.query<{ id: string; password_hash: string }>(
-          'SELECT id, password_hash FROM users WHERE dni = $1',
+        const existingUserRes = await client.query<{ id: string; role: string; password_hash: string }>(
+          'SELECT id, role, password_hash FROM users WHERE dni = $1',
           [p.dni]
         );
         const userExists = Boolean(existingUserRes.rowCount && existingUserRes.rowCount > 0);
+        if (userExists && existingUserRes.rows[0].role !== p.role) {
+          return {
+            id: action.id,
+            ok: false,
+            error: `El DNI ya pertenece a un usuario con rol ${existingUserRes.rows[0].role}`,
+            errorKind: 'REJECTED',
+            errorCode: 'ROLE_CONFLICT',
+          };
+        }
 
         let passwordHashToInsert: string;
         let mustChangeToInsert: boolean;
@@ -629,7 +664,7 @@ export async function processClientAction(
           explicitHashToUpdate = null;
         }
 
-        const userId = action.id;
+        const effectiveUserId = userExists ? existingUserRes.rows[0].id : action.id;
 
         await client.query(
           `INSERT INTO users (id, dni, password_hash, name, phone, role, is_active, must_change_password, created_at)
@@ -637,12 +672,11 @@ export async function processClientAction(
            ON CONFLICT (dni) DO UPDATE SET
              name = EXCLUDED.name,
              phone = EXCLUDED.phone,
-             role = EXCLUDED.role,
              is_active = EXCLUDED.is_active,
              password_hash = COALESCE($9, users.password_hash),
              must_change_password = CASE WHEN $9 IS NOT NULL THEN EXCLUDED.must_change_password ELSE users.must_change_password END`,
           [
-            userId,
+            effectiveUserId,
             p.dni,
             passwordHashToInsert,
             p.name,
@@ -655,21 +689,15 @@ export async function processClientAction(
         );
 
         if (p.role === 'productor') {
-          await client.query(
-            `INSERT INTO producers (id, user_id, community, sector, status, created_at)
-             VALUES ($1, $2, $3, $4, $5, NOW())
-             ON CONFLICT (user_id) DO UPDATE SET
-               community = EXCLUDED.community,
-               sector = EXCLUDED.sector,
-               status = EXCLUDED.status`,
-            [
-              crypto.randomUUID(),
-              userId,
-              p.community || 'Andarapa Centro',
-              p.sector || 'Sector Principal',
-              isActive ? 'ACTIVO' : 'INACTIVO',
-            ]
-          );
+          const candidateProducerId = p.producerId || action.id;
+          const realProducerId = await upsertProducerRecord(client, {
+            id: candidateProducerId,
+            userId: effectiveUserId,
+            community: p.community || 'Andarapa Centro',
+            sector: p.sector || 'Sector Principal',
+            status: isActive ? 'ACTIVO' : 'INACTIVO',
+          });
+          affectedProducerId = realProducerId;
         }
         break;
       }
@@ -1060,6 +1088,7 @@ export async function processClientAction(
     return {
       id: action.id,
       ok: true,
+      ...(affectedProducerId ? { affectedId: affectedProducerId } : {}),
       ...(actionTemporaryPassword ? { temporaryPassword: actionTemporaryPassword } : {}),
     };
   }
