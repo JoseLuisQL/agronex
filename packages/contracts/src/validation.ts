@@ -77,6 +77,29 @@ export const ParcelSchema = z.object({
   createdAt: z.string().datetime(),
 });
 
+export const ParcelUpdateChangesSchema = z
+  .object({
+    name: z
+      .string()
+      .min(1, 'El nombre de la parcela debe tener al menos 1 caracter')
+      .max(64, 'El nombre no puede exceder 64 caracteres')
+      .optional(),
+    latitude: z.number().min(-90).max(90).optional(),
+    longitude: z.number().min(-180).max(180).optional(),
+    altitudeMsnm: z
+      .number()
+      .int('La altitud debe ser un número entero')
+      .min(2000, 'Altitud fuera de rango para Andarapa (RN-04)')
+      .max(3800, 'Altitud fuera de rango para Andarapa (RN-04)')
+      .optional(),
+    totalAreaM2: z.number().positive('El área de la parcela debe ser mayor a 0 m²').optional(),
+    irrigationType: z.enum(['GRAVEDAD', 'GOTEO', 'ASPERSION']).optional(),
+    status: z.enum(['ACTIVA', 'INACTIVA']).optional(),
+  })
+  .strict();
+
+export type ParcelUpdateChanges = z.infer<typeof ParcelUpdateChangesSchema>;
+
 // -------------------------------------------------------------
 // Lotes de Palto Hass (RN-01, RN-05)
 // -------------------------------------------------------------
@@ -99,6 +122,22 @@ export const LotSchema = z.object({
   status: z.enum(['ACTIVO', 'EN_DESCANSO', 'ELIMINADO_LOGICO']).default('ACTIVO'),
   createdAt: z.string().datetime(),
 });
+
+export const LotUpdateChangesSchema = z
+  .object({
+    rootstock: z.string().min(1, 'El portainjerto es requerido').optional(),
+    treeCount: z
+      .number()
+      .int('El conteo de árboles debe ser un número entero')
+      .positive('El lote debe contar con al menos 1 árbol plantado')
+      .optional(),
+    areaM2: z.number().positive('El área del lote debe ser positiva').optional(),
+    isPublicTraceActive: z.boolean().optional(),
+    status: z.enum(['ACTIVO', 'EN_DESCANSO', 'ELIMINADO_LOGICO']).optional(),
+  })
+  .strict();
+
+export type LotUpdateChanges = z.infer<typeof LotUpdateChangesSchema>;
 
 // -------------------------------------------------------------
 // Labores del Palto Hass - Datos Específicos
@@ -366,9 +405,7 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
     type: z.literal('PARCEL_UPDATE'),
     payload: z.object({
       id: z.string().uuid(),
-      changes: ParcelSchema.partial().extend({
-        altitudeMsnm: z.number().optional(),
-      }),
+      changes: z.record(z.any()),
     }),
   }),
   z.object({
@@ -381,10 +418,7 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
     type: z.literal('LOT_UPDATE'),
     payload: z.object({
       id: z.string().uuid(),
-      changes: LotSchema.partial().extend({
-        code: z.string().optional(),
-        qrToken: z.string().optional(),
-      }),
+      changes: z.record(z.any()),
     }),
   }),
   z.object({

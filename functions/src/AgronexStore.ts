@@ -18,6 +18,8 @@ import {
   getTodayLimaKey,
   validateNonFutureDate,
   CosechaDataSchema,
+  ParcelUpdateChangesSchema,
+  LotUpdateChangesSchema,
 } from '../../packages/contracts/src';
 
 export interface IDurableStorage {
@@ -555,12 +557,20 @@ export class AgronexStore {
               continue;
             }
             const existingProd = await this.storage.get<Producer>(`producer_${act.payload.id}`);
-            if (existingProd) {
-              await this.storage.put(`producer_${act.payload.id}`, {
-                ...existingProd,
-                status: 'INACTIVO',
+            if (!existingProd) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Productor no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
               });
+              continue;
             }
+            await this.storage.put(`producer_${act.payload.id}`, {
+              ...existingProd,
+              status: 'INACTIVO',
+            });
             break;
           }
 
@@ -654,12 +664,20 @@ export class AgronexStore {
               continue;
             }
             const existingUser = await this.storage.get<UserRecord>(`user_${act.payload.id}`);
-            if (existingUser) {
-              await this.storage.put(`user_${act.payload.id}`, {
-                ...existingUser,
-                isActive: false,
+            if (!existingUser) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Usuario no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
               });
+              continue;
             }
+            await this.storage.put(`user_${act.payload.id}`, {
+              ...existingUser,
+              isActive: false,
+            });
             break;
           }
 
@@ -730,6 +748,17 @@ export class AgronexStore {
               });
               continue;
             }
+            const parsed = ParcelUpdateChangesSchema.safeParse(act.payload.changes);
+            if (!parsed.success) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: parsed.error.issues[0]?.message || 'Datos de parcela inválidos',
+                errorKind: 'REJECTED',
+                errorCode: 'VALIDATION_ERROR',
+              });
+              continue;
+            }
             await this.storage.put(`parcel_${act.payload.id}`, {
               ...existingParcel,
               ...act.payload.changes,
@@ -782,7 +811,21 @@ export class AgronexStore {
               });
               continue;
             }
-            if (act.payload.changes.code || act.payload.changes.qrToken) {
+            const existingLot = await this.storage.get<Lot>(`lot_${act.payload.id}`);
+            if (!existingLot) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Lote no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
+              continue;
+            }
+            if (
+              (act.payload.changes as any).code !== undefined ||
+              (act.payload.changes as any).qrToken !== undefined
+            ) {
               results.push({
                 id: act.id,
                 ok: false,
@@ -792,14 +835,14 @@ export class AgronexStore {
               });
               continue;
             }
-            const existingLot = await this.storage.get<Lot>(`lot_${act.payload.id}`);
-            if (!existingLot) {
+            const parsed = LotUpdateChangesSchema.safeParse(act.payload.changes);
+            if (!parsed.success) {
               results.push({
                 id: act.id,
                 ok: false,
-                error: 'Lote no encontrado',
+                error: parsed.error.issues[0]?.message || 'Datos de lote inválidos',
                 errorKind: 'REJECTED',
-                errorCode: 'NOT_FOUND',
+                errorCode: 'VALIDATION_ERROR',
               });
               continue;
             }

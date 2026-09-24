@@ -10,8 +10,9 @@ import type {
   Parcel,
   Lot,
   ClientAction,
+  Snapshot,
 } from '../../packages/contracts/src';
-import { getTodayLimaKey } from '../../packages/contracts/src';
+import { getTodayLimaKey, applyOutbox } from '../../packages/contracts/src';
 
 class MockDurableStorage implements IDurableStorage {
   private map = new Map<string, any>();
@@ -984,4 +985,222 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
       expect(trace.evidences.length).toBe(0);
     });
   });
+
+  describe('Issue #5: Simetría Edge en PARCEL_UPDATE / LOT_UPDATE / *_DELETE', () => {
+    it('Criterio 1: PARCEL_UPDATE, LOT_UPDATE, PRODUCER_DELETE y USER_DELETE con ID inexistente devuelven ok: false y NOT_FOUND', async () => {
+      const nonExistentId = 'id-inexistente-edge-999';
+
+      // 1. PARCEL_UPDATE
+      const parcelAction: ClientAction = {
+        id: 'act-edge-parcel-notfound',
+        type: 'PARCEL_UPDATE',
+        payload: {
+          id: nonExistentId,
+          changes: { name: 'Parcela Inexistente' },
+        },
+      };
+      const resParcel = await store.sync([parcelAction], mockAdmin);
+      expect(resParcel.results[0].ok).toBe(false);
+      expect(resParcel.results[0].errorKind).toBe('REJECTED');
+      expect(resParcel.results[0].errorCode).toBe('NOT_FOUND');
+
+      // 2. LOT_UPDATE
+      const lotAction: ClientAction = {
+        id: 'act-edge-lot-notfound',
+        type: 'LOT_UPDATE',
+        payload: {
+          id: nonExistentId,
+          changes: { rootstock: 'Topa Topa' },
+        },
+      };
+      const resLot = await store.sync([lotAction], mockAdmin);
+      expect(resLot.results[0].ok).toBe(false);
+      expect(resLot.results[0].errorKind).toBe('REJECTED');
+      expect(resLot.results[0].errorCode).toBe('NOT_FOUND');
+
+      // 3. PRODUCER_DELETE
+      const prodAction: ClientAction = {
+        id: 'act-edge-prod-notfound',
+        type: 'PRODUCER_DELETE',
+        payload: { id: nonExistentId },
+      };
+      const resProd = await store.sync([prodAction], mockAdmin);
+      expect(resProd.results[0].ok).toBe(false);
+      expect(resProd.results[0].errorKind).toBe('REJECTED');
+      expect(resProd.results[0].errorCode).toBe('NOT_FOUND');
+
+      // 4. USER_DELETE
+      const userAction: ClientAction = {
+        id: 'act-edge-user-notfound',
+        type: 'USER_DELETE',
+        payload: { id: nonExistentId },
+      };
+      const resUser = await store.sync([userAction], mockAdmin);
+      expect(resUser.results[0].ok).toBe(false);
+      expect(resUser.results[0].errorKind).toBe('REJECTED');
+      expect(resUser.results[0].errorCode).toBe('NOT_FOUND');
+    });
+
+    it('Criterio 2: Cambiar irrigationType y demás campos autorizados en PARCEL_UPDATE se persiste en Edge', async () => {
+      const updateAction: ClientAction = {
+        id: 'act-edge-parcel-update-ok',
+        type: 'PARCEL_UPDATE',
+        payload: {
+          id: mockParcelEntity.id,
+          changes: {
+            name: 'Parcela Edge Actualizada',
+            irrigationType: 'ASPERSION',
+            altitudeMsnm: 2980,
+            totalAreaM2: 8500,
+            status: 'ACTIVA',
+          },
+        },
+      };
+
+      const res = await store.sync([updateAction], mockAdmin);
+      expect(res.results[0].ok).toBe(true);
+
+      const stored = await storage.get<Parcel>(`parcel_${mockParcelEntity.id}`);
+      expect(stored).toBeDefined();
+      expect(stored?.name).toBe('Parcela Edge Actualizada');
+      expect(stored?.irrigationType).toBe('ASPERSION');
+      expect(stored?.altitudeMsnm).toBe(2980);
+      expect(stored?.totalAreaM2).toBe(8500);
+    });
+
+    it('Criterio 3: treeCount: 0 en LOT_UPDATE es rechazado formalmente con VALIDATION_ERROR y no se ignora en silencio', async () => {
+      const updateAction: ClientAction = {
+        id: 'act-edge-lot-tree-zero',
+        type: 'LOT_UPDATE',
+        payload: {
+          id: mockLotEntity.id,
+          changes: {
+            treeCount: 0,
+          },
+        },
+      };
+
+      const res = await store.sync([updateAction], mockAdmin);
+      expect(res.results[0].ok).toBe(false);
+      expect(res.results[0].errorKind).toBe('REJECTED');
+      expect(res.results[0].errorCode).toBe('VALIDATION_ERROR');
+
+      // Verificar que el conteo original de árboles no cambió
+      const stored = await storage.get<Lot>(`lot_${mockLotEntity.id}`);
+      expect(stored?.treeCount).toBe(160);
+    });
+
+    it('Criterio 4: Enviar changes.code o changes.qrToken en LOT_UPDATE es rechazado con RN-01 en Edge', async () => {
+      // Con code
+      const codeAction: ClientAction = {
+        id: 'act-edge-lot-code',
+        type: 'LOT_UPDATE',
+        payload: {
+          id: mockLotEntity.id,
+          changes: { code: 'LOTE-AND-777' },
+        },
+      };
+      const resCode = await store.sync([codeAction], mockAdmin);
+      expect(resCode.results[0].ok).toBe(false);
+      expect(resCode.results[0].errorKind).toBe('REJECTED');
+      expect(resCode.results[0].errorCode).toBe('RN-01');
+
+      // Con qrToken
+      const qrAction: ClientAction = {
+        id: 'act-edge-lot-qr',
+        type: 'LOT_UPDATE',
+        payload: {
+          id: mockLotEntity.id,
+          changes: { qrToken: '99999999-9999-4999-8999-999999999999' },
+        },
+      };
+      const resQr = await store.sync([qrAction], mockAdmin);
+      expect(resQr.results[0].ok).toBe(false);
+      expect(resQr.results[0].errorKind).toBe('REJECTED');
+      expect(resQr.results[0].errorCode).toBe('RN-01');
+    });
+
+    it('Criterio 5: LOT_UPDATE persiste cambios válidos, incluyendo isPublicTraceActive: false en Edge', async () => {
+      const updateAction: ClientAction = {
+        id: 'act-edge-lot-update-ok',
+        type: 'LOT_UPDATE',
+        payload: {
+          id: mockLotEntity.id,
+          changes: {
+            rootstock: 'Zutano',
+            treeCount: 210,
+            areaM2: 4800,
+            isPublicTraceActive: false,
+            status: 'EN_DESCANSO',
+          },
+        },
+      };
+
+      const res = await store.sync([updateAction], mockAdmin);
+      expect(res.results[0].ok).toBe(true);
+
+      const stored = await storage.get<Lot>(`lot_${mockLotEntity.id}`);
+      expect(stored).toBeDefined();
+      expect(stored?.rootstock).toBe('Zutano');
+      expect(stored?.treeCount).toBe(210);
+      expect(stored?.areaM2).toBe(4800);
+      expect(stored?.isPublicTraceActive).toBe(false);
+      expect(stored?.status).toBe('EN_DESCANSO');
+    });
+
+    it('Criterio 6: Tras sincronizar en Edge, el snapshot coincide con applyOutbox', async () => {
+      const baseSnapshot = await store.buildSnapshot(mockAdmin);
+
+      const actionParcel: ClientAction = {
+        id: 'act-edge-snap-parcel',
+        type: 'PARCEL_UPDATE',
+        payload: {
+          id: mockParcelEntity.id,
+          changes: {
+            name: 'Parcela Coincidencia Exacta Edge',
+            irrigationType: 'GRAVEDAD',
+            altitudeMsnm: 3100,
+          },
+        },
+      };
+
+      const actionLot: ClientAction = {
+        id: 'act-edge-snap-lot',
+        type: 'LOT_UPDATE',
+        payload: {
+          id: mockLotEntity.id,
+          changes: {
+            rootstock: 'Duke 7',
+            treeCount: 220,
+            isPublicTraceActive: false,
+          },
+        },
+      };
+
+      const outbox = [actionParcel, actionLot];
+
+      // 1. Proyección optimista del cliente
+      const clientProjected = applyOutbox(baseSnapshot, outbox, mockAdmin);
+
+      // 2. Sincronización real en Edge
+      const syncRes = await store.sync(outbox, mockAdmin);
+      expect(syncRes.results.every((r) => r.ok)).toBe(true);
+
+      const serverSnapshot = syncRes.snapshot;
+
+      // 3. Comparación de consistencia
+      const serverParcel = serverSnapshot.parcels.find((p) => p.id === mockParcelEntity.id);
+      const projectedParcel = clientProjected.parcels.find((p) => p.id === mockParcelEntity.id);
+      expect(serverParcel?.name).toBe(projectedParcel?.name);
+      expect(serverParcel?.irrigationType).toBe(projectedParcel?.irrigationType);
+      expect(serverParcel?.altitudeMsnm).toBe(projectedParcel?.altitudeMsnm);
+
+      const serverLot = serverSnapshot.lots.find((l) => l.id === mockLotEntity.id);
+      const projectedLot = clientProjected.lots.find((l) => l.id === mockLotEntity.id);
+      expect(serverLot?.rootstock).toBe(projectedLot?.rootstock);
+      expect(serverLot?.treeCount).toBe(projectedLot?.treeCount);
+      expect(serverLot?.isPublicTraceActive).toBe(projectedLot?.isPublicTraceActive);
+    });
+  });
 });
+

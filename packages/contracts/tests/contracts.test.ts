@@ -16,6 +16,8 @@ import {
   ClientActionSchema,
   SyncRequestSchema,
   ActionResultSchema,
+  ParcelUpdateChangesSchema,
+  LotUpdateChangesSchema,
   getTodayLimaKey,
   validateNonFutureDate,
   applyOutbox,
@@ -609,4 +611,155 @@ describe('FASE 1: Contratos y Reglas de Negocio Agronómico (Andarapa)', () => {
       expect(res.success).toBe(true);
     });
   });
+
+  describe('Issue #5: Esquemas estrictos de actualización PARCEL_UPDATE y LOT_UPDATE', () => {
+    it('ParcelUpdateChangesSchema acepta campos válidos de parcela', () => {
+      const validChanges = {
+        name: 'Parcela San Jerónimo Actualizada',
+        latitude: -13.5678,
+        longitude: -73.3456,
+        altitudeMsnm: 2850,
+        totalAreaM2: 9500.5,
+        irrigationType: 'GOTEO' as const,
+        status: 'ACTIVA' as const,
+      };
+      const res = ParcelUpdateChangesSchema.safeParse(validChanges);
+      expect(res.success).toBe(true);
+    });
+
+    it('ParcelUpdateChangesSchema rechaza campos desconocidos por .strict()', () => {
+      const invalidChanges = {
+        name: 'Parcela Test',
+        id: 'intento-modificar-id',
+        producerId: 'intento-modificar-productor',
+        extraField: 'desconocido',
+      };
+      const res = ParcelUpdateChangesSchema.safeParse(invalidChanges);
+      expect(res.success).toBe(false);
+    });
+
+    it('ParcelUpdateChangesSchema rechaza altitud fuera del rango de Andarapa (RN-04: 2000-3800)', () => {
+      const lowAlt = ParcelUpdateChangesSchema.safeParse({ altitudeMsnm: 1999 });
+      expect(lowAlt.success).toBe(false);
+
+      const highAlt = ParcelUpdateChangesSchema.safeParse({ altitudeMsnm: 3801 });
+      expect(highAlt.success).toBe(false);
+
+      const validAlt = ParcelUpdateChangesSchema.safeParse({ altitudeMsnm: 2950 });
+      expect(validAlt.success).toBe(true);
+    });
+
+    it('ParcelUpdateChangesSchema rechaza totalAreaM2 no positivo', () => {
+      expect(ParcelUpdateChangesSchema.safeParse({ totalAreaM2: 0 }).success).toBe(false);
+      expect(ParcelUpdateChangesSchema.safeParse({ totalAreaM2: -100 }).success).toBe(false);
+    });
+
+    it('LotUpdateChangesSchema acepta campos autorizados de lote', () => {
+      const validChanges = {
+        rootstock: 'Zutano',
+        treeCount: 220,
+        areaM2: 5200,
+        isPublicTraceActive: false,
+        status: 'EN_DESCANSO' as const,
+      };
+      const res = LotUpdateChangesSchema.safeParse(validChanges);
+      expect(res.success).toBe(true);
+    });
+
+    it('LotUpdateChangesSchema rechaza campos inmutables (RN-01) o desconocidos por .strict()', () => {
+      const withCode = LotUpdateChangesSchema.safeParse({ code: 'LOTE-AND-999' });
+      expect(withCode.success).toBe(false);
+
+      const withQr = LotUpdateChangesSchema.safeParse({ qrToken: '55555555-5555-4555-8555-555555555555' });
+      expect(withQr.success).toBe(false);
+
+      const withUnknown = LotUpdateChangesSchema.safeParse({ variety: 'FUERTE' });
+      expect(withUnknown.success).toBe(false);
+    });
+
+    it('LotUpdateChangesSchema rechaza treeCount: 0 o negativo (no se ignora en silencio)', () => {
+      const zeroTrees = LotUpdateChangesSchema.safeParse({ treeCount: 0 });
+      expect(zeroTrees.success).toBe(false);
+
+      const negativeTrees = LotUpdateChangesSchema.safeParse({ treeCount: -10 });
+      expect(negativeTrees.success).toBe(false);
+
+      const validTrees = LotUpdateChangesSchema.safeParse({ treeCount: 1 });
+      expect(validTrees.success).toBe(true);
+    });
+
+    it('applyOutbox proyecta fielmente PARCEL_UPDATE y LOT_UPDATE sobre el snapshot en memoria', () => {
+      const snap: Snapshot = {
+        ...initialSnapshot,
+        parcels: [
+          {
+            id: dummyParcelId,
+            producerId: dummyProducerId,
+            name: 'Parcela Original',
+            latitude: -13.55,
+            longitude: -73.32,
+            altitudeMsnm: 2900,
+            totalAreaM2: 8000,
+            irrigationType: 'GRAVEDAD',
+            status: 'ACTIVA',
+            createdAt: new Date().toISOString(),
+          },
+        ],
+        lots: [
+          {
+            id: dummyLotId,
+            parcelId: dummyParcelId,
+            producerId: dummyProducerId,
+            code: 'LOTE-AND-001',
+            variety: 'HASS',
+            rootstock: 'Topa Topa',
+            treeCount: 160,
+            yearPlanted: 2020,
+            areaM2: 4500,
+            qrToken: dummyQrToken,
+            isPublicTraceActive: true,
+            status: 'ACTIVO',
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      };
+
+      const outbox: ClientAction[] = [
+        {
+          id: 'action-parcel-update-1',
+          type: 'PARCEL_UPDATE',
+          payload: {
+            id: dummyParcelId,
+            changes: {
+              name: 'Parcela Modificada',
+              irrigationType: 'GOTEO',
+              altitudeMsnm: 3100,
+            },
+          },
+        },
+        {
+          id: 'action-lot-update-1',
+          type: 'LOT_UPDATE',
+          payload: {
+            id: dummyLotId,
+            changes: {
+              rootstock: 'Duke 7',
+              treeCount: 200,
+              isPublicTraceActive: false,
+            },
+          },
+        },
+      ];
+
+      const projected = applyOutbox(snap, outbox, mockUser);
+      expect(projected.parcels[0].name).toBe('Parcela Modificada');
+      expect(projected.parcels[0].irrigationType).toBe('GOTEO');
+      expect(projected.parcels[0].altitudeMsnm).toBe(3100);
+
+      expect(projected.lots[0].rootstock).toBe('Duke 7');
+      expect(projected.lots[0].treeCount).toBe(200);
+      expect(projected.lots[0].isPublicTraceActive).toBe(false);
+    });
+  });
 });
+

@@ -11,6 +11,8 @@ import type {
 import {
   validateNonFutureDate,
   CosechaDataSchema,
+  ParcelUpdateChangesSchema,
+  LotUpdateChangesSchema,
 } from '../../../packages/contracts/src';
 import { hashPassword, generateTemporaryPassword } from '../security/password';
 
@@ -22,6 +24,19 @@ export function toSafeMessage(err: unknown): string {
   const errMsg = err instanceof Error ? err.message : String(err);
   console.error(`[SYNC_ACTION_ERROR] Error transaccional en acción: ${errMsg}`);
   return 'DB_ERROR';
+}
+
+/**
+ * Verifica la existencia de una fila en la tabla indicada utilizando comparación de texto
+ * (id::text = $1) para soportar identificadores que no sean UUIDs válidos sin arrojar excepciones SQL.
+ */
+export async function requireRow(
+  client: IDbClient,
+  table: 'parcels' | 'lots' | 'producers' | 'users',
+  id: string
+): Promise<boolean> {
+  const r = await client.query(`SELECT 1 FROM ${table} WHERE id::text = $1`, [id]);
+  return Boolean(r.rowCount && r.rowCount > 0);
 }
 
 export async function processClientAction(
@@ -486,23 +501,30 @@ export async function processClientAction(
         }
         const prodId = action.payload.id;
         const prodRes = await client.query(
-          `SELECT p.id, p.user_id 
-           FROM producers p 
-           JOIN users u ON u.id = p.user_id 
+          `SELECT p.id, p.user_id
+           FROM producers p
+           JOIN users u ON u.id = p.user_id
            WHERE p.id::text = $1 OR p.user_id::text = $1 OR u.dni = $1`,
           [prodId]
         );
-        if (prodRes.rowCount && prodRes.rowCount > 0) {
-          const realProdId = prodRes.rows[0].id;
-          const prodUserId = prodRes.rows[0].user_id;
-          await client.query('UPDATE producers SET status = $1 WHERE id = $2', [
-            'INACTIVO',
-            realProdId,
-          ]);
-          await client.query('UPDATE users SET is_active = FALSE WHERE id = $1', [
-            prodUserId,
-          ]);
+        if (!prodRes.rowCount || prodRes.rowCount === 0) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Productor no encontrado',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
         }
+        const realProdId = prodRes.rows[0].id;
+        const prodUserId = prodRes.rows[0].user_id;
+        await client.query('UPDATE producers SET status = $1 WHERE id = $2', [
+          'INACTIVO',
+          realProdId,
+        ]);
+        await client.query('UPDATE users SET is_active = FALSE WHERE id = $1', [
+          prodUserId,
+        ]);
         break;
       }
 
@@ -675,11 +697,18 @@ export async function processClientAction(
           'SELECT id FROM users WHERE id::text = $1 OR dni = $1',
           [targetId]
         );
-        if (userRes.rowCount && userRes.rowCount > 0) {
-          const realUserId = userRes.rows[0].id;
-          await client.query('UPDATE users SET is_active = FALSE WHERE id = $1', [realUserId]);
-          await client.query('UPDATE producers SET status = $1 WHERE user_id = $2', ['INACTIVO', realUserId]);
+        if (!userRes.rowCount || userRes.rowCount === 0) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Usuario no encontrado',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
         }
+        const realUserId = userRes.rows[0].id;
+        await client.query('UPDATE users SET is_active = FALSE WHERE id = $1', [realUserId]);
+        await client.query('UPDATE producers SET status = $1 WHERE user_id = $2', ['INACTIVO', realUserId]);
         break;
       }
 
@@ -733,32 +762,73 @@ export async function processClientAction(
           };
         }
         const { id, changes } = action.payload;
-        if (changes.name) {
-          await client.query('UPDATE parcels SET name = $1 WHERE id = $2', [
-            changes.name,
-            id,
-          ]);
+
+        const exists = await requireRow(client, 'parcels', id);
+        if (!exists) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Parcela no encontrada',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
         }
-        if (changes.altitudeMsnm) {
-          if (changes.altitudeMsnm < 2000 || changes.altitudeMsnm > 3800) {
-            return {
-              id: action.id,
-              ok: false,
-              error: 'Altitud fuera de rango para Andarapa (RN-04)',
-              errorKind: 'REJECTED',
-              errorCode: 'RN-04',
-            };
-          }
-          await client.query(
-            'UPDATE parcels SET altitude_msnm = $1 WHERE id = $2',
-            [changes.altitudeMsnm, id]
-          );
+
+        // RN-04: Rango altitudinal estricto en Andarapa: 2,000 a 3,800 m s.n.m.
+        if (
+          changes.altitudeMsnm !== undefined &&
+          (changes.altitudeMsnm < 2000 || changes.altitudeMsnm > 3800)
+        ) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Altitud fuera de rango para Andarapa (RN-04)',
+            errorKind: 'REJECTED',
+            errorCode: 'RN-04',
+          };
         }
-        if (changes.status) {
-          await client.query('UPDATE parcels SET status = $1 WHERE id = $2', [
-            changes.status,
+
+        const parsed = ParcelUpdateChangesSchema.safeParse(changes);
+        if (!parsed.success) {
+          return {
+            id: action.id,
+            ok: false,
+            error: parsed.error.issues[0]?.message || 'Datos de parcela inválidos',
+            errorKind: 'REJECTED',
+            errorCode: 'VALIDATION_ERROR',
+          };
+        }
+
+        const updateRes = await client.query(
+          `UPDATE parcels
+           SET name = COALESCE($1, name),
+               latitude = COALESCE($2, latitude),
+               longitude = COALESCE($3, longitude),
+               altitude_msnm = COALESCE($4, altitude_msnm),
+               total_area_m2 = COALESCE($5, total_area_m2),
+               irrigation_type = COALESCE($6, irrigation_type),
+               status = COALESCE($7, status)
+           WHERE id::text = $8`,
+          [
+            changes.name !== undefined ? changes.name : null,
+            changes.latitude !== undefined ? changes.latitude : null,
+            changes.longitude !== undefined ? changes.longitude : null,
+            changes.altitudeMsnm !== undefined ? changes.altitudeMsnm : null,
+            changes.totalAreaM2 !== undefined ? changes.totalAreaM2 : null,
+            changes.irrigationType !== undefined ? changes.irrigationType : null,
+            changes.status !== undefined ? changes.status : null,
             id,
-          ]);
+          ]
+        );
+
+        if (!updateRes.rowCount || updateRes.rowCount === 0) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Parcela no encontrada',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
         }
         break;
       }
@@ -819,8 +889,19 @@ export async function processClientAction(
         }
         const { id, changes } = action.payload;
 
+        const exists = await requireRow(client, 'lots', id);
+        if (!exists) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Lote no encontrado',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
+        }
+
         // RN-01: Código y qrToken son inmutables
-        if (changes.code || changes.qrToken) {
+        if ((changes as any).code !== undefined || (changes as any).qrToken !== undefined) {
           return {
             id: action.id,
             ok: false,
@@ -830,23 +911,43 @@ export async function processClientAction(
           };
         }
 
-        if (changes.status) {
-          await client.query('UPDATE lots SET status = $1 WHERE id = $2', [
-            changes.status,
-            id,
-          ]);
+        const parsed = LotUpdateChangesSchema.safeParse(changes);
+        if (!parsed.success) {
+          return {
+            id: action.id,
+            ok: false,
+            error: parsed.error.issues[0]?.message || 'Datos de lote inválidos',
+            errorKind: 'REJECTED',
+            errorCode: 'VALIDATION_ERROR',
+          };
         }
-        if (changes.treeCount) {
-          await client.query('UPDATE lots SET tree_count = $1 WHERE id = $2', [
-            changes.treeCount,
+
+        const updateRes = await client.query(
+          `UPDATE lots
+           SET rootstock = COALESCE($1, rootstock),
+               tree_count = COALESCE($2, tree_count),
+               area_m2 = COALESCE($3, area_m2),
+               is_public_trace_active = COALESCE($4, is_public_trace_active),
+               status = COALESCE($5, status)
+           WHERE id::text = $6`,
+          [
+            changes.rootstock !== undefined ? changes.rootstock : null,
+            changes.treeCount !== undefined ? changes.treeCount : null,
+            changes.areaM2 !== undefined ? changes.areaM2 : null,
+            changes.isPublicTraceActive !== undefined ? changes.isPublicTraceActive : null,
+            changes.status !== undefined ? changes.status : null,
             id,
-          ]);
-        }
-        if (changes.isPublicTraceActive !== undefined) {
-          await client.query(
-            'UPDATE lots SET is_public_trace_active = $1 WHERE id = $2',
-            [changes.isPublicTraceActive, id]
-          );
+          ]
+        );
+
+        if (!updateRes.rowCount || updateRes.rowCount === 0) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Lote no encontrado',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
         }
         break;
       }
