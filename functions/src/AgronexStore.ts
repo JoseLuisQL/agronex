@@ -77,8 +77,62 @@ export function generateTemporaryPassword(): string {
   return pwd;
 }
 
-// Hash bcrypt precomputado (12 rondas) para contraseña demo 'DemoPassword2026'
+// Hash bcrypt precomputado (12 rondas) exclusivo del sembrado demo.
+// La contrasena correspondiente NUNCA se documenta en el codigo (Norma 8.2):
+// el sembrado solo procede cuando el operador habilita ENABLE_DEMO_SEED=1.
 const DEFAULT_DEMO_HASH = '$2b$12$r9VqZA3hfCXyU2sau.5Fx.GYjyJo7nXzsK4oFYxHpr02/DfZS.Zlm';
+
+// Limitador de tasa de login en Edge (paridad con server/src/auth/rateLimit.ts):
+// 5 intentos fallidos por DNI en ventana de 15 minutos => bloqueo de 15 minutos.
+// El patron Actor serializa las llamadas, por lo que el mapa en memoria es seguro.
+interface EdgeLoginAttemptRecord {
+  count: number;
+  firstAttemptAt: number;
+  blockedUntil?: number;
+}
+
+const EDGE_MAX_FAILED_ATTEMPTS = 5;
+const EDGE_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+const EDGE_BLOCK_DURATION_MS = 15 * 60 * 1000;
+
+const edgeLoginAttempts = new Map<string, EdgeLoginAttemptRecord>();
+
+function checkEdgeLoginRateLimit(key: string): { allowed: boolean; retryAfterSeconds?: number } {
+  const now = Date.now();
+  const record = edgeLoginAttempts.get(key);
+  if (!record) return { allowed: true };
+
+  if (record.blockedUntil && record.blockedUntil > now) {
+    return { allowed: false, retryAfterSeconds: Math.ceil((record.blockedUntil - now) / 1000) };
+  }
+
+  if (now - record.firstAttemptAt > EDGE_ATTEMPT_WINDOW_MS) {
+    edgeLoginAttempts.delete(key);
+  }
+  return { allowed: true };
+}
+
+function recordEdgeFailedLogin(key: string): void {
+  const now = Date.now();
+  const record = edgeLoginAttempts.get(key);
+  if (!record || now - record.firstAttemptAt > EDGE_ATTEMPT_WINDOW_MS) {
+    edgeLoginAttempts.set(key, { count: 1, firstAttemptAt: now });
+    return;
+  }
+  record.count += 1;
+  if (record.count >= EDGE_MAX_FAILED_ATTEMPTS) {
+    record.blockedUntil = now + EDGE_BLOCK_DURATION_MS;
+  }
+}
+
+function resetEdgeLoginAttempts(key: string): void {
+  edgeLoginAttempts.delete(key);
+}
+
+/** Limpia todos los registros de rate limit (utilizado en pruebas automatizadas). */
+export function clearEdgeRateLimits(): void {
+  edgeLoginAttempts.clear();
+}
 
 export class AgronexStore {
   storage: IDurableStorage;
@@ -91,8 +145,15 @@ export class AgronexStore {
 
   /**
    * Inicialización idempotente de usuarios demo con contraseñas hasheadas (bcrypt 12 rondas).
+   * Cero credenciales por defecto en el codigo (Norma de Seguridad 8.2): el sembrado
+   * demo solo procede cuando el operador habilita explicitamente ENABLE_DEMO_SEED=1
+   * en los bindings del Worker. En produccion los usuarios se provisionan via
+   * USER_CREATE/PRODUCER_CREATE desde el canal /api/sync.
    */
   async ensureInitialized(): Promise<void> {
+    if (this.env?.ENABLE_DEMO_SEED !== '1') {
+      return;
+    }
     const adminUser = await this.storage.get<UserRecord>('user_aaaa0000-0000-4000-8000-000000000001');
     if (!adminUser) {
       const admin: UserRecord = {
@@ -129,6 +190,16 @@ export class AgronexStore {
    * Autenticación con DNI y contraseña en Edge. Emite sesión duradera en storage.
    */
   async login(dni: string, password: string): Promise<LoginResult> {
+    const rateCheck = checkEdgeLoginRateLimit(dni);
+    if (!rateCheck.allowed) {
+      const minutes = Math.max(1, Math.ceil((rateCheck.retryAfterSeconds ?? 0) / 60));
+      return {
+        ok: false,
+        error: `Demasiados intentos fallidos de acceso. Reintente en ${minutes} minuto(s).`,
+        status: 429,
+      };
+    }
+
     await this.ensureInitialized();
 
     let userId = await this.storage.get<string>(`user_by_dni_${dni}`);
@@ -149,13 +220,17 @@ export class AgronexStore {
     }
 
     if (!userRecord || !userRecord.isActive) {
+      recordEdgeFailedLogin(dni);
       return { ok: false, error: 'Credenciales incorrectas' };
     }
 
     const isValid = await verifyPassword(password, userRecord.passwordHash);
     if (!isValid) {
+      recordEdgeFailedLogin(dni);
       return { ok: false, error: 'Credenciales incorrectas' };
     }
+
+    resetEdgeLoginAttempts(dni);
 
     const token = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -234,6 +309,19 @@ export class AgronexStore {
   }
 
   /**
+   * Resuelve el registro de productor asociado al usuario autenticado.
+   * Fuente de verdad del RBAC en Edge: la autorizacion nunca debe basarse
+   * en el producerId enviado por el cliente.
+   */
+  async resolveMyProducer(user: User): Promise<Producer | null> {
+    const producers = await this.storage.list<Producer>({ prefix: 'producer_' });
+    for (const p of producers.values()) {
+      if (p && p.userId === user.id) return p;
+    }
+    return null;
+  }
+
+  /**
    * Sincronización transaccional serializada en Edge (Patrón Actor).
    * Cero colisiones de concurrencia: cada llamada se procesa en el orden de llegada.
    */
@@ -253,6 +341,7 @@ export class AgronexStore {
 
       // 2. Control RBAC y validación según tipo de acción
       let affectedId: string | undefined = undefined;
+      let temporaryPassword: string | undefined = undefined;
       try {
         switch (act.type) {
           case 'ACTIVITY_CREATE': {
@@ -300,15 +389,20 @@ export class AgronexStore {
               continue;
             }
 
-            if (user.role === 'productor' && lot.producerId !== p.producerId) {
-              results.push({
-                id: act.id,
-                ok: false,
-                error: 'No autorizado para registrar labores en este lote',
-                errorKind: 'REJECTED',
-                errorCode: 'FORBIDDEN',
-              });
-              continue;
+            if (user.role === 'productor') {
+              // RBAC contra el productor real del usuario autenticado,
+              // nunca contra el producerId del payload del cliente
+              const myProd = await this.resolveMyProducer(user);
+              if (!myProd || lot.producerId !== myProd.id) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'No autorizado para registrar labores en este lote',
+                  errorKind: 'REJECTED',
+                  errorCode: 'FORBIDDEN',
+                });
+                continue;
+              }
             }
 
             const newActivity: Activity = {
@@ -376,8 +470,7 @@ export class AgronexStore {
               continue;
             }
             if (user.role === 'productor') {
-              const myProds = await this.storage.list<Producer>({ prefix: 'producer_' });
-              const myProd = Array.from(myProds.values()).find((p) => p.userId === user.id);
+              const myProd = await this.resolveMyProducer(user);
               if (!myProd || actRecord.producerId !== myProd.id) {
                 results.push({
                   id: act.id,
@@ -475,8 +568,7 @@ export class AgronexStore {
             }
 
             if (user.role === 'productor') {
-              const myProds = await this.storage.list<Producer>({ prefix: 'producer_' });
-              const myProd = Array.from(myProds.values()).find((p) => p.userId === user.id);
+              const myProd = await this.resolveMyProducer(user);
               if (!myProd || actRecord.producerId !== myProd.id) {
                 results.push({
                   id: act.id,
@@ -546,6 +638,9 @@ export class AgronexStore {
             if (!existingUser) {
               const rawPass = p.password || generateTemporaryPassword();
               const mustChange = !p.password;
+              if (!p.password) {
+                temporaryPassword = rawPass;
+              }
               const hashed = await hashPassword(rawPass);
               const newUserRecord: UserRecord = {
                 id: targetUserId,
@@ -703,6 +798,9 @@ export class AgronexStore {
 
             const rawPass = p.password || generateTemporaryPassword();
             const mustChange = !p.password;
+            if (!p.password) {
+              temporaryPassword = rawPass;
+            }
             const hashed = await hashPassword(rawPass);
 
             const newUser: UserRecord = {
@@ -1125,12 +1223,19 @@ export class AgronexStore {
 
         // Marcar acción como aplicada
         await this.storage.put(`applied_${act.id}`, true);
-        results.push({ id: act.id, ok: true, ...(affectedId ? { affectedId } : {}) });
+        results.push({
+          id: act.id,
+          ok: true,
+          ...(affectedId ? { affectedId } : {}),
+          ...(temporaryPassword ? { temporaryPassword } : {}),
+        });
       } catch (err: any) {
         results.push({
           id: act.id,
           ok: false,
-          error: err.message,
+          // Sanitizacion de errores (paridad con toSafeMessage del VPS):
+          // nunca se propaga el mensaje crudo del runtime al cliente.
+          error: 'EDGE_ERROR',
           errorKind: 'RETRYABLE',
           errorCode: 'EDGE_ERROR',
         });
@@ -1292,8 +1397,7 @@ export class AgronexStore {
     }
 
     if (user.role === 'productor') {
-      const producersMap = await this.storage.list<Producer>({ prefix: 'producer_' });
-      const myProducer = Array.from(producersMap.values()).find((p) => p.userId === user.id);
+      const myProducer = await this.resolveMyProducer(user);
       const lot = await this.storage.get<Lot>(`lot_${ev.lotId}`);
       if (lot && myProducer && lot.producerId !== myProducer.id) {
         return {

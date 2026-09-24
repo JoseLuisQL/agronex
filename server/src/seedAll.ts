@@ -12,7 +12,16 @@ export async function seedDatabase() {
 
     console.log('Sembrando datos reales en PostgreSQL (agronex_v2)...');
 
-    const seedHash = await hashPassword('AndarapaHass2026*');
+    // Cero contrasenas por defecto en el codigo (Norma de Seguridad 8.2):
+    // la contrasena de los productores sembrados se inyecta por entorno.
+    const seedPassword = process.env.SEED_PRODUCER_PASSWORD;
+    if (!seedPassword || seedPassword.length < 8) {
+      throw new Error(
+        'SEED_PRODUCER_PASSWORD no esta definida o es menor a 8 caracteres. Configure la variable de entorno antes de ejecutar el sembrado.'
+      );
+    }
+
+    const seedHash = await hashPassword(seedPassword);
 
     // 1. Administrador Inicial
     await client.query(`

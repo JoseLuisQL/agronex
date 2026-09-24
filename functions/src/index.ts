@@ -87,7 +87,7 @@ app.post('/api/auth/login', async (c) => {
     const loginResult = await store.login(dni, password);
 
     if (!loginResult.ok) {
-      return c.json({ ok: false, error: loginResult.error }, 401);
+      return c.json({ ok: false, error: loginResult.error }, (loginResult.status ?? 401) as any);
     }
 
     return c.json({
@@ -98,7 +98,8 @@ app.post('/api/auth/login', async (c) => {
       snapshot: loginResult.snapshot,
     });
   } catch (err: any) {
-    return c.json({ ok: false, error: err.message }, 500);
+    // Sanitizacion: nunca se propaga el mensaje crudo del runtime al cliente
+    return c.json({ ok: false, error: 'EDGE_ERROR' }, 500);
   }
 });
 
@@ -242,7 +243,8 @@ app.post('/api/upload/:evidenceId', async (c) => {
 
     return c.json({ ok: true, evidenceId, remoteUrl: uploadRes.remoteUrl });
   } catch (err: any) {
-    return c.json({ ok: false, error: err.message }, 500);
+    // Sanitizacion: nunca se propaga el mensaje crudo del runtime al cliente
+    return c.json({ ok: false, error: 'EDGE_ERROR' }, 500);
   }
 });
 

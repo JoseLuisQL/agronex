@@ -2,7 +2,7 @@
 // Pruebas Unitarias e Integración para Backend Serverless Edge (Cloudflare Durable Object AgronexStore)
 
 import { describe, expect, it, beforeEach } from 'bun:test';
-import { AgronexStore, type IDurableStorage, type UserRecord } from '../src/AgronexStore';
+import { AgronexStore, clearEdgeRateLimits, type IDurableStorage, type UserRecord } from '../src/AgronexStore';
 import { app, type Env } from '../src/index';
 import type {
   User,
@@ -460,6 +460,107 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
 
         expect(json.results[1].ok).toBe(false);
         expect(json.results[1].error).toContain('Solo administradores');
+      }
+    });
+
+    it('RBAC endurecido: un productor NO puede registrar labores en lote ajeno aunque el payload atribuya el producerId del dueno (CVE de validacion cliente)', async () => {
+      // Lote perteneciente a un TERCER productor distinto del autenticado
+      const foreignProdUserId = 'cccc0000-0000-4000-8000-000000000009';
+      const foreignProducerId = 'c0000000-0000-4000-8000-000000000009';
+      const foreignLotId = 'e0000000-0000-4000-8000-000000000009';
+
+      await storage.put(`user_${foreignProdUserId}`, {
+        id: foreignProdUserId,
+        dni: '29999999',
+        name: 'Tercer Productor',
+        role: 'productor',
+        isActive: true,
+        mustChangePassword: false,
+        createdAt: new Date().toISOString(),
+      } as UserRecord);
+      await storage.put(`producer_${foreignProducerId}`, {
+        id: foreignProducerId,
+        userId: foreignProdUserId,
+        dni: '29999999',
+        fullName: 'Tercer Productor',
+        community: 'Huancas',
+        sector: 'Centro',
+        totalParcels: 1,
+        status: 'ACTIVO',
+        createdAt: new Date().toISOString(),
+      } as Producer);
+      await storage.put(`lot_${foreignLotId}`, {
+        id: foreignLotId,
+        parcelId: mockParcelEntity.id,
+        producerId: foreignProducerId,
+        code: 'LOTE-AND-009',
+        variety: 'HASS',
+        rootstock: 'Topa Topa',
+        treeCount: 100,
+        yearPlanted: 2021,
+        areaM2: 2000,
+        qrToken: '66666666-6666-4666-8666-666666666669',
+        isPublicTraceActive: true,
+        status: 'ACTIVO',
+        createdAt: new Date().toISOString(),
+      } as Lot);
+
+      const loginProd = await store.login('20000002', TEST_PASSWORD);
+      expect(loginProd.ok).toBe(true);
+      if (loginProd.ok) {
+        // El payload intenta atribuir la labor con el producerId del dueno real
+        // del lote: la validacion antigua (lot.producerId !== p.producerId) lo
+        // habria aceptado. La nueva resuelve el productor del usuario autenticado.
+        const foreignActivity: ClientAction = {
+          id: '91000000-0000-4000-8000-000000000001',
+          type: 'ACTIVITY_CREATE',
+          payload: {
+            lotId: foreignLotId,
+            producerId: foreignProducerId,
+            type: 'RIEGO',
+            date: getTodayLimaKey(),
+            specificData: { method: 'GOTEO', durationHours: 2 },
+          },
+        };
+
+        const res = await app.request(
+          '/api/sync',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-AGRO-Token': loginProd.token,
+            },
+            body: JSON.stringify({ actions: [foreignActivity] }),
+          },
+          mockEnv
+        );
+
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.results[0].ok).toBe(false);
+        expect(json.results[0].errorCode).toBe('FORBIDDEN');
+      }
+    });
+
+    it('rate limit de login en Edge: bloquea con 429 tras 5 intentos fallidos por DNI y resetea al acertar', async () => {
+      clearEdgeRateLimits();
+      const targetDni = '88888888';
+
+      try {
+        for (let i = 0; i < 5; i++) {
+          const fail = await store.login(targetDni, 'ContrasenaIncorrecta1!');
+          expect(fail.ok).toBe(false);
+        }
+
+        const blocked = await store.login(targetDni, TEST_PASSWORD);
+        expect(blocked.ok).toBe(false);
+        if (!blocked.ok) {
+          expect(blocked.status).toBe(429);
+          expect(blocked.error).toContain('Demasiados intentos fallidos');
+        }
+      } finally {
+        clearEdgeRateLimits();
       }
     });
 

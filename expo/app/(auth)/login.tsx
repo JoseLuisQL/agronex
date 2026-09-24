@@ -31,6 +31,10 @@ const DON_FORTUNATO_AVATAR =
 const SCENIC_ANDES_ORCHARD =
   'https://lh3.googleusercontent.com/aida/AEtjO1VM72gtBARa7ns7emzpHxjKpMF0eaUAcvg-_LyOURq-nP_RraLDgDwWBqFWolifD0kNgK28FEhWj1JC_Xv7ZYY_Yr5Dc99BXVkW_FC0Ym_u9NFcH5cK7yFjIr8f02LMC5_HX1gV6VI93-EQo1B6kcbMPmYkNQ6ur1dX9uB2Q7XjtBoAsW9V1jxtitdOK6RAv0M5zmmM6OUYmzNxrEZj5_Ycrw8iDufECy4Pb7DifGD90VYjrG6NMpQ_rNs';
 
+// Norma de Seguridad 8.2 (cero credenciales por defecto): los accesos demo
+// solo se exponen cuando el operador habilita la bandera en el build.
+const SHOW_DEMO_ACCESS = process.env.EXPO_PUBLIC_ENABLE_DEMO_ACCESS === '1';
+
 export default function LoginScreen() {
   const router = useRouter();
   const { login, isOnline, user, isLoadingSession } = useApp();
@@ -84,7 +88,7 @@ export default function LoginScreen() {
         'Sesión Iniciada',
         `Bienvenido a Agronex OS, ${result.user?.name || 'Productor'}.`
       );
-      if (result.user?.role === 'admin' || finalDni === '10000001') {
+      if (result.user?.role === 'admin') {
         router.replace('/(admin)');
       } else {
         router.replace('/(productor)');
@@ -155,7 +159,8 @@ export default function LoginScreen() {
         </View>
       )}
 
-      {/* Quick Access Card (Demo Roles) */}
+      {/* Quick Access Card (Demo Roles) - solo con EXPO_PUBLIC_ENABLE_DEMO_ACCESS=1 */}
+      {SHOW_DEMO_ACCESS && (
       <View style={styles.quickAccessCard}>
         <View style={styles.quickAccessHeader}>
           <MaterialIcons name="touch-app" size={18} color={Colors.primary} />
@@ -221,6 +226,7 @@ export default function LoginScreen() {
           </TouchableOpacity>
         </View>
       </View>
+      )}
 
       {/* Formulario Manual de Credenciales */}
       <View style={styles.formCard}>

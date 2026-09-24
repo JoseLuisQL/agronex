@@ -10,10 +10,17 @@ export interface IDbClient {
   ): Promise<QueryResult<R>>;
 }
 
+// Cero credenciales por defecto en el codigo (Norma de Seguridad 8.2):
+// DATABASE_URL debe inyectarse siempre desde variables de entorno validas.
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) {
+  throw new Error(
+    'DATABASE_URL no esta definida. Configure la variable de entorno (ver .env.example) tanto en VPS como en CI.'
+  );
+}
+
 export const pool = new Pool({
-  connectionString:
-    process.env.DATABASE_URL ||
-    'postgresql://agronex:agronex_pass@localhost:5432/agronex_v2',
+  connectionString: databaseUrl,
   max: 20,
   idleTimeoutMillis: 30000,
 });
