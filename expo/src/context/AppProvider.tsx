@@ -22,8 +22,10 @@ import {
 import {
   isDeviceOnline,
   addNetworkListener,
+  initNetworkMonitoring,
   syncNow as runEngineSync,
 } from '../sync/engine';
+import { useToast } from './ToastContext';
 import { getInitialSeedSnapshot } from '../sync/initialSeed';
 import type {
   User,
@@ -63,6 +65,11 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
   const [isOnline, setIsOnline] = useState<boolean>(isDeviceOnline());
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
+  const toast = useToast();
+
+  // 0a. Activar deteccion real de conectividad (NetInfo en nativo,
+  // eventos online/offline en web) para poder resincronizar al reconectar
+  useEffect(() => initNetworkMonitoring(), []);
 
   // 0. Cargar sesión persistida en AsyncStorage al iniciar (Persistencia de Sesión Offline-First)
   useEffect(() => {
@@ -151,6 +158,13 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
             setRejectedActions(result.rejected);
           }
           setLastSyncTime(new Date().toLocaleTimeString('es-PE'));
+        } else if (result.status === 401) {
+          // Sesion iniciada offline o token invalido/expirado: el outbox se
+          // conserva intacto hasta que el usuario vuelva a iniciar sesion
+          toast.warning(
+            'Sesión no autenticada',
+            'Su sesión expiró o se inició sin conexión. Inicie sesión nuevamente para sincronizar sus labores.'
+          );
         }
       } catch (err) {
         console.warn('Error en ciclo de sincronización:', err);
@@ -158,7 +172,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
         setIsSyncing(false);
       }
     },
-    [isSyncing, isOnline]
+    [isSyncing, isOnline, toast]
   );
 
   // 5. Despacho Inmediato de Acciones (Patrón Offline-First Radical)

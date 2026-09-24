@@ -56,10 +56,66 @@ export function notifyNetworkChange(online: boolean) {
 }
 
 export function isDeviceOnline(): boolean {
+  // En web navigator.onLine es la fuente confiable y en vivo;
+  // en React Native no existe y se usa el estado reportado por NetInfo.
   if (typeof navigator !== 'undefined' && 'onLine' in navigator) {
     return navigator.onLine;
   }
   return currentOnlineState;
+}
+
+let networkMonitoringCleanup: (() => void) | null = null;
+
+/**
+ * Inicializa la deteccion real de conectividad del dispositivo:
+ * - Nativo: NetInfo (@react-native-community/netinfo), suscripcion unica.
+ * - Web: eventos online/offline del navegador.
+ * Es idempotente: llamadas repetidas registran un unico monitor.
+ * Retorna una funcion de limpieza para desmontar el monitoreo.
+ */
+export function initNetworkMonitoring(): () => void {
+  if (networkMonitoringCleanup) return networkMonitoringCleanup;
+
+  const cleanups: (() => void)[] = [];
+  let active = true;
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    const goOnline = () => notifyNetworkChange(true);
+    const goOffline = () => notifyNetworkChange(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    // Sincronizar el estado inicial real del navegador al arrancar
+    notifyNetworkChange(window.navigator.onLine === true);
+    cleanups.push(() => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    });
+  } else {
+    // Entorno nativo (Android/iOS): la importacion dinamica evita acoplar
+    // el modulo a react-native en pruebas con Bun.
+    void import('@react-native-community/netinfo')
+      .then((NetInfoModule) => {
+        if (!active) return;
+        const unsubscribe = NetInfoModule.default.addEventListener((state) => {
+          if (state.isConnected !== null && state.isConnected !== undefined) {
+            notifyNetworkChange(state.isConnected === true);
+          }
+        });
+        cleanups.push(unsubscribe);
+      })
+      .catch((err: unknown) => {
+        console.warn('[AGRONEX] NetInfo no disponible, deteccion de red queda estatica:', err);
+      });
+  }
+
+  networkMonitoringCleanup = () => {
+    active = false;
+    while (cleanups.length > 0) {
+      cleanups.pop()?.();
+    }
+    networkMonitoringCleanup = null;
+  };
+  return networkMonitoringCleanup;
 }
 
 /**
@@ -75,6 +131,7 @@ export async function syncNow(
   remainingOutbox?: ClientAction[];
   rejected?: RejectedAction[];
   error?: string;
+  status?: number;
 }> {
   if (!isDeviceOnline()) {
     return { ok: false, error: 'Dispositivo sin conexión' };
@@ -97,6 +154,7 @@ export async function syncNow(
     return {
       ok: false,
       error: response.error || 'Fallo en la respuesta de sincronización',
+      status: response.status,
     };
   }
 
@@ -133,8 +191,7 @@ export async function syncNow(
  * Si falla, se incrementa el contador de reintentos mediante updateUploadAttempt.
  */
 export async function processUploadQueue(
-  user: User,
-  token?: string | null
+  user: User
 ): Promise<{ uploaded: string[]; failed: string[] }> {
   if (!isDeviceOnline()) {
     return { uploaded: [], failed: [] };
@@ -187,17 +244,13 @@ export async function processUploadQueue(
         } as any);
       }
 
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers['X-AGRO-Token'] = token;
-      }
-
+      // La cabecera X-AGRO-Token la inyecta apiRequest desde el estado
+      // global de autenticacion del cliente (expo/src/api/client.ts).
       const res = await apiRequest<{ ok: boolean; evidenceId: string; remoteUrl: string }>(
         `/api/upload/${item.evidenceId}`,
         {
           method: 'POST',
           body: formData,
-          headers,
         }
       );
 

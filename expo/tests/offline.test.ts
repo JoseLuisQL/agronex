@@ -21,6 +21,12 @@ import {
   getRejectedStorageKey,
 } from '../src/sync/outbox';
 import { applyOutbox } from '../src/sync/outbox';
+import {
+  addNetworkListener,
+  notifyNetworkChange,
+  initNetworkMonitoring,
+  isDeviceOnline,
+} from '../src/sync/engine';
 import type {
   User,
   Snapshot,
@@ -455,6 +461,85 @@ describe('FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54)', () => 
 
       expect(list2.length).toBe(1);
       expect(list2[0].action.id).toBe('act-prod2');
+    });
+  });
+
+  describe('Deteccion de Red Real y Resincronizacion Automatica (NetInfo / eventos web)', () => {
+    it('notifyNetworkChange notifica a todos los listeners registrados y la desuscripcion deja de notificar', () => {
+      const eventsA: boolean[] = [];
+      const eventsB: boolean[] = [];
+
+      const stopA = addNetworkListener((online) => eventsA.push(online));
+      const stopB = addNetworkListener((online) => eventsB.push(online));
+
+      notifyNetworkChange(false);
+      notifyNetworkChange(true);
+
+      stopA();
+
+      notifyNetworkChange(false);
+
+      expect(eventsA).toEqual([false, true]);
+      expect(eventsB).toEqual([false, true, false]);
+
+      // Limpieza para no afectar a otros tests
+      stopB();
+      notifyNetworkChange(true);
+    });
+
+    it('isDeviceOnline refleja el estado reportado por NetInfo en entornos nativos sin navigator.onLine', () => {
+      // En navegadores web la fuente en vivo es navigator.onLine; este test
+      // aplica al entorno nativo (React Native) donde esa propiedad no existe.
+      const hasNavigatorOnLine = typeof navigator !== 'undefined' && 'onLine' in navigator;
+      if (hasNavigatorOnLine) return;
+
+      notifyNetworkChange(false);
+      expect(isDeviceOnline()).toBe(false);
+
+      notifyNetworkChange(true);
+      expect(isDeviceOnline()).toBe(true);
+    });
+
+    it('initNetworkMonitoring en web suscribe los eventos online/offline y propaga los cambios de conectividad', () => {
+      interface FakeWindow {
+        addEventListener: (type: string, cb: (ev?: unknown) => void) => void;
+        removeEventListener: (type: string, cb: (ev?: unknown) => void) => void;
+        navigator: { onLine: boolean };
+      }
+
+      const captured = new Map<string, (ev?: unknown) => void>();
+      const fakeWindow: FakeWindow = {
+        addEventListener: (type, cb) => {
+          captured.set(type, cb);
+        },
+        removeEventListener: () => {},
+        navigator: { onLine: true },
+      };
+
+      const globalScope = globalThis as { window?: unknown };
+      const originalWindow = globalScope.window;
+      globalScope.window = fakeWindow;
+
+      try {
+        const events: boolean[] = [];
+        const stopListener = addNetworkListener((online) => events.push(online));
+        const stopMonitoring = initNetworkMonitoring();
+
+        captured.get('offline')?.();
+        captured.get('online')?.();
+
+        stopMonitoring();
+        stopListener();
+
+        // Estado inicial del navegador (true), luego offline y online
+        expect(events).toEqual([true, false, true]);
+      } finally {
+        if (originalWindow === undefined) {
+          delete globalScope.window;
+        } else {
+          globalScope.window = originalWindow;
+        }
+      }
     });
   });
 
