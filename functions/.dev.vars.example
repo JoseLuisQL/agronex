@@ -1,0 +1,4 @@
+# functions/.dev.vars.example
+# Variables de entorno para Cloudflare Workers / Wrangler local
+
+CORS_ORIGINS=http://localhost:8080,http://localhost:8081

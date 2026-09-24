@@ -20,7 +20,8 @@
     "test:server": "bun test server",
     "test:functions": "bun test functions",
     "test:expo": "bun test expo",
-    "migrate:passwords": "bun run --cwd server migrate:passwords"
+    "migrate:passwords": "bun run --cwd server migrate:passwords",
+    "seed:admin": "bun run --cwd server seed:admin"
   },
   "devDependencies": {
     "@types/bun": "^1.4.2",

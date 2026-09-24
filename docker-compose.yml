@@ -7,16 +7,16 @@ services:
     container_name: agronex-db-dev
     restart: unless-stopped
     environment:
-      POSTGRES_USER: agronex
-      POSTGRES_PASSWORD: agronex_pass
-      POSTGRES_DB: agronex_db
+      POSTGRES_USER: ${POSTGRES_USER:-agronex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agronex_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-agronex_db}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata_dev:/var/lib/postgresql/data
       - ./server/src/schema.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U agronex -d agronex_db"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-agronex} -d $${POSTGRES_DB:-agronex_db}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -28,15 +28,16 @@ services:
     container_name: agronex-api-dev
     restart: unless-stopped
     environment:
-      NODE_ENV: development
-      DATABASE_URL: postgresql://agronex:agronex_pass@agronex-db:5432/agronex_db
-      PORT: 3000
-      CORS_ORIGINS: http://localhost:8080,http://localhost:8081
-      UPLOADS_DIR: /app/uploads
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-agronex}:${POSTGRES_PASSWORD:-agronex_pass}@agronex-db:5432/${POSTGRES_DB:-agronex_db}}
+      PORT: ${PORT:-3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:8081}
+      UPLOADS_DIR: ${UPLOADS_DIR:-/app/uploads}
+      PUBLIC_TRACE_URL: ${PUBLIC_TRACE_URL:-http://localhost:8080/trace/}
     volumes:
       - uploads_dev:/app/uploads
     ports:
-      - "3000:3000"
+      - "${PORT:-3000}:3000"
     depends_on:
       agronex-db:
         condition: service_healthy
@@ -48,7 +49,7 @@ services:
     container_name: agronex-web-dev
     restart: unless-stopped
     ports:
-      - "8080:80"
+      - "${WEB_PORT:-8080}:80"
     depends_on:
       - agronex-api
 

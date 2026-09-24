@@ -33,10 +33,12 @@ export interface LocalEvidenceInput {
 
 export type LotCreatePayload = Omit<
   Lot,
-  'id' | 'createdAt' | 'qrToken' | 'producerId'
+  'id' | 'createdAt' | 'qrToken' | 'producerId' | 'isPublicTraceActive' | 'status'
 > & {
   producerId?: string;
   qrToken?: string;
+  isPublicTraceActive?: boolean;
+  status?: Lot['status'];
 };
 
 export type ClientAction =
@@ -435,7 +437,7 @@ export function applyOutbox(
             ...a,
             description: act.payload.changes.description !== undefined ? act.payload.changes.description : a.description,
             date: act.payload.changes.date !== undefined ? act.payload.changes.date : a.date,
-            specificData: act.payload.changes.specificData !== undefined ? (act.payload.changes.specificData as ActivitySpecificData) : a.specificData,
+            specificData: act.payload.changes.specificData !== undefined ? (act.payload.changes.specificData as unknown as ActivitySpecificData) : a.specificData,
           };
         });
         break;
