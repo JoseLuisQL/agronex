@@ -4,8 +4,8 @@
 Eres el **Ingeniero de Software Principal y Especialista Agronómico** del proyecto **AGRONEX**. Tu misión es implementar y mantener el sistema multiplataforma de trazabilidad y gestión agrícola para palto Hass en el distrito de Andarapa (Andahuaylas, Apurímac, Perú).
 
 Debes seguir con precisión absoluta el blueprint arquitectónico establecido en:
-- `C:\Proyectos\agronex\docs\PRD_ARQUITECTURA_MAESTRA_AGRONEX.md`
-- `C:\Proyectos\agronex\docs\ARQUITECTURA_Y_PLANTILLA_SISTEMA.md`
+- `docs/PRD_ARQUITECTURA_MAESTRA_AGRONEX.md`
+- `docs/ARQUITECTURA_Y_PLANTILLA_SISTEMA.md`
 
 ---
 
@@ -88,8 +88,30 @@ Bajo ninguna circunstancia debes alterar, reemplazar o sugerir cambios a este st
 
 ## 7. Directiva de Diseño e Interfaz de Usuario: PROHIBICIÓN TOTAL DE EMOJIS
 
-- **PROHIBICIÓN ESTRICTA DE EMOJIS**: Queda terminantemente prohibido el uso de caracteres emoji (ejemplos: 🥑, 🌾, 👨‍🌾, 📖, ⚡, 🏔️, 🔍, 🛡️, 💧, ✂️, 📦, 🧪, etc.) en cualquier parte de la interfaz de usuario, títulos, botones, badges, modales, logs visibles o estados de la aplicación.
+- **PROHIBICIÓN ESTRICTA DE EMOJIS**: Queda terminantemente prohibido el uso de caracteres emoji (ejemplos: iconos gráficos de frutas, plantas, personas, herramientas, símbolos, etc.) en cualquier parte de la interfaz de usuario, títulos, botones, badges, modales, logs visibles o estados de la aplicación.
 - **Estándar Visual Profesional**:
   - Toda simbología visual debe implementarse exclusivamente mediante **iconografía vectorial profesional** (usando librerías oficiales como `@expo/vector-icons`: Ionicons, MaterialIcons, Feather, Lucide) o badges tipográficos limpios con estados de color sobrios y accesibles.
   - La interfaz debe reflejar rigurosidad técnica y agronómica de nivel empresarial (Enterprise Agritech UI), siguiendo la jerarquía visual, espaciados y componentes establecidos en el Design System de Stitch MCP.
+
+---
+
+## 8. Normas de Seguridad Inmutables
+
+1. **Almacenamiento de Contraseñas (Hashing Obligatorio)**:
+   - Nunca guardar contraseñas en texto plano bajo ninguna circunstancia.
+   - Toda contraseña de usuario debe almacenarse utilizando `bcrypt` (mínimo 10 rondas de salt) tanto en `server/` como en `functions/`.
+   - Se prohíben las comparaciones directas en SQL (`password = $1`); la validación debe realizarse exclusivamente mediante `bcrypt.compare`.
+
+2. **Gestión de Secretos y Cero Credenciales por Defecto**:
+   - Queda terminantemente prohibido escribir secretos (llaves privadas, `JWT_SECRET`, credenciales de base de datos) o contraseñas por defecto dentro del código fuente.
+   - Todo secreto debe configurarse e inyectarse exclusivamente mediante variables de entorno válidas tanto en VPS como en Edge.
+
+3. **Validación Simétrica de Autenticación (Dual-Backend)**:
+   - Toda ruta o procedimiento autenticado debe verificar y validar formalmente el token JWT de forma simétrica en **ambos** backends (`server/` en Hono VPS y `functions/` en Cloudflare Workers / Durable Objects).
+   - No se permite asumir que un backend actúa como proxy confiable sin re-validar el token.
+
+4. **Aislamiento Transaccional y Deduplicación en Sincronización**:
+   - Cada acción individual procesada dentro de la sincronización por lotes (`POST /api/sync`) debe aislarse mediante `SAVEPOINT` transaccional (`SAVEPOINT action_sp_${index}`).
+   - Ante un fallo o rechazo de una acción, se debe ejecutar `ROLLBACK TO SAVEPOINT` para evitar abortar la transacción completa del lote.
+   - Toda acción rechazada debe responder con `ok: false` y su clasificación explícita en `errorKind` (ej. `'validation'`, `'foreign_key'`, `'conflict'`, `'database'`), garantizando que los lotes sean atómicos por acción e idempotentes.
 

@@ -156,7 +156,7 @@ VitMaterna es una solución HealthTech diseñada específicamente para entornos 
 La jerarquía completa del repositorio y la función arquitectónica de cada módulo se detalla a continuación:
 
 ```
-C:\Proyectos\rork-vit-matern-app-sync\
+rork-vit-matern-app-sync/
 ├── README.md                              # Documentación general y contratos del sistema
 ├── rork.json                              # Manifiesto de configuración de workspace Rork
 ├── .gitmodules                            # Configuración de submódulos Git (si aplica)
@@ -355,7 +355,7 @@ C:\Proyectos\rork-vit-matern-app-sync\
 ### 5.1 Configuración Base del Proyecto
 
 ### `package.json`
-- **Ruta absoluta**: `C:\Proyectos\rork-vit-matern-app-sync\expo\package.json`
+- **Ruta relativa**: `expo/package.json`
 - **Core Runtime & Framework**:
   - `expo`: `~54.0.27` con `react`: `19.1.0`, `react-dom`: `19.1.0` y `react-native`: `0.81.5`.
   - `expo-router`: `~6.0.17` (enrutamiento declarativo basado en sistema de archivos).
@@ -376,7 +376,7 @@ C:\Proyectos\rork-vit-matern-app-sync\
   - Iconografía: `lucide-react-native` y `@expo/vector-icons`.
 
 ### `app.json`
-- **Ruta absoluta**: `C:\Proyectos\rork-vit-matern-app-sync\expo\app.json`
+- **Ruta relativa**: `expo/app.json`
 - **Configuración de Expo y Nueva Arquitectura**:
   - `newArchEnabled: true`: Habilita la nueva arquitectura de React Native (Fabric / TurboModules).
   - `userInterfaceStyle: "automatic"`.
@@ -393,7 +393,7 @@ C:\Proyectos\rork-vit-matern-app-sync\
   - `typedRoutes: true`: Habilita la generación automática de tipos para rutas de Expo Router en `.expo/types/router.d.ts`.
 
 ### `metro.config.js`
-- **Ruta absoluta**: `C:\Proyectos\rork-vit-matern-app-sync\expo\metro.config.js`
+- **Ruta relativa**: `expo/metro.config.js`
 - **Función**:
   ```javascript
   const { getDefaultConfig } = require("expo/metro-config");
@@ -405,7 +405,7 @@ C:\Proyectos\rork-vit-matern-app-sync\
   Envuelve la configuración estándar de Metro con el SDK de Rork para soportar inyección de variables de entorno, túneles de desarrollo y compilación web unificada.
 
 ### `tsconfig.json`
-- **Ruta absoluta**: `C:\Proyectos\rork-vit-matern-app-sync\expo\tsconfig.json`
+- **Ruta relativa**: `expo/tsconfig.json`
 - **Estructura**:
   - Extiende de `expo/tsconfig.base`.
   - `compilerOptions.strict: true`: Tipado estricto en todo el codebase.
@@ -413,7 +413,7 @@ C:\Proyectos\rork-vit-matern-app-sync\
   - Inclusiones: `["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]`.
 
 ### `babel.config.js`
-- **Ruta absoluta**: `C:\Proyectos\rork-vit-matern-app-sync\expo\babel.config.js`
+- **Ruta relativa**: `expo/babel.config.js`
 - **Configuración**:
   - Presets: `[["babel-preset-expo", { unstable_transformImportMeta: true }]]`.
   - `unstable_transformImportMeta: true`: Permite interpretar `import.meta` en bundles empaquetados por Metro tanto para web como para mobile.
@@ -436,7 +436,7 @@ expo/app/
 ```
 
 ### `expo/app/_layout.tsx`
-- **Ruta absoluta**: `C:\Proyectos\rork-vit-matern-app-sync\expo\app\_layout.tsx`
+- **Ruta relativa**: `expo/app/_layout.tsx`
 - **Responsabilidades**:
   1. **Control del Splash Screen**: Invoca `SplashScreen.preventAutoHideAsync()` al iniciar y `SplashScreen.hideAsync()` una vez cargadas las fuentes tipográficas (`useFonts`).
   2. **Árbol Jerárquico de Context Providers**:
@@ -462,7 +462,7 @@ expo/app/
   4. **Navegación Base (`RootLayoutNav`)**: Define un `Stack` sin cabeceras visibles (`headerShown: false`) que encapsula las rutas principales (`index`, `login`) y los grupos por rol (`(gestante)`, `(obstetra)`, `(admin)`).
 
 ### `expo/app/+native-intent.tsx`
-- **Ruta absoluta**: `C:\Proyectos\rork-vit-matern-app-sync\expo\app\+native-intent.tsx`
+- **Ruta relativa**: `expo/app/+native-intent.tsx`
 - **Función**: Controla la redirección de rutas del sistema operativo:
   ```typescript
   export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }) {
@@ -472,11 +472,11 @@ expo/app/
   Garantiza que cualquier deep link o intent externo aterrice primero en la raíz `/` (`index.tsx`) para validar el estado de hidratación y sesión antes de permitir el acceso a rutas protegidas.
 
 ### `expo/app/+not-found.tsx`
-- **Ruta absoluta**: `C:\Proyectos\rork-vit-matern-app-sync\expo\app\+not-found.tsx`
+- **Ruta relativa**: `expo/app/+not-found.tsx`
 - **Función**: Pantalla 404 personalizada con enlace de retorno hacia `/` y estética visual alineada al sistema de diseño.
 
 ### `expo/app/index.tsx`
-- **Ruta absoluta**: `C:\Proyectos\rork-vit-matern-app-sync\expo\app\index.tsx`
+- **Ruta relativa**: `expo/app/index.tsx`
 - **Función**: Splash screen con animación de opacidad (`Animated.Value`) y enrutador condicional.
   - Verifica si `hydrated` es `true` desde `useApp()`.
   - Evalúa `user?.role`:
@@ -486,7 +486,7 @@ expo/app/
     - Sin sesión / no autenticado -> `router.replace("/login")`
 
 ### `expo/app/login.tsx`
-- **Ruta absoluta**: `C:\Proyectos\rork-vit-matern-app-sync\expo\app\login.tsx`
+- **Ruta relativa**: `expo/app/login.tsx`
 - **Función**:
   - Manejo de inicio de sesión con DNI (8 dígitos) y contraseña vía `login(cleanDni, cleanPassword)`.
   - Detección de errores de red (`ApiError.status === 0`) para avisar al usuario de la necesidad de conexión inicial.
@@ -503,7 +503,7 @@ expo/app/
 Cada subdirectorio de rol (`(gestante)`, `(obstetra)`, `(admin)`) implementa un **Layout Guard** en su archivo `_layout.tsx` de nivel superior. Si el usuario no está hidratado, no está autenticado o su rol no coincide, se interrumpe el renderizado y se redirige declarativamente usando `<Redirect />`.
 
 ### 1. Rol Gestante: `app/(gestante)/`
-- **Guard en `C:\Proyectos\rork-vit-matern-app-sync\expo\app\(gestante)\_layout.tsx`**:
+- **Guard en `expo/app/(gestante)/_layout.tsx`**:
   ```tsx
   const { hydrated, user } = useApp();
   if (!hydrated) return null;
@@ -521,7 +521,7 @@ Cada subdirectorio de rol (`(gestante)`, `(obstetra)`, `(admin)`) implementa un 
   - Indicadores en tiempo real: La pestaña `chat` muestra una insignia numérica con el conteo de mensajes no leídos calculado por `useUnreadCount()`.
 
 ### 2. Rol Obstetra: `app/(obstetra)/`
-- **Guard en `C:\Proyectos\rork-vit-matern-app-sync\expo\app\(obstetra)\_layout.tsx`**:
+- **Guard en `expo/app/(obstetra)/_layout.tsx`**:
   Verifica `user.role === "obstetra"`, redirigiendo a `/login` o `/` si no cumple.
 - **Estructura de Pantallas y Modales**:
   - `(tabs)`: `inicio`, `gestantes`, `agenda`, `alertas`, `chat`.
@@ -537,7 +537,7 @@ Cada subdirectorio de rol (`(gestante)`, `(obstetra)`, `(admin)`) implementa un 
   - Integración con `WebShell` para visualización responsive en escritorio.
 
 ### 3. Rol Administrador: `app/(admin)/`
-- **Guard en `C:\Proyectos\rork-vit-matern-app-sync\expo\app\(admin)\_layout.tsx`**:
+- **Guard en `expo/app/(admin)/_layout.tsx`**:
   Verifica `user.role === "admin"`.
 - **Estructura de Pantallas y Modales**:
   - `(tabs)`: `inicio`, `usuarios`, `educacion`, `reportes`, `sistema`, `perfil`.
@@ -550,7 +550,7 @@ Cada subdirectorio de rol (`(gestante)`, `(obstetra)`, `(admin)`) implementa un 
 ### 5.4 Estado Global y Context (`expo/providers/AppProvider.tsx`)
 
 ### Arquitectura del Provider
-`AppProvider.tsx` (`C:\Proyectos\rork-vit-matern-app-sync\expo\providers\AppProvider.tsx`) es el núcleo del cliente. Centraliza el ciclo de vida de la sesión, la persistencia, la conectividad y el árbol de datos del usuario.
+`AppProvider.tsx` (`expo/providers/AppProvider.tsx`) es el núcleo del cliente. Centraliza el ciclo de vida de la sesión, la persistencia, la conectividad y el árbol de datos del usuario.
 
 ### 1. Manejo de Sesión y Autenticación
 - **Claves de almacenamiento en AsyncStorage**:
@@ -602,9 +602,9 @@ Cada subdirectorio de rol (`(gestante)`, `(obstetra)`, `(admin)`) implementa un 
 ### 5.5 Motor Offline-First y Sincronización
 
 ### Componentes Clave
-1. `C:\Proyectos\rork-vit-matern-app-sync\expo\lib\api.ts`: Capa de transporte y abstracción HTTP.
-2. `C:\Proyectos\rork-vit-matern-app-sync\expo\lib\outbox.ts`: Reductor optimista que proyecta acciones locales sobre el snapshot.
-3. `C:\Proyectos\rork-vit-matern-app-sync\expo\lib\optimistic.ts`: Espejo local de reglas clínicas (anemia, semanas de gestación, FPP).
+1. `expo/lib/api.ts`: Capa de transporte y abstracción HTTP.
+2. `expo/lib/outbox.ts`: Reductor optimista que proyecta acciones locales sobre el snapshot.
+3. `expo/lib/optimistic.ts`: Espejo local de reglas clínicas (anemia, semanas de gestación, FPP).
 
 ### Ciclo de Vida de una Acción Offline
 
@@ -685,7 +685,7 @@ Cada subdirectorio de rol (`(gestante)`, `(obstetra)`, `(admin)`) implementa un 
 ### 5.6 Interrelación de Módulos, Ejemplos de Código y Contratos de Tipos
 
 ### Contratos de Tipos (`expo/types/index.ts`)
-- **Ruta absoluta**: `C:\Proyectos\rork-vit-matern-app-sync\expo\types\index.ts`
+- **Ruta relativa**: `expo/types/index.ts`
 - **Modelos Principales**:
   - `User`: `{ dni, role, firstName, lastName, active, patientId?, phone?, avatarVersion?, autoControls? }`.
   - `PatientView` (extiende `Patient`): Incluye los cálculos derivados del servidor (`weeks`, `trimester`, `fppKey`, `hbCorrected`, `anemia`, `riskLevel`, `riskScore`, `riskFactors`, `adherence30`, `streak`, `nextAppointment`).
@@ -831,34 +831,34 @@ Este diseño garantiza una experiencia de usuario instantánea, inmunidad ante c
 # Análisis Exhaustivo de Diseño Visual, Estilos, UX y Componentes de VitMaterna
 
 Archivos clave analizados:
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\constants\theme.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\constants\illustrations.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\constants\labels.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\app\_layout.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\hooks\useResponsive.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\lib\sounds.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\lib\notifications.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\PressableScale.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\AppButton.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\Card.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\Badges.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\Field.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\StatGroup.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\ProgressRing.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\Stepper.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\gestante\BigCheckRow.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\gestante\SoftCard.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\gestante\PopIn.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\gestante\Celebration.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\gestante\AnimatedBar.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\gestante\CitaProxima.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\gestante\GHeader.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\gestante\BlockTitle.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\gestante\Illustration.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\web\WebShell.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\web\WebSidebar.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\web\WebContainer.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\components\web\WebGrid.tsx`
+- `expo/constants/theme.ts`
+- `expo/constants/illustrations.ts`
+- `expo/constants/labels.ts`
+- `expo/app/_layout.tsx`
+- `expo/hooks/useResponsive.ts`
+- `expo/lib/sounds.ts`
+- `expo/lib/notifications.ts`
+- `expo/components/PressableScale.tsx`
+- `expo/components/AppButton.tsx`
+- `expo/components/Card.tsx`
+- `expo/components/Badges.tsx`
+- `expo/components/Field.tsx`
+- `expo/components/StatGroup.tsx`
+- `expo/components/ProgressRing.tsx`
+- `expo/components/Stepper.tsx`
+- `expo/components/gestante/BigCheckRow.tsx`
+- `expo/components/gestante/SoftCard.tsx`
+- `expo/components/gestante/PopIn.tsx`
+- `expo/components/gestante/Celebration.tsx`
+- `expo/components/gestante/AnimatedBar.tsx`
+- `expo/components/gestante/CitaProxima.tsx`
+- `expo/components/gestante/GHeader.tsx`
+- `expo/components/gestante/BlockTitle.tsx`
+- `expo/components/gestante/Illustration.tsx`
+- `expo/components/web/WebShell.tsx`
+- `expo/components/web/WebSidebar.tsx`
+- `expo/components/web/WebContainer.tsx`
+- `expo/components/web/WebGrid.tsx`
 
 ---
 
@@ -1479,10 +1479,10 @@ A diferencia de las APIs REST tradicionales con endpoints granulares (`/api/snap
 ### 1. Dominio Clínico
 
 Archivos fuente de referencia:
-- `C:\Proyectos\rork-vit-matern-app-sync\functions\clinical.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\server\src\clinical.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\server\src\handlers.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\server\src\clinical.test.ts`
+- `functions/clinical.ts`
+- `server/src/clinical.ts`
+- `server/src/handlers.ts`
+- `server/src/clinical.test.ts`
 
 #### A. Regla de Naegele para Fecha Probable de Parto (FPP)
 - Fórmula implementada: `FUM + 7 días - 3 meses + 1 año`.
@@ -1560,15 +1560,15 @@ Umbrales del semáforo:
 ### 2. DevOps, Docker y Despliegue
 
 Archivos fuente de referencia:
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\Dockerfile.web`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\nginx.conf`
-- `C:\Proyectos\rork-vit-matern-app-sync\server\Dockerfile`
-- `C:\Proyectos\rork-vit-matern-app-sync\server\docker-compose.yml`
-- `C:\Proyectos\rork-vit-matern-app-sync\docker-compose.prod.yml`
-- `C:\Proyectos\rork-vit-matern-app-sync\deploy.sh`
-- `C:\Proyectos\rork-vit-matern-app-sync\.env.prod.example`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\eas.json`
-- `C:\Proyectos\rork-vit-matern-app-sync\rork.json`
+- `expo/Dockerfile.web`
+- `expo/nginx.conf`
+- `server/Dockerfile`
+- `server/docker-compose.yml`
+- `docker-compose.prod.yml`
+- `deploy.sh`
+- `.env.prod.example`
+- `expo/eas.json`
+- `rork.json`
 
 #### A. Dockerfile.web y expo/nginx.conf
 - `expo/Dockerfile.web`:
@@ -1771,22 +1771,22 @@ Para reutilizar esta arquitectura como plantilla base para un nuevo desarrollo, 
 
 ## ARCHIVOS RELEVANTES DEL SISTEMA ANALIZADO
 
-- `C:\Proyectos\rork-vit-matern-app-sync\README.md`
-- `C:\Proyectos\rork-vit-matern-app-sync\server\README.md`
-- `C:\Proyectos\rork-vit-matern-app-sync\server\docker-compose.yml`
-- `C:\Proyectos\rork-vit-matern-app-sync\server\src\schema.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\server\src\actions.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\server\src\clinical.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\server\src\handlers.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\server\src\presence.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\server\src\scheduler.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\server\src\whatsapp\dispatcher.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\providers\AppProvider.tsx`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\lib\outbox.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\lib\optimistic.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\lib\sounds.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\constants\theme.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\Dockerfile.web`
-- `C:\Proyectos\rork-vit-matern-app-sync\expo\nginx.conf`
-- `C:\Proyectos\rork-vit-matern-app-sync\functions\clinical.ts`
-- `C:\Proyectos\rork-vit-matern-app-sync\functions\store.ts`
+- `README.md`
+- `server/README.md`
+- `server/docker-compose.yml`
+- `server/src/schema.ts`
+- `server/src/actions.ts`
+- `server/src/clinical.ts`
+- `server/src/handlers.ts`
+- `server/src/presence.ts`
+- `server/src/scheduler.ts`
+- `server/src/whatsapp/dispatcher.ts`
+- `expo/providers/AppProvider.tsx`
+- `expo/lib/outbox.ts`
+- `expo/lib/optimistic.ts`
+- `expo/lib/sounds.ts`
+- `expo/constants/theme.ts`
+- `expo/Dockerfile.web`
+- `expo/nginx.conf`
+- `functions/clinical.ts`
+- `functions/store.ts`

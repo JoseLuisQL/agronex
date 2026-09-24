@@ -6,8 +6,8 @@
 
 ## 0. MANDATO OPERATIVO PARA EL AGENTE DE INTELIGENCIA ARTIFICIAL (AGENTS.md)
 
-> ### ⚠️ DIRECTIVA OBLIGATORIA: CREACIÓN DE `AGENTS.md`
-> Antes de escribir cualquier archivo de código fuente, componente, servicio o migración de base de datos en este repositorio, el Agente AI o desarrollador **DEBE CREAR Y RESPETAR ESTRICTAMENTE EL ARCHIVO `AGENTS.md` EN LA RAÍZ DEL PROYECTO (`C:\Proyectos\agronex\AGENTS.md`)**.
+> ### DIRECTIVA OBLIGATORIA: CREACIÓN DE `AGENTS.md`
+> Antes de escribir cualquier archivo de código fuente, componente, servicio o migración de base de datos en este repositorio, el Agente AI o desarrollador **DEBE CREAR Y RESPETAR ESTRICTAMENTE EL ARCHIVO `AGENTS.md` EN LA RAÍZ DEL PROYECTO (`AGENTS.md`)**.
 
 ### 0.1 Propósito y Naturaleza de `AGENTS.md`
 El archivo `AGENTS.md` actúa como el **manual de operaciones, contrato constitucional y guardián de integridad** para cualquier LLM o agente autónomo que trabaje en AGRONEX. Previene regresiones arquitectónicas, alucinaciones de stack (por ejemplo, intentar instalar Express, Prisma u ORMs pesados) y garantiza el cumplimiento estricto del modelo **Offline-First Radical** basado en el blueprint de `ARQUITECTURA_Y_PLANTILLA_SISTEMA.md`.
@@ -949,7 +949,7 @@ networks:
 El desarrollo debe ejecutarse en el siguiente orden secuencial estricto:
 
 1. **Paso 0: Creación y Validación de `AGENTS.md`**
-   - Escribir `C:\Proyectos\agronex\AGENTS.md` con las directivas de seguridad, stacks inmutables y reglas de no-regresión.
+   - Escribir `AGENTS.md` con las directivas de seguridad, stacks inmutables y reglas de no-regresión.
 
 2. **Paso 1: Paquete de Contratos Compartidos (`packages/contracts`)**
    - Crear `domain.ts`, `sync.ts` y `validation.ts` con tipado Zod estricto y tipos TypeScript exportables.
