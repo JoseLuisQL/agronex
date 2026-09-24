@@ -12,10 +12,14 @@ import type {
   ResearchAssessment,
 } from './domain';
 import {
+  type ParcelUpdateChanges,
+  type LotUpdateChanges,
   type ActivityUpdateChanges,
   getSpecificDataSchema,
   validateNonFutureDate,
 } from './validation';
+
+export type { ParcelUpdateChanges, LotUpdateChanges } from './validation';
 
 export interface LocalEvidenceInput {
   id: string;
@@ -85,7 +89,7 @@ export type ClientAction =
   | {
       id: string;
       type: 'PARCEL_UPDATE';
-      payload: { id: string; changes: Partial<Parcel> };
+      payload: { id: string; changes: ParcelUpdateChanges | Partial<Parcel> };
     }
   | {
       id: string;
@@ -95,7 +99,12 @@ export type ClientAction =
   | {
       id: string;
       type: 'LOT_UPDATE';
-      payload: { id: string; changes: Partial<Lot> };
+      payload: {
+        id: string;
+        changes:
+          | LotUpdateChanges
+          | (Partial<Lot> & { code?: string; qrToken?: string });
+      };
     }
   | {
       id: string;

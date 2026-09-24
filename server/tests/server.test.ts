@@ -13,8 +13,8 @@ import { clearAllRateLimits } from '../src/auth/rateLimit';
 import { hashPassword, verifyPassword, generateTemporaryPassword } from '../src/security/password';
 import { migratePasswordHashes } from '../scripts/migrate-password-hashes';
 import bcrypt from 'bcryptjs';
-import type { User, ClientAction } from '../../packages/contracts/src';
-import { getTodayLimaKey } from '../../packages/contracts/src';
+import type { User, ClientAction, Snapshot } from '../../packages/contracts/src';
+import { getTodayLimaKey, applyOutbox } from '../../packages/contracts/src';
 
 const DEFAULT_PASSWORD = 'PasswordSeguro2026';
 const DEFAULT_PASSWORD_HASH = bcrypt.hashSync(DEFAULT_PASSWORD, 10);
@@ -143,6 +143,15 @@ class MockPgDatabase implements IDbClient {
     }
 
     // 4. USERS
+    if (q.includes('SELECT 1 FROM USERS WHERE ID::TEXT = $1')) {
+      const found = this.users.some((u) => u.id === values[0]);
+      return { rowCount: found ? 1 : 0, rows: found ? [{ '?column?': 1 }] : [] };
+    }
+    if (q.includes('DELETE FROM USERS WHERE ID::TEXT = $1')) {
+      const prevLen = this.users.length;
+      this.users = this.users.filter((u) => u.id !== values[0]);
+      return { rowCount: prevLen - this.users.length, rows: [] };
+    }
     if (q.includes('COUNT(*)') && q.includes('FROM USERS') && q.includes('PASSWORD_HASH NOT LIKE')) {
       const count = this.users.filter((u) => !u.password_hash || !u.password_hash.startsWith('$2')).length;
       return { rowCount: 1, rows: [{ count }] };
@@ -264,6 +273,15 @@ class MockPgDatabase implements IDbClient {
     }
 
     // 5. PRODUCERS
+    if (q.includes('SELECT 1 FROM PRODUCERS WHERE ID::TEXT = $1')) {
+      const found = this.producers.some((p) => p.id === values[0]);
+      return { rowCount: found ? 1 : 0, rows: found ? [{ '?column?': 1 }] : [] };
+    }
+    if (q.includes('DELETE FROM PRODUCERS WHERE ID::TEXT = $1')) {
+      const prevLen = this.producers.length;
+      this.producers = this.producers.filter((p) => p.id !== values[0]);
+      return { rowCount: prevLen - this.producers.length, rows: [] };
+    }
     if (q.includes('FROM PRODUCERS WHERE ID = $1')) {
       const prod = this.producers.find((p) => p.id === values[0]);
       if (!prod) return { rowCount: 0, rows: [] };
@@ -368,6 +386,25 @@ class MockPgDatabase implements IDbClient {
     }
 
     // 6. PARCELS
+    if (q.includes('SELECT 1 FROM PARCELS WHERE ID::TEXT = $1')) {
+      const found = this.parcels.some((p) => p.id === values[0]);
+      return { rowCount: found ? 1 : 0, rows: found ? [{ '?column?': 1 }] : [] };
+    }
+    if (q.includes('UPDATE PARCELS') && q.includes('COALESCE')) {
+      const [name, lat, lng, alt, area, irr, status, id] = values;
+      const p = this.parcels.find((item) => item.id === id);
+      if (p) {
+        if (name !== null) p.name = name;
+        if (lat !== null) p.latitude = lat;
+        if (lng !== null) p.longitude = lng;
+        if (alt !== null) p.altitude_msnm = alt;
+        if (area !== null) p.total_area_m2 = area;
+        if (irr !== null) p.irrigation_type = irr;
+        if (status !== null) p.status = status;
+        return { rowCount: 1, rows: [] };
+      }
+      return { rowCount: 0, rows: [] };
+    }
     if (q.includes('INSERT INTO PARCELS')) {
       const producerId = values[1];
       const producerExists = this.producers.some((p) => p.id === producerId);
@@ -423,6 +460,23 @@ class MockPgDatabase implements IDbClient {
     }
 
     // 7. LOTS
+    if (q.includes('SELECT 1 FROM LOTS WHERE ID::TEXT = $1')) {
+      const found = this.lots.some((l) => l.id === values[0]);
+      return { rowCount: found ? 1 : 0, rows: found ? [{ '?column?': 1 }] : [] };
+    }
+    if (q.includes('UPDATE LOTS') && q.includes('COALESCE')) {
+      const [rootstock, treeCount, areaM2, isPublicTraceActive, status, id] = values;
+      const l = this.lots.find((item) => item.id === id);
+      if (l) {
+        if (rootstock !== null) l.rootstock = rootstock;
+        if (treeCount !== null) l.tree_count = treeCount;
+        if (areaM2 !== null) l.area_m2 = areaM2;
+        if (isPublicTraceActive !== null) l.is_public_trace_active = isPublicTraceActive;
+        if (status !== null) l.status = status;
+        return { rowCount: 1, rows: [] };
+      }
+      return { rowCount: 0, rows: [] };
+    }
     if (q.includes('SELECT PRODUCER_ID FROM LOTS WHERE ID = $1')) {
       const lot = this.lots.find((l) => l.id === values[0]);
       return { rowCount: lot ? 1 : 0, rows: lot ? [{ producer_id: lot.producer_id }] : [] };
@@ -2939,6 +2993,260 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         const nonExistentFile = crypto.randomUUID() + '.jpg';
         const res = await app.request(`/uploads/${lot1Id}/${nonExistentFile}`);
         expect(res.status).toBe(404);
+      });
+    });
+
+    describe('Issue #5: PARCEL_UPDATE / LOT_UPDATE / *_DELETE con validación estricta y persistencia completa', () => {
+      let adminToken: string;
+
+      beforeEach(() => {
+        adminToken = crypto.randomUUID();
+        mockDb.sessions.push({
+          token: adminToken,
+          user_id: adminUserId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+      });
+
+      it('Criterio 1: PARCEL_UPDATE, LOT_UPDATE, PRODUCER_DELETE y USER_DELETE con ID inexistente devuelven ok: false y NOT_FOUND', async () => {
+        const nonExistentId = crypto.randomUUID();
+
+        // 1. PARCEL_UPDATE
+        const parcelAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PARCEL_UPDATE',
+          payload: {
+            id: nonExistentId,
+            changes: { name: 'Parcela Fantasma' },
+          },
+        };
+        const resParcel = await processClientAction(mockDb, parcelAction, adminUser);
+        expect(resParcel.ok).toBe(false);
+        expect(resParcel.errorKind).toBe('REJECTED');
+        expect(resParcel.errorCode).toBe('NOT_FOUND');
+
+        // 2. LOT_UPDATE
+        const lotAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: nonExistentId,
+            changes: { rootstock: 'Topa Topa' },
+          },
+        };
+        const resLot = await processClientAction(mockDb, lotAction, adminUser);
+        expect(resLot.ok).toBe(false);
+        expect(resLot.errorKind).toBe('REJECTED');
+        expect(resLot.errorCode).toBe('NOT_FOUND');
+
+        // 3. PRODUCER_DELETE
+        const prodDeleteAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PRODUCER_DELETE',
+          payload: { id: nonExistentId },
+        };
+        const resProd = await processClientAction(mockDb, prodDeleteAction, adminUser);
+        expect(resProd.ok).toBe(false);
+        expect(resProd.errorKind).toBe('REJECTED');
+        expect(resProd.errorCode).toBe('NOT_FOUND');
+
+        // 4. USER_DELETE
+        const userDeleteAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'USER_DELETE',
+          payload: { id: nonExistentId },
+        };
+        const resUser = await processClientAction(mockDb, userDeleteAction, adminUser);
+        expect(resUser.ok).toBe(false);
+        expect(resUser.errorKind).toBe('REJECTED');
+        expect(resUser.errorCode).toBe('NOT_FOUND');
+      });
+
+      it('Criterio 2: Cambiar irrigationType y demás campos autorizados en PARCEL_UPDATE se persiste en la BD', async () => {
+        const updateAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PARCEL_UPDATE',
+          payload: {
+            id: parcel1Id,
+            changes: {
+              name: 'Parcela Los Paltos Renovada',
+              irrigationType: 'ASPERSION',
+              altitudeMsnm: 2950,
+              totalAreaM2: 9500,
+              status: 'ACTIVA',
+            },
+          },
+        };
+
+        const res = await processClientAction(mockDb, updateAction, adminUser);
+        expect(res.ok).toBe(true);
+
+        const stored = mockDb.parcels.find((p) => p.id === parcel1Id);
+        expect(stored).toBeDefined();
+        expect(stored?.name).toBe('Parcela Los Paltos Renovada');
+        expect(stored?.irrigation_type).toBe('ASPERSION');
+        expect(stored?.altitude_msnm).toBe(2950);
+        expect(stored?.total_area_m2).toBe(9500);
+      });
+
+      it('Criterio 3: treeCount: 0 en LOT_UPDATE es rechazado formalmente con VALIDATION_ERROR y no se ignora en silencio', async () => {
+        const updateAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: lot1Id,
+            changes: {
+              treeCount: 0,
+            },
+          },
+        };
+
+        const res = await processClientAction(mockDb, updateAction, adminUser);
+        expect(res.ok).toBe(false);
+        expect(res.errorKind).toBe('REJECTED');
+        expect(res.errorCode).toBe('VALIDATION_ERROR');
+
+        // Verificar que en la BD el conteo original de árboles no cambió
+        const storedLot = mockDb.lots.find((l) => l.id === lot1Id);
+        expect(storedLot?.tree_count).toBe(140);
+      });
+
+      it('Criterio 4: Enviar changes.code o changes.qrToken en LOT_UPDATE es rechazado con RN-01', async () => {
+        // Con changes.code
+        const codeAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: lot1Id,
+            changes: {
+              code: 'LOTE-AND-999',
+            },
+          },
+        };
+        const resCode = await processClientAction(mockDb, codeAction, adminUser);
+        expect(resCode.ok).toBe(false);
+        expect(resCode.errorKind).toBe('REJECTED');
+        expect(resCode.errorCode).toBe('RN-01');
+
+        // Con changes.qrToken
+        const qrAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: lot1Id,
+            changes: {
+              qrToken: '99999999-9999-4999-8999-999999999999',
+            },
+          },
+        };
+        const resQr = await processClientAction(mockDb, qrAction, adminUser);
+        expect(resQr.ok).toBe(false);
+        expect(resQr.errorKind).toBe('REJECTED');
+        expect(resQr.errorCode).toBe('RN-01');
+      });
+
+      it('Criterio 5: LOT_UPDATE persiste cambios válidos, incluyendo isPublicTraceActive: false', async () => {
+        const updateAction: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: lot1Id,
+            changes: {
+              rootstock: 'Duke 7',
+              treeCount: 185,
+              areaM2: 4200,
+              isPublicTraceActive: false,
+              status: 'EN_DESCANSO',
+            },
+          },
+        };
+
+        const res = await processClientAction(mockDb, updateAction, adminUser);
+        expect(res.ok).toBe(true);
+
+        const storedLot = mockDb.lots.find((l) => l.id === lot1Id);
+        expect(storedLot).toBeDefined();
+        expect(storedLot?.rootstock).toBe('Duke 7');
+        expect(storedLot?.tree_count).toBe(185);
+        expect(storedLot?.area_m2).toBe(4200);
+        expect(storedLot?.is_public_trace_active).toBe(false);
+        expect(storedLot?.status).toBe('EN_DESCANSO');
+      });
+
+      it('Criterio 6: Tras sincronizar vía POST /api/sync, el snapshot del servidor coincide con applyOutbox', async () => {
+        // Obtenemos snapshot inicial antes del outbox
+        const initialSnapRes = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': adminToken,
+          },
+          body: JSON.stringify({ actions: [] }),
+        });
+        const initialJson = await initialSnapRes.json();
+        const baseSnapshot: Snapshot = initialJson.snapshot;
+
+        // Definir mutaciones válidas de parcela y lote
+        const actionParcel: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'PARCEL_UPDATE',
+          payload: {
+            id: parcel1Id,
+            changes: {
+              name: 'Parcela Sincronizada Exacta',
+              irrigationType: 'GRAVEDAD',
+              altitudeMsnm: 3050,
+            },
+          },
+        };
+
+        const actionLot: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: lot1Id,
+            changes: {
+              rootstock: 'Zutano',
+              treeCount: 195,
+              isPublicTraceActive: false,
+            },
+          },
+        };
+
+        const outbox = [actionParcel, actionLot];
+
+        // 1. Proyección optimista del cliente
+        const clientProjected = applyOutbox(baseSnapshot, outbox, adminUser);
+
+        // 2. Ejecución real en servidor vía POST /api/sync
+        const syncRes = await app.request('/api/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-AGRO-Token': adminToken,
+          },
+          body: JSON.stringify({ actions: outbox }),
+        });
+
+        expect(syncRes.status).toBe(200);
+        const syncJson = await syncRes.json();
+        expect(syncJson.ok).toBe(true);
+        expect(syncJson.results.every((r: any) => r.ok)).toBe(true);
+
+        const serverSnapshot: Snapshot = syncJson.snapshot;
+
+        // 3. Comparación canónica: coincidencia exacta entre serverSnapshot y clientProjected
+        const serverParcel = serverSnapshot.parcels.find((p) => p.id === parcel1Id);
+        const projectedParcel = clientProjected.parcels.find((p) => p.id === parcel1Id);
+        expect(serverParcel?.name).toBe(projectedParcel?.name);
+        expect(serverParcel?.irrigationType).toBe(projectedParcel?.irrigationType);
+        expect(serverParcel?.altitudeMsnm).toBe(projectedParcel?.altitudeMsnm);
+
+        const serverLot = serverSnapshot.lots.find((l) => l.id === lot1Id);
+        const projectedLot = clientProjected.lots.find((l) => l.id === lot1Id);
+        expect(serverLot?.rootstock).toBe(projectedLot?.rootstock);
+        expect(serverLot?.treeCount).toBe(projectedLot?.treeCount);
+        expect(serverLot?.isPublicTraceActive).toBe(projectedLot?.isPublicTraceActive);
       });
     });
 
