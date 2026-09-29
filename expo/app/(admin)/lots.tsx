@@ -10,17 +10,16 @@ import {
   TouchableOpacity,
   TextInput,
   StyleSheet,
-  Alert,
   Modal,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
-import { Card, Badge, Button, Header, QrCodeRenderer } from '../../src/components';
+import { Card, Badge, Button, Header, QrCodeRenderer, EmptyState } from '../../src/components';
 import type { ClientAction, Lot } from '../../../packages/contracts/src';
 
 export default function LotsScreen() {
@@ -268,8 +267,11 @@ export default function LotsScreen() {
           {/* Listado de Lotes */}
           {lots.length === 0 ? (
             <Card style={styles.emptyCard}>
-              <MaterialIcons name="qr-code" size={32} color={Colors.textMuted} style={{ marginBottom: 6 }} />
-              <Text style={styles.emptyText}>No hay lotes registrados.</Text>
+              <EmptyState
+                icon="qr-code"
+                title="Sin Lotes Registrados"
+                description="Aún no se han configurado lotes ni emitido códigos QR en la cooperativa."
+              />
             </Card>
           ) : (
             <View style={isDesktop ? styles.desktopLotGrid : styles.mobileLotList}>
@@ -332,7 +334,7 @@ export default function LotsScreen() {
                       variant="outline"
                       size="sm"
                       iconName="assignment"
-                      onPress={() => router.push(`/(productor)/lot/${lot.id}` as any)}
+                      onPress={() => router.push(`/(productor)/lot/${lot.id}` as Href)}
                     />
                     {lot.status !== 'ELIMINADO_LOGICO' && (
                       <Button
@@ -400,7 +402,7 @@ export default function LotsScreen() {
                       showMetaCard={true}
                       onOpenTrace={() => {
                         setSelectedLotForQr(null);
-                        router.push(`/trace/${selectedLotForQr.qrToken}` as any);
+                        router.push(`/trace/${selectedLotForQr.qrToken}` as Href);
                       }}
                     />
                   );

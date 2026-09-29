@@ -13,7 +13,7 @@ import {
   Image,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
@@ -297,7 +297,7 @@ export default function ProductorDashboard() {
                 <TouchableOpacity
                   style={styles.lotActionBtnSecondary}
                   activeOpacity={0.8}
-                  onPress={() => router.push(`/(productor)/lot/${activeLot?.id || '1'}` as any)}
+                  onPress={() => router.push(`/(productor)/lot/${activeLot?.id || '1'}` as Href)}
                   accessibilityRole="button"
                   accessibilityLabel="Ver Pasaporte QR del Lote"
                 >
@@ -421,7 +421,7 @@ export default function ProductorDashboard() {
                 </View>
                 {displayActivities.length > 4 ? (
                   <TouchableOpacity
-                    onPress={() => router.push(`/(productor)/lot/${activeLot?.id || '1'}` as any)}
+                    onPress={() => router.push(`/(productor)/lot/${activeLot?.id || '1'}` as Href)}
                     accessibilityRole="button"
                     accessibilityLabel="Ver historial completo del lote"
                   >
@@ -463,7 +463,7 @@ export default function ProductorDashboard() {
                             setInspectEvidence(matchedEvidence);
                             setInspectModalVisible(true);
                           } else {
-                            router.push(`/(productor)/lot/${activeLot?.id || '1'}` as any);
+                            router.push(`/(productor)/lot/${activeLot?.id || '1'}` as Href);
                           }
                         }}
                       >

@@ -20,6 +20,7 @@ import { Radius, Spacing, Typography, Shadows } from '../../theme/tokens';
 import { useApp } from '../../context/AppProvider';
 import { useToast } from '../../context/ToastContext';
 import { errorMessage, type ClientAction, type User } from '../../../../packages/contracts/src';
+import { isValidDni, isValidPassword, isValidPhone } from '../../utils/formValidation';
 
 const COMMUNITIES = [
   'Huancas',
@@ -106,7 +107,7 @@ export function UserFormModal({
     const cleanSector = sector.trim();
     const cleanPassword = password.trim();
 
-    if (!cleanDni || cleanDni.length !== 8 || !/^\d{8}$/.test(cleanDni)) {
+    if (!isValidDni(cleanDni)) {
       const msg = 'El DNI debe tener exactamente 8 dígitos numéricos.';
       setErrorMsg(msg);
       toast.warning('DNI Inválido', msg);
@@ -120,7 +121,21 @@ export function UserFormModal({
       return;
     }
 
-    if (cleanPassword && cleanPassword.length < 8) {
+    if (cleanPhone && !isValidPhone(cleanPhone)) {
+      const msg = 'Ingrese un número de teléfono de contacto válido.';
+      setErrorMsg(msg);
+      toast.warning('Teléfono Inválido', msg);
+      return;
+    }
+
+    if (!userToEdit && !cleanPassword) {
+      const msg = 'La contraseña es obligatoria para nuevos usuarios (mínimo 8 caracteres).';
+      setErrorMsg(msg);
+      toast.warning('Contraseña Requerida', msg);
+      return;
+    }
+
+    if (cleanPassword && !isValidPassword(cleanPassword)) {
       const msg = 'La contraseña debe tener al menos 8 caracteres.';
       setErrorMsg(msg);
       toast.warning('Contraseña Débil', msg);
@@ -131,20 +146,6 @@ export function UserFormModal({
       const msg = 'Debe especificar el sector de cultivo para el productor.';
       setErrorMsg(msg);
       toast.warning('Sector Requerido', msg);
-      return;
-    }
-
-    if (!userToEdit && cleanPassword && cleanPassword.length < 4) {
-      const msg = 'La contraseña debe tener al menos 4 caracteres.';
-      setErrorMsg(msg);
-      toast.warning('Clave Muy Corta', msg);
-      return;
-    }
-
-    if (userToEdit && cleanPassword && cleanPassword.length < 4) {
-      const msg = 'La nueva contraseña debe tener al menos 4 caracteres.';
-      setErrorMsg(msg);
-      toast.warning('Clave Muy Corta', msg);
       return;
     }
 

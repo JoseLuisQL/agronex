@@ -11,7 +11,6 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  Alert,
   useWindowDimensions,
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -19,7 +18,7 @@ import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
-import { Card, Badge, Button, Header } from '../../src/components';
+import { Card, Badge, Button, Header, EmptyState } from '../../src/components';
 import { UserFormModal, PasswordResetModal } from '../../src/components/modals';
 import type { User, ClientAction } from '../../../packages/contracts/src';
 
@@ -325,11 +324,11 @@ export default function UsersManagementScreen() {
                 </View>
 
                 {filteredUsers.length === 0 ? (
-                  <View style={styles.emptyBox}>
-                    <MaterialIcons name="person-off" size={40} color={Colors.textMuted} />
-                    <Text style={styles.emptyTitle}>No se encontraron usuarios</Text>
-                    <Text style={styles.emptySub}>Ajuste los criterios de búsqueda o cree un nuevo usuario.</Text>
-                  </View>
+                  <EmptyState
+                    icon="person-off"
+                    title="No se encontraron usuarios"
+                    description="Ajuste los criterios de búsqueda o cree un nuevo usuario."
+                  />
                 ) : (
                   filteredUsers.map((u, idx) => {
                     const isAdmin = u.role === 'admin';
@@ -442,11 +441,11 @@ export default function UsersManagementScreen() {
           /* MODO TARJETAS MÓVILES */
           <View style={styles.cardsGrid}>
             {filteredUsers.length === 0 ? (
-              <View style={styles.emptyBox}>
-                <MaterialIcons name="person-off" size={40} color={Colors.textMuted} />
-                <Text style={styles.emptyTitle}>No se encontraron usuarios</Text>
-                <Text style={styles.emptySub}>Ajuste los criterios de búsqueda o cree un nuevo usuario.</Text>
-              </View>
+              <EmptyState
+                icon="person-off"
+                title="No se encontraron usuarios"
+                description="Ajuste los criterios de búsqueda o cree un nuevo usuario."
+              />
             ) : (
               filteredUsers.map((u) => {
                 const isAdmin = u.role === 'admin';

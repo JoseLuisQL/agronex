@@ -7,6 +7,7 @@ import {
   mapPickerAssetToEvidence,
   mapPickerAssetsToEvidences,
   MAX_EVIDENCE_PHOTOS,
+  resizeWebDataUri,
   type PickerAssetLike,
 } from '../src/utils/photoEvidence';
 
@@ -61,4 +62,12 @@ describe('Mapeo de Assets de Camara/Galeria a Evidencias Locales (expo-image-pic
     expect(evidence?.localUri?.startsWith('data:image/png')).toBe(true);
     expect(evidence?.mimeType).toBe('image/png');
   });
+
+  it('resuelve resizeWebDataUri de forma segura sin arrojar excepciones en entornos no navegables', async () => {
+    const input = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/';
+    const result = await resizeWebDataUri(input, 1200, 0.8);
+    expect(result).toBeDefined();
+    expect(typeof result).toBe('string');
+  });
 });
+

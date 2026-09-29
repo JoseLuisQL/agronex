@@ -19,6 +19,7 @@ import { Radius, Spacing, Typography, Shadows } from '../../theme/tokens';
 import { useApp } from '../../context/AppProvider';
 import { useToast } from '../../context/ToastContext';
 import type { ClientAction, Producer, Parcel } from '../../../../packages/contracts/src';
+import { isValidAltitude, isValidLotCode, generateSuggestedLotCode } from '../../utils/formValidation';
 
 interface ParcelLotModalProps {
   visible: boolean;
@@ -40,42 +41,61 @@ export function ParcelLotModal({
   const [activeTab, setActiveTab] = useState<'parcel' | 'lot'>(defaultTab);
 
   // Formulario Parcela
-  const [parcelName, setParcelName] = useState('Parcela Chuspi Alta');
-  const [selectedProducerId, setSelectedProducerId] = useState(
-    producers[0]?.id || 'c0000000-0000-4000-8000-000000000001'
-  );
+  const [parcelName, setParcelName] = useState('');
+  const [selectedProducerId, setSelectedProducerId] = useState(producers[0]?.id || '');
   const [altitudeMsnm, setAltitudeMsnm] = useState('2850');
   const [latitude, setLatitude] = useState('-13.582300');
   const [longitude, setLongitude] = useState('-73.354100');
-  const [totalAreaM2, setTotalAreaM2] = useState('12500');
+  const [totalAreaM2, setTotalAreaM2] = useState('');
   const [irrigationType, setIrrigationType] = useState<'GOTEO' | 'GRAVEDAD' | 'ASPERSION'>('GOTEO');
 
   // Formulario Lote
-  const [lotCode, setLotCode] = useState(`LOTE-AND-00${parcels.length + 2}`);
-  const [selectedParcelId, setSelectedParcelId] = useState(
-    parcels[0]?.id || 'd0000000-0000-4000-8000-000000000001'
-  );
+  const [lotCode, setLotCode] = useState(generateSuggestedLotCode(snapshot?.lots?.length || 0));
+  const [selectedParcelId, setSelectedParcelId] = useState(parcels[0]?.id || '');
   const [variety, setVariety] = useState<'HASS' | 'FUERTE'>('HASS');
-  const [rootstock, setRootstock] = useState('Zutano');
-  const [treeCount, setTreeCount] = useState('320');
-  const [yearPlanted, setYearPlanted] = useState('2021');
-  const [lotAreaM2, setLotAreaM2] = useState('5000');
+  const [rootstock, setRootstock] = useState('Topa Topa');
+  const [treeCount, setTreeCount] = useState('');
+  const [yearPlanted, setYearPlanted] = useState('2022');
+  const [lotAreaM2, setLotAreaM2] = useState('');
   const [isPublicTraceActive, setIsPublicTraceActive] = useState(true);
+
+  // Inicializar o limpiar campos al abrir el modal
+  React.useEffect(() => {
+    if (visible) {
+      setActiveTab(defaultTab);
+      setParcelName('');
+      setAltitudeMsnm('2850');
+      setLatitude('-13.582300');
+      setLongitude('-73.354100');
+      setTotalAreaM2('');
+      setIrrigationType('GOTEO');
+      setSelectedProducerId(producers[0]?.id || '');
+      setLotCode(generateSuggestedLotCode(snapshot?.lots?.length || 0));
+      setSelectedParcelId(parcels[0]?.id || '');
+      setVariety('HASS');
+      setRootstock('Topa Topa');
+      setTreeCount('');
+      setYearPlanted('2022');
+      setLotAreaM2('');
+      setIsPublicTraceActive(true);
+    }
+  }, [visible, defaultTab, producers.length, parcels.length, snapshot?.lots?.length]);
 
   // Validación de Altitud RN-04
   const numAltitude = Number(altitudeMsnm);
-  const isAltitudeValid = numAltitude >= 2000 && numAltitude <= 3800;
+  const isAltitudeValid = isValidAltitude(numAltitude);
 
   // Validación de Código de Lote RN-01
-  const isLotCodeValid = /^LOTE-[A-Z]{3,4}-\d{3,4}$/.test(lotCode);
+  const isLotCodeValid = isValidLotCode(lotCode);
 
   const handleSaveParcel = async () => {
-    if (!isAltitudeValid) {
-      toast.error('Altitud No Permitida (RN-04)', 'La altitud debe estar dentro del valle de Andarapa: 2,000 a 3,800 m s.n.m.');
+    const cleanName = parcelName.trim();
+    if (!cleanName) {
+      toast.warning('Dato Requerido', 'Ingrese el nombre de la parcela.');
       return;
     }
-    if (!parcelName.trim()) {
-      toast.warning('Dato Requerido', 'Ingrese el nombre de la parcela.');
+    if (!isValidAltitude(numAltitude)) {
+      toast.error('Altitud No Permitida (RN-04)', 'La altitud debe estar dentro del valle de Andarapa: 2,000 a 3,800 m s.n.m.');
       return;
     }
 
@@ -101,7 +121,8 @@ export function ParcelLotModal({
   };
 
   const handleSaveLot = async () => {
-    if (!isLotCodeValid) {
+    const cleanLotCode = lotCode.trim().toUpperCase();
+    if (!isValidLotCode(cleanLotCode)) {
       toast.error('Código Inválido (RN-01)', 'El código de lote debe tener el formato inmutable LOTE-AND-XXX.');
       return;
     }
@@ -120,7 +141,7 @@ export function ParcelLotModal({
       payload: {
         parcelId: selectedParcel.id,
         producerId: selectedParcel.producerId,
-        code: lotCode.trim(),
+        code: cleanLotCode,
         variety,
         rootstock,
         treeCount: Number(treeCount) || 200,

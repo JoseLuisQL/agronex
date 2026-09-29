@@ -19,6 +19,7 @@ import { Radius, Spacing, Typography, Shadows } from '../../theme/tokens';
 import { useApp } from '../../context/AppProvider';
 import { useToast } from '../../context/ToastContext';
 import { errorMessage, type ClientAction, type User } from '../../../../packages/contracts/src';
+import { isValidPassword } from '../../utils/formValidation';
 
 interface PasswordResetModalProps {
   visible: boolean;
@@ -52,10 +53,10 @@ export function PasswordResetModal({
     setErrorMsg(null);
 
     const cleanPassword = password.trim();
-    if (!cleanPassword || cleanPassword.length < 4) {
-      const msg = 'La nueva contraseña debe tener al menos 4 caracteres.';
+    if (!isValidPassword(cleanPassword)) {
+      const msg = 'La nueva contraseña debe tener al menos 8 caracteres.';
       setErrorMsg(msg);
-      toast.warning('Clave Muy Corta', msg);
+      toast.warning('Contraseña Débil', msg);
       return;
     }
 

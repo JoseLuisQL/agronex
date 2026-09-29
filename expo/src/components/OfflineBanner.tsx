@@ -3,7 +3,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../theme/colors';
 import { Radius, Spacing, Typography } from '../theme/tokens';
@@ -22,7 +22,7 @@ export function OfflineBanner() {
         activeOpacity={0.85}
         onPress={() => {
           if (user.role === 'productor') {
-            router.push('/(productor)/offline-queue' as any);
+            router.push('/(productor)/offline-queue' as Href);
           }
         }}
         style={[styles.banner, styles.rejectedBanner]}

@@ -4,7 +4,7 @@
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../theme/colors';
@@ -37,7 +37,7 @@ export function Header({
   campaignBadge,
 }: HeaderProps) {
   const router = useRouter();
-  const { user, isOnline, pendingSyncCount, logout } = useApp();
+  const { user, isOnline, pendingSyncCount, logout, syncNow, isSyncing } = useApp();
   const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -173,25 +173,42 @@ export function Header({
               <TouchableOpacity
                 style={styles.syncIconButton}
                 activeOpacity={0.7}
-                onPress={() => {
+                disabled={isSyncing}
+                onPress={async () => {
                   if (user?.role === 'productor') {
                     router.push('/(productor)/offline-queue');
+                  } else if (user?.role === 'admin') {
+                    if (!isOnline) {
+                      toast.warning('Modo Sin Cobertura', 'No hay conexión para sincronizar con el servidor.');
+                      return;
+                    }
+                    toast.info('Sincronizando', 'Consultando actualizaciones del servidor central...');
+                    try {
+                      await syncNow();
+                      toast.success('Sincronización Exitosa', 'Datos actualizados con el servidor.');
+                    } catch {
+                      toast.error('Error de Sincronización', 'No se pudo conectar con el servidor.');
+                    }
                   }
                 }}
                 accessibilityLabel="Estado de sincronización"
               >
-                <MaterialIcons
-                  name={pendingSyncCount > 0 ? 'sync' : isOnline ? 'cloud-done' : 'cloud-off'}
-                  size={20}
-                  color={
-                    pendingSyncCount > 0
-                      ? Colors.secondary
-                      : isOnline
-                      ? Colors.primary
-                      : Colors.tertiary
-                  }
-                />
-                {pendingSyncCount > 0 && (
+                {isSyncing ? (
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                ) : (
+                  <MaterialIcons
+                    name={pendingSyncCount > 0 ? 'sync' : isOnline ? 'cloud-done' : 'cloud-off'}
+                    size={20}
+                    color={
+                      pendingSyncCount > 0
+                        ? Colors.secondary
+                        : isOnline
+                        ? Colors.primary
+                        : Colors.tertiary
+                    }
+                  />
+                )}
+                {pendingSyncCount > 0 && !isSyncing && (
                   <View style={styles.syncBadgeCount}>
                     <Text style={styles.syncBadgeText}>{pendingSyncCount}</Text>
                   </View>

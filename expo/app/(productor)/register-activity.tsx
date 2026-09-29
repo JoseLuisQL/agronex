@@ -13,7 +13,6 @@ import {
   ScrollView,
   StyleSheet,
   Image,
-  Alert,
   Switch,
   Platform,
   useWindowDimensions,
@@ -32,6 +31,7 @@ import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspec
 import {
   MAX_EVIDENCE_PHOTOS,
   mapPickerAssetsToEvidences,
+  resizeWebDataUri,
   type PickerAssetLike,
 } from '../../src/utils/photoEvidence';
 import {
@@ -182,30 +182,31 @@ export default function RegisterActivityScreen() {
     if (withCapture) {
       input.setAttribute('capture', 'environment');
     }
-    input.onchange = (e: Event) => {
+    input.onchange = async (e: Event) => {
       const target = e.target as HTMLInputElement;
       const files = Array.from(target.files || []);
       if (files.length === 0) return;
-      let pending = files.length;
       const collected: PickerAssetLike[] = [];
-      files.forEach((file) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          pending -= 1;
-          if (typeof reader.result === 'string') {
-            collected.push({
-              uri: reader.result,
-              mimeType: file.type,
-              fileSize: file.size,
-              fileName: file.name,
-            });
-          }
-          if (pending === 0) {
-            appendPhotos(mapPickerAssetsToEvidences(collected));
-          }
-        };
-        reader.readAsDataURL(file);
-      });
+      for (const file of files) {
+        const rawDataUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(file);
+        });
+        if (rawDataUrl) {
+          const resized = await resizeWebDataUri(rawDataUrl);
+          collected.push({
+            uri: resized,
+            mimeType: 'image/jpeg',
+            fileSize: Math.round((resized.length * 3) / 4),
+            fileName: file.name,
+          });
+        }
+      }
+      if (collected.length > 0) {
+        appendPhotos(mapPickerAssetsToEvidences(collected));
+      }
     };
     input.click();
   };

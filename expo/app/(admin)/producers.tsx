@@ -14,12 +14,12 @@ import {
   Linking,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
-import { Badge, Header, UserAvatar, useToast } from '../../src/components';
+import { Badge, Header, UserAvatar, EmptyState, useToast } from '../../src/components';
 import { AssessmentModal } from '../../src/components/modals/AssessmentModal';
 import { ProducerFormModal } from '../../src/components/modals/ProducerFormModal';
 import type { Producer, ClientAction } from '../../../packages/contracts/src';
@@ -419,23 +419,17 @@ export default function ProducersScreen() {
           {/* Listado de Productores: 2 Columnas en Desktop / 1 Columna en Móvil */}
           {filteredList.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <MaterialIcons name="person-search" size={42} color={Colors.textMuted} />
-              <Text style={styles.emptyTitle}>No se encontraron productores</Text>
-              <Text style={styles.emptySubtitle}>
-                No existen registros que coincidan con los criterios de búsqueda o filtros seleccionados.
-              </Text>
-              <TouchableOpacity
-                style={styles.clearFiltersBtn}
-                onPress={() => {
+              <EmptyState
+                icon="person-search"
+                title="No se encontraron productores"
+                description="No existen registros que coincidan con los criterios de búsqueda o filtros seleccionados."
+                actionLabel="Restablecer Filtros"
+                onAction={() => {
                   setFilter('');
                   setSelectedCommunity('TODAS');
                   setStatusFilter('TODOS');
                 }}
-                activeOpacity={0.8}
-              >
-                <MaterialIcons name="refresh" size={15} color={Colors.primary} />
-                <Text style={styles.clearFiltersBtnText}>Restablecer Filtros</Text>
-              </TouchableOpacity>
+              />
             </View>
           ) : (
             <View style={isDesktop ? styles.cardsGridDesktop : styles.cardsListMobile}>
@@ -565,7 +559,7 @@ export default function ProducersScreen() {
                         {/* Botón Ver Parcelas */}
                         <TouchableOpacity
                           style={styles.actionBtnSecondary}
-                          onPress={() => router.push('/(admin)/parcels' as any)}
+                          onPress={() => router.push('/(admin)/parcels' as Href)}
                           activeOpacity={0.8}
                           accessibilityLabel="Ver Parcelas"
                         >

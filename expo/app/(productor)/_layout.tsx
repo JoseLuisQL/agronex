@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions, ActivityIndicator } from 'react-native';
-import { Slot, useRouter, usePathname, Redirect } from 'expo-router';
+import { Slot, useRouter, usePathname, Redirect, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
@@ -106,7 +106,7 @@ export default function ProductorLayout() {
         <TouchableOpacity
           activeOpacity={0.7}
           style={[styles.tabButton, isParcelas && styles.tabButtonActive]}
-          onPress={() => router.push(`/(productor)/lot/${firstLotId}` as any)}
+          onPress={() => router.push(`/(productor)/lot/${firstLotId}` as Href)}
           accessibilityLabel="Parcelas"
         >
           <MaterialIcons

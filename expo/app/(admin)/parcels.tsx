@@ -15,12 +15,12 @@ import {
   useWindowDimensions,
   Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
-import { Card, Badge, Button, Header, UserAvatar, QrCodeRenderer, useToast } from '../../src/components';
+import { Card, Badge, Button, Header, UserAvatar, QrCodeRenderer, EmptyState, useToast } from '../../src/components';
 import type { ClientAction, Parcel, Lot, Producer } from '../../../packages/contracts/src';
 
 const IRRIGATION_FILTERS = ['TODAS', 'GOTEO', 'GRAVEDAD', 'ASPERSION'] as const;
@@ -520,13 +520,15 @@ export default function ParcelsScreen() {
           {/* Listado de Parcelas */}
           {filteredParcels.length === 0 ? (
             <Card style={styles.emptyContainer}>
-              <MaterialIcons name="map" size={36} color={Colors.textMuted} style={{ marginBottom: 8 }} />
-              <Text style={styles.emptyTitle}>No se encontraron parcelas</Text>
-              <Text style={styles.emptySubtitle}>
-                {searchQuery || irrigationFilter !== 'TODAS'
-                  ? 'Intente modificar los filtros o el término de búsqueda.'
-                  : 'Aún no hay parcelas registradas en el catastro.'}
-              </Text>
+              <EmptyState
+                icon="map"
+                title="No se encontraron parcelas"
+                description={
+                  searchQuery || irrigationFilter !== 'TODAS'
+                    ? 'Intente modificar los filtros o el término de búsqueda.'
+                    : 'Aún no hay parcelas registradas en el catastro.'
+                }
+              />
             </Card>
           ) : (
             <View style={isDesktop ? styles.parcelGridDesktop : styles.parcelListMobile}>
@@ -661,7 +663,7 @@ export default function ParcelsScreen() {
                         variant="ghost"
                         size="sm"
                         iconName="grid-view"
-                        onPress={() => router.push('/(admin)/lots' as any)}
+                        onPress={() => router.push('/(admin)/lots' as Href)}
                       />
 
                       <Button
@@ -726,7 +728,7 @@ export default function ParcelsScreen() {
                       iconName="add-business"
                       onPress={() => {
                         setQrModalVisible(false);
-                        router.push('/(admin)/lots' as any);
+                        router.push('/(admin)/lots' as Href);
                       }}
                       style={{ marginTop: Spacing.md }}
                     />
@@ -786,7 +788,7 @@ export default function ParcelsScreen() {
                         showMetaCard={true}
                         onOpenTrace={(url) => {
                           setQrModalVisible(false);
-                          router.push(`/trace/${activeLotForQr.qrToken}` as any);
+                          router.push(`/trace/${activeLotForQr.qrToken}` as Href);
                         }}
                       />
                     )}

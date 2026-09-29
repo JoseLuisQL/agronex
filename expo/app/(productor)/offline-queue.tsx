@@ -17,7 +17,7 @@ import {
   TextInput,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
@@ -26,6 +26,7 @@ import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
 import { Header } from '../../src/components/Header';
 import { UserAvatar } from '../../src/components/UserAvatar';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
+import { EmptyState } from '../../src/components/EmptyState';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
 import { apiRequest } from '../../src/api/client';
 import { loadUploadQueue, type PendingUpload } from '../../src/sync/outbox';
@@ -38,7 +39,6 @@ import {
 } from '../../../packages/contracts/src';
 
 export default function OfflineQueueScreen() {
-  const router = useRouter();
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const {
     user,
@@ -147,12 +147,18 @@ export default function OfflineQueueScreen() {
 
   const handleOpenCorrectModal = (item: RejectedAction) => {
     setCorrectingItem(item);
-    const p = item.action.payload as any;
-    setCorrectedDate(p?.date || getTodayLimaKey());
-    setCorrectedDescription(p?.description || '');
-    if (p?.specificData?.dryMatterPercentage !== undefined) {
-      setCorrectedDryMatter(String(p.specificData.dryMatterPercentage));
+    if (item.action.type === 'ACTIVITY_CREATE') {
+      const p = item.action.payload;
+      setCorrectedDate(p.date || getTodayLimaKey());
+      setCorrectedDescription(p.description || '');
+      if (p.specificData && 'dryMatterPercentage' in p.specificData && p.specificData.dryMatterPercentage !== undefined) {
+        setCorrectedDryMatter(String(p.specificData.dryMatterPercentage));
+      } else {
+        setCorrectedDryMatter('');
+      }
     } else {
+      setCorrectedDate(getTodayLimaKey());
+      setCorrectedDescription('');
       setCorrectedDryMatter('');
     }
   };
@@ -161,21 +167,24 @@ export default function OfflineQueueScreen() {
     if (!correctingItem) return;
     setIsSavingCorrection(true);
     try {
-      const p = correctingItem.action.payload as any;
-      const newPayload: any = { ...p };
-      if (correctedDate) {
-        newPayload.date = correctedDate;
-      }
-      if (correctedDescription !== undefined) {
-        newPayload.description = correctedDescription;
-      }
-      if (p?.type === 'COSECHA' && correctedDryMatter) {
-        newPayload.specificData = {
-          ...p.specificData,
-          dryMatterPercentage: parseFloat(correctedDryMatter),
+      if (correctingItem.action.type === 'ACTIVITY_CREATE') {
+        const p = correctingItem.action.payload;
+        const newPayload = {
+          ...p,
+          date: correctedDate || p.date,
+          description: correctedDescription !== undefined ? correctedDescription : p.description,
+          specificData:
+            p.type === 'COSECHA' && correctedDryMatter
+              ? {
+                  ...p.specificData,
+                  dryMatterPercentage: parseFloat(correctedDryMatter),
+                }
+              : p.specificData,
         };
+        await retryRejectedAction(correctingItem, newPayload);
+      } else {
+        await retryRejectedAction(correctingItem, correctingItem.action.payload);
       }
-      await retryRejectedAction(correctingItem, newPayload);
       setCorrectingItem(null);
       toast.success(
         'Labor Corregida y Reencolada',
@@ -200,12 +209,12 @@ export default function OfflineQueueScreen() {
 
   const handleInspectItem = (item: ClientAction) => {
     const localEv = 'localEvidence' in item ? item.localEvidence?.[0] : undefined;
-    const act = item.payload as any;
+    const lotId = item.type === 'ACTIVITY_CREATE' ? item.payload.lotId : '1';
     setInspectEvidence({
       id: localEv?.id || crypto.randomUUID(),
       activityId: item.id || 'queue-act',
-      lotId: act?.lotId || '1',
-      remoteUrl: localEv?.base64OrUri || '',
+      lotId,
+      remoteUrl: localEv?.base64OrUri || localEv?.localUri || '',
       caption: localEv?.caption || `Evidencia fotográfica en cola: ${getActionTitle(item)}`,
       capturedAt: new Date().toISOString(),
     });
@@ -252,53 +261,76 @@ export default function OfflineQueueScreen() {
     }
   };
 
-  const getActionTitle = (action: ClientAction) => {
+  const getActionTitle = (action: ClientAction): string => {
     if (action.type === 'ACTIVITY_CREATE') {
-      const act = action.payload as any;
-      const actType = act?.type || 'Labor Agronómica';
+      const act = action.payload;
+      const actType = act.type || 'Labor Agronómica';
       if (actType === 'COSECHA') {
-        const boxes = act?.specificData?.boxCount || 0;
+        const boxes = act.specificData && 'boxCount' in act.specificData ? act.specificData.boxCount : 0;
         return `Cosecha Palta Hass (${boxes} jabas)`;
       }
       if (actType === 'RIEGO') {
-        const method = act?.specificData?.method || 'GOTEO';
+        const method = act.specificData && 'method' in act.specificData ? act.specificData.method : 'GOTEO';
         return `Riego (${method})`;
       }
       if (actType === 'FERTILIZACION') {
-        const name = act?.specificData?.fertilizerName || 'Nutrición';
+        const name = act.specificData && 'fertilizerName' in act.specificData ? act.specificData.fertilizerName : 'Nutrición';
         return `Fertilización (${name})`;
       }
       if (actType === 'PODA') {
-        const pType = act?.specificData?.pruningType || 'Sanitaria';
+        const pType = act.specificData && 'pruningType' in act.specificData ? act.specificData.pruningType : 'Sanitaria';
         return `Poda (${pType})`;
       }
       if (actType === 'SANIDAD') {
-        const pest = act?.specificData?.targetPest || 'Control Fitosanitario';
+        const pest = act.specificData && 'targetPest' in act.specificData ? act.specificData.targetPest : 'Control Fitosanitario';
         return `Sanidad (${pest})`;
       }
       if (actType === 'POSTCOSECHA') {
         return 'Postcosecha y Almacén';
       }
       if (actType === 'APLICACION_INSUMOS') {
-        const ins = act?.specificData?.productName || 'Insumo';
+        const ins = act.specificData && 'productName' in act.specificData ? act.specificData.productName : 'Insumo';
         return `Aplicación de Insumos (${ins})`;
       }
       return `Labor: ${actType}`;
     }
     if (action.type === 'PARCEL_CREATE') return 'Alta de Parcela';
     if (action.type === 'LOT_CREATE') return 'Creación de Lote con QR';
-    return action.type;
+    if (action.type === 'PARCEL_UPDATE') return 'Actualización de Parcela';
+    if (action.type === 'LOT_UPDATE') return 'Actualización de Lote';
+    if (action.type === 'ACTIVITY_UPDATE') return 'Actualización de Labor';
+    if (action.type === 'ACTIVITY_DELETE') return 'Eliminación de Labor';
+    if (action.type === 'PRODUCER_CREATE') return 'Registro de Productor';
+    if (action.type === 'PRODUCER_UPDATE') return 'Actualización de Productor';
+    if (action.type === 'PRODUCER_DELETE') return 'Eliminación de Productor';
+    if (action.type === 'USER_CREATE') return 'Registro de Usuario';
+    if (action.type === 'USER_UPDATE') return 'Actualización de Usuario';
+    if (action.type === 'USER_DELETE') return 'Eliminación de Usuario';
+    if (action.type === 'EVIDENCE_AUDIT') return 'Auditoría de Evidencia';
+    if (action.type === 'ASSESSMENT_RECORD') return 'Evaluación de Investigación';
+    return (action as ClientAction).type;
   };
 
-  const getActionSubtitle = (action: ClientAction) => {
+  const getActionSubtitle = (action: ClientAction): string => {
     if (action.type === 'ACTIVITY_CREATE') {
-      const act = action.payload as any;
-      const dateStr = act?.date || 'Fecha actual';
-      const desc = act?.description || 'Registro de campo';
+      const act = action.payload;
+      const dateStr = act.date || 'Fecha actual';
+      const desc = act.description || 'Registro de campo';
       return `${dateStr} • ${desc}`;
     }
-    const p = action.payload as any;
-    return `ID: ${action.id.substring(0, 8)}... • ${p?.name || p?.code || 'Registro pendiente'}`;
+    if (action.type === 'PARCEL_CREATE') {
+      return `ID: ${action.id.substring(0, 8)}... • ${action.payload.name}`;
+    }
+    if (action.type === 'LOT_CREATE') {
+      return `ID: ${action.id.substring(0, 8)}... • ${action.payload.code || 'Lote nuevo'}`;
+    }
+    if (action.type === 'PRODUCER_CREATE') {
+      return `ID: ${action.id.substring(0, 8)}... • ${action.payload.fullName}`;
+    }
+    if (action.type === 'USER_CREATE') {
+      return `ID: ${action.id.substring(0, 8)}... • ${action.payload.name}`;
+    }
+    return `ID: ${action.id.substring(0, 8)}... • Acción pendiente`;
   };
 
   return (
@@ -591,13 +623,11 @@ export default function OfflineQueueScreen() {
                   </View>
 
                   {pendingCount === 0 ? (
-                    <View style={styles.emptyQueueCard}>
-                      <MaterialIcons name="check-circle" size={36} color={Colors.primary} />
-                      <Text style={styles.emptyQueueTitle}>Bandeja Limpia</Text>
-                      <Text style={styles.emptyQueueDesc}>
-                        Todas las labores, parcelas y lotes están guardados y reconciliados con el servidor.
-                      </Text>
-                    </View>
+                    <EmptyState
+                      icon="check-circle"
+                      title="Bandeja Limpia"
+                      description="Todas las labores, parcelas y lotes están guardados y reconciliados con el servidor."
+                    />
                   ) : (
                     <View style={styles.queueItemsList}>
                       {outbox.map((item, index) => {
@@ -633,7 +663,7 @@ export default function OfflineQueueScreen() {
                               <View style={styles.queueEvidenceRow}>
                                 <LaborThumbnail
                                   photoUri={localEvidence?.[0]?.base64OrUri || null}
-                                  type={(item.payload as any)?.type || 'COSECHA'}
+                                  type={item.type === 'ACTIVITY_CREATE' ? item.payload.type : 'COSECHA'}
                                   size={40}
                                   borderRadius={Radius.xs}
                                 />
@@ -716,13 +746,11 @@ export default function OfflineQueueScreen() {
                   </View>
 
                   {uploadQueue.length === 0 ? (
-                    <View style={styles.emptyQueueCard}>
-                      <MaterialIcons name="check-circle" size={36} color={Colors.primary} />
-                      <Text style={styles.emptyQueueTitle}>Sin Fotos Pendientes</Text>
-                      <Text style={styles.emptyQueueDesc}>
-                        Todas las evidencias fotograficas de campo fueron transmitidas al servidor central.
-                      </Text>
-                    </View>
+                    <EmptyState
+                      icon="check-circle"
+                      title="Sin Fotos Pendientes"
+                      description="Todas las evidencias fotográficas de campo fueron transmitidas al servidor central."
+                    />
                   ) : (
                     <View style={styles.queueItemsList}>
                       {uploadQueue.map((up) => {
@@ -819,13 +847,11 @@ export default function OfflineQueueScreen() {
                   </View>
 
                   {rejectedCount === 0 ? (
-                    <View style={styles.emptyQueueCard}>
-                      <MaterialIcons name="check-circle" size={36} color={Colors.primary} />
-                      <Text style={styles.emptyQueueTitle}>Sin Registros Rechazados</Text>
-                      <Text style={styles.emptyQueueDesc}>
-                        No hay errores pendientes de corrección en este dispositivo.
-                      </Text>
-                    </View>
+                    <EmptyState
+                      icon="check-circle"
+                      title="Sin Registros Rechazados"
+                      description="No hay errores pendientes de corrección en este dispositivo."
+                    />
                   ) : (
                     <View style={styles.queueItemsList}>
                       {rejectedActions.map((rej, index) => {
@@ -966,7 +992,7 @@ export default function OfflineQueueScreen() {
                 </View>
 
                 {/* Campo Materia Seca si es COSECHA */}
-                {(correctingItem.action.payload as any)?.type === 'COSECHA' && (
+                {correctingItem.action.type === 'ACTIVITY_CREATE' && correctingItem.action.payload.type === 'COSECHA' && (
                   <View style={styles.inputGroup}>
                     <Text style={styles.inputLabel}>Porcentaje de Materia Seca (% MS)</Text>
                     <TextInput

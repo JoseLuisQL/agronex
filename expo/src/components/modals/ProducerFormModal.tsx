@@ -20,6 +20,7 @@ import { Radius, Spacing, Typography, Shadows } from '../../theme/tokens';
 import { useApp } from '../../context/AppProvider';
 import { useToast } from '../../context/ToastContext';
 import { errorMessage, type ClientAction, type Producer } from '../../../../packages/contracts/src';
+import { isValidDni, isValidPassword, isValidPhone } from '../../utils/formValidation';
 
 const COMMUNITIES = [
   'Huancas',
@@ -95,7 +96,7 @@ export function ProducerFormModal({
     const cleanPhone = phone.trim();
     const cleanSector = sector.trim();
 
-    if (!cleanDni || cleanDni.length !== 8 || !/^\d{8}$/.test(cleanDni)) {
+    if (!isValidDni(cleanDni)) {
       const msg = 'El DNI debe tener exactamente 8 dígitos numéricos.';
       setErrorMsg(msg);
       toast.warning('DNI Inválido', msg);
@@ -109,8 +110,8 @@ export function ProducerFormModal({
       return;
     }
 
-    if (!cleanPhone || cleanPhone.length < 6) {
-      const msg = 'Ingrese un número de teléfono de contacto válido.';
+    if (!isValidPhone(cleanPhone)) {
+      const msg = 'Ingrese un número de teléfono de contacto válido (ej: 984112233).';
       setErrorMsg(msg);
       toast.warning('Teléfono Inválido', msg);
       return;
@@ -124,16 +125,17 @@ export function ProducerFormModal({
     }
 
     const cleanPassword = password.trim();
-    if (!producerToEdit && cleanPassword && cleanPassword.length < 8) {
-      const msg = 'La contraseña debe tener al menos 8 caracteres.';
+    if (!producerToEdit && !cleanPassword) {
+      const msg = 'La contraseña es obligatoria para nuevos productores (mínimo 8 caracteres).';
       setErrorMsg(msg);
-      toast.warning('Clave Muy Corta', msg);
+      toast.warning('Contraseña Requerida', msg);
       return;
     }
-    if (producerToEdit && cleanPassword && cleanPassword.length < 8) {
-      const msg = 'La nueva contraseña debe tener al menos 8 caracteres.';
+
+    if (cleanPassword && !isValidPassword(cleanPassword)) {
+      const msg = 'La contraseña debe tener al menos 8 caracteres.';
       setErrorMsg(msg);
-      toast.warning('Clave Muy Corta', msg);
+      toast.warning('Contraseña Débil', msg);
       return;
     }
 

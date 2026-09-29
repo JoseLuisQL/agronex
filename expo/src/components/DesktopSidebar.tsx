@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, ScrollView } from 'react-native';
-import { useRouter, usePathname } from 'expo-router';
+import { useRouter, usePathname, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../context/AppProvider';
 import { useToast } from '../context/ToastContext';
@@ -25,7 +25,7 @@ interface NavItem {
   label: string;
   subtitle: string;
   icon: keyof typeof MaterialIcons.glyphMap;
-  route: string;
+  route: Href;
   isActive: boolean;
   badgeCount?: number;
 }
@@ -203,10 +203,10 @@ export function DesktopSidebar({
             const active = item.isActive;
             return (
               <TouchableOpacity
-                key={item.route}
+                key={item.label}
                 activeOpacity={0.8}
                 style={[styles.navItem, active && styles.navItemActive]}
-                onPress={() => router.push(item.route as any)}
+                onPress={() => router.push(item.route)}
                 accessibilityLabel={item.label}
               >
                 <View style={[styles.navIconBox, active && styles.navIconBoxActive]}>
