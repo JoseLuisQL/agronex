@@ -23,7 +23,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
 import { Header } from '../../src/components/Header';
 import { UserAvatar } from '../../src/components/UserAvatar';
 import { SelectLotModal } from '../../src/components/modals/SelectLotModal';
@@ -409,7 +409,7 @@ export default function RegisterActivityScreen() {
             {errorMsg ? (
               <View style={styles.errorAlertCard} accessibilityRole="alert" accessibilityLiveRegion="assertive">
                 <View style={styles.errorAlertHeader}>
-                  <MaterialIcons name="error-outline" size={18} color="#BA1A1A" style={{ marginRight: 6 }} />
+                  <MaterialIcons name="error-outline" size={18} color={Colors.danger} style={{ marginRight: 6 }} />
                   <Text style={styles.errorAlertTitle}>ATENCIÓN AGRONÓMICA</Text>
                 </View>
                 <Text style={styles.errorAlertBody}>{errorMsg}</Text>
@@ -525,13 +525,13 @@ export default function RegisterActivityScreen() {
                       <MaterialIcons
                         name={isDryMatterExportPass ? 'check' : 'schedule'}
                         size={12}
-                        color={isDryMatterExportPass ? Colors.primary : '#A25700'}
+                        color={isDryMatterExportPass ? Colors.primary : Colors.tertiary}
                         style={{ marginRight: 3 }}
                       />
                       <Text
                         style={[
                           styles.exportStatusText,
-                          { color: isDryMatterExportPass ? Colors.primary : '#A25700' },
+                          { color: isDryMatterExportPass ? Colors.primary : Colors.tertiary },
                         ]}
                       >
                         {isDryMatterExportPass ? 'Apto Exportación (≥ 21.5%)' : 'Destino Nacional (< 21.5%)'}
@@ -1260,7 +1260,7 @@ export default function RegisterActivityScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F7F9F8',
+    backgroundColor: Colors.background,
   },
   container: {
     flex: 1,
@@ -1307,21 +1307,23 @@ const styles = StyleSheet.create({
   },
   pageTitle: {
     ...Typography.headlineLg,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
     letterSpacing: -0.3,
   },
   pageSubtitle: {
     ...Typography.bodySmall,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
   },
   altitudeAnchorBox: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: '#C8E6C9',
+    borderColor: Colors.borderStrong,
     alignItems: 'flex-end',
   },
   altitudeAnchorLabel: {
@@ -1331,15 +1333,16 @@ const styles = StyleSheet.create({
   },
   altitudeAnchorValue: {
     ...Typography.labelNumeric,
-    color: Colors.primary,
+    fontFamily: Fonts.mono,
+    color: Colors.primaryDark,
     fontWeight: '800',
   },
 
   // Errors
   errorAlertCard: {
-    backgroundColor: '#FFDAD6',
+    backgroundColor: Colors.dangerSoft,
     borderWidth: 1,
-    borderColor: '#BA1A1A',
+    borderColor: Colors.danger,
     borderRadius: Radius.DEFAULT,
     padding: Spacing.sm,
   },
@@ -1350,20 +1353,21 @@ const styles = StyleSheet.create({
   },
   errorAlertTitle: {
     ...Typography.labelMicro,
-    color: '#410002',
+    color: Colors.danger,
     fontWeight: '800',
   },
   errorAlertBody: {
     ...Typography.bodySmall,
-    color: '#410002',
+    fontFamily: Fonts.body,
+    color: Colors.danger,
     fontWeight: '600',
   },
 
   // Cards
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     borderRadius: Radius.lg,
     padding: Spacing.md,
     ...Shadows.tactile1,
@@ -1379,7 +1383,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.outlineVariant,
+    borderBottomColor: Colors.border,
     paddingBottom: Spacing.xs,
   },
   cardCategoryLabel: {
@@ -1390,7 +1394,8 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     ...Typography.titleSmall,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
   },
 
@@ -1399,10 +1404,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   changeLotBtnText: {
     ...Typography.labelMicro,
@@ -1414,7 +1421,7 @@ const styles = StyleSheet.create({
     padding: Spacing.sm,
     borderRadius: Radius.DEFAULT,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     gap: 2,
   },
   lotInfoHeader: {
@@ -1424,11 +1431,12 @@ const styles = StyleSheet.create({
   },
   lotTitle: {
     ...Typography.titleSmall,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
   },
   activeStatusBadge: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: Radius.xs,
@@ -1440,7 +1448,8 @@ const styles = StyleSheet.create({
   },
   lotMetaText: {
     ...Typography.bodySmall,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
   },
 
   // Labors Grid
@@ -1452,9 +1461,9 @@ const styles = StyleSheet.create({
   laborCard: {
     flexBasis: '48%',
     flexGrow: 1,
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     borderRadius: Radius.DEFAULT,
     padding: 10,
     minHeight: 68,
@@ -1462,7 +1471,7 @@ const styles = StyleSheet.create({
   },
   laborCardSelected: {
     borderColor: Colors.primary,
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
     borderWidth: 2,
   },
   laborCardTop: {
@@ -1472,16 +1481,16 @@ const styles = StyleSheet.create({
   },
   laborCardName: {
     ...Typography.labelMedium,
-    color: Colors.onSurface,
+    color: Colors.ink,
     fontWeight: '700',
   },
   laborCardNameSelected: {
-    color: Colors.primary,
+    color: Colors.primaryDark,
     fontWeight: '800',
   },
   laborCardSub: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    color: Colors.textSecondary,
   },
 
   // Badges
@@ -1493,7 +1502,7 @@ const styles = StyleSheet.create({
   },
   normaBadgeText: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    color: Colors.textSecondary,
     fontWeight: '700',
   },
 
@@ -1503,7 +1512,7 @@ const styles = StyleSheet.create({
   },
   inputLabel: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    color: Colors.textSecondary,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
@@ -1515,10 +1524,10 @@ const styles = StyleSheet.create({
     borderRadius: Radius.xs,
   },
   exportPassBadge: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
   },
   exportWarnBadge: {
-    backgroundColor: '#FFF8E1',
+    backgroundColor: Colors.warningSoft,
   },
   exportStatusText: {
     ...Typography.labelMicro,
@@ -1531,6 +1540,7 @@ const styles = StyleSheet.create({
   },
   dryMatterBigNumber: {
     fontSize: 28,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
     color: Colors.primary,
   },
@@ -1563,7 +1573,7 @@ const styles = StyleSheet.create({
   },
   gaugeLabelText: {
     ...Typography.labelMicro,
-    color: Colors.outline,
+    color: Colors.textMuted,
   },
   gaugeLabelMin: {
     ...Typography.labelMicro,
@@ -1586,17 +1596,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: Radius.sm,
-    backgroundColor: Colors.surfaceContainerHigh,
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
   },
   presetChipSmall: {
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: Radius.sm,
-    backgroundColor: Colors.surfaceContainerHigh,
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
   },
   presetChipActive: {
     backgroundColor: Colors.primary,
@@ -1604,7 +1614,7 @@ const styles = StyleSheet.create({
   },
   presetChipText: {
     ...Typography.labelMicro,
-    color: Colors.onSurface,
+    color: Colors.ink,
     fontWeight: '700',
   },
   presetChipTextActive: {
@@ -1625,15 +1635,19 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerLow,
     padding: Spacing.sm,
     borderRadius: Radius.DEFAULT,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   cratesCountLarge: {
     fontSize: 24,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: Colors.onSurface,
+    color: Colors.ink,
   },
   cratesUnitText: {
     ...Typography.bodySmall,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
   },
   stepperButtonsRow: {
     flexDirection: 'row',
@@ -1641,13 +1655,13 @@ const styles = StyleSheet.create({
   },
   stepperBtn: {
     flex: 1,
-    minHeight: 44,
-    backgroundColor: Colors.surfaceContainerHigh,
+    minHeight: 46,
+    backgroundColor: Colors.surfaceContainerLow,
     borderRadius: Radius.sm,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
   },
   stepperBtnPrimary: {
     backgroundColor: Colors.primary,
@@ -1655,7 +1669,7 @@ const styles = StyleSheet.create({
   },
   stepperBtnText: {
     ...Typography.labelMedium,
-    color: Colors.onSurface,
+    color: Colors.ink,
     fontWeight: '700',
   },
   stepperBtnTextPrimary: {
@@ -1674,12 +1688,13 @@ const styles = StyleSheet.create({
   textInputBox: {
     backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     borderRadius: Radius.sm,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 10,
     fontSize: 14,
-    color: Colors.onSurface,
+    fontFamily: Fonts.body,
+    color: Colors.ink,
   },
   switchRow: {
     flexDirection: 'row',
@@ -1689,16 +1704,16 @@ const styles = StyleSheet.create({
     padding: Spacing.sm,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
   },
   switchLabel: {
     ...Typography.labelMedium,
-    color: Colors.onSurface,
+    color: Colors.ink,
     fontWeight: '700',
   },
   switchSub: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    color: Colors.textSecondary,
   },
 
   // Timestamp & Operator
@@ -1710,22 +1725,23 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
   },
   timestampText: {
     ...Typography.labelMedium,
-    color: Colors.onSurface,
+    fontFamily: Fonts.mono,
+    color: Colors.ink,
     fontWeight: '700',
   },
   validDateBadge: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: Radius.xs,
   },
   validDateBadgeText: {
     ...Typography.labelMicro,
-    color: Colors.primary,
+    color: Colors.primaryDark,
     fontWeight: '800',
   },
   operatorBox: {
@@ -1735,7 +1751,7 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     gap: 10,
   },
   operatorTextContainer: {
@@ -1743,12 +1759,13 @@ const styles = StyleSheet.create({
   },
   operatorName: {
     ...Typography.titleSmall,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
   },
   operatorSub: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    color: Colors.textSecondary,
   },
 
   // Photo
@@ -1804,7 +1821,7 @@ const styles = StyleSheet.create({
     minHeight: 110,
     backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1.5,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     borderStyle: 'dashed',
     borderRadius: Radius.DEFAULT,
     justifyContent: 'center',
@@ -1814,12 +1831,12 @@ const styles = StyleSheet.create({
   },
   photoEmptyTitle: {
     ...Typography.labelMedium,
-    color: Colors.onSurface,
+    color: Colors.ink,
     fontWeight: '700',
   },
   photoEmptySub: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    color: Colors.textSecondary,
     textAlign: 'center',
     maxWidth: 240,
   },
@@ -1829,9 +1846,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: Colors.primary,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderRadius: Radius.sm,
     marginTop: 4,
+    minHeight: 44,
   },
   photoCaptureActionBtnText: {
     ...Typography.labelMedium,
@@ -1847,13 +1865,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
     borderWidth: 1,
     borderColor: Colors.primary,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderRadius: Radius.sm,
     marginTop: 4,
+    minHeight: 44,
   },
   photoGalleryBtnText: {
     ...Typography.labelMedium,
@@ -1901,8 +1920,8 @@ const styles = StyleSheet.create({
   },
   parcelGeoText: {
     ...Typography.labelMicro,
-    color: Colors.outline,
-    fontFamily: Typography.fonts.mono,
+    color: Colors.textMuted,
+    fontFamily: Fonts.mono,
   },
 
   // Actions
@@ -1910,9 +1929,9 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   saveMainBtn: {
-    minHeight: 52,
+    minHeight: 54,
     backgroundColor: Colors.primary,
-    borderRadius: Radius.DEFAULT,
+    borderRadius: Radius.md,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
@@ -1920,13 +1939,14 @@ const styles = StyleSheet.create({
   },
   saveMainBtnText: {
     ...Typography.titleSmall,
+    fontFamily: Fonts.heading,
     color: '#FFFFFF',
     fontWeight: '800',
   },
   saveAnotherBtn: {
-    minHeight: 48,
-    backgroundColor: '#E8F5E9',
-    borderRadius: Radius.DEFAULT,
+    minHeight: 50,
+    backgroundColor: Colors.primaryLight,
+    borderRadius: Radius.md,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
@@ -1935,12 +1955,13 @@ const styles = StyleSheet.create({
   },
   saveAnotherBtnText: {
     ...Typography.labelMedium,
+    fontFamily: Fonts.heading,
     color: Colors.primary,
     fontWeight: '800',
   },
   saveHelpText: {
     ...Typography.labelMicro,
-    color: Colors.outline,
+    color: Colors.textMuted,
     textAlign: 'center',
     lineHeight: 14,
   },

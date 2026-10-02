@@ -16,7 +16,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../../src/context/AppProvider';
 import { Colors } from '../../../src/theme/colors';
-import { Radius, Spacing, Typography, Shadows } from '../../../src/theme/tokens';
+import { Radius, Spacing, Typography, Shadows, Fonts } from '../../../src/theme/tokens';
 import { Header } from '../../../src/components/Header';
 import { Badge } from '../../../src/components/Badge';
 import { UserAvatar } from '../../../src/components/UserAvatar';
@@ -303,7 +303,7 @@ export default function LotDetailScreen() {
               <MaterialIcons
                 name={dryMatterMetrics.isOptimal ? 'check-circle' : 'hourglass-top'}
                 size={14}
-                color={dryMatterMetrics.isOptimal ? '#187A41' : '#A25700'}
+                color={dryMatterMetrics.isOptimal ? Colors.primary : Colors.tertiary}
                 style={{ marginRight: 4 }}
               />
               <Text
@@ -324,7 +324,7 @@ export default function LotDetailScreen() {
                 styles.progressBarFill,
                 {
                   width: `${dryMatterMetrics.progress}%`,
-                  backgroundColor: dryMatterMetrics.isOptimal ? '#187A41' : '#D97706',
+                  backgroundColor: dryMatterMetrics.isOptimal ? Colors.primary : Colors.tertiary,
                 },
               ]}
             />
@@ -490,7 +490,7 @@ export default function LotDetailScreen() {
                       <Text style={styles.activityTypeTitle}>{formatActivityTypeName(act.type)}</Text>
                       {act.isAudited && (
                         <View style={styles.auditedBadge}>
-                          <MaterialIcons name="verified" size={11} color="#00522B" style={{ marginRight: 2 }} />
+                          <MaterialIcons name="verified" size={11} color={Colors.primaryDark} style={{ marginRight: 2 }} />
                           <Text style={styles.auditedBadgeText}>AUDITADA</Text>
                         </View>
                       )}
@@ -521,7 +521,7 @@ export default function LotDetailScreen() {
                         <MaterialIcons
                           name="delete-outline"
                           size={16}
-                          color={act.isAudited ? Colors.outline : '#BA1A1A'}
+                          color={act.isAudited ? Colors.textMuted : Colors.danger}
                         />
                       </TouchableOpacity>
                     </View>
@@ -629,7 +629,7 @@ function formatActivityTypeName(type: ActivityType): string {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F5F7F5',
+    backgroundColor: Colors.background,
   },
   scroll: {
     flex: 1,
@@ -675,18 +675,18 @@ const styles = StyleSheet.create({
 
   // Tarjeta Base
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
+    borderColor: Colors.border,
     padding: Spacing.md,
-    ...Shadows.card,
+    ...Shadows.tactile1,
   },
 
   // 1. Identidad
   identityHeader: {
     borderBottomWidth: 1,
-    borderBottomColor: '#EEF2EF',
+    borderBottomColor: Colors.border,
     paddingBottom: Spacing.sm + 4,
     marginBottom: Spacing.sm + 4,
     gap: Spacing.xs,
@@ -700,7 +700,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   varietyBadge: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: Radius.xs,
@@ -708,13 +708,14 @@ const styles = StyleSheet.create({
   varietyBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#187A41',
+    color: Colors.primary,
     letterSpacing: 0.5,
   },
   lotCodeTitle: {
     fontSize: 22,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
     letterSpacing: -0.5,
   },
   parcelLocationRow: {
@@ -723,17 +724,18 @@ const styles = StyleSheet.create({
   },
   parcelNameText: {
     fontSize: 13,
-    color: '#4B5563',
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     fontWeight: '500',
   },
   producerBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F7F9F7',
+    backgroundColor: Colors.surfaceContainerLow,
     padding: 10,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#E8ECE8',
+    borderColor: Colors.border,
     marginTop: 4,
   },
   producerInfo: {
@@ -743,17 +745,19 @@ const styles = StyleSheet.create({
   producerLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#6F7A6F',
+    color: Colors.textMuted,
     letterSpacing: 0.5,
   },
   producerName: {
     fontSize: 13,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
-    color: '#062011',
+    color: Colors.ink,
   },
   producerDni: {
     fontSize: 11,
-    color: '#6F7A6F',
+    fontFamily: Fonts.mono,
+    color: Colors.textSecondary,
   },
 
   // Parámetros Agronómicos (2x2 en móvil / 4 columnas en desktop)
@@ -766,17 +770,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     width: '48%',
-    backgroundColor: '#F9FAF9',
+    backgroundColor: Colors.surfaceContainerLow,
     padding: 10,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#EEF2EF',
+    borderColor: Colors.border,
   },
   paramIconCircle: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 8,
@@ -787,17 +791,18 @@ const styles = StyleSheet.create({
   paramLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#6F7A6F',
+    color: Colors.textMuted,
     letterSpacing: 0.5,
   },
   paramValue: {
     fontSize: 12,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   paramSub: {
     fontSize: 10,
-    color: '#6F7A6F',
+    color: Colors.textSecondary,
   },
 
   // 2. Pasaporte QR
@@ -813,12 +818,14 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   qrDescriptionText: {
     fontSize: 12,
-    color: '#4B5563',
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     marginBottom: Spacing.sm,
     lineHeight: 16,
   },
@@ -831,13 +838,17 @@ const styles = StyleSheet.create({
   rn03Badge: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#6F7A6F',
+    color: Colors.primary,
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Radius.xs,
     letterSpacing: 0.5,
   },
   qualityBody: {
-    backgroundColor: '#F9FAF9',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#EEF2EF',
+    borderColor: Colors.border,
     borderRadius: Radius.md,
     padding: Spacing.sm + 2,
     gap: 8,
@@ -850,13 +861,14 @@ const styles = StyleSheet.create({
   qualityMetricLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#6F7A6F',
+    color: Colors.textMuted,
     letterSpacing: 0.5,
   },
   qualityMetricNumber: {
     fontSize: 18,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   qualityStatusBadge: {
     flexDirection: 'row',
@@ -867,12 +879,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   qualityStatusBadgeOptimal: {
-    backgroundColor: '#DCFCE7',
-    borderColor: '#86EFAC',
+    backgroundColor: Colors.primaryLight,
+    borderColor: Colors.borderStrong,
   },
   qualityStatusBadgeDev: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FCD34D',
+    backgroundColor: Colors.warningSoft,
+    borderColor: Colors.border,
   },
   qualityStatusText: {
     fontSize: 10,
@@ -880,14 +892,14 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   qualityStatusTextOptimal: {
-    color: '#187A41',
+    color: Colors.primaryDark,
   },
   qualityStatusTextDev: {
-    color: '#A25700',
+    color: Colors.tertiary,
   },
   progressBarTrack: {
     height: 8,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: Colors.surfaceContainerHighest,
     borderRadius: 4,
     overflow: 'hidden',
   },
@@ -901,7 +913,8 @@ const styles = StyleSheet.create({
   },
   progressLegendText: {
     fontSize: 10,
-    color: '#6F7A6F',
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     fontWeight: '600',
   },
   emptyQualityBox: {
@@ -912,12 +925,14 @@ const styles = StyleSheet.create({
   },
   emptyQualityTitle: {
     fontSize: 13,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
-    color: '#374151',
+    color: Colors.ink,
   },
   emptyQualitySub: {
     fontSize: 11,
-    color: '#6F7A6F',
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     textAlign: 'center',
     maxWidth: 280,
   },
@@ -931,7 +946,8 @@ const styles = StyleSheet.create({
   },
   activitiesCountSub: {
     fontSize: 11,
-    color: '#6F7A6F',
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     marginTop: 2,
   },
   addLaborBtn: {
@@ -939,11 +955,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: Colors.primary,
     paddingHorizontal: 12,
-    height: 36,
+    height: 38,
     borderRadius: Radius.sm,
   },
   addLaborBtnText: {
     fontSize: 12,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
     color: '#FFFFFF',
   },
@@ -958,9 +975,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     height: 30,
     borderRadius: Radius.full,
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#CBD5CF',
+    borderColor: Colors.border,
   },
   filterChipActive: {
     backgroundColor: Colors.primary,
@@ -969,7 +986,7 @@ const styles = StyleSheet.create({
   filterChipText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.primary,
+    color: Colors.textSecondary,
   },
   filterChipTextActive: {
     color: '#FFFFFF',
@@ -983,10 +1000,10 @@ const styles = StyleSheet.create({
   activityItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: '#F9FAF9',
+    backgroundColor: Colors.surfaceContainerLow,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#E8ECE8',
+    borderColor: Colors.border,
     padding: 10,
   },
   activityContent: {
@@ -1007,23 +1024,24 @@ const styles = StyleSheet.create({
   },
   activityTypeTitle: {
     fontSize: 13,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
-    color: '#062011',
+    color: Colors.ink,
   },
   auditedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: Radius.xs,
     borderWidth: 1,
-    borderColor: '#C8E6C9',
+    borderColor: Colors.borderStrong,
   },
   auditedBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#00522B',
+    color: Colors.primaryDark,
   },
   activityActionsGroup: {
     flexDirection: 'row',
@@ -1033,7 +1051,7 @@ const styles = StyleSheet.create({
   deleteActivityBtn: {
     padding: 4,
     borderRadius: Radius.xs,
-    backgroundColor: '#FBEBEB',
+    backgroundColor: Colors.dangerSoft,
   },
   activityStatusTag: {
     paddingHorizontal: 6,
@@ -1041,24 +1059,25 @@ const styles = StyleSheet.create({
     borderRadius: Radius.xs,
   },
   activityStatusTagPending: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: Colors.warningSoft,
   },
   activityStatusTagSynced: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
   },
   activityStatusTagText: {
     fontSize: 9,
     fontWeight: '800',
   },
   activityStatusTagTextPending: {
-    color: '#A25700',
+    color: Colors.warning,
   },
   activityStatusTagTextSynced: {
-    color: '#187A41',
+    color: Colors.primary,
   },
   activitySummaryText: {
     fontSize: 12,
-    color: '#374151',
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     marginTop: 2,
   },
   activityFooterRow: {
@@ -1067,7 +1086,7 @@ const styles = StyleSheet.create({
     gap: 12,
     marginTop: 6,
     borderTopWidth: 1,
-    borderTopColor: '#EEF2EF',
+    borderTopColor: Colors.border,
     paddingTop: 4,
   },
   activityFooterItem: {
@@ -1076,7 +1095,8 @@ const styles = StyleSheet.create({
   },
   activityFooterText: {
     fontSize: 11,
-    color: '#6F7A6F',
+    fontFamily: Fonts.body,
+    color: Colors.textMuted,
   },
 
   // Estado vacío
@@ -1084,23 +1104,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: Spacing.xl,
-    backgroundColor: '#F9FAF9',
+    backgroundColor: Colors.surfaceContainerLow,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#EEF2EF',
+    borderColor: Colors.border,
     marginTop: Spacing.xs,
     paddingHorizontal: Spacing.md,
     gap: 6,
   },
   emptyActivitiesTitle: {
     fontSize: 13,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
-    color: '#062011',
+    color: Colors.ink,
     textAlign: 'center',
   },
   emptyActivitiesDesc: {
     fontSize: 11,
-    color: '#6F7A6F',
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     textAlign: 'center',
     maxWidth: 280,
     marginBottom: 8,
@@ -1115,6 +1137,7 @@ const styles = StyleSheet.create({
   },
   emptyActionBtnText: {
     fontSize: 12,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
     color: '#FFFFFF',
   },

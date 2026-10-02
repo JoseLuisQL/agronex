@@ -19,7 +19,7 @@ import { useRouter, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
 import { Card, Badge, Button, Header, UserAvatar, QrCodeRenderer, EmptyState, useToast } from '../../src/components';
 import type { ClientAction, Parcel, Lot, Producer } from '../../../packages/contracts/src';
 
@@ -806,7 +806,7 @@ export default function ParcelsScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F7F9F8',
+    backgroundColor: Colors.background,
   },
   container: {
     flex: 1,
@@ -841,12 +841,12 @@ const styles = StyleSheet.create({
   statBox: {
     flex: 1,
     minWidth: 140,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
-    borderRadius: Radius.md,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     padding: Spacing.sm,
-    ...Shadows.card,
+    ...Shadows.tactile1,
   },
   statHeader: {
     flexDirection: 'row',
@@ -856,46 +856,50 @@ const styles = StyleSheet.create({
   },
   statLabel: {
     fontSize: 9,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: '#6F7A6F',
+    color: Colors.textMuted,
     letterSpacing: 0.5,
   },
   statNumber: {
     fontSize: 18,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   statFootnote: {
     fontSize: 10,
-    color: '#005F2F',
+    fontFamily: Fonts.mono,
+    color: Colors.primary,
     fontWeight: '600',
     marginTop: 1,
   },
 
   // Barra de Búsqueda y Filtros
   toolbarCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
-    borderRadius: Radius.md,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     padding: Spacing.sm,
     gap: Spacing.xs,
-    ...Shadows.card,
+    ...Shadows.tactile1,
   },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     height: 40,
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#CBD5CF',
+    borderColor: Colors.border,
     borderRadius: Radius.sm,
     paddingHorizontal: Spacing.sm,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#062011',
+    fontFamily: Fonts.body,
+    color: Colors.ink,
   },
   filtersAndActionRow: {
     flexDirection: 'row',
@@ -912,17 +916,18 @@ const styles = StyleSheet.create({
   },
   filterGroupLabel: {
     fontSize: 11,
+    fontFamily: Fonts.body,
     fontWeight: '700',
-    color: '#6F7A6F',
+    color: Colors.textSecondary,
     marginRight: 2,
   },
   filterChip: {
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: Radius.full,
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#CBD5CF',
+    borderColor: Colors.border,
   },
   filterChipActive: {
     backgroundColor: Colors.primary,
@@ -930,8 +935,9 @@ const styles = StyleSheet.create({
   },
   filterChipText: {
     fontSize: 11,
+    fontFamily: Fonts.body,
     fontWeight: '700',
-    color: '#3F4940',
+    color: Colors.textSecondary,
   },
   filterChipTextActive: {
     color: '#FFFFFF',
@@ -939,11 +945,13 @@ const styles = StyleSheet.create({
 
   // Formulario
   formContainer: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.borderStrong,
+    borderRadius: Radius.lg,
     padding: Spacing.md,
     gap: Spacing.sm,
+    ...Shadows.tactile1,
   },
   formHeaderRow: {
     flexDirection: 'row',
@@ -952,7 +960,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8E4',
+    borderBottomColor: Colors.border,
     paddingBottom: Spacing.xs,
   },
   formHeaderTitleGroup: {
@@ -962,21 +970,23 @@ const styles = StyleSheet.create({
   },
   formTitle: {
     fontSize: 15,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFDAD6',
+    backgroundColor: Colors.dangerSoft,
     borderWidth: 1,
-    borderColor: '#BA1A1A',
+    borderColor: Colors.danger,
     borderRadius: Radius.sm,
     padding: Spacing.xs,
   },
   errorBannerText: {
     fontSize: 12,
-    color: '#93000A',
+    fontFamily: Fonts.body,
+    color: Colors.danger,
     flex: 1,
   },
   formGrid: {
@@ -995,8 +1005,9 @@ const styles = StyleSheet.create({
   },
   inputLabel: {
     fontSize: 10,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: '#3F4940',
+    color: Colors.textSecondary,
     letterSpacing: 0.4,
   },
   labelWithValidation: {
@@ -1006,16 +1017,17 @@ const styles = StyleSheet.create({
   },
   textInput: {
     height: 40,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#CBD5CF',
+    borderColor: Colors.border,
     borderRadius: Radius.sm,
     paddingHorizontal: Spacing.sm,
     fontSize: 13,
-    color: '#062011',
+    fontFamily: Fonts.body,
+    color: Colors.ink,
   },
   textInputError: {
-    borderColor: '#BA1A1A',
+    borderColor: Colors.danger,
   },
   producerSelectRow: {
     height: 42,
@@ -1031,19 +1043,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 8,
     paddingVertical: 5,
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#CBD5CF',
+    borderColor: Colors.border,
     borderRadius: Radius.full,
   },
   producerChipActive: {
-    backgroundColor: '#DCFCE7',
-    borderColor: Colors.primary,
+    backgroundColor: Colors.primaryLight,
+    borderColor: Colors.borderStrong,
   },
   producerChipName: {
     fontSize: 11,
+    fontFamily: Fonts.body,
     fontWeight: '700',
-    color: '#3F4940',
+    color: Colors.ink,
     maxWidth: 140,
   },
   producerChipNameActive: {
@@ -1059,9 +1072,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     height: 38,
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#CBD5CF',
+    borderColor: Colors.border,
     borderRadius: Radius.sm,
   },
   irrigationPillActive: {
@@ -1070,6 +1083,7 @@ const styles = StyleSheet.create({
   },
   irrigationPillText: {
     fontSize: 11,
+    fontFamily: Fonts.body,
     fontWeight: '700',
     color: Colors.primary,
   },
@@ -1085,7 +1099,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: Spacing.xs,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8E4',
+    borderTopColor: Colors.border,
     paddingTop: Spacing.xs,
   },
 
@@ -1103,13 +1117,13 @@ const styles = StyleSheet.create({
 
   // Tarjeta de Parcela
   parcelCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
-    borderRadius: Radius.md,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     padding: Spacing.sm,
     gap: Spacing.xs,
-    ...Shadows.card,
+    ...Shadows.tactile1,
   },
   parcelCardDesktop: {
     width: '49.1%',
@@ -1125,13 +1139,14 @@ const styles = StyleSheet.create({
   },
   cardTitleText: {
     fontSize: 15,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   geoText: {
     fontSize: 10,
-    color: '#6F7A6F',
-    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+    color: Colors.textMuted,
+    fontFamily: Fonts.mono,
     marginTop: 1,
   },
   headerBadges: {
@@ -1141,28 +1156,30 @@ const styles = StyleSheet.create({
   producerInfoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F9FAF9',
+    backgroundColor: Colors.surfaceContainerLow,
     padding: 6,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: '#EFEFEF',
+    borderColor: Colors.border,
   },
   producerNameText: {
     fontSize: 12,
+    fontFamily: Fonts.body,
     fontWeight: '700',
-    color: '#062011',
+    color: Colors.ink,
   },
   producerCommunityText: {
     fontSize: 10,
-    color: '#6F7A6F',
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
   },
   metricsBar: {
     flexDirection: 'row',
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerLow,
     borderRadius: Radius.sm,
     padding: Spacing.xs,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
+    borderColor: Colors.border,
   },
   metricCell: {
     flex: 1,
@@ -1170,14 +1187,16 @@ const styles = StyleSheet.create({
   },
   metricTitle: {
     fontSize: 8,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: '#6F7A6F',
+    color: Colors.textMuted,
     letterSpacing: 0.4,
   },
   metricValue: {
     fontSize: 12,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
     marginTop: 1,
   },
   metricInlineVal: {
@@ -1187,7 +1206,8 @@ const styles = StyleSheet.create({
   },
   metricSub: {
     fontSize: 9,
-    color: '#005F2F',
+    fontFamily: Fonts.mono,
+    color: Colors.primary,
     fontWeight: '600',
   },
   lotsSection: {
@@ -1196,13 +1216,15 @@ const styles = StyleSheet.create({
   },
   lotsSectionTitle: {
     fontSize: 9,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: '#6F7A6F',
+    color: Colors.textMuted,
     letterSpacing: 0.4,
   },
   noLotsText: {
     fontSize: 10,
-    color: '#8A958A',
+    fontFamily: Fonts.body,
+    color: Colors.textMuted,
     fontStyle: 'italic',
   },
   lotsPillsWrap: {
@@ -1213,17 +1235,18 @@ const styles = StyleSheet.create({
   lotMiniBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: Radius.full,
     borderWidth: 1,
-    borderColor: '#C8E6C9',
+    borderColor: Colors.borderStrong,
   },
   lotMiniBadgeText: {
     fontSize: 10,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
-    color: '#1B5E20',
+    color: Colors.primary,
   },
   cardActionsRow: {
     flexDirection: 'row',
@@ -1231,7 +1254,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.xs,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8E4',
+    borderTopColor: Colors.border,
     paddingTop: 6,
   },
 
@@ -1239,20 +1262,22 @@ const styles = StyleSheet.create({
   emptyContainer: {
     padding: Spacing.xl,
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
-    borderRadius: Radius.md,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
   },
   emptyTitle: {
     fontSize: 15,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
     marginBottom: 4,
   },
   emptySubtitle: {
     fontSize: 12,
-    color: '#6F7A6F',
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     textAlign: 'center',
     maxWidth: 320,
   },
@@ -1260,7 +1285,7 @@ const styles = StyleSheet.create({
   // Modal QR
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(6, 32, 17, 0.65)',
+    backgroundColor: 'rgba(12, 59, 36, 0.65)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.sm,
@@ -1269,10 +1294,10 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     maxHeight: '90%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
-    borderWidth: 1.5,
-    borderColor: '#CBD5CF',
+    borderWidth: 1,
+    borderColor: Colors.border,
     ...Shadows.tactile2,
     overflow: 'hidden',
   },
@@ -1286,8 +1311,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8E4',
-    backgroundColor: '#F9FAF9',
+    borderBottomColor: Colors.border,
+    backgroundColor: Colors.surfaceContainerLow,
   },
   modalHeaderTitleGroup: {
     flexDirection: 'row',
@@ -1296,17 +1321,19 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 15,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   modalSubtitle: {
     fontSize: 11,
-    color: '#6F7A6F',
+    fontFamily: Fonts.mono,
+    color: Colors.textSecondary,
   },
   modalCloseBtn: {
     padding: 6,
     borderRadius: Radius.full,
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerHigh,
   },
   modalBody: {
     padding: Spacing.md,
@@ -1322,13 +1349,15 @@ const styles = StyleSheet.create({
   },
   noLotsModalTitle: {
     fontSize: 16,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
     textAlign: 'center',
   },
   noLotsModalDesc: {
     fontSize: 12,
-    color: '#4B5563',
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
   },
@@ -1339,8 +1368,9 @@ const styles = StyleSheet.create({
   },
   lotTabsTitle: {
     fontSize: 10,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: '#6F7A6F',
+    color: Colors.textMuted,
     letterSpacing: 0.5,
   },
   lotTabsRow: {
@@ -1352,9 +1382,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#CBD5CF',
+    borderColor: Colors.border,
     borderRadius: Radius.sm,
   },
   lotTabActive: {
@@ -1363,6 +1393,7 @@ const styles = StyleSheet.create({
   },
   lotTabText: {
     fontSize: 11,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
     color: Colors.primary,
   },

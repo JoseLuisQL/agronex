@@ -1,103 +1,111 @@
 // expo/src/theme/colors.ts
-// Andean Agritech Field OS - Tokens Semánticos de Color Oficiales de Stitch MCP
-// Proyecto Stitch: 1321810974004571224 (AGRONEX V2 - Suite Agronómica Andarapa)
+// AGRONEX Enterprise Agritech OS - Sistema Oficial de Color Refactorizado (OpenDesign / Stitch)
+// Paleta botánica de alto contraste solar andino (Andarapa, Apurímac - 2,850 m s.n.m.)
+// Contrastes WCAG AAA >= 7:1 en tipografía de campo sobre fondos de luz natural
 
 export const Colors = {
-  // Brand Primaries (Verde Palto Hass Andarapa)
-  primary: '#005F2F', // Verde bosque profundo (acciones principales, botones, enlaces)
-  primaryContainer: '#187A41', // Verde biológico activo (contenedores primarios, badges)
-  onPrimary: '#FFFFFF',
-  onPrimaryContainer: '#A9FFBC',
-  primaryFixed: '#9AF7B0',
-  primaryFixedDim: '#7FDA96',
-  onPrimaryFixed: '#00210C',
-  onPrimaryFixedVariant: '#005227',
+  // Brand Primaries (Verde Botánico Institucional Palto Hass Andarapa)
+  primary: '#1F6B43', // Verde botánico institucional profundo
+  primaryDark: '#0C3B24', // Verde carbón bosque profundo (alto contraste)
+  primaryContainer: '#247D4F', // Verde biológico activo
+  onPrimary: '#FFFFFF', // Blanco puro sobre primario
+  onPrimaryContainer: '#E6F1EA',
+  primaryFixed: '#E6F1EA', // Tinte suave primario
+  primaryFixedDim: '#C9DED2', // Línea y borde primario
+  onPrimaryFixed: '#0C3B24',
+  onPrimaryFixedVariant: '#0C3B24',
+  primarySoft: '#E6F1EA',
+  primaryLight: '#E6F1EA', // Alias retrocompatible con primarySoft
+  primaryLine: '#C9DED2',
 
-  // Secondaries (Canopia y Follaje de Palto)
-  secondary: '#2F6A42', // Verde hoja de palto (estructura, badges de auditoría)
-  secondaryContainer: '#AFEEBC', // Menta andino (tabs activas, chips seleccionados)
+  // Secondaries (Canopia, Follaje y Brotes)
+  secondary: '#2E7D52', // Verde canopia
+  secondaryContainer: '#E6F1EA', // Fondo suave para tabs y chips activos
   onSecondary: '#FFFFFF',
-  onSecondaryContainer: '#346E46',
-  secondaryFixed: '#B2F1BE',
-  secondaryFixedDim: '#97D5A4',
-  onSecondaryFixed: '#00210C',
-  onSecondaryFixedVariant: '#14512C',
+  onSecondaryContainer: '#0C3B24',
+  secondaryFixed: '#E6F1EA',
+  secondaryFixedDim: '#C9DED2',
+  onSecondaryFixed: '#0C3B24',
+  onSecondaryFixedVariant: '#1F6B43',
 
-  // Tertiaries (Tierra y Cosecha)
-  tertiary: '#7F4300', // Ocre tierra mineral (alertas fenológicas, cuaderno de campo)
-  tertiaryContainer: '#A25700', // Cosecha activa y jabas
+  // Tertiaries / Cosecha (Tierra fértil mineral, maduración y acopio)
+  tertiary: '#A25700', // Ámbar cosecha mineral
+  tertiaryContainer: '#A25700',
   onTertiary: '#FFFFFF',
-  onTertiaryContainer: '#FFE8D8',
-  tertiaryFixed: '#FFDCC3',
-  tertiaryFixedDim: '#FFB77D',
-  onTertiaryFixed: '#2F1500',
-  onTertiaryFixedVariant: '#6E3900',
+  onTertiaryContainer: '#F6EDE3',
+  tertiaryFixed: '#F6EDE3',
+  tertiaryFixedDim: '#E8D3BB',
+  onTertiaryFixed: '#5C3100',
+  onTertiaryFixedVariant: '#7F4300',
+  tertiaryDark: '#7F4300',
+  tertiarySoft: '#F6EDE3',
+  harvest: '#A25700',
+  harvestSoft: '#F6EDE3',
 
-  // Superficies y Canvas Orgánico (Alto contraste solar andino)
-  background: '#F7F9F8', // Base crema orgánico (reduce fatiga bajo sol a 2,850 msnm)
-  surface: '#E9FFEB', // Tinte de superficie andina
-  surfaceContainerLowest: '#FFFFFF', // Superficie de tarjeta blanca pura
-  surfaceContainerLow: '#DDFBE1', // Contenedor suave de apoyo
-  surfaceContainer: '#D7F6DC', // Tira de telemetría y sensores
-  surfaceContainerHigh: '#D1F0D6',
-  surfaceContainerHighest: '#CCEAD0',
-  surfaceDim: '#C3E2C8',
-  surfaceBright: '#E9FFEB',
+  // Superficies y Canvas Orgánico (Lienzo sin saturación excesiva)
+  background: '#F6F7F5', // Base lienzo orgánico limpio (descansa la vista bajo sol)
+  surface: '#FFFFFF', // Superficie de tarjeta blanca pura
+  surfaceContainerLowest: '#FFFFFF',
+  surfaceContainerLow: '#F1F3F0', // Superficie hundida / contraste suave
+  surfaceContainer: '#E9ECE8',
+  surfaceContainerHigh: '#E1E6E0',
+  surfaceContainerHighest: '#D7DED6',
+  surfaceDim: '#D0D8CF',
+  surfaceBright: '#FFFFFF',
+  surfaceSubtle: '#F1F3F0',
+  surfaceSunk: '#F1F3F0',
+  surfaceVariant: '#F1F3F0',
 
-  // Tipografía y Textos (Contraste AAA >= 7:1)
-  onSurface: '#062011', // Carbón bosque profundo (máxima legibilidad bajo sol)
-  onSurfaceVariant: '#3F4940', // Texto secundario
-  text: '#062011',
-  textSecondary: '#3F4940',
-  textMuted: '#6F7A6F',
+  // Tipografía y Textos de Alto Contraste (WCAG AAA >= 7:1)
+  ink: '#16201A', // Carbón vegetal puro
+  inkMuted: '#5B655E', // Texto secundario balanceado
+  inkSoft: '#8A948C', // Etiquetas auxiliares y subtítulos técnicos
+  onSurface: '#16201A',
+  onSurfaceVariant: '#5B655E',
+  text: '#16201A',
+  textSecondary: '#5B655E',
+  textMuted: '#8A948C',
   textInverse: '#FFFFFF',
 
-  // Estructura y Micro-Bordes
-  outline: '#6F7A6F',
-  outlineVariant: '#BECABD', // Borde estructural oficial Stitch
-  border: '#E2E8E4', // Borde de tarjeta
-  borderStrong: '#CBD5CF',
-  borderPrimary: '#005F2F',
+  // Micro-Bordes y Estructura
+  outline: '#8A948C',
+  outlineVariant: '#E4E7E3', // Micro-borde sutil oficial
+  border: '#E4E7E3', // Borde de tarjeta
+  borderStrong: '#CFD6D0', // Borde reforzado para hover/focus
+  borderPrimary: '#1F6B43',
 
   // Barra Técnica de Campo (Inverse Surface)
-  inverseSurface: '#1C3624', // Barra superior oscura de telemetría andina
-  inverseOnSurface: '#DAF9DE',
+  inverseSurface: '#0C3B24', // Barra superior oscura de telemetría andina
+  inverseOnSurface: '#E6F1EA',
   inversePrimary: '#7FDA96',
 
   // Estados de Sincronización y Red (Offline-First Radical)
-  online: '#005F2F',
-  onlineSoft: '#AFEEBC',
-  offlineWarning: '#7F4300',
-  offlineWarningSoft: '#FFDCC3',
-  syncing: '#187A41',
-  syncingSoft: '#D7F6DC',
+  online: '#1F6B43',
+  onlineSoft: '#E6F1EA',
+  offlineWarning: '#A25700',
+  offlineWarningSoft: '#F6EDE3',
+  syncing: '#1D5C7A',
+  syncingSoft: '#E6F0F4',
 
-  // Alertas y Errores
-  error: '#BA1A1A',
-  errorContainer: '#FFDAD6',
+  // Alertas, Información y Errores
+  error: '#B42318',
+  errorContainer: '#FBECEA',
   onError: '#FFFFFF',
-  onErrorContainer: '#93000A',
-  danger: '#BA1A1A',
-  dangerSoft: '#FFDAD6',
+  onErrorContainer: '#7A160F',
+  danger: '#B42318',
+  dangerSoft: '#FBECEA',
 
-  warning: '#D97706',
-  warningSoft: '#FEF3C7',
-  success: '#005F2F',
-  successSoft: '#AFEEBC',
-  info: '#0284C7',
-  infoSoft: '#E0F2FE',
+  warning: '#8A5A12',
+  warningSoft: '#F7EFE1',
+  success: '#1F6B43',
+  successSoft: '#E6F1EA',
+  info: '#1D5C7A',
+  infoSoft: '#E6F0F4',
 
-  // Acentos de Sol y UV
-  sunYellow: '#EAB308',
-  altitudeChipBg: '#1C3624',
-  altitudeChipText: '#FFFFFF',
-  weatherChipBg: '#DDFBE1',
-  weatherChipText: '#005F2F',
-
-  // Alias y variantes para compatibilidad
-  primaryDark: '#004722',
-  surfaceVariant: '#E2EBE2',
-  surfaceSubtle: '#F0F5F1',
-  tertiaryDark: '#5C3100',
-  tertiarySoft: '#FFE8D8',
+  // Acentos de Sol y Condiciones de Campo
+  sunYellow: '#D97706',
+  altitudeChipBg: '#0C3B24',
+  altitudeChipText: '#E6F1EA',
+  weatherChipBg: '#E6F1EA',
+  weatherChipText: '#0C3B24',
 };

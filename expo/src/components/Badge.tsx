@@ -1,11 +1,12 @@
 // expo/src/components/Badge.tsx
-// Componente de Insignias y Pills de Estado de Alto Contraste con Iconos Vectoriales
+// Insignias y Chips Técnicos de Alto Contraste - Enterprise Agritech OS (OpenDesign / Stitch)
+// Cero emojis • Iconografía vectorial con MaterialIcons • Tipografía nítida para campo
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../theme/colors';
-import { Radius, Spacing, Typography } from '../theme/tokens';
+import { Radius, Spacing, Typography, Fonts } from '../theme/tokens';
 
 export type BadgeVariant =
   | 'online'
@@ -16,13 +17,16 @@ export type BadgeVariant =
   | 'warning'
   | 'danger'
   | 'neutral'
-  | 'harvest';
+  | 'harvest'
+  | 'brand'
+  | 'plain'
+  | 'warn';
 
 interface BadgeProps {
   label: string;
   variant?: BadgeVariant;
   iconName?: keyof typeof MaterialIcons.glyphMap;
-  icon?: React.ReactNode | string;
+  icon?: React.ReactNode;
   size?: 'sm' | 'md';
 }
 
@@ -46,8 +50,6 @@ export function Badge({ label, variant = 'neutral', iconName, icon, size = 'md' 
     <View style={badgeStyle}>
       {iconName ? (
         <MaterialIcons name={iconName} size={iconSize} color={iconColor} style={styles.iconOffset} />
-      ) : typeof icon === 'string' ? (
-        <Text style={styles.iconText}>{icon} </Text>
       ) : (
         icon
       )}
@@ -60,7 +62,7 @@ const styles = StyleSheet.create({
   base: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: Radius.full,
+    borderRadius: Radius.pill,
     alignSelf: 'flex-start',
     borderWidth: 1,
   },
@@ -69,38 +71,46 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   sizeMd: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 4,
+    paddingHorizontal: Spacing.md - 4,
+    paddingVertical: 3.5,
   },
   iconOffset: {
     marginRight: 4,
   },
-  iconText: {
-    fontSize: 11,
-    marginRight: 2,
-  },
   textBase: {
-    ...Typography.badge,
+    fontFamily: Fonts.body,
+    fontWeight: '600',
+    letterSpacing: 0.15,
   },
   textSm: {
     fontSize: 10,
+    lineHeight: 14,
   },
   textMd: {
-    fontSize: 12,
+    fontSize: 11,
+    lineHeight: 15,
   },
 
   // Variantes
   online: {
     backgroundColor: Colors.onlineSoft,
-    borderColor: Colors.online,
+    borderColor: Colors.primaryLine,
   },
   text_online: {
-    color: '#065F46',
+    color: Colors.primaryDark,
+  },
+
+  brand: {
+    backgroundColor: Colors.primarySoft,
+    borderColor: Colors.primaryLine,
+  },
+  text_brand: {
+    color: Colors.primaryDark,
   },
 
   offline: {
     backgroundColor: Colors.offlineWarningSoft,
-    borderColor: Colors.offlineWarning,
+    borderColor: '#E8D3BB',
   },
   text_offline: {
     color: Colors.offlineWarning,
@@ -108,10 +118,10 @@ const styles = StyleSheet.create({
 
   syncing: {
     backgroundColor: Colors.syncingSoft,
-    borderColor: Colors.syncing,
+    borderColor: '#C6DDE8',
   },
   text_syncing: {
-    color: '#1E40AF',
+    color: Colors.syncing,
   },
 
   altitude: {
@@ -124,26 +134,34 @@ const styles = StyleSheet.create({
 
   success: {
     backgroundColor: Colors.successSoft,
-    borderColor: Colors.success,
+    borderColor: Colors.primaryLine,
   },
   text_success: {
-    color: '#047857',
+    color: Colors.primaryDark,
   },
 
   warning: {
     backgroundColor: Colors.warningSoft,
-    borderColor: Colors.warning,
+    borderColor: '#E7D3B4',
   },
   text_warning: {
-    color: '#B45309',
+    color: Colors.warning,
+  },
+
+  warn: {
+    backgroundColor: Colors.warningSoft,
+    borderColor: '#E7D3B4',
+  },
+  text_warn: {
+    color: Colors.warning,
   },
 
   danger: {
     backgroundColor: Colors.dangerSoft,
-    borderColor: Colors.danger,
+    borderColor: '#F3C5C0',
   },
   text_danger: {
-    color: '#B91C1C',
+    color: Colors.danger,
   },
 
   neutral: {
@@ -154,9 +172,17 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
 
+  plain: {
+    backgroundColor: Colors.surfaceSubtle,
+    borderColor: Colors.border,
+  },
+  text_plain: {
+    color: Colors.textSecondary,
+  },
+
   harvest: {
     backgroundColor: Colors.tertiarySoft,
-    borderColor: Colors.tertiary,
+    borderColor: '#E8D3BB',
   },
   text_harvest: {
     color: Colors.tertiaryDark,

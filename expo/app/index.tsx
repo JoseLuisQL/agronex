@@ -9,7 +9,7 @@ import { Redirect } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../src/context/AppProvider';
 import { Colors } from '../src/theme/colors';
-import { Typography, Spacing, Radius } from '../src/theme/tokens';
+import { Typography, Spacing, Radius, Fonts } from '../src/theme/tokens';
 
 export default function IndexDispatcher() {
   const { user, isLoadingSession } = useApp();
@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: Colors.primaryLight,
     borderWidth: 2,
     borderColor: Colors.primary,
     justifyContent: 'center',
@@ -69,21 +69,23 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   brandTitle: {
-    ...Typography.headlineSm,
+    fontFamily: Fonts.heading,
+    fontSize: 24,
     color: Colors.primary,
     fontWeight: '900',
     letterSpacing: 1,
   },
   brandSubtitle: {
-    ...Typography.bodySmall,
+    fontSize: 12,
     color: Colors.textSecondary,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
   },
   spinner: {
     marginTop: Spacing.xl,
   },
   loadingText: {
-    ...Typography.labelMicro,
+    fontSize: 11,
+    fontFamily: Fonts.body,
     color: Colors.textMuted,
     marginTop: Spacing.xs,
   },

@@ -22,7 +22,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
 import { Header } from '../../src/components/Header';
 import { UserAvatar } from '../../src/components/UserAvatar';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
@@ -539,14 +539,14 @@ export default function OfflineQueueScreen() {
                 <MaterialIcons
                   name="report-problem"
                   size={18}
-                  color={rejectedCount > 0 ? '#B91C1C' : activeTab === 'rejected' ? Colors.primary : Colors.onSurfaceVariant}
+                  color={rejectedCount > 0 ? Colors.danger : activeTab === 'rejected' ? Colors.primary : Colors.textSecondary}
                   style={{ marginRight: 6 }}
                 />
                 <Text
                   style={[
                     styles.tabButtonText,
                     activeTab === 'rejected' && styles.tabButtonTextActive,
-                    rejectedCount > 0 && { color: '#B91C1C', fontWeight: '800' },
+                    rejectedCount > 0 && { color: Colors.danger, fontWeight: '800' },
                   ]}
                 >
                   Rechazados ({rejectedCount})
@@ -763,7 +763,7 @@ export default function OfflineQueueScreen() {
                                   <MaterialIcons
                                     name="image"
                                     size={18}
-                                    color={exhausted ? '#BA1A1A' : Colors.primary}
+                                    color={exhausted ? Colors.danger : Colors.primary}
                                   />
                                 </View>
                                 <View style={{ marginLeft: 8, flex: 1 }}>
@@ -793,7 +793,7 @@ export default function OfflineQueueScreen() {
 
                             {up.error && (
                               <View style={styles.rejectedReasonBox}>
-                                <MaterialIcons name="error-outline" size={16} color="#BA1A1A" style={{ marginRight: 6, marginTop: 1 }} />
+                                <MaterialIcons name="error-outline" size={16} color={Colors.danger} style={{ marginRight: 6, marginTop: 1 }} />
                                 <View style={{ flex: 1 }}>
                                   <Text style={styles.rejectedReasonLabel}>ULTIMO ERROR DE SUBIDA:</Text>
                                   <Text style={styles.rejectedReasonText}>{up.error}</Text>
@@ -822,7 +822,7 @@ export default function OfflineQueueScreen() {
                 <View style={[styles.card, rejectedCount > 0 && styles.cardRejectedBorder]}>
                   <View style={styles.cardHeaderRow}>
                     <View style={styles.flexRow}>
-                      <MaterialIcons name="report-problem" size={20} color={rejectedCount > 0 ? '#BA1A1A' : Colors.primary} style={{ marginRight: 6 }} />
+                      <MaterialIcons name="report-problem" size={20} color={rejectedCount > 0 ? Colors.danger : Colors.primary} style={{ marginRight: 6 }} />
                       <Text style={styles.cardTitle}>Registros Rechazados</Text>
                     </View>
                     <View style={[styles.rejectedCounterPill, rejectedCount === 0 && styles.pendingCounterPill]}>
@@ -864,7 +864,7 @@ export default function OfflineQueueScreen() {
                                   <MaterialIcons
                                     name={getActionIcon(item.type)}
                                     size={18}
-                                    color="#BA1A1A"
+                                    color={Colors.danger}
                                   />
                                 </View>
                                 <View style={{ marginLeft: 8, flex: 1 }}>
@@ -885,7 +885,7 @@ export default function OfflineQueueScreen() {
 
                             {/* Caja con el motivo exacto del servidor */}
                             <View style={styles.rejectedReasonBox}>
-                              <MaterialIcons name="error-outline" size={16} color="#BA1A1A" style={{ marginRight: 6, marginTop: 1 }} />
+                              <MaterialIcons name="error-outline" size={16} color={Colors.danger} style={{ marginRight: 6, marginTop: 1 }} />
                               <View style={{ flex: 1 }}>
                                 <Text style={styles.rejectedReasonLabel}>MOTIVO DEL RECHAZO:</Text>
                                 <Text style={styles.rejectedReasonText}>{rej.error || 'Acción rechazada por el servidor'}</Text>
@@ -902,7 +902,7 @@ export default function OfflineQueueScreen() {
                                   activeOpacity={0.8}
                                   onPress={() => handleDiscard(item.id)}
                                 >
-                                  <MaterialIcons name="delete-outline" size={16} color="#BA1A1A" style={{ marginRight: 4 }} />
+                                  <MaterialIcons name="delete-outline" size={16} color={Colors.danger} style={{ marginRight: 4 }} />
                                   <Text style={styles.discardButtonText}>Descartar</Text>
                                 </TouchableOpacity>
 
@@ -954,7 +954,7 @@ export default function OfflineQueueScreen() {
               <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
                 {/* Caja de error original */}
                 <View style={styles.rejectedReasonBox}>
-                  <MaterialIcons name="error-outline" size={18} color="#BA1A1A" style={{ marginRight: 8, marginTop: 1 }} />
+                  <MaterialIcons name="error-outline" size={18} color={Colors.danger} style={{ marginRight: 8, marginTop: 1 }} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.rejectedReasonLabel}>
                       RECHAZADO POR [{correctingItem.code || 'VALIDACIÓN'}]:
@@ -1067,7 +1067,7 @@ export default function OfflineQueueScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F7F9F8',
+    backgroundColor: Colors.background,
   },
   container: {
     flex: 1,
@@ -1107,7 +1107,7 @@ const styles = StyleSheet.create({
   // Technical Band
   technicalBand: {
     width: '100%',
-    backgroundColor: '#1C3624',
+    backgroundColor: Colors.primaryDark,
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
     flexDirection: 'row',
@@ -1127,7 +1127,7 @@ const styles = StyleSheet.create({
   bandTitle: {
     color: '#9AF7B0',
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
@@ -1138,20 +1138,20 @@ const styles = StyleSheet.create({
   bandSubtext: {
     color: '#B2F1BE',
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
   },
 
   // Top App Bar
   topAppBar: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.outlineVariant,
+    borderBottomColor: Colors.border,
   },
   topAppBarLeft: {
     flexDirection: 'row',
@@ -1163,11 +1163,13 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     ...Typography.titleSmall,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
   },
   screenSubtitle: {
     ...Typography.labelMicro,
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontWeight: '700',
     letterSpacing: 0.5,
@@ -1179,13 +1181,15 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerLow,
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
 
   // Cards
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     borderRadius: Radius.lg,
     padding: Spacing.md,
     ...Shadows.tactile1,
@@ -1198,12 +1202,15 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     ...Typography.titleSmall,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
   },
   cardDescription: {
     ...Typography.bodySmall,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
+    lineHeight: 18,
   },
 
   // Operator
@@ -1217,12 +1224,14 @@ const styles = StyleSheet.create({
   },
   operatorName: {
     ...Typography.titleSmall,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
   },
   operatorSub: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.mono,
+    color: Colors.textMuted,
   },
 
   // Network monitor
@@ -1232,10 +1241,10 @@ const styles = StyleSheet.create({
     borderRadius: Radius.xs,
   },
   statusBadgeOnline: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
   },
   statusBadgeOffline: {
-    backgroundColor: '#FFDAD6',
+    backgroundColor: Colors.dangerSoft,
   },
   statusBadgeText: {
     ...Typography.labelMicro,
@@ -1245,7 +1254,7 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   statusTextOffline: {
-    color: '#BA1A1A',
+    color: Colors.danger,
   },
   networkInfoGrid: {
     gap: Spacing.xs,
@@ -1255,18 +1264,19 @@ const styles = StyleSheet.create({
     padding: 8,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     gap: 2,
   },
   networkTileLabel: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.mono,
+    color: Colors.textMuted,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   networkTileValue: {
     ...Typography.labelSmall,
-    color: Colors.onSurface,
+    color: Colors.ink,
     fontWeight: '700',
   },
   handshakeActionBtn: {
@@ -1278,7 +1288,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     marginTop: 4,
   },
   handshakeActionBtnText: {
@@ -1290,41 +1300,44 @@ const styles = StyleSheet.create({
   // Protocol
   protocolText: {
     ...Typography.bodySmall,
-    color: Colors.onSurface,
+    fontFamily: Fonts.body,
+    color: Colors.ink,
     lineHeight: 18,
   },
   protocolSubtext: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    color: Colors.textSecondary,
     lineHeight: 14,
   },
 
   // Hero Outbox
   pendingCounterPill: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: Radius.xs,
   },
   pendingCounterText: {
     ...Typography.labelMicro,
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontWeight: '800',
   },
   syncAllButton: {
     minHeight: 48,
     backgroundColor: Colors.primary,
-    borderRadius: Radius.DEFAULT,
+    borderRadius: Radius.md,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     ...Shadows.tactile2,
   },
   syncAllButtonDisabled: {
-    backgroundColor: Colors.outlineVariant,
+    backgroundColor: Colors.border,
   },
   syncAllButtonText: {
     ...Typography.labelMedium,
+    fontFamily: Fonts.heading,
     color: '#FFFFFF',
     fontWeight: '800',
   },
@@ -1332,7 +1345,8 @@ const styles = StyleSheet.create({
   // Queue List
   queueOrderNote: {
     ...Typography.labelMicro,
-    color: Colors.outline,
+    fontFamily: Fonts.mono,
+    color: Colors.textMuted,
   },
   emptyQueueCard: {
     alignItems: 'center',
@@ -1342,12 +1356,14 @@ const styles = StyleSheet.create({
   },
   emptyQueueTitle: {
     ...Typography.titleSmall,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
   },
   emptyQueueDesc: {
     ...Typography.bodySmall,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     textAlign: 'center',
     maxWidth: 280,
   },
@@ -1355,9 +1371,9 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   queueItemCard: {
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     borderRadius: Radius.sm,
     padding: 10,
     gap: 8,
@@ -1371,29 +1387,31 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: Radius.xs,
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
     justifyContent: 'center',
     alignItems: 'center',
   },
   queueItemTitle: {
     ...Typography.labelMedium,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
   },
   queueItemSub: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     marginTop: 1,
   },
   queueStatusBadge: {
-    backgroundColor: '#FFF8E1',
+    backgroundColor: Colors.warningSoft,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: Radius.xs,
   },
   queueStatusBadgeText: {
     ...Typography.labelMicro,
-    color: '#A25700',
+    color: Colors.warning,
     fontWeight: '800',
   },
   queueEvidenceRow: {
@@ -1403,24 +1421,28 @@ const styles = StyleSheet.create({
     padding: 6,
     borderRadius: Radius.xs,
     gap: 8,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   queueEvidenceMeta: {
     flex: 1,
   },
   queueEvidenceTitle: {
     ...Typography.labelMicro,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '700',
   },
   queueEvidenceSub: {
     ...Typography.labelMicro,
-    color: Colors.outline,
+    fontFamily: Fonts.mono,
+    color: Colors.textMuted,
     fontSize: 10,
   },
   inspectEvidenceBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: Radius.xs,
@@ -1436,15 +1458,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: Colors.outlineVariant,
+    borderTopColor: Colors.border,
   },
   queueItemUuid: {
     ...Typography.labelMicro,
-    color: Colors.outline,
-    fontFamily: Typography.fonts.mono,
+    color: Colors.textMuted,
+    fontFamily: Fonts.mono,
   },
   queueItemTypeBadge: {
     ...Typography.labelMicro,
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontWeight: '700',
   },
@@ -1458,7 +1481,7 @@ const styles = StyleSheet.create({
   // Tabs: Pendientes / Rechazados
   tabsContainer: {
     flexDirection: 'row',
-    backgroundColor: '#E2E8F0',
+    backgroundColor: Colors.surfaceContainerHigh,
     borderRadius: Radius.sm,
     padding: 3,
     gap: 4,
@@ -1472,20 +1495,16 @@ const styles = StyleSheet.create({
     borderRadius: Radius.xs,
   },
   tabButtonActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    backgroundColor: Colors.surface,
+    ...Shadows.tactile1,
   },
   tabButtonAlert: {
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: Colors.danger,
   },
   tabButtonText: {
     ...Typography.labelSmall,
-    color: Colors.onSurfaceVariant,
+    color: Colors.textSecondary,
     fontWeight: '600',
   },
   tabButtonTextActive: {
@@ -1496,61 +1515,64 @@ const styles = StyleSheet.create({
   // Rechazados
   cardRejectedBorder: {
     borderLeftWidth: 4,
-    borderLeftColor: '#BA1A1A',
+    borderLeftColor: Colors.danger,
   },
   rejectedCounterPill: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: Colors.dangerSoft,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: Radius.pill,
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: Colors.danger,
   },
   rejectedCounterText: {
     ...Typography.labelMicro,
-    color: '#B91C1C',
+    fontFamily: Fonts.mono,
+    color: Colors.danger,
     fontWeight: '800',
   },
   rejectedItemCard: {
-    borderColor: '#FECACA',
-    backgroundColor: '#FFF5F5',
+    borderColor: Colors.danger,
+    backgroundColor: Colors.dangerSoft,
   },
   rejectedIconBox: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: Colors.surface,
   },
   rejectedCodeBadge: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: Colors.surface,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: Radius.xs,
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: Colors.danger,
   },
   rejectedCodeBadgeText: {
     ...Typography.labelMicro,
-    color: '#B91C1C',
-    fontFamily: Typography.fonts.mono,
+    color: Colors.danger,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
   },
   rejectedReasonBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: Colors.danger,
     borderRadius: Radius.xs,
     padding: 8,
     marginVertical: 4,
   },
   rejectedReasonLabel: {
     ...Typography.labelMicro,
-    color: '#B91C1C',
+    fontFamily: Fonts.mono,
+    color: Colors.danger,
     fontWeight: '800',
     marginBottom: 2,
   },
   rejectedReasonText: {
     ...Typography.bodySmall,
-    color: '#7F1D1D',
+    fontFamily: Fonts.body,
+    color: Colors.ink,
     fontSize: 12,
   },
   actionButtonsRow: {
@@ -1561,16 +1583,16 @@ const styles = StyleSheet.create({
   discardButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEE2E2',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: Colors.danger,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radius.xs,
   },
   discardButtonText: {
     ...Typography.labelMicro,
-    color: '#BA1A1A',
+    color: Colors.danger,
     fontWeight: '700',
   },
   correctButton: {
@@ -1598,10 +1620,13 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 520,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.md,
     maxHeight: '90%',
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: Colors.border,
+    ...Shadows.tactile2,
   },
   modalCardDesktop: {
     maxWidth: 600,
@@ -1613,11 +1638,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm + 4,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.outlineVariant,
+    borderBottomColor: Colors.border,
   },
   modalTitle: {
     ...Typography.titleSmall,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
   },
   modalCloseBtn: {
@@ -1628,7 +1654,8 @@ const styles = StyleSheet.create({
   },
   modalSectionLabel: {
     ...Typography.labelMedium,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
     marginTop: 10,
     marginBottom: 6,
@@ -1644,7 +1671,8 @@ const styles = StyleSheet.create({
   },
   inputLabel: {
     ...Typography.labelSmall,
-    color: Colors.onSurface,
+    fontFamily: Fonts.body,
+    color: Colors.ink,
     fontWeight: '700',
   },
   todayButton: {
@@ -1653,7 +1681,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: Radius.xs,
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
   },
   todayButtonText: {
     ...Typography.labelMicro,
@@ -1662,13 +1690,14 @@ const styles = StyleSheet.create({
   },
   textInput: {
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     borderRadius: Radius.xs,
     paddingHorizontal: 10,
     paddingVertical: 8,
     fontSize: 14,
-    color: Colors.onSurface,
-    backgroundColor: Colors.surfaceContainerLowest,
+    color: Colors.ink,
+    backgroundColor: Colors.surfaceContainerLow,
+    fontFamily: Fonts.body,
   },
   textArea: {
     minHeight: 64,
@@ -1676,7 +1705,7 @@ const styles = StyleSheet.create({
   },
   inputHelper: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    color: Colors.textMuted,
     fontSize: 11,
   },
   modalFooter: {
@@ -1687,8 +1716,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm + 2,
     borderTopWidth: 1,
-    borderTopColor: Colors.outlineVariant,
-    backgroundColor: '#F8FAFC',
+    borderTopColor: Colors.border,
+    backgroundColor: Colors.surfaceContainerLow,
   },
   cancelBtn: {
     paddingHorizontal: 12,
@@ -1697,7 +1726,7 @@ const styles = StyleSheet.create({
   },
   cancelBtnText: {
     ...Typography.labelSmall,
-    color: Colors.onSurfaceVariant,
+    color: Colors.textSecondary,
     fontWeight: '700',
   },
   saveCorrectionBtn: {

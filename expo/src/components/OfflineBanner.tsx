@@ -1,12 +1,13 @@
 // expo/src/components/OfflineBanner.tsx
-// Banner Persistente de Conectividad y Cola Outbox (Offline-First Radical)
+// Banner Persistente de Conectividad y Cola Outbox (Offline-First Radical) - Enterprise Agritech OS
+// Cero emojis • Iconografía vectorial con MaterialIcons • Feedback inmediato para campo
 
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../theme/colors';
-import { Radius, Spacing, Typography } from '../theme/tokens';
+import { Radius, Spacing, Typography, Fonts } from '../theme/tokens';
 import { useApp } from '../context/AppProvider';
 
 export function OfflineBanner() {
@@ -83,7 +84,7 @@ export function OfflineBanner() {
   if (!isOnline) {
     return (
       <View style={[styles.banner, styles.offlineBanner]}>
-        <MaterialIcons name="cloud-off" size={20} color="#475569" style={styles.icon} />
+        <MaterialIcons name="cloud-off" size={20} color={Colors.textSecondary} style={styles.icon} />
         <View style={styles.textContainer}>
           <Text style={styles.offlineTitle}>Sin Conexión a Internet</Text>
           <Text style={styles.offlineSubtext}>
@@ -101,23 +102,23 @@ export function OfflineBanner() {
 const styles = StyleSheet.create({
   banner: {
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.sm + 2,
     borderBottomWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   rejectedBanner: {
-    backgroundColor: '#FEE2E2',
-    borderBottomColor: '#EF4444',
+    backgroundColor: Colors.dangerSoft,
+    borderBottomColor: '#F3C5C0',
   },
   warningBanner: {
     backgroundColor: Colors.offlineWarningSoft,
-    borderBottomColor: Colors.offlineWarning,
+    borderBottomColor: '#E8D3BB',
   },
   offlineBanner: {
-    backgroundColor: '#F1F5F9',
-    borderBottomColor: '#CBD5E1',
+    backgroundColor: Colors.surfaceSubtle,
+    borderBottomColor: Colors.border,
   },
   content: {
     flexDirection: 'row',
@@ -126,23 +127,26 @@ const styles = StyleSheet.create({
     marginRight: Spacing.sm,
   },
   icon: {
-    fontSize: 20,
     marginRight: Spacing.sm,
   },
   textContainer: {
     flex: 1,
   },
   rejectedTitle: {
-    ...Typography.bodySmall,
+    fontFamily: Fonts.body,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#B91C1C',
+    color: Colors.danger,
+    letterSpacing: -0.1,
   },
   rejectedSubtext: {
+    fontFamily: Fonts.body,
     fontSize: 11,
-    color: '#7F1D1D',
+    color: '#7A160F',
+    marginTop: 1,
   },
   rejectedButton: {
-    backgroundColor: '#DC2626',
+    backgroundColor: Colors.danger,
     paddingHorizontal: Spacing.sm + 4,
     paddingVertical: Spacing.xs + 2,
     borderRadius: Radius.sm,
@@ -150,35 +154,45 @@ const styles = StyleSheet.create({
   rejectedButtonText: {
     color: '#FFFFFF',
     fontSize: 11,
+    fontFamily: Fonts.body,
     fontWeight: '700',
   },
   warningTitle: {
-    ...Typography.bodySmall,
+    fontFamily: Fonts.body,
+    fontSize: 13,
     fontWeight: '700',
     color: Colors.offlineWarning,
+    letterSpacing: -0.1,
   },
   warningSubtext: {
+    fontFamily: Fonts.body,
     fontSize: 11,
     color: Colors.textSecondary,
+    marginTop: 1,
   },
   offlineTitle: {
-    ...Typography.bodySmall,
+    fontFamily: Fonts.body,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#475569',
+    color: Colors.text,
+    letterSpacing: -0.1,
   },
   offlineSubtext: {
+    fontFamily: Fonts.body,
     fontSize: 11,
-    color: '#64748B',
+    color: Colors.textSecondary,
+    marginTop: 1,
   },
   syncButton: {
-    backgroundColor: Colors.offlineWarning,
-    paddingHorizontal: Spacing.sm + 2,
+    backgroundColor: Colors.tertiary,
+    paddingHorizontal: Spacing.md - 2,
     paddingVertical: Spacing.xs + 2,
     borderRadius: Radius.sm,
   },
   syncButtonText: {
     color: '#FFFFFF',
     fontSize: 11,
+    fontFamily: Fonts.body,
     fontWeight: '700',
   },
 });

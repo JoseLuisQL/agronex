@@ -1,13 +1,14 @@
 // expo/src/components/Card.tsx
-// Componente de Tarjeta Agronómica con Micro-Bordes y Elevación Táctil de Stitch MCP
+// Componente de Tarjeta Agronómica Refactorizado - Enterprise Agritech OS
+// Estilo pulido con micro-bordes, superficies blancas y elevación táctil sobria
 
 import React from 'react';
 import { View, StyleSheet, type ViewProps, TouchableOpacity, type TouchableOpacityProps } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Radius, Shadows, Spacing } from '../theme/tokens';
 
-interface CardProps extends ViewProps {
-  variant?: 'default' | 'highlight' | 'warning' | 'flat' | 'sensor';
+export interface CardProps extends ViewProps {
+  variant?: 'default' | 'highlight' | 'warning' | 'flat' | 'sensor' | 'interactive';
   onPress?: () => void;
   children: React.ReactNode;
 }
@@ -20,15 +21,17 @@ export function Card({ variant = 'default', onPress, style, children, ...props }
     variant === 'warning' && styles.warning,
     variant === 'flat' && styles.flat,
     variant === 'sensor' && styles.sensor,
+    variant === 'interactive' && styles.interactive,
     style,
   ];
 
   if (onPress) {
     return (
       <TouchableOpacity
-        activeOpacity={0.85}
+        activeOpacity={0.8}
         onPress={onPress}
         style={containerStyles}
+        accessibilityRole="button"
         {...(props as TouchableOpacityProps)}
       >
         {children}
@@ -45,37 +48,43 @@ export function Card({ variant = 'default', onPress, style, children, ...props }
 
 const styles = StyleSheet.create({
   base: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.lg,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
     padding: Spacing.md,
     marginBottom: Spacing.md,
   },
   default: {
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
-    ...Shadows.tactile1,
+    borderColor: Colors.border,
+    ...Shadows.card,
   },
   highlight: {
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: Colors.primary,
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
     ...Shadows.activeCard,
   },
   warning: {
-    borderWidth: 1.5,
-    borderColor: Colors.tertiary,
-    backgroundColor: Colors.surfaceContainerLowest,
-    ...Shadows.tactile1,
+    borderWidth: 1,
+    borderColor: '#E7D3B4',
+    backgroundColor: Colors.surface,
+    ...Shadows.card,
   },
   flat: {
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
-    backgroundColor: Colors.surfaceContainerLow,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surfaceSubtle,
   },
   sensor: {
-    borderWidth: 2,
-    borderColor: Colors.primaryContainer,
-    backgroundColor: Colors.surfaceContainerLowest,
+    borderWidth: 1.5,
+    borderColor: Colors.primaryLine,
+    backgroundColor: Colors.surface,
+    ...Shadows.card,
+  },
+  interactive: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
     ...Shadows.tactile1,
   },
 });

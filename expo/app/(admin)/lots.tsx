@@ -18,7 +18,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
 import { Card, Badge, Button, Header, QrCodeRenderer, EmptyState } from '../../src/components';
 import type { ClientAction, Lot } from '../../../packages/contracts/src';
 
@@ -419,7 +419,7 @@ export default function LotsScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F7F9F8',
+    backgroundColor: Colors.background,
   },
   container: {
     flex: 1,
@@ -442,14 +442,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: Radius.sm,
+    ...Shadows.tactile1,
   },
   headerActionBtnActive: {
     backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.borderStrong,
   },
   headerActionBtnText: {
-    ...Typography.labelSmall,
+    fontSize: 12,
+    fontFamily: Fonts.body,
     color: '#FFFFFF',
     fontWeight: '700',
   },
@@ -464,18 +466,22 @@ const styles = StyleSheet.create({
   },
   barTitle: {
     fontSize: 18,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   barSubtitle: {
     fontSize: 12,
-    color: '#6F7A6F',
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
   },
   formCard: {
     marginBottom: Spacing.md,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: '#187A41',
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.borderStrong,
+    borderRadius: Radius.lg,
+    ...Shadows.tactile1,
   },
   formTitleRow: {
     flexDirection: 'row',
@@ -484,22 +490,24 @@ const styles = StyleSheet.create({
   },
   formTitle: {
     fontSize: 15,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFDAD6',
+    backgroundColor: Colors.dangerSoft,
     padding: Spacing.sm,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: '#BA1A1A',
+    borderColor: Colors.danger,
     marginBottom: Spacing.sm,
   },
   errorText: {
     fontSize: 12,
-    color: '#93000A',
+    fontFamily: Fonts.body,
+    color: Colors.danger,
     flex: 1,
   },
   inputGroup: {
@@ -507,19 +515,21 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 11,
+    fontFamily: Fonts.body,
     fontWeight: '700',
-    color: '#3F4940',
+    color: Colors.textSecondary,
     marginBottom: 4,
   },
   input: {
     height: 48,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: '#CBD5CF',
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
     fontSize: 14,
-    color: '#062011',
+    fontFamily: Fonts.body,
+    color: Colors.ink,
   },
   twoCol: {
     flexDirection: 'row',
@@ -537,16 +547,17 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: '#CBD5CF',
-    backgroundColor: '#FFFFFF',
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
   },
   parcelChipSelected: {
     backgroundColor: Colors.primary,
     borderColor: Colors.primary,
   },
   parcelChipText: {
-    ...Typography.labelMicro,
-    color: '#062011',
+    fontSize: 11,
+    fontFamily: Fonts.mono,
+    color: Colors.ink,
     fontWeight: '700',
   },
   parcelChipTextSelected: {
@@ -554,10 +565,11 @@ const styles = StyleSheet.create({
   },
   lotCard: {
     marginBottom: Spacing.sm,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
-    ...Shadows.card,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    ...Shadows.tactile1,
   },
   lotHeader: {
     flexDirection: 'row',
@@ -572,30 +584,35 @@ const styles = StyleSheet.create({
   },
   lotCode: {
     fontSize: 16,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: '#005F2F',
+    color: Colors.primary,
   },
   metricsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerLow,
     borderRadius: Radius.sm,
     padding: Spacing.sm,
     marginBottom: Spacing.xs,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   metricItem: {
     alignItems: 'center',
   },
   metricLabel: {
     fontSize: 8,
-    color: '#6F7A6F',
+    fontFamily: Fonts.mono,
+    color: Colors.textMuted,
     fontWeight: '700',
     textTransform: 'uppercase',
   },
   metricVal: {
     fontSize: 12,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
-    color: '#062011',
+    color: Colors.ink,
     marginTop: 2,
   },
   qrRow: {
@@ -605,8 +622,8 @@ const styles = StyleSheet.create({
   },
   qrText: {
     fontSize: 11,
-    color: '#6F7A6F',
-    fontFamily: 'monospace',
+    fontFamily: Fonts.mono,
+    color: Colors.textSecondary,
   },
   actionsRow: {
     flexDirection: 'row',
@@ -615,16 +632,20 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
     paddingTop: Spacing.xs,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8E4',
+    borderTopColor: Colors.border,
   },
   emptyCard: {
     padding: Spacing.xl,
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
   },
   emptyText: {
     fontSize: 13,
-    color: '#6F7A6F',
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
   },
   kpiRowDesktop: {
     flexDirection: 'row',
@@ -633,28 +654,31 @@ const styles = StyleSheet.create({
   },
   kpiCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
-    borderRadius: Radius.md,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     padding: Spacing.md,
-    ...Shadows.card,
+    ...Shadows.tactile1,
   },
   kpiLabel: {
     fontSize: 10,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: '#6F7A6F',
+    color: Colors.textMuted,
     letterSpacing: 0.5,
   },
   kpiValue: {
     fontSize: 22,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
     marginVertical: 2,
   },
   kpiSub: {
     fontSize: 11,
-    color: '#005F2F',
+    fontFamily: Fonts.mono,
+    color: Colors.primary,
     fontWeight: '600',
   },
   desktopLotGrid: {
@@ -671,7 +695,7 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(6, 32, 17, 0.65)',
+    backgroundColor: 'rgba(12, 59, 36, 0.65)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.sm,
@@ -680,10 +704,10 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     maxHeight: '90%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
-    borderWidth: 1.5,
-    borderColor: '#CBD5CF',
+    borderWidth: 1,
+    borderColor: Colors.border,
     ...Shadows.tactile2,
     overflow: 'hidden',
   },
@@ -697,8 +721,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8E4',
-    backgroundColor: '#F9FAF9',
+    borderBottomColor: Colors.border,
+    backgroundColor: Colors.surfaceContainerLow,
   },
   modalHeaderLeft: {
     flexDirection: 'row',
@@ -707,17 +731,19 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 15,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   modalSubtitle: {
     fontSize: 11,
-    color: '#6F7A6F',
+    fontFamily: Fonts.mono,
+    color: Colors.textSecondary,
   },
   modalCloseBtn: {
     padding: 6,
     borderRadius: Radius.full,
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerHigh,
   },
   modalBody: {
     padding: Spacing.md,

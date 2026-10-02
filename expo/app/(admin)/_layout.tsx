@@ -9,7 +9,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Fonts } from '../../src/theme/tokens';
 import { Badge } from '../../src/components/Badge';
 import { DesktopSidebar } from '../../src/components/DesktopSidebar';
 
@@ -275,6 +275,7 @@ const styles = StyleSheet.create({
   brandTitle: {
     color: Colors.primary,
     fontSize: 16,
+    fontFamily: Fonts.heading,
     fontWeight: '900',
     letterSpacing: 0.5,
   },
@@ -282,16 +283,18 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryDark,
     paddingHorizontal: 6,
     paddingVertical: 1,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.xs,
   },
   adminBadgeText: {
     color: '#FFFFFF',
     fontSize: 9,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
   },
   userName: {
     color: Colors.textSecondary,
     fontSize: 12,
+    fontFamily: Fonts.body,
     fontWeight: '600',
     marginTop: 1,
   },
@@ -304,7 +307,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: Radius.sm,
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
     borderColor: Colors.border,
     alignItems: 'center',
@@ -316,12 +319,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     paddingVertical: 5,
     borderRadius: Radius.sm,
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
     borderColor: Colors.border,
   },
   logoutBtnText: {
     fontSize: 11,
+    fontFamily: Fonts.body,
     fontWeight: '700',
     color: Colors.textSecondary,
   },
@@ -340,10 +344,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
-    borderRadius: Radius.full,
+    borderRadius: Radius.sm,
     borderWidth: 1,
     borderColor: Colors.border,
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: Colors.surfaceContainerLow,
   },
   navBtnActive: {
     backgroundColor: Colors.primary,
@@ -351,6 +355,7 @@ const styles = StyleSheet.create({
   },
   navBtnText: {
     fontSize: 12,
+    fontFamily: Fonts.body,
     fontWeight: '700',
     color: Colors.textSecondary,
   },

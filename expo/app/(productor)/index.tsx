@@ -1,7 +1,7 @@
 // expo/app/(productor)/index.tsx
-// Panel de Campo - Palto Hass Andarapa (Andean Agritech Field OS)
-// Estructura definitiva y simplificada según Auditoría ISO 25010
-// REGLAS: Cero emojis. MaterialIcons vectoriales. Altura compacta (<=1.5 pantallas).
+// Panel de Campo - Palto Hass Andarapa (Andean Agritech Field OS - OpenDesign / Stitch MCP)
+// Estructura definitiva y pulida para campo con contraste solar a 2,850 m s.n.m.
+// REGLAS: Cero emojis. MaterialIcons vectoriales. Altura compacta y ergonómica.
 
 import React, { useState, useMemo } from 'react';
 import {
@@ -10,18 +10,16 @@ import {
   ScrollView,
   TouchableOpacity,
   StyleSheet,
-  Image,
   useWindowDimensions,
 } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Fonts, Shadows } from '../../src/theme/tokens';
 import { Header } from '../../src/components/Header';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
-import { UserAvatar } from '../../src/components/UserAvatar';
 import { SelectLotModal } from '../../src/components/modals/SelectLotModal';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
 import type {
@@ -36,7 +34,6 @@ import type {
   PostcosechaData,
   AplicacionInsumosData,
 } from '../../../packages/contracts/src';
-import { asCosechaDataLike } from '../../../packages/contracts/src';
 
 const getLaborVisualConfig = (type: ActivityType) => {
   switch (type) {
@@ -44,57 +41,57 @@ const getLaborVisualConfig = (type: ActivityType) => {
       return {
         title: 'Cosecha de Frutos Hass',
         icon: 'shopping-basket' as keyof typeof MaterialIcons.glyphMap,
-        color: Colors.secondary,
-        borderColor: Colors.secondary,
-        bgColor: Colors.secondaryContainer,
+        color: '#A25700',
+        borderColor: '#A25700',
+        bgColor: '#F6EDE3',
       };
     case 'RIEGO':
       return {
-        title: 'Riego por Goteo',
+        title: 'Riego Tecnificado',
         icon: 'water-drop' as keyof typeof MaterialIcons.glyphMap,
-        color: Colors.primary,
-        borderColor: Colors.primary,
-        bgColor: Colors.surfaceContainerLowest,
+        color: '#1D5C7A',
+        borderColor: '#1D5C7A',
+        bgColor: '#E6F0F4',
       };
     case 'FERTILIZACION':
       return {
-        title: 'Fertilización y Nutrición',
+        title: 'Fertilización / Biol',
         icon: 'eco' as keyof typeof MaterialIcons.glyphMap,
-        color: '#187A41',
-        borderColor: '#187A41',
-        bgColor: '#E8F5E9',
+        color: '#1F6B43',
+        borderColor: '#1F6B43',
+        bgColor: '#E6F1EA',
       };
     case 'PODA':
       return {
         title: 'Poda Sanitaria',
         icon: 'content-cut' as keyof typeof MaterialIcons.glyphMap,
-        color: '#556B2F',
-        borderColor: '#556B2F',
-        bgColor: '#F1F8E9',
+        color: '#6B3FA0',
+        borderColor: '#6B3FA0',
+        bgColor: '#F2ECF9',
       };
     case 'SANIDAD':
       return {
         title: 'Control Fitosanitario',
         icon: 'pest-control' as keyof typeof MaterialIcons.glyphMap,
-        color: Colors.tertiary,
-        borderColor: Colors.tertiary,
-        bgColor: '#FFF3E0',
+        color: '#B42318',
+        borderColor: '#B42318',
+        bgColor: '#FBECEA',
       };
     case 'POSTCOSECHA':
       return {
         title: 'Postcosecha y Selección',
         icon: 'inventory-2' as keyof typeof MaterialIcons.glyphMap,
-        color: '#2B6CB0',
-        borderColor: '#2B6CB0',
-        bgColor: '#EBF8FF',
+        color: '#8A5A12',
+        borderColor: '#8A5A12',
+        bgColor: '#F7EFE1',
       };
     case 'APLICACION_INSUMOS':
       return {
         title: 'Aplicación de Insumos',
         icon: 'science' as keyof typeof MaterialIcons.glyphMap,
-        color: '#6B46C1',
-        borderColor: '#6B46C1',
-        bgColor: '#FAF5FF',
+        color: '#0D766E',
+        borderColor: '#0D766E',
+        bgColor: '#E6F7F5',
       };
     default:
       return {
@@ -102,7 +99,7 @@ const getLaborVisualConfig = (type: ActivityType) => {
         icon: 'nature' as keyof typeof MaterialIcons.glyphMap,
         color: Colors.primary,
         borderColor: Colors.primary,
-        bgColor: Colors.surfaceContainerLow,
+        bgColor: Colors.surfaceSubtle,
       };
   }
 };
@@ -217,12 +214,10 @@ export default function ProductorDashboard() {
         return `Control ${d?.targetPest || 'Trips'} • Carencia: ${d?.waitingPeriodDays || 14} días`;
       }
       case 'POSTCOSECHA': {
-        // El esquema canonico de postcosecha no registra calibre: campo visual heredado
         const d = act.specificData as PostcosechaData & { caliber?: string };
         return `Selección y pesado • Calibre ${d?.caliber || '18-20'}`;
       }
       case 'APLICACION_INSUMOS': {
-        // El esquema canonico usa doseTotal; dose es formato visual heredado
         const d = act.specificData as AplicacionInsumosData & { dose?: string };
         return `${d?.productName || 'Bioestimulante'} • Dosis: ${d?.dose || '1.5 L/ha'}`;
       }
@@ -237,7 +232,7 @@ export default function ProductorDashboard() {
 
   return (
     <View style={styles.screen}>
-      {/* 1. Header Unificado con Saludo, Ubicación y Sincronización (Sin Redundancias) */}
+      {/* 1. Header Unificado con Saludo, Ubicación y Sincronización */}
       <Header
         greeting={greeting}
         location={location}
@@ -266,7 +261,7 @@ export default function ProductorDashboard() {
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <View style={styles.campaignBadge}>
-                    <MaterialIcons name="event" size={12} color={Colors.primary} style={{ marginRight: 3 }} />
+                    <MaterialIcons name="event" size={12} color={Colors.primaryDark} style={{ marginRight: 3 }} />
                     <Text style={styles.campaignBadgeText}>Campaña 2024-2025</Text>
                   </View>
                   <View style={styles.varietyBadge}>
@@ -307,7 +302,7 @@ export default function ProductorDashboard() {
               </View>
             </View>
 
-            {/* 4. Botón de Acción Principal Primario (56px, thumb-friendly) */}
+            {/* 3. Botón de Acción Principal Primario (54px ergonómico de campo) */}
             <TouchableOpacity
               activeOpacity={0.9}
               style={styles.primaryCtaButton}
@@ -329,7 +324,7 @@ export default function ProductorDashboard() {
               </View>
             </TouchableOpacity>
 
-            {/* 5. Resumen Clave del Lote: 3 Métricas Útiles */}
+            {/* 4. Resumen Clave del Lote: 3 Métricas Útiles */}
             <View style={styles.metricsCard}>
               <View style={styles.metricsHeader}>
                 <Text style={styles.metricsHeaderTitle}>Resumen de Producción</Text>
@@ -340,7 +335,7 @@ export default function ProductorDashboard() {
                 {/* Métrica 1: Cosecha Acopiada */}
                 <View style={styles.metricItem}>
                   <View style={styles.metricIconWrap}>
-                    <MaterialIcons name="shopping-basket" size={18} color={Colors.secondary} />
+                    <MaterialIcons name="shopping-basket" size={18} color={Colors.tertiary} />
                   </View>
                   <Text style={styles.metricValue}>{productionMetrics.totalHarvestBoxes} jabas</Text>
                   <Text style={styles.metricLabel}>~{productionMetrics.totalHarvestKg} kg netos</Text>
@@ -375,10 +370,10 @@ export default function ProductorDashboard() {
                       size={18}
                       color={
                         !productionMetrics.hasDryMatterData
-                          ? Colors.outline
+                          ? Colors.textMuted
                           : productionMetrics.isDryMatterOptimal
-                          ? '#187A41'
-                          : Colors.tertiary
+                          ? Colors.primary
+                          : Colors.warning
                       }
                     />
                   </View>
@@ -387,10 +382,10 @@ export default function ProductorDashboard() {
                       styles.metricValue,
                       {
                         color: !productionMetrics.hasDryMatterData
-                          ? Colors.outline
+                          ? Colors.textMuted
                           : productionMetrics.isDryMatterOptimal
-                          ? '#187A41'
-                          : Colors.tertiary,
+                          ? Colors.primary
+                          : Colors.warning,
                       },
                     ]}
                   >
@@ -412,7 +407,7 @@ export default function ProductorDashboard() {
           {/* COLUMNA 2 (Móvil: Apilado | Escritorio: Derecha)     */}
           {/* ==================================================== */}
           <View style={[styles.columnWrapper, isDesktop && styles.columnRightDesktop]}>
-            {/* 6. Lista Limpia de Labores Recientes (Últimas 3-4) */}
+            {/* 5. Lista Limpia de Labores Recientes (Últimas 3-4) */}
             <View style={styles.activitiesSection}>
               <View style={styles.activitiesHeaderRow}>
                 <View style={styles.activitiesHeaderLeft}>
@@ -472,7 +467,7 @@ export default function ProductorDashboard() {
                             photoUri={photoUri}
                             type={act.type}
                             size={52}
-                            borderRadius={Radius.sm}
+                            borderRadius={Radius.md}
                           />
                           <View style={styles.activityItemContent}>
                             <View style={styles.activityItemTop}>
@@ -571,13 +566,13 @@ const styles = StyleSheet.create({
 
   // 1. Active Lot Card
   activeLotCard: {
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
-    borderRadius: Radius.lg,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
     padding: Spacing.md,
     gap: 8,
-    ...Shadows.tactile1,
+    ...Shadows.card,
   },
   activeLotTopRow: {
     flexDirection: 'row',
@@ -588,13 +583,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.secondaryContainer,
+    borderWidth: 1,
+    borderColor: Colors.primaryLine,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: Radius.sm,
   },
   campaignBadgeText: {
-    ...Typography.labelMicro,
-    color: Colors.primary,
+    fontFamily: Fonts.body,
+    fontSize: 10,
+    color: Colors.primaryDark,
     fontWeight: '700',
   },
   lotCodeGroup: {
@@ -602,30 +600,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   lotCodeText: {
-    ...Typography.titleMedium,
-    color: Colors.onSurface,
-    fontWeight: '800',
+    fontFamily: Fonts.mono,
+    fontSize: 16,
+    color: Colors.ink,
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
   varietyBadge: {
-    backgroundColor: Colors.primaryFixedDim,
+    backgroundColor: Colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: Colors.border,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: Radius.sm,
   },
   varietyBadgeText: {
-    ...Typography.labelMicro,
-    color: Colors.primary,
-    fontWeight: '800',
+    fontFamily: Fonts.body,
+    fontSize: 10,
+    color: Colors.textSecondary,
+    fontWeight: '700',
   },
   lotDetailText: {
-    ...Typography.bodySmall,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    fontSize: 13,
+    color: Colors.textSecondary,
     fontWeight: '500',
   },
   lotActionsRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
-    marginTop: 2,
+    marginTop: 4,
   },
   lotActionBtnSecondary: {
     flex: 1,
@@ -633,24 +637,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
-    borderRadius: Radius.DEFAULT,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 8,
   },
   lotActionBtnSecondaryText: {
-    ...Typography.labelSmall,
-    color: Colors.primary,
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    color: Colors.primaryDark,
     fontWeight: '700',
   },
 
-  // 3. Primary CTA Button (56px)
+  // 2. Primary CTA Button (54px)
   primaryCtaButton: {
-    minHeight: 56,
+    minHeight: 54,
     backgroundColor: Colors.primary,
-    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.primaryDark,
+    borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     flexDirection: 'row',
@@ -666,8 +673,8 @@ const styles = StyleSheet.create({
   primaryCtaIconBox: {
     width: 38,
     height: 38,
-    borderRadius: Radius.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: Radius.sm,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -675,32 +682,35 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryCtaTitle: {
-    ...Typography.titleSmall,
+    fontFamily: Fonts.heading,
+    fontSize: 15,
     color: '#FFFFFF',
-    fontWeight: '800',
+    fontWeight: '700',
+    letterSpacing: -0.1,
   },
   primaryCtaSub: {
-    ...Typography.labelMicro,
+    fontFamily: Fonts.body,
+    fontSize: 11,
     color: Colors.primaryFixed,
     marginTop: 1,
   },
   primaryCtaAddCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
     justifyContent: 'center',
     alignItems: 'center',
   },
 
-  // 4. Production Metrics Card
+  // 3. Production Metrics Card
   metricsCard: {
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
-    borderRadius: Radius.lg,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
     padding: Spacing.md,
-    ...Shadows.tactile1,
+    ...Shadows.card,
   },
   metricsHeader: {
     flexDirection: 'row',
@@ -709,19 +719,23 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   metricsHeaderTitle: {
-    ...Typography.titleSmall,
-    color: Colors.onSurface,
-    fontWeight: '800',
+    fontFamily: Fonts.heading,
+    fontSize: 14,
+    color: Colors.ink,
+    fontWeight: '700',
   },
   metricsHeaderSub: {
-    ...Typography.labelMicro,
-    color: Colors.outline,
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    color: Colors.textMuted,
   },
   metricsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surfaceContainerLow,
-    borderRadius: Radius.DEFAULT,
+    backgroundColor: Colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
     paddingVertical: Spacing.sm,
     paddingHorizontal: 4,
   },
@@ -736,20 +750,22 @@ const styles = StyleSheet.create({
   metricDivider: {
     width: 1,
     height: 36,
-    backgroundColor: Colors.outlineVariant,
+    backgroundColor: Colors.border,
   },
   metricValue: {
-    ...Typography.titleSmall,
-    color: Colors.primary,
-    fontWeight: '800',
+    fontFamily: Fonts.mono,
+    fontSize: 14,
+    color: Colors.primaryDark,
+    fontWeight: '700',
   },
   metricLabel: {
+    fontFamily: Fonts.body,
     fontSize: 10,
-    color: Colors.onSurfaceVariant,
+    color: Colors.textSecondary,
     textAlign: 'center',
   },
 
-  // 5. Activities Section
+  // 4. Activities Section
   activitiesSection: {
     gap: Spacing.xs,
   },
@@ -764,12 +780,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   activitiesSectionTitle: {
-    ...Typography.titleSmall,
-    color: Colors.onSurface,
-    fontWeight: '800',
+    fontFamily: Fonts.heading,
+    fontSize: 14,
+    color: Colors.ink,
+    fontWeight: '700',
   },
   seeAllLink: {
-    ...Typography.labelSmall,
+    fontFamily: Fonts.body,
+    fontSize: 12,
     color: Colors.primary,
     fontWeight: '700',
   },
@@ -777,31 +795,18 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   activityItem: {
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     borderRadius: Radius.md,
-    padding: Spacing.sm,
+    padding: Spacing.sm + 2,
     borderLeftWidth: 4,
-    ...Shadows.tactile1,
+    ...Shadows.card,
   },
   activityItemRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
     alignItems: 'center',
-  },
-  activityThumbBox: {
-    width: 52,
-    height: 52,
-    borderRadius: Radius.sm,
-    overflow: 'hidden',
-    backgroundColor: Colors.surfaceContainerHigh,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  activityThumb: {
-    width: '100%',
-    height: '100%',
   },
   activityItemContent: {
     flex: 1,
@@ -813,71 +818,80 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   activityItemTitle: {
-    ...Typography.labelMedium,
-    fontWeight: '800',
+    fontFamily: Fonts.body,
+    fontSize: 13,
+    fontWeight: '700',
   },
   activityItemDate: {
-    ...Typography.labelMicro,
-    color: Colors.outline,
+    fontFamily: Fonts.mono,
+    fontSize: 10,
+    color: Colors.textMuted,
   },
   activityItemMeta: {
-    ...Typography.bodySmall,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
     fontSize: 11,
+    color: Colors.textSecondary,
     lineHeight: 15,
   },
   photoWitnessPill: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 1,
+    borderColor: Colors.primaryLine,
     paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingVertical: 1.5,
     borderRadius: Radius.xs,
-    marginTop: 2,
+    marginTop: 3,
   },
   photoWitnessText: {
-    ...Typography.labelMicro,
-    color: Colors.primary,
+    fontFamily: Fonts.body,
     fontSize: 10,
-    fontWeight: '600',
+    color: Colors.primaryDark,
+    fontWeight: '700',
   },
 
   // Empty Card
   emptyCard: {
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
-    borderRadius: Radius.lg,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
     padding: Spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    ...Shadows.tactile1,
+    ...Shadows.card,
   },
   emptyTitle: {
-    ...Typography.titleSmall,
-    color: Colors.onSurface,
-    fontWeight: '800',
+    fontFamily: Fonts.heading,
+    fontSize: 15,
+    color: Colors.ink,
+    fontWeight: '700',
     marginBottom: 4,
   },
   emptySubtitle: {
-    ...Typography.bodySmall,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    fontSize: 13,
+    color: Colors.textSecondary,
     textAlign: 'center',
     marginBottom: Spacing.md,
   },
   emptyButton: {
     minHeight: 44,
     backgroundColor: Colors.primary,
-    borderRadius: Radius.DEFAULT,
+    borderWidth: 1,
+    borderColor: Colors.primaryDark,
+    borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyButtonText: {
-    ...Typography.labelSmall,
+    fontFamily: Fonts.body,
+    fontSize: 13,
     color: '#FFFFFF',
-    fontWeight: '800',
+    fontWeight: '700',
   },
 });

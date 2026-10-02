@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../../theme/colors';
-import { Radius, Spacing, Typography, Shadows } from '../../theme/tokens';
+import { Radius, Spacing, Typography, Shadows, Fonts } from '../../theme/tokens';
 import type { Lot } from '../../../../packages/contracts/src';
 
 interface SelectLotModalProps {
@@ -153,13 +153,13 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 520,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
-    borderWidth: 1.5,
-    borderColor: Colors.outlineVariant,
+    borderWidth: 1,
+    borderColor: Colors.border,
     padding: Spacing.lg,
     maxHeight: '85%',
-    ...Shadows.tactile1,
+    ...Shadows.tactile2,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: Spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.outlineVariant,
+    borderBottomColor: Colors.border,
     marginBottom: Spacing.md,
   },
   headerTitleRow: {
@@ -175,12 +175,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   headerTitle: {
-    ...Typography.headlineSm,
-    color: Colors.text,
+    fontFamily: Fonts.heading,
+    fontSize: 18,
+    color: Colors.ink,
     fontWeight: '800',
   },
   headerSubtitle: {
-    ...Typography.labelMicro,
+    fontFamily: Fonts.body,
+    fontSize: 11,
     color: Colors.textSecondary,
     marginTop: 2,
   },
@@ -198,21 +200,22 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   emptyText: {
-    ...Typography.body,
+    fontFamily: Fonts.body,
+    fontSize: 12,
     color: Colors.textMuted,
     textAlign: 'center',
   },
   lotItemCard: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderWidth: 1.5,
-    borderColor: Colors.outlineVariant,
-    borderRadius: Radius.DEFAULT,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
     padding: Spacing.md,
     marginBottom: Spacing.sm,
   },
   lotItemCardSelected: {
     borderColor: Colors.primary,
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.primaryLight,
   },
   lotItemTop: {
     flexDirection: 'row',
@@ -226,7 +229,7 @@ const styles = StyleSheet.create({
   codeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surfaceContainer,
+    backgroundColor: Colors.surfaceContainerLow,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: Radius.sm,
@@ -237,7 +240,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   codeText: {
-    ...Typography.labelNumeric,
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontWeight: '800',
     fontSize: 13,
@@ -246,8 +249,9 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   lotVarietyText: {
-    ...Typography.bodySmall,
-    color: Colors.text,
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    color: Colors.ink,
     fontWeight: '600',
   },
   selectedCheckBadge: {
@@ -256,7 +260,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   selectedCheckText: {
-    ...Typography.labelMicro,
+    fontFamily: Fonts.mono,
+    fontSize: 10,
     color: Colors.primary,
     fontWeight: '800',
   },
@@ -264,7 +269,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     borderTopWidth: 1,
-    borderTopColor: 'rgba(190, 202, 189, 0.4)',
+    borderTopColor: Colors.border,
     paddingTop: Spacing.xs,
     marginTop: Spacing.xs,
   },
@@ -272,20 +277,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   specLabel: {
-    ...Typography.labelMicro,
+    fontFamily: Fonts.mono,
     color: Colors.textMuted,
     fontSize: 9,
     fontWeight: '700',
   },
   specValue: {
-    ...Typography.labelMicro,
-    color: Colors.text,
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    color: Colors.ink,
     fontWeight: '700',
     marginTop: 1,
   },
   footerRow: {
     borderTopWidth: 1,
-    borderTopColor: Colors.outlineVariant,
+    borderTopColor: Colors.border,
     paddingTop: Spacing.md,
     marginTop: Spacing.sm,
     alignItems: 'flex-end',
@@ -293,13 +299,14 @@ const styles = StyleSheet.create({
   cancelBtn: {
     paddingHorizontal: Spacing.lg,
     paddingVertical: 10,
-    borderRadius: Radius.DEFAULT,
-    borderWidth: 1.5,
-    borderColor: Colors.outlineVariant,
-    backgroundColor: Colors.surfaceContainerLowest,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surfaceContainerLow,
   },
   cancelBtnText: {
-    ...Typography.labelBadge,
+    fontFamily: Fonts.body,
+    fontSize: 12,
     color: Colors.textSecondary,
     fontWeight: '700',
   },

@@ -1,5 +1,5 @@
 // expo/src/components/LaborThumbnail.tsx
-// Componente Oficial de Miniatura y Evidencia de Labores Agronómicas
+// Componente Oficial de Miniatura y Evidencia de Labores Agronómicas - Enterprise Agritech OS
 // Fallback profesional a iconografía vectorial según tipo de labor (Palto Hass Andarapa)
 // Resiliente a modo campo offline sin cobertura de red • Cero Emojis
 
@@ -30,64 +30,64 @@ export const LABOR_VISUAL_MAP: Record<string, LaborVisualConfig> = {
   COSECHA: {
     icon: 'shopping-basket',
     color: '#A25700',
-    bgColor: '#FFE8D8',
-    borderColor: '#A25700',
+    bgColor: '#F6EDE3',
+    borderColor: '#E8D3BB',
     title: 'Cosecha & Acopio',
   },
   RIEGO: {
     icon: 'water-drop',
-    color: '#0284C7',
-    bgColor: '#E0F2FE',
-    borderColor: '#0284C7',
+    color: '#1D5C7A',
+    bgColor: '#E6F0F4',
+    borderColor: '#C6DDE8',
     title: 'Riego Tecnificado',
   },
   FERTILIZACION: {
     icon: 'eco',
-    color: '#187A41',
-    bgColor: '#DCFCE7',
-    borderColor: '#187A41',
+    color: '#1F6B43',
+    bgColor: '#E6F1EA',
+    borderColor: '#C9DED2',
     title: 'Fertilización / Biol',
   },
   PODA: {
     icon: 'content-cut',
-    color: '#7C3AED',
-    bgColor: '#F3E8FF',
-    borderColor: '#7C3AED',
+    color: '#6B3FA0',
+    bgColor: '#F2ECF9',
+    borderColor: '#DFD1F0',
     title: 'Poda Sanitaria',
   },
   SANIDAD: {
     icon: 'pest-control',
-    color: '#DC2626',
-    bgColor: '#FEE2E2',
-    borderColor: '#DC2626',
+    color: '#B42318',
+    bgColor: '#FBECEA',
+    borderColor: '#F3C5C0',
     title: 'Control Fitosanitario',
   },
   FITOSANITARIO: {
     icon: 'pest-control',
-    color: '#DC2626',
-    bgColor: '#FEE2E2',
-    borderColor: '#DC2626',
+    color: '#B42318',
+    bgColor: '#FBECEA',
+    borderColor: '#F3C5C0',
     title: 'Control Fitosanitario',
   },
   POSTCOSECHA: {
     icon: 'inventory-2',
-    color: '#D97706',
-    bgColor: '#FEF3C7',
-    borderColor: '#D97706',
+    color: '#8A5A12',
+    bgColor: '#F7EFE1',
+    borderColor: '#E7D3B4',
     title: 'Postcosecha & Frío',
   },
   APLICACION_INSUMOS: {
     icon: 'science',
-    color: '#0D9488',
-    bgColor: '#CCFBF1',
-    borderColor: '#0D9488',
+    color: '#0D766E',
+    bgColor: '#E6F7F5',
+    borderColor: '#B2EBE4',
     title: 'Aplicación Insumos',
   },
   DEFAULT: {
     icon: 'assignment',
     color: Colors.primary,
-    bgColor: Colors.surfaceContainerLow,
-    borderColor: Colors.outlineVariant,
+    bgColor: Colors.surfaceSubtle,
+    borderColor: Colors.border,
     title: 'Labor Agrícola',
   },
 };
@@ -116,7 +116,7 @@ export function LaborThumbnail({
   size = 46,
   width,
   height,
-  borderRadius = Radius.DEFAULT,
+  borderRadius = Radius.md,
   iconSize,
   style,
   imageStyle,
@@ -126,8 +126,8 @@ export function LaborThumbnail({
   useEffect(() => {
     setImageError(false);
   }, [photoUri]);
-  const cfg = getLaborVisual(type);
 
+  const cfg = getLaborVisual(type);
   const finalWidth = width !== undefined ? width : size;
   const finalHeight = height !== undefined ? height : size;
 
@@ -143,8 +143,8 @@ export function LaborThumbnail({
           width: finalWidth,
           height: finalHeight,
           borderRadius,
-          backgroundColor: hasValidPhoto ? Colors.surfaceContainerHighest : cfg.bgColor,
-          borderColor: hasValidPhoto ? Colors.outlineVariant : cfg.borderColor,
+          backgroundColor: hasValidPhoto ? Colors.surfaceContainerLow : cfg.bgColor,
+          borderColor: hasValidPhoto ? Colors.border : cfg.borderColor,
         },
         style,
       ]}
@@ -185,6 +185,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   image: {
-    backgroundColor: Colors.surfaceContainerHighest,
+    backgroundColor: Colors.surfaceContainerLow,
   },
 });

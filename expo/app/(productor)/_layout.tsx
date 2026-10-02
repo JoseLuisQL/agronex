@@ -9,7 +9,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Fonts } from '../../src/theme/tokens';
 import { DesktopSidebar } from '../../src/components/DesktopSidebar';
 
 export default function ProductorLayout() {
@@ -97,7 +97,7 @@ export default function ProductorLayout() {
           <MaterialIcons
             name="home"
             size={24}
-            color={isInicio ? Colors.onSecondaryContainer : Colors.onSurfaceVariant}
+            color={isInicio ? Colors.primaryDark : Colors.textSecondary}
           />
           <Text style={[styles.tabLabel, isInicio && styles.tabLabelActive]}>Inicio</Text>
         </TouchableOpacity>
@@ -112,7 +112,7 @@ export default function ProductorLayout() {
           <MaterialIcons
             name="grid-view"
             size={24}
-            color={isParcelas ? Colors.onSecondaryContainer : Colors.onSurfaceVariant}
+            color={isParcelas ? Colors.primaryDark : Colors.textSecondary}
           />
           <Text style={[styles.tabLabel, isParcelas && styles.tabLabelActive]}>Parcelas</Text>
         </TouchableOpacity>
@@ -127,7 +127,7 @@ export default function ProductorLayout() {
           <MaterialIcons
             name="menu-book"
             size={24}
-            color={isCuaderno ? Colors.onSecondaryContainer : Colors.onSurfaceVariant}
+            color={isCuaderno ? Colors.primaryDark : Colors.textSecondary}
           />
           <Text style={[styles.tabLabel, isCuaderno && styles.tabLabelActive]}>Cuaderno</Text>
         </TouchableOpacity>
@@ -143,7 +143,7 @@ export default function ProductorLayout() {
             <MaterialIcons
               name="notifications"
               size={24}
-              color={isAlertas ? Colors.onSecondaryContainer : Colors.onSurfaceVariant}
+              color={isAlertas ? Colors.primaryDark : Colors.textSecondary}
             />
             {pendingCount > 0 ? (
               <View style={styles.alertCounterBadge}>
@@ -163,7 +163,7 @@ export default function ProductorLayout() {
           onPress={handleProfilePress}
           accessibilityLabel="Cerrar Sesión"
         >
-          <MaterialIcons name="logout" size={24} color={Colors.onSurfaceVariant} />
+          <MaterialIcons name="logout" size={24} color={Colors.textSecondary} />
           <Text style={styles.tabLabel}>Salir</Text>
         </TouchableOpacity>
       </View>
@@ -206,9 +206,9 @@ const styles = StyleSheet.create({
   },
   bottomNav: {
     height: 64,
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
     borderTopWidth: 1,
-    borderTopColor: Colors.outlineVariant,
+    borderTopColor: Colors.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'web' ? 0 : 4,
     ...Platform.select({
       web: {
-        boxShadow: '0 -2px 10px rgba(0,0,0,0.05)',
+        boxShadow: '0 -2px 10px rgba(0,0,0,0.03)',
         position: 'sticky',
         bottom: 0,
         zIndex: 50,
@@ -231,21 +231,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: Radius.DEFAULT,
+    borderRadius: Radius.sm,
   },
   tabButtonActive: {
-    backgroundColor: Colors.secondaryContainer,
+    backgroundColor: Colors.primaryLight,
   },
   tabLabel: {
-    ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
     fontSize: 10,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     fontWeight: '600',
     marginTop: 2,
   },
   tabLabelActive: {
-    color: Colors.onSecondaryContainer,
-    fontWeight: '700',
+    color: Colors.primaryDark,
+    fontWeight: '800',
   },
   alertIconWrapper: {
     position: 'relative',
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: Colors.tertiary,
+    backgroundColor: Colors.warning,
   },
   alertCounterBadge: {
     position: 'absolute',
@@ -265,16 +265,16 @@ const styles = StyleSheet.create({
     right: -6,
     minWidth: 16,
     height: 16,
-    borderRadius: 8,
-    backgroundColor: Colors.tertiary,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.warning,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
   alertCounterText: {
-    ...Typography.labelMicro,
     color: '#FFFFFF',
     fontSize: 9,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
   },
 });

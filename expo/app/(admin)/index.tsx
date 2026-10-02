@@ -17,7 +17,7 @@ import { useRouter } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
 import { Header } from '../../src/components/Header';
 import { UserAvatar } from '../../src/components/UserAvatar';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
@@ -612,9 +612,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: Radius.sm,
+    ...Shadows.tactile1,
   },
   quickActionBtnPrimaryText: {
     ...Typography.labelSmall,
+    fontFamily: Fonts.heading,
     color: '#FFFFFF',
     fontWeight: '700',
   },
@@ -622,15 +624,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surface,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.primary,
+    borderColor: Colors.border,
   },
   quickActionBtnSecondaryText: {
     ...Typography.labelSmall,
+    fontFamily: Fonts.heading,
     color: Colors.primary,
     fontWeight: '700',
   },
@@ -638,11 +641,11 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: Radius.sm,
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
   },
 
   // Welcome Section
@@ -654,13 +657,15 @@ const styles = StyleSheet.create({
   },
   welcomeTitle: {
     ...Typography.headlineMedium,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
     letterSpacing: -0.3,
   },
   welcomeSubtitle: {
     ...Typography.bodySmall,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     lineHeight: 18,
   },
 
@@ -676,10 +681,10 @@ const styles = StyleSheet.create({
   kpiCard: {
     flex: 1,
     minWidth: '47%',
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
-    borderRadius: Radius.md,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     padding: Spacing.md,
     ...Shadows.tactile1,
     gap: 3,
@@ -693,29 +698,33 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: Radius.xs,
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   kpiLabel: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.mono,
+    color: Colors.textMuted,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   kpiValuePrimary: {
     fontSize: 24,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
     color: Colors.primary,
   },
   kpiValue: {
     fontSize: 24,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: Colors.onSurface,
+    color: Colors.ink,
   },
   kpiSubtext: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
   },
 
   // Layout Principal
@@ -741,10 +750,10 @@ const styles = StyleSheet.create({
 
   // Tarjeta General
   card: {
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
-    borderRadius: Radius.md,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     padding: Spacing.md,
     ...Shadows.tactile1,
     gap: Spacing.sm,
@@ -756,12 +765,14 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     ...Typography.titleSmall,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
   },
   cardDescription: {
     ...Typography.bodySmall,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     lineHeight: 18,
   },
   cardHeaderLink: {
@@ -771,17 +782,19 @@ const styles = StyleSheet.create({
   },
   cardHeaderLinkText: {
     ...Typography.labelSmall,
+    fontFamily: Fonts.heading,
     color: Colors.primary,
     fontWeight: '700',
   },
   counterPill: {
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.primaryLight,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: Radius.xs,
   },
   counterPillText: {
     ...Typography.labelMicro,
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontWeight: '800',
   },
@@ -795,6 +808,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'space-around',
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   coverageItem: {
     alignItems: 'center',
@@ -802,18 +817,20 @@ const styles = StyleSheet.create({
   },
   coverageValue: {
     ...Typography.labelMedium,
+    fontFamily: Fonts.heading,
     color: Colors.primary,
     fontWeight: '800',
   },
   coverageLabel: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.mono,
+    color: Colors.textSecondary,
     marginTop: 1,
   },
   coverageDivider: {
     width: 1,
     height: 24,
-    backgroundColor: Colors.outlineVariant,
+    backgroundColor: Colors.border,
   },
 
   // Lista compacta de productores
@@ -824,9 +841,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 8,
-    backgroundColor: Colors.background,
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     borderRadius: Radius.sm,
     gap: 8,
   },
@@ -836,22 +853,27 @@ const styles = StyleSheet.create({
   },
   producerNameText: {
     ...Typography.labelSmall,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '700',
     flex: 1,
   },
   producerMetaText: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.mono,
+    color: Colors.textMuted,
   },
   statusBadgeActive: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primaryLight,
     paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderRadius: Radius.xs,
+    borderWidth: 1,
+    borderColor: Colors.borderStrong,
   },
   statusBadgeTextActive: {
     ...Typography.labelMicro,
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontWeight: '800',
     fontSize: 9,
@@ -873,10 +895,11 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
     backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
   },
   cardActionBtnText: {
     ...Typography.labelSmall,
+    fontFamily: Fonts.heading,
     color: Colors.primary,
     fontWeight: '700',
   },
@@ -886,9 +909,9 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   activityCompactItem: {
-    backgroundColor: Colors.background,
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     borderRadius: Radius.sm,
     padding: 8,
     gap: 3,
@@ -900,33 +923,37 @@ const styles = StyleSheet.create({
   },
   activityTypeTitle: {
     ...Typography.labelSmall,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
   },
   activityDateSubtitle: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.mono,
+    color: Colors.textMuted,
   },
   activityDescText: {
     ...Typography.bodySmall,
-    color: Colors.onSurface,
+    fontFamily: Fonts.body,
+    color: Colors.ink,
     fontSize: 12,
   },
   activityCompactFooter: {
     paddingTop: 3,
     borderTopWidth: 1,
-    borderTopColor: Colors.outlineVariant,
+    borderTopColor: Colors.border,
   },
   activityFooterText: {
     ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.mono,
+    color: Colors.textSecondary,
   },
   auditEvidenceBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: Radius.xs,
@@ -951,9 +978,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     paddingVertical: 8,
     borderRadius: Radius.sm,
+    ...Shadows.tactile1,
   },
   researchBtnPrimaryText: {
     ...Typography.labelSmall,
+    fontFamily: Fonts.heading,
     color: '#FFFFFF',
     fontWeight: '700',
   },
@@ -962,14 +991,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surface,
     paddingVertical: 8,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.primary,
+    borderColor: Colors.border,
   },
   researchBtnSecondaryText: {
     ...Typography.labelSmall,
+    fontFamily: Fonts.heading,
     color: Colors.primary,
     fontWeight: '700',
   },
@@ -983,7 +1013,8 @@ const styles = StyleSheet.create({
   },
   emptyResultsText: {
     ...Typography.bodySmall,
-    color: Colors.outline,
+    fontFamily: Fonts.body,
+    color: Colors.textMuted,
     textAlign: 'center',
   },
 

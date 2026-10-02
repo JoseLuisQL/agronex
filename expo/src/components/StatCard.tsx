@@ -1,39 +1,49 @@
 // expo/src/components/StatCard.tsx
-// Tarjeta de Métrica Agronómica con Valores Tabulares de Alto Contraste
+// Tarjeta de Métrica Agronómica con Valores Tabulares de Alto Contraste - Enterprise Agritech OS
+// Cero emojis • Iconografía vectorial con MaterialIcons • Números tabulares nítidos
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Card } from './Card';
 import { Colors } from '../theme/colors';
-import { Spacing, Typography } from '../theme/tokens';
+import { Spacing, Typography, Fonts } from '../theme/tokens';
 
 interface StatCardProps {
   label: string;
   value: string | number;
   subtext?: string;
   iconName?: keyof typeof MaterialIcons.glyphMap;
-  icon?: React.ReactNode | string;
-  variant?: 'default' | 'highlight' | 'warning';
+  icon?: React.ReactNode;
+  variant?: 'default' | 'highlight' | 'warning' | 'flat' | 'sensor' | 'interactive';
 }
 
 export function StatCard({ label, value, subtext, iconName, icon, variant = 'default' }: StatCardProps) {
-  const iconColor = variant === 'highlight' ? Colors.primary : variant === 'warning' ? Colors.tertiary : Colors.textMuted;
+  const iconColor =
+    variant === 'highlight'
+      ? Colors.primary
+      : variant === 'warning'
+      ? Colors.tertiary
+      : Colors.textMuted;
 
   return (
     <Card variant={variant} style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.label} numberOfLines={1}>{label}</Text>
+        <Text style={styles.label} numberOfLines={1}>
+          {label}
+        </Text>
         {iconName ? (
           <MaterialIcons name={iconName} size={18} color={iconColor} />
-        ) : typeof icon === 'string' ? (
-          <Text style={styles.icon}>{icon}</Text>
         ) : (
           icon
         )}
       </View>
       <Text style={styles.value}>{value}</Text>
-      {subtext ? <Text style={styles.subtext} numberOfLines={1}>{subtext}</Text> : null}
+      {subtext ? (
+        <Text style={styles.subtext} numberOfLines={1}>
+          {subtext}
+        </Text>
+      ) : null}
     </Card>
   );
 }
@@ -43,6 +53,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 140,
     padding: Spacing.md,
+    justifyContent: 'space-between',
   },
   header: {
     flexDirection: 'row',
@@ -51,22 +62,26 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   label: {
-    ...Typography.bodySmall,
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    fontWeight: '700',
     color: Colors.textMuted,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  icon: {
-    fontSize: 16,
+    letterSpacing: 0.6,
   },
   value: {
-    ...Typography.hero,
-    color: Colors.text,
-    marginVertical: 2,
+    fontFamily: Fonts.mono,
+    fontSize: 26,
+    fontWeight: '700',
+    color: Colors.ink,
+    letterSpacing: -0.5,
+    marginVertical: 4,
   },
   subtext: {
-    ...Typography.bodySmall,
-    color: Colors.primaryDark,
+    fontFamily: Fonts.body,
+    fontSize: 12,
     fontWeight: '600',
+    color: Colors.primaryDark,
+    letterSpacing: -0.1,
   },
 });

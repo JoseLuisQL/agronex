@@ -1,5 +1,6 @@
 // expo/src/components/Button.tsx
-// Botón Táctil de Alta Visibilidad y Ergonomía para Campo y Web
+// Botón Táctil de Alta Visibilidad y Ergonomía para Campo y Web - Enterprise Agritech OS
+// Cero emojis • Iconografía vectorial con MaterialIcons • Dimensiones de campo táctiles
 
 import React from 'react';
 import {
@@ -13,15 +14,15 @@ import {
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../theme/colors';
-import { Radius, Spacing, Typography } from '../theme/tokens';
+import { Radius, Spacing, Typography, Fonts } from '../theme/tokens';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'harvest' | 'danger' | 'outline' | 'ghost';
+export type ButtonVariant = 'primary' | 'secondary' | 'harvest' | 'danger' | 'outline' | 'ghost' | 'quiet';
 
 interface ButtonProps extends TouchableOpacityProps {
   title: string;
   variant?: ButtonVariant;
   iconName?: keyof typeof MaterialIcons.glyphMap;
-  icon?: React.ReactNode | string;
+  icon?: React.ReactNode;
   loading?: boolean;
   size?: 'sm' | 'md' | 'lg';
   fullWidth?: boolean;
@@ -60,13 +61,13 @@ export function Button({
   ];
 
   const iconColor =
-    variant === 'outline' || variant === 'ghost'
+    variant === 'outline' || variant === 'quiet'
       ? Colors.primary
-      : variant === 'secondary'
+      : variant === 'secondary' || variant === 'ghost'
       ? Colors.text
       : '#FFFFFF';
 
-  const iconSize = size === 'sm' ? 16 : size === 'lg' ? 22 : 18;
+  const iconSize = size === 'sm' ? 16 : size === 'lg' ? 20 : 18;
 
   return (
     <TouchableOpacity
@@ -87,8 +88,6 @@ export function Button({
         <>
           {iconName ? (
             <MaterialIcons name={iconName} size={iconSize} color={iconColor} style={styles.iconOffset} />
-          ) : typeof icon === 'string' ? (
-            <Text style={styles.icon}>{icon} </Text>
           ) : (
             icon
           )}
@@ -105,9 +104,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: Radius.md,
+    gap: 8,
   },
   sm: {
-    minHeight: 44,
+    minHeight: 40,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
   },
@@ -117,9 +117,9 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   lg: {
-    minHeight: 54, // Cumple con los 52-54px requeridos en Andean Agritech OS
+    minHeight: 52, // Cumple con los 52-54px ergonómicos de campo
     paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
   },
   fullWidth: {
     width: '100%',
@@ -127,26 +127,27 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.5,
   },
-  icon: {
-    fontSize: 18,
-    marginRight: Spacing.xs,
-  },
   iconOffset: {
-    marginRight: Spacing.sm,
+    marginRight: 2,
   },
   textBase: {
-    ...Typography.title3,
+    fontFamily: Fonts.body,
+    fontSize: 15,
+    fontWeight: '600',
     textAlign: 'center',
+    letterSpacing: -0.1,
   },
   text_sm: {
     fontSize: 13,
+    fontWeight: '600',
   },
   text_md: {
     fontSize: 15,
+    fontWeight: '600',
   },
   text_lg: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '600',
   },
 
   // Variantes
@@ -160,7 +161,7 @@ const styles = StyleSheet.create({
   },
 
   secondary: {
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
   },
@@ -180,7 +181,7 @@ const styles = StyleSheet.create({
   danger: {
     backgroundColor: Colors.danger,
     borderWidth: 1,
-    borderColor: '#B91C1C',
+    borderColor: '#991B1B',
   },
   text_danger: {
     color: '#FFFFFF',
@@ -188,7 +189,7 @@ const styles = StyleSheet.create({
 
   outline: {
     backgroundColor: 'transparent',
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: Colors.primary,
   },
   text_outline: {
@@ -196,13 +197,24 @@ const styles = StyleSheet.create({
   },
 
   ghost: {
-    backgroundColor: 'transparent',
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.borderStrong,
   },
   text_ghost: {
-    color: Colors.primary,
+    color: Colors.text,
+  },
+
+  quiet: {
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    paddingHorizontal: Spacing.sm,
+  },
+  text_quiet: {
+    color: Colors.primaryDark,
   },
 
   text_disabled: {
-    color: '#9CA3AF',
+    color: '#8A948C',
   },
 });

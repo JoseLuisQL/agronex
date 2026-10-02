@@ -1,6 +1,6 @@
 // expo/app/(auth)/login.tsx
 // Portal de Inicio de Sesión Profesional - Andarapa OS (Palto Hass Andarapa)
-// Basado en el sistema de diseño Stitch MCP (Andean Agritech Suite)
+// Basado en el sistema de diseño Enterprise Agritech OS (OpenDesign / Stitch MCP)
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
 import React, { useState, useEffect } from 'react';
@@ -21,7 +21,7 @@ import { useRouter } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Fonts, Shadows } from '../../src/theme/tokens';
 import { UserAvatar } from '../../src/components/UserAvatar';
 import { useToast } from '../../src/components';
 
@@ -119,15 +119,19 @@ export default function LoginScreen() {
       <View style={styles.technicalBand}>
         <View style={styles.bandLeft}>
           <View style={styles.pulseDot} />
-          <Text style={styles.bandTitle}>ANDARAPA • 2850 MSNM</Text>
+          <Text style={styles.bandTitle}>ANDARAPA • 2,850 MSNM</Text>
         </View>
         <View style={styles.bandRight}>
           <View style={styles.senasaPill}>
             <Text style={styles.senasaText}>SENASA / INIA</Text>
           </View>
           <View style={styles.syncIndicator}>
-            <MaterialIcons name="cloud-done" size={12} color="#B2F1BE" />
-            <Text style={styles.syncText}>{isOnline ? 'ONLINE' : 'OFFLINE'}</Text>
+            <MaterialIcons
+              name={isOnline ? 'cloud-done' : 'cloud-off'}
+              size={12}
+              color={isOnline ? Colors.primaryFixed : Colors.tertiaryFixedDim}
+            />
+            <Text style={styles.syncText}>{isOnline ? 'EN LÍNEA' : 'LOCAL'}</Text>
           </View>
         </View>
       </View>
@@ -135,7 +139,7 @@ export default function LoginScreen() {
       {!isDesktop && (
         <View style={styles.brandHero}>
           <View style={styles.brandLogoBox}>
-            <MaterialIcons name="eco" size={32} color={Colors.primary} />
+            <MaterialIcons name="eco" size={32} color="#FFFFFF" />
           </View>
           <View style={styles.brandBadge}>
             <Text style={styles.brandBadgeText}>SUITE MULTIPLATAFORMA ANDARAPA</Text>
@@ -161,83 +165,83 @@ export default function LoginScreen() {
 
       {/* Quick Access Card (Demo Roles) - solo con EXPO_PUBLIC_ENABLE_DEMO_ACCESS=1 */}
       {SHOW_DEMO_ACCESS && (
-      <View style={styles.quickAccessCard}>
-        <View style={styles.quickAccessHeader}>
-          <MaterialIcons name="touch-app" size={18} color={Colors.primary} />
-          <Text style={styles.quickAccessTitle}>ACCESO RÁPIDO PARA EVALUACIÓN</Text>
-        </View>
-        <Text style={styles.quickAccessDesc}>
-          Seleccione un perfil para ingresar instantáneamente con datos de campo reales y catálogo sincronizado:
-        </Text>
+        <View style={styles.quickAccessCard}>
+          <View style={styles.quickAccessHeader}>
+            <MaterialIcons name="touch-app" size={18} color={Colors.primary} />
+            <Text style={styles.quickAccessTitle}>ACCESO RÁPIDO PARA EVALUACIÓN</Text>
+          </View>
+          <Text style={styles.quickAccessDesc}>
+            Seleccione un perfil para ingresar instantáneamente con datos de campo reales y catálogo sincronizado:
+          </Text>
 
-        <View style={styles.rolesRow}>
-          {/* Rol Productor */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            style={[styles.roleCard, styles.roleCardActive]}
-            onPress={() => selectDemoRole('productor')}
-            accessibilityRole="button"
-            accessibilityLabel="Seleccionar perfil demo Don Fortunato Quispe, Productor de Campo"
-          >
-            <View style={styles.roleCardTop}>
-              <UserAvatar
-                uri={DON_FORTUNATO_AVATAR}
-                size={40}
-                role="productor"
-                name="Don Fortunato Quispe"
-                showOnlinePip={false}
-              />
-              <View style={styles.roleBadgePill}>
-                <Text style={styles.roleBadgeText}>CAMPO</Text>
+          <View style={styles.rolesRow}>
+            {/* Rol Productor */}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              style={[styles.roleCard, styles.roleCardActive]}
+              onPress={() => selectDemoRole('productor')}
+              accessibilityRole="button"
+              accessibilityLabel="Seleccionar perfil demo Don Fortunato Quispe, Productor de Campo"
+            >
+              <View style={styles.roleCardTop}>
+                <UserAvatar
+                  uri={DON_FORTUNATO_AVATAR}
+                  size={40}
+                  role="productor"
+                  name="Don Fortunato Quispe"
+                  showOnlinePip={false}
+                />
+                <View style={styles.roleBadgePill}>
+                  <Text style={styles.roleBadgeText}>CAMPO</Text>
+                </View>
               </View>
-            </View>
-            <Text style={styles.roleTitle}>Don Fortunato Quispe</Text>
-            <Text style={styles.roleSubtitle}>Productor • Lote 01 Huaycco</Text>
-            <View style={styles.roleDniPill}>
-              <Text style={styles.roleDniText}>DNI: 20000002</Text>
-            </View>
-          </TouchableOpacity>
+              <Text style={styles.roleTitle}>Don Fortunato Quispe</Text>
+              <Text style={styles.roleSubtitle}>Productor • Lote 01 Huaycco</Text>
+              <View style={styles.roleDniPill}>
+                <Text style={styles.roleDniText}>DNI: 20000002</Text>
+              </View>
+            </TouchableOpacity>
 
-          {/* Rol Administrador */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            style={styles.roleCard}
-            onPress={() => selectDemoRole('admin')}
-            accessibilityRole="button"
-            accessibilityLabel="Seleccionar perfil demo Ing. Administrador, Supervisor y Auditoría"
-          >
-            <View style={styles.roleCardTop}>
-              <UserAvatar
-                uri={null}
-                size={40}
-                role="admin"
-                name="Ing. Administrador"
-                showOnlinePip={false}
-              />
-              <View style={[styles.roleBadgePill, styles.adminBadgePill]}>
-                <Text style={styles.adminBadgeText}>SUPERVISOR</Text>
+            {/* Rol Administrador */}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              style={styles.roleCard}
+              onPress={() => selectDemoRole('admin')}
+              accessibilityRole="button"
+              accessibilityLabel="Seleccionar perfil demo Ing. Administrador, Supervisor y Auditoría"
+            >
+              <View style={styles.roleCardTop}>
+                <UserAvatar
+                  uri={null}
+                  size={40}
+                  role="admin"
+                  name="Ing. Administrador"
+                  showOnlinePip={false}
+                />
+                <View style={[styles.roleBadgePill, styles.adminBadgePill]}>
+                  <Text style={styles.adminBadgeText}>SUPERVISOR</Text>
+                </View>
               </View>
-            </View>
-            <Text style={styles.roleTitle}>Ing. Administrador</Text>
-            <Text style={styles.roleSubtitle}>Auditoría & Tesis SPSS</Text>
-            <View style={styles.roleDniPill}>
-              <Text style={styles.roleDniText}>DNI: 10000001</Text>
-            </View>
-          </TouchableOpacity>
+              <Text style={styles.roleTitle}>Ing. Administrador</Text>
+              <Text style={styles.roleSubtitle}>Auditoría & Tesis SPSS</Text>
+              <View style={styles.roleDniPill}>
+                <Text style={styles.roleDniText}>DNI: 10000001</Text>
+              </View>
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
       )}
 
       {/* Formulario Manual de Credenciales */}
       <View style={styles.formCard}>
         <View style={styles.formHeader}>
-          <MaterialIcons name="key" size={18} color={Colors.secondary} />
+          <MaterialIcons name="key" size={18} color={Colors.primary} />
           <Text style={styles.formTitle}>Ingreso Manual con Credenciales</Text>
         </View>
 
         {errorMsg && (
           <View style={styles.errorBanner} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            <MaterialIcons name="error-outline" size={18} color="#BA1A1A" />
+            <MaterialIcons name="error-outline" size={18} color={Colors.danger} />
             <Text style={styles.errorText}>{errorMsg}</Text>
           </View>
         )}
@@ -248,13 +252,13 @@ export default function LoginScreen() {
             <MaterialIcons
               name="badge"
               size={20}
-              color={Colors.onSurfaceVariant}
+              color={Colors.textSecondary}
               style={styles.inputIcon}
             />
             <TextInput
               style={styles.textInput}
               placeholder="Ingrese DNI (8 dígitos)"
-              placeholderTextColor="#6F7A6F"
+              placeholderTextColor={Colors.textMuted}
               keyboardType="numeric"
               maxLength={8}
               value={dni}
@@ -273,13 +277,13 @@ export default function LoginScreen() {
             <MaterialIcons
               name="lock"
               size={20}
-              color={Colors.onSurfaceVariant}
+              color={Colors.textSecondary}
               style={styles.inputIcon}
             />
             <TextInput
               style={styles.textInput}
               placeholder="Ingrese su contraseña"
-              placeholderTextColor="#6F7A6F"
+              placeholderTextColor={Colors.textMuted}
               secureTextEntry
               value={password}
               onChangeText={setPassword}
@@ -352,14 +356,14 @@ export default function LoginScreen() {
           <View style={styles.desktopLeftContent}>
             {/* Telemetría Top */}
             <View style={styles.telemetryTagDesktop}>
-              <MaterialIcons name="landscape" size={16} color="#7FDA96" style={{ marginRight: 6 }} />
+              <MaterialIcons name="landscape" size={16} color={Colors.primaryFixed} style={{ marginRight: 6 }} />
               <Text style={styles.telemetryTextDesktop}>VALLE DE ANDARAPA • 2,850 MSNM • UV 11+ • SUELO 74%</Text>
             </View>
 
             {/* Encabezado de Marca */}
             <View style={styles.desktopBrandBox}>
               <View style={styles.desktopLogoBox}>
-                <MaterialIcons name="eco" size={36} color={Colors.primary} />
+                <MaterialIcons name="eco" size={36} color="#FFFFFF" />
               </View>
               <View style={styles.desktopVersionBadge}>
                 <Text style={styles.desktopVersionBadgeText}>AGRONEX V2 • ANDEAN AGRITECH OS</Text>
@@ -376,7 +380,7 @@ export default function LoginScreen() {
             {/* Matriz Técnica de Especificación Agronómica y Científica */}
             <View style={styles.desktopSpecMatrix}>
               <View style={styles.specMatrixHeader}>
-                <MaterialIcons name="analytics" size={16} color="#7FDA96" />
+                <MaterialIcons name="analytics" size={16} color={Colors.primaryFixed} />
                 <Text style={styles.specMatrixTitle}>ESPECIFICACIÓN OPERATIVA & RIGOR CIENTÍFICO</Text>
               </View>
 
@@ -468,7 +472,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F7F9F8',
+    backgroundColor: Colors.background,
   },
   container: {
     flex: 1,
@@ -488,9 +492,10 @@ const styles = StyleSheet.create({
   // Technical Band
   technicalBand: {
     width: '100%',
-    backgroundColor: '#1C3624',
+    backgroundColor: Colors.inverseSurface,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
+    paddingVertical: 7,
+    borderRadius: Radius.sm,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -501,15 +506,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   pulseDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#7FDA96',
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.primaryFixed,
   },
   bandTitle: {
-    color: '#9AF7B0',
+    color: Colors.inverseOnSurface,
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
@@ -519,26 +524,26 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   senasaPill: {
-    backgroundColor: '#187A41',
+    backgroundColor: Colors.primaryContainer,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.xs,
   },
   senasaText: {
     color: '#FFFFFF',
     fontSize: 9,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
   },
   syncIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
   syncText: {
-    color: '#B2F1BE',
+    color: Colors.inverseOnSurface,
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
   },
 
@@ -550,16 +555,18 @@ const styles = StyleSheet.create({
   brandLogoBox: {
     width: 56,
     height: 56,
-    borderRadius: 28,
-    backgroundColor: '#D7F6DC',
-    borderWidth: 2,
-    borderColor: Colors.primary,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.primary,
+    borderWidth: 1,
+    borderColor: Colors.primaryDark,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
   },
   brandBadge: {
-    backgroundColor: '#D1F0D6',
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 1,
+    borderColor: Colors.primaryLine,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: Radius.sm,
@@ -567,21 +574,21 @@ const styles = StyleSheet.create({
   },
   brandBadgeText: {
     fontSize: 9,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
-    color: '#14512C',
+    color: Colors.primaryDark,
     letterSpacing: 0.5,
   },
   appTitle: {
     fontSize: 32,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '800',
-    color: Colors.primary,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+    color: Colors.primaryDark,
     letterSpacing: -0.5,
   },
   appSubtitle: {
     fontSize: 13,
-    fontFamily: Typography.fonts.body,
+    fontFamily: Fonts.body,
     fontWeight: '600',
     color: Colors.text,
     textAlign: 'center',
@@ -591,20 +598,20 @@ const styles = StyleSheet.create({
   },
   appDistrict: {
     fontSize: 11,
-    fontFamily: Typography.fonts.mono,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     textAlign: 'center',
     marginTop: 4,
   },
 
   // Quick Access Card
   quickAccessCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#BECABD',
-    borderRadius: Radius.lg,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
     padding: Spacing.md,
-    boxShadow: '0 2px 0 0 #CBD5CF',
+    ...Shadows.card,
     gap: 10,
   },
   quickAccessHeader: {
@@ -614,15 +621,15 @@ const styles = StyleSheet.create({
   },
   quickAccessTitle: {
     fontSize: 11,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
-    color: Colors.primary,
+    color: Colors.primaryDark,
     letterSpacing: 0.5,
   },
   quickAccessDesc: {
     fontSize: 12,
-    fontFamily: Typography.fonts.body,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     lineHeight: 17,
   },
   rolesRow: {
@@ -631,18 +638,18 @@ const styles = StyleSheet.create({
   },
   roleCard: {
     flex: 1,
-    backgroundColor: '#F7F9F8',
+    backgroundColor: Colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: '#BECABD',
+    borderColor: Colors.border,
     borderRadius: Radius.md,
     padding: 10,
     gap: 4,
   },
   roleCardActive: {
-    borderColor: '#187A41',
-    borderWidth: 2,
-    backgroundColor: '#FFFFFF',
-    boxShadow: '0 2px 0 0 #005227',
+    borderColor: Colors.primary,
+    borderWidth: 1.5,
+    backgroundColor: Colors.surface,
+    ...Shadows.activeCard,
   },
   roleCardTop: {
     flexDirection: 'row',
@@ -650,82 +657,61 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 4,
   },
-  roleAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: '#187A41',
-    overflow: 'hidden',
-    backgroundColor: '#D7F6DC',
-  },
-  roleAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  adminIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#D7F6DC',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   roleBadgePill: {
-    backgroundColor: '#187A41',
+    backgroundColor: Colors.primary,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.xs,
   },
   roleBadgeText: {
     color: '#FFFFFF',
     fontSize: 9,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
   },
   adminBadgePill: {
-    backgroundColor: Colors.secondary,
+    backgroundColor: Colors.primaryDark,
   },
   adminBadgeText: {
     color: '#FFFFFF',
     fontSize: 9,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
   },
   roleTitle: {
     fontSize: 13,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
-    color: Colors.text,
+    color: Colors.ink,
   },
   roleSubtitle: {
     fontSize: 10,
-    fontFamily: Typography.fonts.body,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
   },
   roleDniPill: {
-    backgroundColor: '#DDFBE1',
+    backgroundColor: Colors.primarySoft,
     alignSelf: 'flex-start',
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.xs,
     marginTop: 2,
   },
   roleDniText: {
     fontSize: 9,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
-    color: Colors.primary,
+    color: Colors.primaryDark,
   },
 
   // Form Card
   formCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#BECABD',
-    borderRadius: Radius.lg,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
     padding: Spacing.md,
-    boxShadow: '0 2px 0 0 #CBD5CF',
+    ...Shadows.card,
     gap: 12,
   },
   formHeader: {
@@ -735,14 +721,14 @@ const styles = StyleSheet.create({
   },
   formTitle: {
     fontSize: 14,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
-    color: Colors.text,
+    color: Colors.ink,
   },
   errorBanner: {
-    backgroundColor: '#FFDAD6',
+    backgroundColor: Colors.dangerSoft,
     borderWidth: 1,
-    borderColor: '#BA1A1A',
+    borderColor: '#F3C5C0',
     borderRadius: Radius.sm,
     padding: 8,
     flexDirection: 'row',
@@ -751,8 +737,8 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 11,
-    fontFamily: Typography.fonts.body,
-    color: '#93000A',
+    fontFamily: Fonts.body,
+    color: Colors.danger,
     flex: 1,
   },
   inputGroup: {
@@ -760,9 +746,10 @@ const styles = StyleSheet.create({
   },
   inputLabel: {
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
-    color: Colors.onSurfaceVariant,
+    color: Colors.textSecondary,
+    letterSpacing: 0.5,
   },
   inputWrapper: {
     position: 'relative',
@@ -777,27 +764,29 @@ const styles = StyleSheet.create({
   textInput: {
     width: '100%',
     height: 48,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: '#BECABD',
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
     borderRadius: Radius.md,
     paddingLeft: 40,
     paddingRight: 12,
     fontSize: 14,
-    fontFamily: Typography.fonts.body,
-    color: Colors.text,
+    fontFamily: Fonts.body,
+    color: Colors.ink,
   },
   loginBtn: {
     width: '100%',
     height: 52,
     backgroundColor: Colors.primary,
+    borderWidth: 1,
+    borderColor: Colors.primaryDark,
     borderRadius: Radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     marginTop: 4,
-    boxShadow: '0 2px 0 0 #005227',
+    ...Shadows.tactile1,
   },
   loginBtnDisabled: {
     opacity: 0.6,
@@ -805,15 +794,16 @@ const styles = StyleSheet.create({
   loginBtnText: {
     color: '#FFFFFF',
     fontSize: 15,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.body,
     fontWeight: '700',
+    letterSpacing: -0.1,
   },
 
   // Security Box
   securityBox: {
-    backgroundColor: '#DDFBE1',
+    backgroundColor: Colors.primarySoft,
     borderWidth: 1,
-    borderColor: '#BECABD',
+    borderColor: Colors.primaryLine,
     borderRadius: Radius.md,
     padding: 12,
     gap: 4,
@@ -825,14 +815,14 @@ const styles = StyleSheet.create({
   },
   securityTitle: {
     fontSize: 11,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
-    color: Colors.primary,
+    color: Colors.primaryDark,
   },
   securityText: {
     fontSize: 11,
-    fontFamily: Typography.fonts.body,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     lineHeight: 16,
   },
 
@@ -843,8 +833,8 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 10,
-    fontFamily: Typography.fonts.body,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textMuted,
     textAlign: 'center',
     lineHeight: 15,
   },
@@ -853,7 +843,7 @@ const styles = StyleSheet.create({
   desktopContainer: {
     flex: 1,
     flexDirection: 'row',
-    backgroundColor: '#F7F9F8',
+    backgroundColor: Colors.background,
     height: '100%',
     minHeight: '100vh' as any,
   },
@@ -861,7 +851,7 @@ const styles = StyleSheet.create({
     flex: 55,
     position: 'relative',
     overflow: 'hidden',
-    backgroundColor: '#002511',
+    backgroundColor: Colors.primaryDark,
     justifyContent: 'center',
     padding: Spacing.xl,
   },
@@ -869,11 +859,11 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     width: '100%',
     height: '100%',
-    opacity: 0.28,
+    opacity: 0.22,
   },
   desktopLeftOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0, 37, 17, 0.88)',
+    backgroundColor: 'rgba(12, 59, 36, 0.90)',
   },
   desktopLeftContent: {
     position: 'relative',
@@ -885,18 +875,18 @@ const styles = StyleSheet.create({
   telemetryTagDesktop: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(127, 218, 150, 0.15)',
+    backgroundColor: 'rgba(230, 241, 234, 0.12)',
     borderWidth: 1,
-    borderColor: '#296338',
+    borderColor: 'rgba(201, 222, 210, 0.25)',
     borderRadius: Radius.full,
     paddingHorizontal: 12,
     paddingVertical: 5,
     alignSelf: 'flex-start',
   },
   telemetryTextDesktop: {
-    color: '#9AF7B0',
+    color: Colors.inverseOnSurface,
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
     letterSpacing: 0.8,
   },
@@ -906,53 +896,53 @@ const styles = StyleSheet.create({
   desktopLogoBox: {
     width: 60,
     height: 60,
-    borderRadius: 30,
-    backgroundColor: '#D7F6DC',
-    borderWidth: 2,
-    borderColor: Colors.primary,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.primary,
+    borderWidth: 1,
+    borderColor: Colors.primaryLine,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
   desktopVersionBadge: {
-    backgroundColor: 'rgba(127, 218, 150, 0.2)',
+    backgroundColor: 'rgba(230, 241, 234, 0.15)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: Radius.sm,
     alignSelf: 'flex-start',
   },
   desktopVersionBadgeText: {
-    color: '#7FDA96',
+    color: Colors.primaryFixed,
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
   desktopBrandHeading: {
     fontSize: 38,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '900',
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -1,
   },
   desktopBrandSub: {
     fontSize: 15,
-    fontFamily: Typography.fonts.body,
-    fontWeight: '600',
-    color: '#D1E8D5',
+    fontFamily: Fonts.body,
+    fontWeight: '500',
+    color: '#DCE8E1',
     lineHeight: 22,
     maxWidth: 580,
   },
   desktopBrandLoc: {
     fontSize: 12,
-    fontFamily: Typography.fonts.mono,
-    color: '#8BA992',
+    fontFamily: Fonts.mono,
+    color: '#A9C4B3',
     letterSpacing: 0.3,
   },
   desktopSpecMatrix: {
-    backgroundColor: 'rgba(0, 30, 14, 0.65)',
+    backgroundColor: 'rgba(7, 36, 22, 0.65)',
     borderWidth: 1,
-    borderColor: 'rgba(127, 218, 150, 0.25)',
+    borderColor: 'rgba(201, 222, 210, 0.20)',
     borderRadius: Radius.md,
     overflow: 'hidden',
     marginTop: Spacing.xs,
@@ -961,16 +951,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(127, 218, 150, 0.12)',
+    backgroundColor: 'rgba(230, 241, 234, 0.08)',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(127, 218, 150, 0.2)',
+    borderBottomColor: 'rgba(201, 222, 210, 0.15)',
   },
   specMatrixTitle: {
-    color: '#9AF7B0',
+    color: Colors.primaryFixed,
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
     letterSpacing: 0.6,
   },
@@ -979,7 +969,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(127, 218, 150, 0.12)',
+    borderBottomColor: 'rgba(201, 222, 210, 0.12)',
     gap: 16,
     alignItems: 'flex-start',
   },
@@ -991,16 +981,16 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   specCode: {
-    color: '#7FDA96',
+    color: Colors.primaryFixed,
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
   specLabel: {
-    color: '#D1E8D5',
+    color: '#E6F1EA',
     fontSize: 11,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.heading,
     fontWeight: '600',
   },
   specDataCol: {
@@ -1010,13 +1000,13 @@ const styles = StyleSheet.create({
   specValue: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
   },
   specDetail: {
-    color: '#B6D1BE',
+    color: '#C4D6CB',
     fontSize: 11,
-    fontFamily: Typography.fonts.body,
+    fontFamily: Fonts.body,
     lineHeight: 16,
   },
   stampsRowDesktop: {
@@ -1026,17 +1016,17 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
   stampPillDesktop: {
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    backgroundColor: 'rgba(0, 0, 0, 0.25)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: 'rgba(255, 255, 255, 0.15)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: Radius.sm,
   },
   stampPillText: {
-    color: '#D1E8D5',
+    color: '#DCE8E1',
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
@@ -1044,7 +1034,7 @@ const styles = StyleSheet.create({
   // Desktop Right Column Console
   desktopRightPanel: {
     flex: 45,
-    backgroundColor: '#F7F9F8',
+    backgroundColor: Colors.background,
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.xl,
@@ -1069,15 +1059,15 @@ const styles = StyleSheet.create({
   },
   desktopConsoleTitle: {
     fontSize: 20,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '800',
-    color: Colors.text,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+    color: Colors.ink,
     letterSpacing: -0.5,
   },
   desktopConsoleSubtitle: {
     fontSize: 12,
-    fontFamily: Typography.fonts.body,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     lineHeight: 17,
   },
 });

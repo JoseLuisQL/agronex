@@ -1,209 +1,213 @@
 // expo/src/theme/tokens.ts
-// Andean Agritech Field OS - Tokens Estructurales y Tipograficos Oficiales de Stitch MCP
+// AGRONEX Enterprise Agritech OS - Tokens Estructurales y Tipográficos Refactorizados
+// Inspirado en el sistema de diseño de OpenDesign y Stitch MCP
 
 import { Platform, StyleSheet } from 'react-native';
 
 export const Spacing = {
-  xs: 4, // space-xs (0.25rem)
-  sm: 8, // space-sm (0.5rem)
-  md: 16, // space-md / gutter / margin (1rem)
-  lg: 24, // space-lg (1.5rem)
-  xl: 36, // space-xl (2.25rem)
-  xxl: 48,
+  xs: 4, // 4px
+  sm: 8, // 8px
+  md: 16, // 16px (gutter oficial)
+  lg: 24, // 24px
+  xl: 32, // 32px
+  xxl: 48, // 48px
 };
 
 export const Radius = {
-  xs: 2,
-  sm: 4, // 0.25rem
-  DEFAULT: 8, // 0.5rem
-  md: 8,
-  lg: 12, // 0.75rem
-  xl: 16, // 1rem
+  xs: 4,
+  sm: 8,
+  DEFAULT: 12,
+  md: 14,
+  lg: 18,
+  xl: 24,
   full: 9999,
   pill: 9999,
 };
 
-const fontChivo = Platform.select({
-  web: 'Chivo, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+const fontDisplay = Platform.select({
+  web: '"Space Grotesk", "Chivo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   default: 'sans-serif',
 });
 
-const fontSourceSans = Platform.select({
-  web: '"Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+const fontBody = Platform.select({
+  web: '"Inter", "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   default: 'sans-serif',
 });
 
-const fontJetBrainsMono = Platform.select({
+const fontMono = Platform.select({
   web: '"JetBrains Mono", Menlo, Monaco, Consolas, monospace',
   default: 'monospace',
 });
 
 export const Fonts = {
-  heading: fontChivo,
-  body: fontSourceSans,
-  mono: fontJetBrainsMono,
+  heading: fontDisplay,
+  body: fontBody,
+  mono: fontMono,
+  display: fontDisplay,
 };
 
 export const Typography = {
   fonts: {
-    heading: fontChivo,
-    body: fontSourceSans,
-    mono: fontJetBrainsMono,
+    heading: fontDisplay,
+    body: fontBody,
+    mono: fontMono,
   },
-  // Display & Heroes (Chivo)
+  // Display & Heroes
   displayHero: {
-    fontFamily: fontChivo,
-    fontSize: 32,
-    fontWeight: '800' as const,
-    lineHeight: 38,
+    fontFamily: fontDisplay,
+    fontSize: 30,
+    fontWeight: '700' as const,
+    lineHeight: 36,
     letterSpacing: -0.5,
   },
   headlineLg: {
-    fontFamily: fontChivo,
-    fontSize: 24,
+    fontFamily: fontDisplay,
+    fontSize: 22,
     fontWeight: '700' as const,
-    lineHeight: 30,
+    lineHeight: 28,
+    letterSpacing: -0.3,
   },
   headlineMd: {
-    fontFamily: fontChivo,
-    fontSize: 20,
-    fontWeight: '700' as const,
-    lineHeight: 26,
+    fontFamily: fontDisplay,
+    fontSize: 19,
+    fontWeight: '600' as const,
+    lineHeight: 25,
   },
   headlineSm: {
-    fontFamily: fontChivo,
-    fontSize: 18,
-    fontWeight: '600' as const,
-    lineHeight: 24,
-  },
-
-  // Body Copy (Source Sans 3)
-  bodyLg: {
-    fontFamily: fontSourceSans,
+    fontFamily: fontDisplay,
     fontSize: 17,
     fontWeight: '600' as const,
-    lineHeight: 24,
+    lineHeight: 23,
+  },
+
+  // Body Copy
+  bodyLg: {
+    fontFamily: fontBody,
+    fontSize: 16,
+    fontWeight: '600' as const,
+    lineHeight: 23,
   },
   body: {
-    fontFamily: fontSourceSans,
+    fontFamily: fontBody,
     fontSize: 15,
     fontWeight: '500' as const,
     lineHeight: 22,
   },
   bodySmall: {
-    fontFamily: fontSourceSans,
+    fontFamily: fontBody,
     fontSize: 13,
     fontWeight: '500' as const,
     lineHeight: 18,
   },
 
-  // Technical Metrics & Badges (JetBrains Mono)
+  // Technical Metrics & Badges (Tabular Nums)
   labelNumeric: {
-    fontFamily: fontJetBrainsMono,
+    fontFamily: fontMono,
     fontSize: 16,
     fontWeight: '700' as const,
     lineHeight: 20,
   },
   labelBadge: {
-    fontFamily: fontJetBrainsMono,
+    fontFamily: fontBody,
     fontSize: 12,
-    fontWeight: '700' as const,
+    fontWeight: '600' as const,
     lineHeight: 16,
-    letterSpacing: 0.5,
+    letterSpacing: 0.2,
   },
   labelMicro: {
-    fontFamily: fontJetBrainsMono,
-    fontSize: 10,
+    fontFamily: fontBody,
+    fontSize: 11,
     fontWeight: '600' as const,
-    lineHeight: 12,
-    letterSpacing: 0.6,
+    lineHeight: 14,
+    letterSpacing: 0.3,
   },
 
-  // Aliases de compatibilidad
+  // Aliases de compatibilidad total
   hero: {
-    fontFamily: fontChivo,
+    fontFamily: fontDisplay,
     fontSize: 28,
-    fontWeight: '800' as const,
+    fontWeight: '700' as const,
     lineHeight: 34,
+    letterSpacing: -0.5,
   },
   title1: {
-    fontFamily: fontChivo,
+    fontFamily: fontDisplay,
     fontSize: 22,
     fontWeight: '700' as const,
     lineHeight: 28,
   },
   title2: {
-    fontFamily: fontChivo,
+    fontFamily: fontDisplay,
     fontSize: 18,
-    fontWeight: '700' as const,
+    fontWeight: '600' as const,
     lineHeight: 24,
   },
   title3: {
-    fontFamily: fontChivo,
+    fontFamily: fontDisplay,
     fontSize: 16,
     fontWeight: '600' as const,
     lineHeight: 22,
   },
   mono: {
-    fontFamily: fontJetBrainsMono,
+    fontFamily: fontMono,
     fontSize: 14,
     fontWeight: '700' as const,
   },
   badge: {
-    fontFamily: fontJetBrainsMono,
+    fontFamily: fontBody,
     fontSize: 12,
-    fontWeight: '700' as const,
+    fontWeight: '600' as const,
   },
   titleMedium: {
-    fontFamily: fontChivo,
+    fontFamily: fontDisplay,
     fontSize: 16,
-    fontWeight: '700' as const,
+    fontWeight: '600' as const,
     lineHeight: 22,
   },
   titleSmall: {
-    fontFamily: fontChivo,
+    fontFamily: fontDisplay,
     fontSize: 14,
-    fontWeight: '700' as const,
+    fontWeight: '600' as const,
     lineHeight: 20,
   },
   headlineSmall: {
-    fontFamily: fontChivo,
-    fontSize: 18,
-    fontWeight: '700' as const,
-    lineHeight: 24,
+    fontFamily: fontDisplay,
+    fontSize: 17,
+    fontWeight: '600' as const,
+    lineHeight: 23,
   },
   headlineMedium: {
-    fontFamily: fontChivo,
-    fontSize: 20,
-    fontWeight: '700' as const,
-    lineHeight: 26,
+    fontFamily: fontDisplay,
+    fontSize: 19,
+    fontWeight: '600' as const,
+    lineHeight: 25,
   },
   labelMedium: {
-    fontFamily: fontSourceSans,
+    fontFamily: fontBody,
     fontSize: 14,
     fontWeight: '600' as const,
     lineHeight: 18,
   },
   labelSmall: {
-    fontFamily: fontSourceSans,
+    fontFamily: fontBody,
     fontSize: 12,
     fontWeight: '600' as const,
     lineHeight: 16,
   },
   bodySm: {
-    fontFamily: fontSourceSans,
+    fontFamily: fontBody,
     fontSize: 13,
     fontWeight: '500' as const,
     lineHeight: 18,
   },
   bodyXs: {
-    fontFamily: fontSourceSans,
+    fontFamily: fontBody,
     fontSize: 11,
     fontWeight: '500' as const,
     lineHeight: 15,
   },
   labelSm: {
-    fontFamily: fontSourceSans,
+    fontFamily: fontBody,
     fontSize: 12,
     fontWeight: '600' as const,
     lineHeight: 16,
@@ -211,60 +215,60 @@ export const Typography = {
 };
 
 export const Shadows = StyleSheet.create({
-  // Elevaciones táctiles de campo para alta radiación solar (sin desenfoques lavados)
+  // Elevaciones táctiles de campo para alta radiación solar (nítidas, sin desenfoques lavados)
   tactile1: {
     ...Platform.select({
       web: {
-        boxShadow: '0 2px 0 0 #CBD5CF',
+        boxShadow: '0 1px 2px 0 rgba(22, 32, 26, 0.05)',
       } as any,
       default: {
-        shadowColor: '#062011',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.08,
-        shadowRadius: 0,
-        elevation: 2,
+        shadowColor: '#16201A',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 2,
+        elevation: 1,
       },
     }),
   },
   tactile2: {
     ...Platform.select({
       web: {
-        boxShadow: '0 3px 0 0 #005227',
+        boxShadow: '0 3px 6px -1px rgba(22, 32, 26, 0.08), 0 2px 4px -2px rgba(22, 32, 26, 0.04)',
       } as any,
       default: {
-        shadowColor: '#005227',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.25,
-        shadowRadius: 0,
-        elevation: 3,
+        shadowColor: '#16201A',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 4,
+        elevation: 2,
       },
     }),
   },
   activeCard: {
     ...Platform.select({
       web: {
-        boxShadow: '0 4px 6px -1px rgba(10, 36, 20, 0.12)',
+        boxShadow: '0 4px 14px -2px rgba(31, 107, 67, 0.12), 0 2px 6px -2px rgba(31, 107, 67, 0.06)',
       } as any,
       default: {
-        shadowColor: '#005F2F',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.15,
+        shadowColor: '#1F6B43',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.12,
         shadowRadius: 6,
-        elevation: 4,
+        elevation: 3,
       },
     }),
   },
   card: {
     ...Platform.select({
       web: {
-        boxShadow: '0 2px 0 0 #D0D8D2',
+        boxShadow: '0 1px 3px 0 rgba(22, 32, 26, 0.04), 0 1px 2px -1px rgba(22, 32, 26, 0.04)',
       } as any,
       default: {
-        shadowColor: '#062011',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.08,
-        shadowRadius: 0,
-        elevation: 2,
+        shadowColor: '#16201A',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.04,
+        shadowRadius: 3,
+        elevation: 1,
       },
     }),
   },

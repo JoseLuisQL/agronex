@@ -15,7 +15,7 @@ import {
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
 import { Card, Badge, Button, Header, StatCard, useToast } from '../../src/components';
 import { getBaseApiUrl } from '../../src/api/client';
 import {
@@ -354,7 +354,7 @@ export default function ResearchScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F7F9F8',
+    backgroundColor: Colors.background,
   },
   container: {
     flex: 1,
@@ -384,10 +384,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     width: '100%',
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
-    borderRadius: Radius.DEFAULT,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     padding: Spacing.lg,
     ...Shadows.tactile1,
   },
@@ -402,26 +402,29 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   breadcrumbRoot: {
-    ...Typography.labelMicro,
-    color: Colors.outline,
+    fontSize: 10,
+    fontFamily: Fonts.mono,
+    color: Colors.textMuted,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   breadcrumbCurrent: {
-    ...Typography.labelMicro,
+    fontSize: 10,
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   desktopPageTitle: {
-    ...Typography.headlineLg,
-    color: Colors.onSurface,
+    fontFamily: Fonts.heading,
+    color: Colors.ink,
     fontWeight: '800',
     fontSize: 22,
   },
   desktopPageSubtitle: {
-    ...Typography.bodySmall,
-    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.body,
+    fontSize: 13,
+    color: Colors.textSecondary,
     maxWidth: 720,
   },
   desktopBadgesCol: {
@@ -435,23 +438,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: Radius.sm,
+    ...Shadows.tactile1,
   },
   senasaDesktopBadgeText: {
-    ...Typography.labelMicro,
+    fontSize: 10,
+    fontFamily: Fonts.mono,
     color: '#FFFFFF',
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   cotaText: {
-    ...Typography.labelMicro,
-    color: Colors.outline,
+    fontSize: 10,
+    fontFamily: Fonts.mono,
+    color: Colors.textMuted,
     fontWeight: '800',
   },
 
   msgCard: {
-    backgroundColor: '#D7F6DC',
+    backgroundColor: Colors.primaryLight,
     borderWidth: 1,
-    borderColor: '#187A41',
+    borderColor: Colors.primary,
+    borderRadius: Radius.md,
   },
   msgRow: {
     flexDirection: 'row',
@@ -459,7 +466,8 @@ const styles = StyleSheet.create({
   },
   msgText: {
     fontSize: 12,
-    color: '#005F2F',
+    fontFamily: Fonts.body,
+    color: Colors.primaryDark,
     fontWeight: '700',
     flex: 1,
   },
@@ -484,9 +492,11 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   hypothesisCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    ...Shadows.tactile1,
   },
   hypothesisCardDesktop: {
     flex: 1.2,
@@ -496,50 +506,58 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8E4',
+    borderBottomColor: Colors.border,
     paddingBottom: Spacing.xs,
     marginBottom: Spacing.sm,
   },
   hypothesisHeader: {
     fontSize: 15,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   hypothesisContent: {
     gap: Spacing.xs,
   },
   hypothesisItem: {
     fontSize: 12,
-    color: '#3F4940',
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     lineHeight: 18,
   },
   boldText: {
     fontWeight: '700',
-    color: '#062011',
+    fontFamily: Fonts.body,
+    color: Colors.ink,
   },
   pValRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
     marginTop: Spacing.xs,
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerLow,
+    borderWidth: 1,
+    borderColor: Colors.border,
     borderRadius: Radius.sm,
     padding: Spacing.sm,
   },
   pValText: {
     fontSize: 11,
-    color: '#005F2F',
+    fontFamily: Fonts.body,
+    color: Colors.primaryDark,
     fontWeight: '700',
     flex: 1,
   },
 
   // Export Card
   exportCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     padding: Spacing.md,
     justifyContent: 'space-between',
+    ...Shadows.tactile1,
   },
   exportCardDesktop: {
     flex: 0.8,
@@ -552,12 +570,14 @@ const styles = StyleSheet.create({
   },
   exportCardTitle: {
     fontSize: 15,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   exportCardDesc: {
     fontSize: 12,
-    color: '#6F7A6F',
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
     lineHeight: 16,
     marginBottom: Spacing.sm,
   },
@@ -573,32 +593,37 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 17,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   sectionSub: {
     fontSize: 12,
-    color: '#6F7A6F',
+    fontFamily: Fonts.body,
+    color: Colors.textMuted,
   },
   tableCard: {
     padding: 0,
     overflow: 'hidden',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    ...Shadows.tactile1,
   },
   tableHeaderRow: {
     flexDirection: 'row',
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerLow,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8E4',
+    borderBottomColor: Colors.border,
   },
   th: {
     fontSize: 11,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: '#3F4940',
+    color: Colors.textSecondary,
     textTransform: 'uppercase',
   },
   tableRow: {
@@ -607,14 +632,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs + 3,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0F5EF',
+    borderBottomColor: Colors.border,
   },
   td: {
     fontSize: 12,
-    color: '#062011',
+    fontFamily: Fonts.body,
+    color: Colors.ink,
   },
   tdDelta: {
     fontSize: 11,
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontWeight: '800',
   },
@@ -626,12 +653,14 @@ const styles = StyleSheet.create({
   },
   emptyResearchTitle: {
     fontSize: 16,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   emptyResearchDesc: {
     fontSize: 12,
-    color: '#6F7A6F',
+    fontFamily: Fonts.body,
+    color: Colors.textMuted,
     textAlign: 'center',
     lineHeight: 18,
     maxWidth: 420,

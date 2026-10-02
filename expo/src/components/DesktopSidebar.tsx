@@ -1,5 +1,5 @@
 // expo/src/components/DesktopSidebar.tsx
-// Barra Lateral de Escritorio (Desktop Sidebar) - Andean Agritech Enterprise OS
+// Barra Lateral de Escritorio (Desktop Sidebar) - Andean Agritech Enterprise OS (OpenDesign / Stitch)
 // Diseñado para pantallas de escritorio (width >= 1024px)
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
@@ -10,7 +10,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../context/AppProvider';
 import { useToast } from '../context/ToastContext';
 import { Colors } from '../theme/colors';
-import { Radius, Spacing, Typography } from '../theme/tokens';
+import { Radius, Spacing, Typography, Fonts } from '../theme/tokens';
 import { Badge } from './Badge';
 import { UserAvatar } from './UserAvatar';
 import type { UserRole } from '../../../packages/contracts/src';
@@ -213,7 +213,7 @@ export function DesktopSidebar({
                   <MaterialIcons
                     name={item.icon}
                     size={20}
-                    color={active ? '#FFFFFF' : Colors.onSurfaceVariant}
+                    color={active ? '#FFFFFF' : Colors.textSecondary}
                   />
                 </View>
                 <View style={styles.navItemTexts}>
@@ -328,9 +328,9 @@ export function DesktopSidebar({
 const styles = StyleSheet.create({
   sidebar: {
     width: 280,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRightWidth: 1,
-    borderRightColor: '#E2E8E4',
+    borderRightColor: Colors.border,
     flexDirection: 'column',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.md,
@@ -352,9 +352,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    paddingBottom: Spacing.sm,
+    paddingBottom: Spacing.sm + 2,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0F5F1',
+    borderBottomColor: Colors.border,
   },
   brandIconWrapper: {
     width: 38,
@@ -373,10 +373,11 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   brandName: {
+    fontFamily: Fonts.heading,
     fontSize: 17,
-    fontWeight: '900',
-    color: Colors.primary,
-    letterSpacing: 0.8,
+    fontWeight: '700',
+    color: Colors.primaryDark,
+    letterSpacing: 0.5,
   },
   versionBadge: {
     backgroundColor: Colors.primaryDark,
@@ -387,9 +388,11 @@ const styles = StyleSheet.create({
   versionText: {
     color: '#FFFFFF',
     fontSize: 9,
-    fontWeight: '800',
+    fontFamily: Fonts.mono,
+    fontWeight: '700',
   },
   brandTagline: {
+    fontFamily: Fonts.body,
     fontSize: 11,
     fontWeight: '600',
     color: Colors.textSecondary,
@@ -399,9 +402,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
-    backgroundColor: '#F0F7F2',
+    backgroundColor: Colors.primarySoft,
     borderWidth: 1,
-    borderColor: '#D4E8D8',
+    borderColor: Colors.primaryLine,
     borderRadius: Radius.sm,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 6,
@@ -412,47 +415,37 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   altitudeTitle: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
-    fontWeight: '800',
-    color: Colors.primary,
+    fontWeight: '700',
+    color: Colors.primaryDark,
     letterSpacing: 0.5,
   },
   altitudeSub: {
+    fontFamily: Fonts.body,
     fontSize: 10,
-    fontWeight: '600',
+    fontWeight: '500',
     color: Colors.textSecondary,
   },
   userCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    backgroundColor: '#FAFBF9',
+    backgroundColor: Colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: '#E8EDE9',
+    borderColor: Colors.border,
     borderRadius: Radius.md,
     padding: Spacing.sm,
     marginBottom: Spacing.sm,
-  },
-  userAvatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: Colors.primaryDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  userAvatarInitial: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
   },
   userInfo: {
     flex: 1,
   },
   userName: {
+    fontFamily: Fonts.heading,
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.text,
+    color: Colors.ink,
   },
   userRoleRow: {
     flexDirection: 'row',
@@ -462,21 +455,23 @@ const styles = StyleSheet.create({
   },
   rolePill: {
     paddingHorizontal: 5,
-    paddingVertical: 1,
+    paddingVertical: 1.5,
     borderRadius: Radius.xs,
   },
   rolePillAdmin: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.primarySoft,
   },
   rolePillProductor: {
-    backgroundColor: '#E0F2FE',
+    backgroundColor: Colors.syncingSoft,
   },
   rolePillText: {
+    fontFamily: Fonts.body,
     fontSize: 9,
-    fontWeight: '800',
-    color: Colors.primary,
+    fontWeight: '700',
+    color: Colors.primaryDark,
   },
   userDniText: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '600',
     color: Colors.textMuted,
@@ -486,8 +481,9 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
   navSectionTitle: {
+    fontFamily: Fonts.body,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Colors.textMuted,
     letterSpacing: 0.8,
     marginBottom: Spacing.xs + 2,
@@ -506,13 +502,13 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   navItemActive: {
-    backgroundColor: '#EBF6EE',
+    backgroundColor: Colors.primarySoft,
   },
   navIconBox: {
     width: 32,
     height: 32,
     borderRadius: Radius.sm,
-    backgroundColor: '#F3F6F4',
+    backgroundColor: Colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.sm,
@@ -524,22 +520,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   navItemLabel: {
+    fontFamily: Fonts.body,
     fontSize: 12,
-    fontWeight: '700',
-    color: Colors.onSurfaceVariant,
+    fontWeight: '600',
+    color: Colors.textSecondary,
   },
   navItemLabelActive: {
-    color: Colors.primary,
-    fontWeight: '800',
+    color: Colors.primaryDark,
+    fontWeight: '700',
   },
   navItemSub: {
+    fontFamily: Fonts.body,
     fontSize: 10,
     fontWeight: '500',
     color: Colors.textMuted,
     marginTop: 1,
   },
   navItemSubActive: {
-    color: Colors.primaryDark,
+    color: Colors.primary,
     fontWeight: '600',
   },
   activeIndicatorBar: {
@@ -547,8 +545,8 @@ const styles = StyleSheet.create({
     right: 0,
     top: 6,
     bottom: 6,
-    width: 4,
-    borderRadius: 2,
+    width: 3,
+    borderRadius: 1.5,
     backgroundColor: Colors.primary,
   },
   itemBadge: {
@@ -561,18 +559,20 @@ const styles = StyleSheet.create({
   itemBadgeText: {
     color: '#FFFFFF',
     fontSize: 10,
-    fontWeight: '800',
+    fontFamily: Fonts.mono,
+    fontWeight: '700',
   },
   quickActionsContainer: {
     marginTop: Spacing.sm,
     paddingTop: Spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: '#F0F5F1',
+    borderTopColor: Colors.border,
     gap: 6,
   },
   quickActionsTitle: {
+    fontFamily: Fonts.body,
     fontSize: 9,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Colors.textMuted,
     letterSpacing: 0.8,
     marginBottom: 2,
@@ -585,14 +585,15 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.sm,
-    backgroundColor: '#F2F9F4',
+    backgroundColor: Colors.primarySoft,
     borderWidth: 1,
-    borderColor: '#D4E8D8',
+    borderColor: Colors.primaryLine,
   },
   quickActionText: {
+    fontFamily: Fonts.body,
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.primary,
+    color: Colors.primaryDark,
   },
   quickActionBtnSec: {
     flexDirection: 'row',
@@ -601,11 +602,12 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.sm,
-    backgroundColor: '#F7F9F8',
+    backgroundColor: Colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
+    borderColor: Colors.border,
   },
   quickActionTextSec: {
+    fontFamily: Fonts.body,
     fontSize: 11,
     fontWeight: '700',
     color: Colors.secondary,
@@ -615,26 +617,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 9,
+    paddingVertical: 10,
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.md,
     backgroundColor: Colors.primary,
   },
   producerActionQuickText: {
+    fontFamily: Fonts.body,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   footer: {
     paddingTop: Spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: '#F0F5F1',
+    borderTopColor: Colors.border,
     gap: Spacing.xs + 2,
   },
   telemetryCard: {
-    backgroundColor: '#F8FAF9',
+    backgroundColor: Colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: '#E4ECE6',
+    borderColor: Colors.border,
     borderRadius: Radius.sm,
     padding: Spacing.xs + 4,
   },
@@ -654,23 +657,24 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   dotOnline: {
-    backgroundColor: '#187A41',
+    backgroundColor: Colors.primary,
   },
   dotOffline: {
     backgroundColor: Colors.warning,
   },
   telemetryStatusText: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
-    fontWeight: '800',
-    color: Colors.text,
+    fontWeight: '700',
+    color: Colors.ink,
   },
   telemetrySyncBtn: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
+    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -678,6 +682,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   telemetrySubText: {
+    fontFamily: Fonts.body,
     fontSize: 10,
     fontWeight: '500',
     color: Colors.textMuted,
@@ -689,13 +694,14 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 8,
     borderRadius: Radius.sm,
-    backgroundColor: '#FFF5F5',
+    backgroundColor: Colors.dangerSoft,
     borderWidth: 1,
-    borderColor: '#FED7D7',
+    borderColor: '#F3C5C0',
   },
   logoutText: {
+    fontFamily: Fonts.body,
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.error,
+    color: Colors.danger,
   },
 });

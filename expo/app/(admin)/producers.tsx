@@ -18,7 +18,7 @@ import { useRouter, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
 import { Badge, Header, UserAvatar, EmptyState, useToast } from '../../src/components';
 import { AssessmentModal } from '../../src/components/modals/AssessmentModal';
 import { ProducerFormModal } from '../../src/components/modals/ProducerFormModal';
@@ -652,7 +652,7 @@ export default function ProducersScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F7F9F8',
+    backgroundColor: Colors.background,
   },
   container: {
     flex: 1,
@@ -681,13 +681,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
-    borderRadius: Radius.md,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
-    ...Shadows.card,
+    ...Shadows.tactile1,
   },
   desktopTitleCol: {
     gap: 3,
@@ -699,14 +699,14 @@ const styles = StyleSheet.create({
   },
   badgeLineRoot: {
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
     color: Colors.textMuted,
     letterSpacing: 0.5,
   },
   badgeLineCurrent: {
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
     color: Colors.primary,
     letterSpacing: 0.5,
@@ -720,16 +720,16 @@ const styles = StyleSheet.create({
   },
   badgeLineMeta: {
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
     color: Colors.textSecondary,
     letterSpacing: 0.4,
   },
   desktopHeading: {
     fontSize: 18,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   headerActionBtn: {
     flexDirection: 'row',
@@ -739,10 +739,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: Radius.sm,
+    ...Shadows.tactile1,
   },
   headerActionBtnText: {
     color: '#FFFFFF',
     fontSize: 12,
+    fontFamily: Fonts.body,
     fontWeight: '700',
   },
   addProducerBtnDesktop: {
@@ -753,10 +755,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: Radius.sm,
+    ...Shadows.tactile1,
   },
   addProducerBtnText: {
     color: '#FFFFFF',
     fontSize: 12,
+    fontFamily: Fonts.body,
     fontWeight: '700',
   },
 
@@ -773,12 +777,12 @@ const styles = StyleSheet.create({
   bentoCard: {
     flex: 1,
     minWidth: 150,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
-    borderRadius: Radius.md,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     padding: Spacing.sm + 4,
-    ...Shadows.card,
+    ...Shadows.tactile1,
   },
   bentoCardHeader: {
     flexDirection: 'row',
@@ -788,7 +792,7 @@ const styles = StyleSheet.create({
   },
   bentoLabel: {
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
     color: Colors.textSecondary,
     letterSpacing: 0.5,
@@ -797,19 +801,20 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: Radius.sm,
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerLow,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bentoValue: {
     fontSize: 20,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
     lineHeight: 24,
   },
   bentoSubtext: {
     fontSize: 10,
+    fontFamily: Fonts.body,
     color: Colors.textMuted,
     fontWeight: '500',
     marginTop: 2,
@@ -817,21 +822,21 @@ const styles = StyleSheet.create({
 
   // Sección de Búsqueda y Filtros
   filterSection: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
-    borderRadius: Radius.md,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     padding: Spacing.sm + 2,
     gap: Spacing.sm,
-    ...Shadows.card,
+    ...Shadows.tactile1,
   },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     height: 42,
-    backgroundColor: '#F8FAF8',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#DDE3DE',
+    borderColor: Colors.border,
     borderRadius: Radius.sm,
     paddingHorizontal: Spacing.sm,
   },
@@ -841,7 +846,8 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#062011',
+    fontFamily: Fonts.body,
+    color: Colors.ink,
   },
   clearSearchBtn: {
     padding: 4,
@@ -867,24 +873,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: Radius.sm,
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#DDE3DE',
+    borderColor: Colors.border,
   },
   statusChipActive: {
     backgroundColor: Colors.primary,
     borderColor: Colors.primary,
   },
   statusChipActiveGreen: {
-    backgroundColor: '#187A41',
-    borderColor: '#187A41',
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
   },
   statusChipActiveRed: {
-    backgroundColor: '#BA1A1A',
-    borderColor: '#BA1A1A',
+    backgroundColor: Colors.danger,
+    borderColor: Colors.danger,
   },
   statusChipText: {
     fontSize: 11,
+    fontFamily: Fonts.body,
     fontWeight: '700',
     color: Colors.textSecondary,
   },
@@ -896,11 +903,13 @@ const styles = StyleSheet.create({
   },
   resultCounterText: {
     fontSize: 11,
+    fontFamily: Fonts.body,
     color: Colors.textMuted,
   },
   resultCounterBold: {
     fontWeight: '700',
-    color: '#062011',
+    fontFamily: Fonts.body,
+    color: Colors.ink,
   },
   communityScrollWrapper: {
     width: '100%',
@@ -913,9 +922,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: Radius.sm,
-    backgroundColor: '#F8FAF8',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#DDE3DE',
+    borderColor: Colors.border,
   },
   communityChipActive: {
     backgroundColor: Colors.primary,
@@ -923,6 +932,7 @@ const styles = StyleSheet.create({
   },
   communityChipText: {
     fontSize: 11,
+    fontFamily: Fonts.body,
     fontWeight: '600',
     color: Colors.textSecondary,
   },
@@ -943,13 +953,13 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   producerCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
-    borderRadius: Radius.md,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     padding: Spacing.sm + 4,
     gap: Spacing.sm,
-    ...Shadows.card,
+    ...Shadows.tactile1,
   },
   producerCardDesktop: {
     width: '49.1%',
@@ -960,9 +970,9 @@ const styles = StyleSheet.create({
   },
   producerCardInactive: {
     opacity: 0.88,
-    backgroundColor: '#FAFBFB',
+    backgroundColor: Colors.surfaceContainerLow,
     borderLeftWidth: 3,
-    borderLeftColor: '#BA1A1A',
+    borderLeftColor: Colors.danger,
   },
 
   // Card Header: Avatar, Identidad y Estado
@@ -982,12 +992,12 @@ const styles = StyleSheet.create({
   },
   cardProducerName: {
     fontSize: 14,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   cardProducerNameInactive: {
-    color: '#555F55',
+    color: Colors.textMuted,
   },
   cardMetaRow: {
     flexDirection: 'row',
@@ -1001,6 +1011,7 @@ const styles = StyleSheet.create({
   },
   metaItemText: {
     fontSize: 11,
+    fontFamily: Fonts.body,
     color: Colors.textMuted,
   },
   metaDot: {
@@ -1018,32 +1029,32 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   statusPillActive: {
-    backgroundColor: '#D7F6DC',
-    borderColor: '#187A41',
+    backgroundColor: Colors.primaryLight,
+    borderColor: Colors.primary,
   },
   statusPillInactive: {
-    backgroundColor: '#FFDAD6',
-    borderColor: '#BA1A1A',
+    backgroundColor: Colors.dangerSoft,
+    borderColor: Colors.danger,
   },
   statusPillText: {
     fontSize: 9,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
     letterSpacing: 0.3,
   },
   statusPillTextActive: {
-    color: '#14512C',
+    color: Colors.primaryDark,
   },
   statusPillTextInactive: {
-    color: '#93000A',
+    color: Colors.danger,
   },
 
   // Ficha Geográfica y Parcelaria
   geoStrip: {
     flexDirection: 'row',
-    backgroundColor: '#F8FAF8',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#E8EDE9',
+    borderColor: Colors.border,
     borderRadius: Radius.sm,
     paddingVertical: 6,
     paddingHorizontal: 8,
@@ -1057,12 +1068,12 @@ const styles = StyleSheet.create({
     gap: 1,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: '#E8EDE9',
+    borderColor: Colors.border,
     paddingHorizontal: 6,
   },
   geoLabel: {
     fontSize: 8,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
     color: Colors.textMuted,
     letterSpacing: 0.4,
@@ -1074,8 +1085,9 @@ const styles = StyleSheet.create({
   },
   geoValue: {
     fontSize: 11,
+    fontFamily: Fonts.body,
     fontWeight: '700',
-    color: '#062011',
+    color: Colors.ink,
   },
 
   // Barra de Acciones de la Tarjeta
@@ -1085,7 +1097,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: '#F0F4F1',
+    borderTopColor: Colors.border,
   },
   actionsLeft: {
     flexDirection: 'row',
@@ -1100,19 +1112,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: Radius.sm,
+    ...Shadows.tactile1,
   },
   actionBtnPrimaryText: {
     color: '#FFFFFF',
     fontSize: 11,
+    fontFamily: Fonts.body,
     fontWeight: '700',
   },
   actionBtnSecondary: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#DDE3DE',
+    borderColor: Colors.border,
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: Radius.sm,
@@ -1120,6 +1134,7 @@ const styles = StyleSheet.create({
   actionBtnSecondaryText: {
     color: Colors.textSecondary,
     fontSize: 11,
+    fontFamily: Fonts.body,
     fontWeight: '600',
   },
   actionsRight: {
@@ -1131,9 +1146,9 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: Radius.sm,
-    backgroundColor: '#F8FAF8',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#DDE3DE',
+    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1141,45 +1156,46 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   actionIconBtnActivate: {
-    backgroundColor: '#D7F6DC',
-    borderColor: '#187A41',
+    backgroundColor: Colors.primaryLight,
+    borderColor: Colors.primary,
   },
   actionIconBtnDeactivate: {
-    backgroundColor: '#FFF0EE',
-    borderColor: '#FFDAD6',
+    backgroundColor: Colors.dangerSoft,
+    borderColor: Colors.danger,
   },
   actionIconBtnDanger: {
     width: 30,
     height: 30,
     borderRadius: Radius.sm,
-    backgroundColor: '#FFF0EE',
+    backgroundColor: Colors.dangerSoft,
     borderWidth: 1,
-    borderColor: '#FFDAD6',
+    borderColor: Colors.danger,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   // Estado Vacío
   emptyContainer: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
-    borderRadius: Radius.md,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     padding: Spacing.xl,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     marginVertical: Spacing.md,
-    ...Shadows.card,
+    ...Shadows.tactile1,
   },
   emptyTitle: {
     fontSize: 15,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: '#062011',
+    color: Colors.ink,
   },
   emptySubtitle: {
     fontSize: 12,
+    fontFamily: Fonts.body,
     color: Colors.textMuted,
     textAlign: 'center',
     maxWidth: 420,
@@ -1189,9 +1205,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#F0F5EF',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#CBD5CF',
+    borderColor: Colors.border,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: Radius.sm,
@@ -1199,6 +1215,7 @@ const styles = StyleSheet.create({
   },
   clearFiltersBtnText: {
     fontSize: 12,
+    fontFamily: Fonts.body,
     fontWeight: '700',
     color: Colors.primary,
   },

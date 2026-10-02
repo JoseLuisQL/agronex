@@ -1,5 +1,5 @@
 // expo/src/components/Header.tsx
-// Cabecera Oficial Unificada Andean Agritech Field OS (Stitch MCP)
+// Cabecera Oficial Unificada Andean Agritech Field OS (Stitch MCP / OpenDesign)
 // Compatible con versión Móvil y Web, con diseño responsivo unificado sin redundancia
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
@@ -8,7 +8,7 @@ import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions, Activity
 import { useRouter } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../theme/colors';
-import { Radius, Spacing, Typography } from '../theme/tokens';
+import { Radius, Spacing, Typography, Fonts } from '../theme/tokens';
 import { useApp } from '../context/AppProvider';
 import { useToast } from '../context/ToastContext';
 import { UserAvatar } from './UserAvatar';
@@ -163,7 +163,7 @@ export function Header({
                   <View
                     style={[
                       styles.localGreenDot,
-                      { backgroundColor: isOnline ? '#187A41' : Colors.tertiary },
+                      { backgroundColor: isOnline ? Colors.primary : Colors.tertiary },
                     ]}
                   />
                   <Text style={styles.localZeroMsText}>{isOnline ? 'EN LÍNEA' : 'MODO CAMPO'}</Text>
@@ -201,10 +201,10 @@ export function Header({
                     size={20}
                     color={
                       pendingSyncCount > 0
-                        ? Colors.secondary
+                        ? Colors.tertiary
                         : isOnline
                         ? Colors.primary
-                        : Colors.tertiary
+                        : Colors.textMuted
                     }
                   />
                 )}
@@ -235,9 +235,9 @@ export function Header({
 
 const styles = StyleSheet.create({
   wrapper: {
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.outlineVariant,
+    borderBottomColor: Colors.border,
     zIndex: 40,
   },
   telemetryBand: {
@@ -260,7 +260,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryFixed,
   },
   telemetryTextAlt: {
-    ...Typography.labelMicro,
+    fontFamily: Fonts.mono,
+    fontSize: 10,
     color: Colors.inverseOnSurface,
     fontWeight: '700',
     letterSpacing: 0.8,
@@ -274,21 +275,23 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryContainer,
     paddingHorizontal: 6,
     paddingVertical: 1.5,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.xs,
   },
   certPillText: {
-    ...Typography.labelMicro,
+    fontFamily: Fonts.body,
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 9,
+    letterSpacing: 0.3,
   },
   syncStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
   syncStatusText: {
-    ...Typography.labelMicro,
+    fontFamily: Fonts.mono,
+    fontSize: 10,
     fontWeight: '700',
   },
 
@@ -298,7 +301,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
   },
   leadingGroup: {
     flex: 1,
@@ -308,56 +311,32 @@ const styles = StyleSheet.create({
     marginRight: Spacing.xs,
   },
   backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.DEFAULT,
-    backgroundColor: Colors.surfaceContainerLow,
+    width: 40,
+    height: 40,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
-  },
-  avatarContainer: {
-    position: 'relative',
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 2,
-    borderColor: Colors.primaryContainer,
-    overflow: 'visible',
-    backgroundColor: Colors.surfaceContainerHighest,
-  },
-  avatarImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 19,
-  },
-  avatarOnlinePip: {
-    position: 'absolute',
-    bottom: -1,
-    right: -1,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: Colors.primary,
-    borderWidth: 1.5,
-    borderColor: Colors.surfaceContainerLowest,
+    borderColor: Colors.border,
   },
   brandTitleCol: {
     flex: 1,
     justifyContent: 'center',
   },
   brandTitle: {
+    fontFamily: Fonts.heading,
     fontSize: 15,
-    color: Colors.onSurface,
-    fontWeight: '800',
+    color: Colors.ink,
+    fontWeight: '700',
     lineHeight: 19,
     letterSpacing: -0.2,
   },
   brandSubtext: {
-    ...Typography.labelMicro,
-    color: Colors.onSurfaceVariant,
-    letterSpacing: 0.3,
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    color: Colors.textSecondary,
+    letterSpacing: 0.2,
     marginTop: 1,
   },
 
@@ -373,22 +352,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.primaryLine,
   },
   campaignPillText: {
-    ...Typography.labelMicro,
-    color: Colors.primary,
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    color: Colors.primaryDark,
     fontWeight: '700',
   },
   localZeroMsPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.surfaceContainerLow,
-    paddingHorizontal: 7,
-    paddingVertical: 3.5,
+    gap: 5,
+    backgroundColor: Colors.surfaceSubtle,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    borderColor: Colors.border,
   },
   localGreenDot: {
     width: 6,
@@ -396,25 +378,29 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   localZeroMsText: {
-    ...Typography.labelMicro,
-    color: Colors.onSurface,
+    fontFamily: Fonts.mono,
+    fontSize: 10,
+    color: Colors.ink,
     fontWeight: '700',
+    letterSpacing: 0.2,
   },
   syncIconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.surfaceContainerLowest,
+    width: 38,
+    height: 38,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   syncBadgeCount: {
     position: 'absolute',
-    top: -3,
-    right: -3,
-    backgroundColor: Colors.secondary,
-    borderRadius: 8,
+    top: -4,
+    right: -4,
+    backgroundColor: Colors.tertiary,
+    borderRadius: Radius.full,
     minWidth: 16,
     height: 16,
     alignItems: 'center',
@@ -423,35 +409,19 @@ const styles = StyleSheet.create({
   },
   syncBadgeText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 9,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
-    lineHeight: 12,
+    lineHeight: 11,
   },
   logoutButton: {
-    width: 34,
-    height: 34,
-    borderRadius: Radius.DEFAULT,
-    backgroundColor: Colors.surfaceContainerLow,
+    width: 38,
+    height: 38,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: Colors.outlineVariant,
-  },
-
-  screenHeader: {
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.xs,
-    paddingBottom: Spacing.sm,
-    backgroundColor: Colors.surfaceContainerLowest,
-  },
-  screenTitle: {
-    ...Typography.headlineLg,
-    color: Colors.onSurface,
-    fontWeight: '700',
-  },
-  screenSubtitle: {
-    ...Typography.bodySmall,
-    color: Colors.onSurfaceVariant,
-    marginTop: 2,
+    borderColor: Colors.border,
   },
 });

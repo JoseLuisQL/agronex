@@ -17,7 +17,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography, Shadows } from '../../src/theme/tokens';
+import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
 import { Card, Badge, Button, Header, EmptyState } from '../../src/components';
 import { UserFormModal, PasswordResetModal } from '../../src/components/modals';
 import type { User, ClientAction } from '../../../packages/contracts/src';
@@ -560,7 +560,7 @@ export default function UsersManagementScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F7F9F8',
+    backgroundColor: Colors.background,
   },
   scrollContent: {
     padding: Spacing.md,
@@ -575,10 +575,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: Radius.sm,
+    ...Shadows.tactile1,
   },
   headerActionBtnText: {
     color: '#FFFFFF',
     fontSize: 12,
+    fontFamily: Fonts.body,
     fontWeight: '700',
   },
   scrollContentDesktop: {
@@ -598,9 +600,11 @@ const styles = StyleSheet.create({
     minWidth: 140,
     padding: Spacing.md,
     gap: 4,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    ...Shadows.tactile1,
   },
   metricHeader: {
     flexDirection: 'row',
@@ -609,21 +613,21 @@ const styles = StyleSheet.create({
   },
   metricLabel: {
     fontSize: 9,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
     color: Colors.textMuted,
     letterSpacing: 0.5,
   },
   metricValue: {
     fontSize: 24,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: Colors.text,
+    color: Colors.ink,
     marginTop: 4,
   },
   metricSub: {
     fontSize: 10,
-    fontFamily: Typography.fonts.body,
+    fontFamily: Fonts.body,
     color: Colors.textMuted,
   },
   statusSplit: {
@@ -634,21 +638,23 @@ const styles = StyleSheet.create({
   },
   statusSplitActive: {
     fontSize: 13,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
-    color: '#187A41',
+    color: Colors.primary,
   },
   statusSplitInactive: {
     fontSize: 13,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
-    color: '#BA1A1A',
+    color: Colors.danger,
   },
   filterCard: {
     padding: Spacing.sm + 2,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    ...Shadows.tactile1,
   },
   filterBar: {
     flexDirection: 'column',
@@ -663,10 +669,10 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F7F9F8',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#BECABD',
-    borderRadius: Radius.md,
+    borderColor: Colors.border,
+    borderRadius: Radius.sm,
     paddingHorizontal: 10,
     height: 38,
     gap: 8,
@@ -675,8 +681,8 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 12,
-    fontFamily: Typography.fonts.body,
-    color: Colors.text,
+    fontFamily: Fonts.body,
+    color: Colors.ink,
   },
   chipsGroup: {
     flexDirection: 'row',
@@ -687,10 +693,10 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: Radius.full,
+    borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: '#BECABD',
-    backgroundColor: '#F7F9F8',
+    borderColor: Colors.border,
+    backgroundColor: Colors.surfaceContainerLow,
   },
   filterChipActive: {
     backgroundColor: Colors.primary,
@@ -698,21 +704,22 @@ const styles = StyleSheet.create({
   },
   filterChipText: {
     fontSize: 11,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.body,
     fontWeight: '600',
-    color: Colors.text,
+    color: Colors.textSecondary,
   },
   filterChipTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
   },
   tableCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
+    borderColor: Colors.border,
     overflow: 'hidden',
     padding: 0,
+    ...Shadows.tactile1,
   },
   tableScrollContainer: {
     minWidth: '100%',
@@ -726,15 +733,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: Spacing.md,
     paddingVertical: 12,
-    backgroundColor: '#EDF3EE',
+    backgroundColor: Colors.surfaceContainerLow,
     borderBottomWidth: 1.5,
-    borderBottomColor: '#CCD5CD',
+    borderBottomColor: Colors.border,
   },
   th: {
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
-    color: '#264A2F',
+    color: Colors.textSecondary,
     letterSpacing: 0.5,
   },
   tableRow: {
@@ -743,15 +750,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0F3F1',
-    backgroundColor: '#FFFFFF',
+    borderBottomColor: Colors.border,
+    backgroundColor: Colors.surface,
   },
   tableRowAlt: {
-    backgroundColor: '#FBFDFB',
+    backgroundColor: Colors.surfaceContainerLow,
   },
   tableRowInactive: {
-    opacity: 0.65,
-    backgroundColor: '#FFF9F8',
+    opacity: 0.75,
+    backgroundColor: Colors.dangerSoft,
   },
   colDni: {
     width: 120,
@@ -791,19 +798,19 @@ const styles = StyleSheet.create({
   },
   dniText: {
     fontSize: 12,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
     color: Colors.primary,
   },
   userNameText: {
     fontSize: 13,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '600',
-    color: Colors.text,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+    color: Colors.ink,
   },
   userDateText: {
     fontSize: 10,
-    fontFamily: Typography.fonts.body,
+    fontFamily: Fonts.body,
     color: Colors.textMuted,
     marginTop: 2,
   },
@@ -817,26 +824,26 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   roleBadgeProd: {
-    backgroundColor: '#D7F6DC',
+    backgroundColor: Colors.primaryLight,
   },
   roleBadgeAdmin: {
-    backgroundColor: '#BBDEFB',
+    backgroundColor: '#E3F2FD',
   },
   roleBadgeLabel: {
     fontSize: 9,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '700',
+    fontFamily: Fonts.mono,
+    fontWeight: '800',
   },
   roleBadgeProdLabel: {
-    color: Colors.primary,
+    color: Colors.primaryDark,
   },
   roleBadgeAdminLabel: {
     color: '#0D47A1',
   },
   phoneText: {
     fontSize: 12,
-    fontFamily: Typography.fonts.body,
-    color: Colors.text,
+    fontFamily: Fonts.body,
+    color: Colors.ink,
   },
   statusBadgeBox: {
     flexDirection: 'row',
@@ -844,29 +851,28 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: Radius.full,
+    borderRadius: Radius.xs,
     alignSelf: 'flex-start',
+    borderWidth: 1,
   },
   statusBadgeActive: {
-    backgroundColor: '#EFFBF2',
-    borderWidth: 1,
-    borderColor: '#BBE6C5',
+    backgroundColor: Colors.primaryLight,
+    borderColor: Colors.primary,
   },
   statusBadgeInactive: {
-    backgroundColor: '#FFF0EE',
-    borderWidth: 1,
-    borderColor: '#FFDAD6',
+    backgroundColor: Colors.dangerSoft,
+    borderColor: Colors.danger,
   },
   statusBadgeLabel: {
     fontSize: 9,
-    fontFamily: Typography.fonts.mono,
-    fontWeight: '700',
+    fontFamily: Fonts.mono,
+    fontWeight: '800',
   },
   statusBadgeActiveLabel: {
-    color: '#187A41',
+    color: Colors.primaryDark,
   },
   statusBadgeInactiveLabel: {
-    color: '#BA1A1A',
+    color: Colors.danger,
   },
   actionsCell: {
     flexDirection: 'row',
@@ -887,7 +893,7 @@ const styles = StyleSheet.create({
   },
   actionBtnKeyText: {
     fontSize: 11,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.body,
     fontWeight: '700',
     color: '#0D47A1',
   },
@@ -898,13 +904,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: Radius.sm,
-    backgroundColor: '#F0F9F2',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#C3E8CC',
+    borderColor: Colors.border,
   },
   actionBtnEditText: {
     fontSize: 11,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.body,
     fontWeight: '700',
     color: Colors.primary,
   },
@@ -917,22 +923,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   actionBtnToggleDeactivate: {
-    backgroundColor: '#FFF0EE',
-    borderColor: '#FFCDD2',
+    backgroundColor: Colors.dangerSoft,
+    borderColor: Colors.danger,
   },
   actionBtnToggleActivate: {
-    backgroundColor: '#EFFBF2',
-    borderColor: '#C8E6C9',
+    backgroundColor: Colors.primaryLight,
+    borderColor: Colors.primary,
   },
   cardsGrid: {
     gap: 10,
   },
   userCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     padding: Spacing.md,
     gap: 10,
+    ...Shadows.tactile1,
   },
   userCardHeader: {
     flexDirection: 'row',
@@ -952,16 +960,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarProd: {
-    backgroundColor: '#D7F6DC',
+    backgroundColor: Colors.primaryLight,
   },
   avatarAdmin: {
-    backgroundColor: '#BBDEFB',
+    backgroundColor: '#E3F2FD',
   },
   userNameCard: {
     fontSize: 14,
-    fontFamily: Typography.fonts.heading,
-    fontWeight: '700',
-    color: Colors.text,
+    fontFamily: Fonts.heading,
+    fontWeight: '800',
+    color: Colors.ink,
   },
   dniRowCard: {
     flexDirection: 'row',
@@ -971,12 +979,14 @@ const styles = StyleSheet.create({
   },
   dniTextCard: {
     fontSize: 11,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontWeight: '600',
   },
   userCardDetails: {
-    backgroundColor: '#F7F9F8',
+    backgroundColor: Colors.surfaceContainerLow,
+    borderWidth: 1,
+    borderColor: Colors.border,
     borderRadius: Radius.sm,
     padding: 10,
     gap: 6,
@@ -988,14 +998,14 @@ const styles = StyleSheet.create({
   },
   detailItemLabel: {
     fontSize: 10,
-    fontFamily: Typography.fonts.mono,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
     color: Colors.textMuted,
   },
   detailItemValue: {
     fontSize: 11,
-    fontFamily: Typography.fonts.body,
-    color: Colors.text,
+    fontFamily: Fonts.body,
+    color: Colors.ink,
     fontWeight: '600',
   },
   userCardActions: {
@@ -1018,7 +1028,7 @@ const styles = StyleSheet.create({
   },
   cardActionKeyText: {
     fontSize: 11,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.body,
     fontWeight: '700',
     color: '#0D47A1',
   },
@@ -1030,13 +1040,13 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingVertical: 8,
     borderRadius: Radius.sm,
-    backgroundColor: '#F0F9F2',
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: '#C3E8CC',
+    borderColor: Colors.border,
   },
   cardActionEditText: {
     fontSize: 11,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.body,
     fontWeight: '700',
     color: Colors.primary,
   },
@@ -1051,16 +1061,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   cardActionToggleDeact: {
-    backgroundColor: '#FFF0EE',
-    borderColor: '#FFCDD2',
+    backgroundColor: Colors.dangerSoft,
+    borderColor: Colors.danger,
   },
   cardActionToggleAct: {
-    backgroundColor: '#EFFBF2',
-    borderColor: '#C8E6C9',
+    backgroundColor: Colors.primaryLight,
+    borderColor: Colors.primary,
   },
   cardActionToggleText: {
     fontSize: 11,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.body,
     fontWeight: '700',
   },
   emptyBox: {
@@ -1071,13 +1081,13 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 14,
-    fontFamily: Typography.fonts.heading,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
-    color: Colors.text,
+    color: Colors.ink,
   },
   emptySub: {
     fontSize: 11,
-    fontFamily: Typography.fonts.body,
+    fontFamily: Fonts.body,
     color: Colors.textMuted,
     textAlign: 'center',
   },
