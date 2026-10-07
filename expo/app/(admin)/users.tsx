@@ -399,6 +399,7 @@ export default function UsersManagementScreen() {
                             style={styles.actionBtnKey}
                             onPress={() => handleOpenPasswordReset(u)}
                             accessibilityLabel="Restablecer Contraseña"
+                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                           >
                             <MaterialIcons name="vpn-key" size={13} color="#0D47A1" />
                             <Text style={styles.actionBtnKeyText}>Clave</Text>
@@ -409,6 +410,7 @@ export default function UsersManagementScreen() {
                             style={styles.actionBtnEdit}
                             onPress={() => handleOpenEdit(u)}
                             accessibilityLabel="Editar Datos"
+                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                           >
                             <MaterialIcons name="edit" size={13} color={Colors.primary} />
                             <Text style={styles.actionBtnEditText}>Editar</Text>
@@ -422,6 +424,7 @@ export default function UsersManagementScreen() {
                             ]}
                             onPress={() => handleToggleActive(u)}
                             accessibilityLabel={u.isActive ? 'Deshabilitar Cuenta' : 'Habilitar Cuenta'}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           >
                             <MaterialIcons
                               name={u.isActive ? 'block' : 'check'}
@@ -915,8 +918,8 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   actionBtnToggle: {
-    width: 28,
-    height: 28,
+    width: 32,
+    height: 32,
     borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1020,6 +1023,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
+    minHeight: 40,
     paddingVertical: 8,
     borderRadius: Radius.sm,
     backgroundColor: '#E3F2FD',
@@ -1038,6 +1042,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
+    minHeight: 40,
     paddingVertical: 8,
     borderRadius: Radius.sm,
     backgroundColor: Colors.surfaceContainerLow,
@@ -1056,6 +1061,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
+    minHeight: 40,
     paddingVertical: 8,
     borderRadius: Radius.sm,
     borderWidth: 1,

@@ -965,14 +965,12 @@ const styles = StyleSheet.create({
     width: '49.1%',
   },
   producerCardWitness: {
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.primary,
+    borderColor: Colors.primaryLine,
   },
   producerCardInactive: {
     opacity: 0.88,
     backgroundColor: Colors.surfaceContainerLow,
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.danger,
+    borderColor: Colors.border,
   },
 
   // Card Header: Avatar, Identidad y Estado

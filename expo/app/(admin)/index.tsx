@@ -27,6 +27,42 @@ import { AssessmentModal } from '../../src/components/modals/AssessmentModal';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
 import type { Evidence, Producer } from '../../../packages/contracts/src';
 
+const getLaborTitle = (type: string): { title: string; color: string; bgColor: string } => {
+  switch (type) {
+    case 'COSECHA':
+      return { title: 'Cosecha de Fruta', color: '#1B5E20', bgColor: '#E8F5E9' };
+    case 'RIEGO':
+      return { title: 'Riego Tecnificado', color: '#0284C7', bgColor: '#E0F2FE' };
+    case 'FERTILIZACION':
+      return { title: 'Abonado / Biol', color: '#1F6B43', bgColor: '#E6F1EA' };
+    case 'PODA':
+      return { title: 'Poda de Ramas', color: '#6B3FA0', bgColor: '#F2ECF9' };
+    case 'SANIDAD':
+    case 'CONTROL_PLAGAS':
+      return { title: 'Control de Plagas', color: '#B42318', bgColor: '#FBECEA' };
+    case 'POSTCOSECHA':
+      return { title: 'Clasificación de Fruta', color: '#8A5A12', bgColor: '#F7EFE1' };
+    case 'APLICACION_INSUMOS':
+      return { title: 'Aplicación de Insumo', color: '#0D766E', bgColor: '#E6F7F5' };
+    default:
+      return { title: 'Labor en Campo', color: Colors.primary, bgColor: Colors.surfaceSubtle };
+  }
+};
+
+const formatActivityDate = (dateStr: string) => {
+  if (!dateStr) return 'Hoy';
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    if (dateStr.startsWith(today)) return 'Hoy';
+    const d = new Date(dateStr);
+    const day = d.getDate().toString().padStart(2, '0');
+    const month = d.toLocaleDateString('es-PE', { month: 'short' });
+    return `${day} ${month}`;
+  } catch {
+    return dateStr;
+  }
+};
+
 export default function AdminDashboard() {
   const router = useRouter();
   const { snapshot, isOnline, syncNow, isSyncing, dispatch } = useApp();
@@ -420,16 +456,26 @@ export default function AdminDashboard() {
                     const prod = getProducerForLot(act.lotId);
                     const parcel = getParcelForLot(act.lotId);
                     const ev = evidences.find((e) => e.activityId === act.id);
+                    const laborCfg = getLaborTitle(act.type);
 
                     return (
                       <View key={act.id} style={styles.activityCompactItem}>
                         <View style={styles.activityCompactTop}>
                           <View style={styles.flexRow}>
-                            <LaborThumbnail type={act.type} size={28} />
+                            <LaborThumbnail type={act.type} size={32} />
                             <View style={{ marginLeft: 8 }}>
-                              <Text style={styles.activityTypeTitle}>{act.type}</Text>
-                              <Text style={styles.activityDateSubtitle}>
-                                {act.date} • Lote: {lot?.code || 'LOTE-AND-001'}
+                              <View style={styles.flexRow}>
+                                <View style={[styles.laborTypeBadge, { backgroundColor: laborCfg.bgColor }]}>
+                                  <Text style={[styles.activityTypeTitle, { color: laborCfg.color }]}>
+                                    {laborCfg.title}
+                                  </Text>
+                                </View>
+                                <Text style={styles.activityDateSubtitle}>
+                                  {formatActivityDate(act.createdAt || act.date)}
+                                </Text>
+                              </View>
+                              <Text style={styles.activityLotSubtitle}>
+                                Lote: {lot?.code || 'LOTE-AND-001'}
                               </Text>
                             </View>
                           </View>
@@ -437,16 +483,18 @@ export default function AdminDashboard() {
                             <TouchableOpacity
                               style={styles.auditEvidenceBtn}
                               activeOpacity={0.7}
+                              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                               onPress={() => handleOpenAuditModal(ev, lot?.id, lot?.code)}
+                              accessibilityLabel={`Auditar evidencia de ${laborCfg.title}`}
                             >
-                              <MaterialIcons name="photo-camera" size={12} color={Colors.primary} style={{ marginRight: 3 }} />
+                              <MaterialIcons name="photo-camera" size={13} color={Colors.primary} style={{ marginRight: 4 }} />
                               <Text style={styles.auditEvidenceBtnText}>Auditar</Text>
                             </TouchableOpacity>
                           ) : null}
                         </View>
 
                         <Text style={styles.activityDescText} numberOfLines={1}>
-                          {act.description || `Labor de ${act.type} registrada`}
+                          {act.description || `Labor de ${laborCfg.title.toLowerCase()} registrada`}
                         </Text>
 
                         <View style={styles.activityCompactFooter}>
@@ -609,8 +657,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: Colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    minHeight: 40,
+    paddingVertical: 9,
     borderRadius: Radius.sm,
     ...Shadows.tactile1,
   },
@@ -625,8 +674,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: Colors.surface,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    minHeight: 40,
+    paddingVertical: 9,
     borderRadius: Radius.sm,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -891,7 +941,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 7,
+    minHeight: 42,
+    paddingVertical: 10,
+    paddingHorizontal: Spacing.sm,
     borderRadius: Radius.sm,
     backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
@@ -921,6 +973,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  laborTypeBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: Radius.xs,
+    marginRight: 6,
+  },
   activityTypeTitle: {
     ...Typography.labelSmall,
     fontFamily: Fonts.heading,
@@ -931,6 +989,12 @@ const styles = StyleSheet.create({
     ...Typography.labelMicro,
     fontFamily: Fonts.mono,
     color: Colors.textMuted,
+  },
+  activityLotSubtitle: {
+    ...Typography.labelMicro,
+    fontFamily: Fonts.mono,
+    color: Colors.textMuted,
+    marginTop: 1,
   },
   activityDescText: {
     ...Typography.bodySmall,
@@ -954,8 +1018,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    minHeight: 28,
     borderRadius: Radius.xs,
   },
   auditEvidenceBtnText: {
@@ -976,7 +1041,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: Colors.primary,
-    paddingVertical: 8,
+    minHeight: 44,
+    paddingVertical: 10,
+    paddingHorizontal: Spacing.sm,
     borderRadius: Radius.sm,
     ...Shadows.tactile1,
   },
@@ -992,7 +1059,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: Colors.surface,
-    paddingVertical: 8,
+    minHeight: 44,
+    paddingVertical: 10,
+    paddingHorizontal: Spacing.sm,
     borderRadius: Radius.sm,
     borderWidth: 1,
     borderColor: Colors.border,

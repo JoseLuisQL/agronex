@@ -13,6 +13,7 @@ import { Colors } from '../theme/colors';
 import { Radius, Spacing, Typography, Fonts } from '../theme/tokens';
 import { Badge } from './Badge';
 import { UserAvatar } from './UserAvatar';
+import { AgronexLogo } from './AgronexLogo';
 import type { UserRole } from '../../../packages/contracts/src';
 
 interface DesktopSidebarProps {
@@ -145,20 +146,9 @@ export function DesktopSidebar({
 
   return (
     <View style={styles.sidebar}>
-      {/* 1. Header de Marca / OS */}
+      {/* 1. Header de Marca Oficial AGRONEX */}
       <View style={styles.brandContainer}>
-        <View style={styles.brandIconWrapper}>
-          <MaterialIcons name="eco" size={22} color="#FFFFFF" />
-        </View>
-        <View style={styles.brandTextWrapper}>
-          <View style={styles.brandRow}>
-            <Text style={styles.brandName}>AGRONEX</Text>
-            <View style={styles.versionBadge}>
-              <Text style={styles.versionText}>V2</Text>
-            </View>
-          </View>
-          <Text style={styles.brandTagline}>Andean Agritech Field OS</Text>
-        </View>
+        <AgronexLogo variant="horizontal" height={36} showTagline={false} style={{ alignSelf: 'flex-start' }} />
       </View>
 
       {/* 2. Badge Agroclimático de Territorio */}

@@ -465,8 +465,8 @@ export default function ProductorDashboard() {
                     return (
                       <TouchableOpacity
                         key={act.id}
-                        activeOpacity={0.85}
-                        style={[styles.historyItem, { borderLeftColor: cfg.borderColor }]}
+                        activeOpacity={0.8}
+                        style={styles.historyItem}
                         onPress={() => {
                           if (matchedEvidence) {
                             setInspectEvidence(matchedEvidence);
@@ -488,9 +488,11 @@ export default function ProductorDashboard() {
 
                           <View style={styles.historyItemTextCol}>
                             <View style={styles.historyItemTopRow}>
-                              <Text style={[styles.historyItemTitle, { color: cfg.color }]}>
-                                {cfg.title}
-                              </Text>
+                              <View style={[styles.laborTypeBadge, { backgroundColor: cfg.bgColor }]}>
+                                <Text style={[styles.historyItemTitle, { color: cfg.color }]}>
+                                  {cfg.title}
+                                </Text>
+                              </View>
                               <View style={styles.dateBadge}>
                                 <Text style={styles.dateBadgeText}>
                                   {formatActivityDate(act.createdAt || act.date)}
@@ -505,7 +507,7 @@ export default function ProductorDashboard() {
                             {photoUri ? (
                               <View style={styles.photoIndicator}>
                                 <MaterialIcons name="photo-camera" size={13} color={Colors.primary} style={{ marginRight: 4 }} />
-                                <Text style={styles.photoIndicatorText}>Foto guardada</Text>
+                                <Text style={styles.photoIndicatorText}>Foto de evidencia</Text>
                               </View>
                             ) : null}
                           </View>
@@ -964,7 +966,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     borderRadius: Radius.md,
     padding: Spacing.sm + 2,
-    borderLeftWidth: 4,
+    minHeight: 64,
   },
   historyItemRow: {
     flexDirection: 'row',
@@ -978,12 +980,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 2,
+    marginBottom: 4,
+  },
+  laborTypeBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: Radius.xs,
   },
   historyItemTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '700',
+    letterSpacing: 0.2,
   },
   dateBadge: {
     backgroundColor: Colors.surfaceContainerLow,

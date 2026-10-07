@@ -12,6 +12,7 @@ import { Radius, Spacing, Typography, Fonts } from '../theme/tokens';
 import { useApp } from '../context/AppProvider';
 import { useToast } from '../context/ToastContext';
 import { UserAvatar } from './UserAvatar';
+import { AgronexLogo } from './AgronexLogo';
 
 interface HeaderProps {
   title?: string;
@@ -19,6 +20,7 @@ interface HeaderProps {
   showBack?: boolean;
   showTelemetryBand?: boolean;
   showAvatar?: boolean;
+  showLogo?: boolean;
   rightAction?: React.ReactNode;
   greeting?: string;
   location?: string;
@@ -31,6 +33,7 @@ export function Header({
   showBack = false,
   showTelemetryBand = true,
   showAvatar = true,
+  showLogo = false,
   rightAction,
   greeting,
   location,
@@ -120,9 +123,12 @@ export function Header({
               style={styles.backButton}
               accessibilityLabel="Volver"
               activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
               <MaterialIcons name="arrow-back" size={22} color={Colors.primary} />
             </TouchableOpacity>
+          ) : showLogo ? (
+            <AgronexLogo variant="symbol" height={36} width={36} style={{ marginRight: Spacing.xs }} />
           ) : showAvatar ? (
             <UserAvatar
               uri={(user as { avatar?: string } | null)?.avatar || null}
@@ -159,14 +165,14 @@ export function Header({
               ) : null}
 
               {isDesktop && (
-                <View style={styles.localZeroMsPill}>
+                <View style={styles.networkStatusPill}>
                   <View
                     style={[
-                      styles.localGreenDot,
+                      styles.networkDot,
                       { backgroundColor: isOnline ? Colors.primary : Colors.tertiary },
                     ]}
                   />
-                  <Text style={styles.localZeroMsText}>{isOnline ? 'EN LÍNEA' : 'MODO CAMPO'}</Text>
+                  <Text style={styles.networkStatusText}>{isOnline ? 'CONECTADO' : 'MODO CAMPO'}</Text>
                 </View>
               )}
 
@@ -174,6 +180,7 @@ export function Header({
                 style={styles.syncIconButton}
                 activeOpacity={0.7}
                 disabled={isSyncing}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                 onPress={async () => {
                   if (user?.role === 'productor') {
                     router.push('/(productor)/offline-queue');
@@ -221,6 +228,7 @@ export function Header({
                   onPress={handleLogout}
                   style={styles.logoutButton}
                   accessibilityLabel="Cerrar sesión"
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                 >
                   <MaterialIcons name="logout" size={16} color={Colors.textSecondary} />
                 </TouchableOpacity>
@@ -361,7 +369,7 @@ const styles = StyleSheet.create({
     color: Colors.primaryDark,
     fontWeight: '700',
   },
-  localZeroMsPill: {
+  networkStatusPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -372,12 +380,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  localGreenDot: {
+  networkDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
   },
-  localZeroMsText: {
+  networkStatusText: {
     fontFamily: Fonts.mono,
     fontSize: 10,
     color: Colors.ink,

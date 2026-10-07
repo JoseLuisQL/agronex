@@ -23,7 +23,7 @@ import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
 import { apiRequest, getBaseApiUrl } from '../../src/api/client';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
-import { UserAvatar, LaborThumbnail, useToast } from '../../src/components';
+import { UserAvatar, LaborThumbnail, useToast, AgronexLogo } from '../../src/components';
 import type { Evidence } from '../../../packages/contracts/src';
 
 const DON_FORTUNATO_AVATAR =
@@ -343,7 +343,7 @@ export default function PublicTraceScreen() {
             <View style={styles.bandRight}>
               <View style={styles.shaBadge}>
                 <MaterialIcons name="lock" size={12} color="#5FE291" />
-                <Text style={styles.shaBadgeText}>SHA-256 VERIFICADO</Text>
+                <Text style={styles.shaBadgeText}>PASAPORTE INMUTABLE RN-01</Text>
               </View>
               <View style={styles.syncBadge}>
                 <View style={styles.syncDotPulse} />
@@ -358,24 +358,21 @@ export default function PublicTraceScreen() {
       <View style={styles.mainHeader}>
         <View style={styles.mainHeaderInner}>
           <View style={styles.headerLeftGroup}>
-            <View style={styles.brandIconBox}>
-              <MaterialIcons name="eco" size={26} color={Colors.primary} />
-            </View>
+            <AgronexLogo variant="horizontal" height={40} showTagline={false} />
             <View>
               <View style={styles.headerBadgesRow}>
-                <Text style={styles.brandTitle}>AGRONEX TRACE</Text>
                 <View style={styles.passportVersionBadge}>
-                  <Text style={styles.passportVersionText}>PASAPORTE DIGITAL V2.4</Text>
+                  <Text style={styles.passportVersionText}>PASAPORTE DIGITAL</Text>
                 </View>
                 <View style={styles.globalGapBadge}>
                   <Text style={styles.globalGapText}>GLOBALG.A.P. IFA v5.4</Text>
                 </View>
               </View>
               <Text style={styles.headerTitle}>
-                Pasaporte Digital de Trazabilidad: <Text style={{ color: Colors.primary }}>Palto Hass</Text>
+                Ficha de Trazabilidad: <Text style={{ color: Colors.primary }}>Palto Hass</Text>
               </Text>
               <Text style={styles.headerSubtitle}>
-                Cooperativa Agraria Andarapa Ltda. • Valle Huaycco • Campaña Exportación 2024 / 2025
+                Cooperativa Agraria Andarapa Ltda. • Valle Huaycco • Campaña Exportación
               </Text>
             </View>
           </View>
@@ -776,7 +773,7 @@ export default function PublicTraceScreen() {
                     return (
                       <View key={act.id || idx} style={styles.timelineItemRow}>
                         <View style={[styles.timelineNodeDot, { backgroundColor: nodeColor }]} />
-                        <View style={[styles.timelineCardContent, { borderLeftColor: nodeColor }]}>
+                        <View style={styles.timelineCardContent}>
                           <View style={styles.timelineItemHeader}>
                             <View style={styles.timelineItemTitleGroup}>
                               <View style={[styles.activityTypePill, { backgroundColor: nodeColor }]}>
@@ -2034,7 +2031,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderLeftWidth: 3,
     borderRadius: Radius.md,
     padding: Spacing.sm,
   },

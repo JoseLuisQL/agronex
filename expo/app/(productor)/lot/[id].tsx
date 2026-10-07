@@ -994,10 +994,10 @@ const styles = StyleSheet.create({
   qrAdviceCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: Colors.surfaceContainerHigh,
+    backgroundColor: Colors.primarySoft,
     borderRadius: Radius.md,
-    borderLeftWidth: 4,
-    borderLeftColor: Colors.primary,
+    borderWidth: 1,
+    borderColor: Colors.primaryLine,
     padding: Spacing.sm + 2,
     marginVertical: Spacing.sm,
   },

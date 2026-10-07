@@ -12,6 +12,7 @@ export * from './QrCodeRenderer';
 export * from './EmptyState';
 export * from './FieldStepper';
 export * from './FieldChipGroup';
+export * from './AgronexLogo';
 export * from './icons';
 export * from './illustrations';
 export * from './modals';

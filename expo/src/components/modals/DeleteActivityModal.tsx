@@ -177,7 +177,7 @@ export function DeleteActivityModal({
                       style={{ marginRight: 8 }}
                     />
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.lockedBannerTitle}>Labor Auditada (AUDITED_LOCKED)</Text>
+                      <Text style={styles.lockedBannerTitle}>Labor Auditada y Rubricada</Text>
                       <Text style={styles.lockedBannerText}>
                         Esta labor ha sido validada y rubricada por un auditor técnico. Solamente un administrador puede anular labores auditadas.
                       </Text>
@@ -345,26 +345,26 @@ const styles = StyleSheet.create({
   infoBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: Colors.surfaceContainerHigh,
+    backgroundColor: Colors.primarySoft,
     borderRadius: Radius.md,
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.primary,
+    borderWidth: 1,
+    borderColor: Colors.primaryLine,
     padding: Spacing.sm,
     marginBottom: Spacing.md,
   },
   infoBannerText: {
     ...Typography.bodyXs,
-    color: Colors.text,
+    color: Colors.ink,
     flex: 1,
     lineHeight: 18,
   },
   lockedBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFDAD6',
+    backgroundColor: Colors.dangerSoft,
     borderRadius: Radius.md,
-    borderLeftWidth: 3,
-    borderLeftColor: '#BA1A1A',
+    borderWidth: 1,
+    borderColor: '#F3C5C0',
     padding: Spacing.md,
     marginBottom: Spacing.md,
   },

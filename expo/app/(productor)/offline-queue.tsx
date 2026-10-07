@@ -1562,8 +1562,8 @@ const styles = StyleSheet.create({
 
   // Rechazados
   cardRejectedBorder: {
-    borderLeftWidth: 4,
-    borderLeftColor: Colors.danger,
+    borderWidth: 1,
+    borderColor: Colors.danger,
   },
   rejectedCounterPill: {
     backgroundColor: Colors.dangerSoft,
