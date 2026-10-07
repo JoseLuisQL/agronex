@@ -23,7 +23,7 @@ import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Fonts, Shadows } from '../../src/theme/tokens';
 import { UserAvatar } from '../../src/components/UserAvatar';
-import { useToast } from '../../src/components';
+import { useToast, AvocadoFruitIcon, AndarapaTerracesBanner } from '../../src/components';
 
 const DON_FORTUNATO_AVATAR =
   'https://lh3.googleusercontent.com/aida/AEtjO1WxLk_6jBkzbPkAqjaqo6revmqbLzTMyNwewpWw6BsDRobMr-LDcX0Agd_RZ-ltaAsVYv1wbKH6yWhjW2rbz1jYrQdVgPki_GC_Yu9K__Lkni24VOxwyvNH-o6AiBINXhY3BqX85LfeJgv0CPFZuEdQw2pq6ux1eBYY5ED0xgg4SvcuKwEKWwmKMt3T76kDO0MPTNu50VuVSWtmZnMW9369Sf754YMUuOC1cOWbYycqPQkQI-xcfElxLLo';
@@ -139,7 +139,7 @@ export default function LoginScreen() {
       {!isDesktop && (
         <View style={styles.brandHero}>
           <View style={styles.brandLogoBox}>
-            <MaterialIcons name="eco" size={32} color="#FFFFFF" />
+            <AvocadoFruitIcon size={38} />
           </View>
           <View style={styles.brandBadge}>
             <Text style={styles.brandBadgeText}>SUITE MULTIPLATAFORMA ANDARAPA</Text>
@@ -315,14 +315,14 @@ export default function LoginScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Resguardo Criptográfico & Certificación */}
+      {/* Resguardo & Conectividad */}
       <View style={styles.securityBox}>
         <View style={styles.securityHeader}>
           <MaterialIcons name="security" size={16} color={Colors.primary} />
-          <Text style={styles.securityTitle}>Almacenamiento Seguro Particionado</Text>
+          <Text style={styles.securityTitle}>Modo Fuera de Línea Garantizado</Text>
         </View>
         <Text style={styles.securityText}>
-          Cada sesión en Andarapa OS almacena las labores de campo en almacenamiento local AsyncStorage particionado por DNI (agro_snap_v1 / agro_outbox_v1), permitiendo el trabajo continuo sin conectividad a internet (0 ms de latencia visual).
+          Permite el registro continuo de labores y fotos en campo sin necesidad de internet. Todas las acciones se guardan de forma segura en el teléfono y se sincronizan al conectarse a una red.
         </Text>
       </View>
 
@@ -349,7 +349,9 @@ export default function LoginScreen() {
               onError={() => setDesktopImgError(true)}
             />
           ) : (
-            <View style={[styles.desktopLeftImage, { backgroundColor: Colors.inverseSurface }]} />
+            <View style={[styles.desktopLeftImage, { overflow: 'hidden' }]}>
+              <AndarapaTerracesBanner width="100%" height="100%" />
+            </View>
           )}
           <View style={styles.desktopLeftOverlay} />
 
@@ -412,13 +414,13 @@ export default function LoginScreen() {
 
               <View style={[styles.specRow, styles.specRowLast]}>
                 <View style={styles.specMetaCol}>
-                  <Text style={styles.specCode}>OFFLINE-FIRST</Text>
-                  <Text style={styles.specLabel}>Arquitectura Local</Text>
+                  <Text style={styles.specCode}>OPERACIÓN LOCAL</Text>
+                  <Text style={styles.specLabel}>Sin Internet</Text>
                 </View>
                 <View style={styles.specDataCol}>
-                  <Text style={styles.specValue}>0 ms Latencia • AsyncStorage / DNI</Text>
+                  <Text style={styles.specValue}>Disponibilidad Total en Campo</Text>
                   <Text style={styles.specDetail}>
-                    Reductor optimista funcional puro y sincronización atómica idempotente en lote vía POST /api/sync.
+                    Captura instantánea de cuadernos agrícolas y sincronización automática y segura con el servidor central.
                   </Text>
                 </View>
               </View>

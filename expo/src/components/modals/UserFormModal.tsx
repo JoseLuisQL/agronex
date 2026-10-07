@@ -209,7 +209,7 @@ export function UserFormModal({
 
         toast.success(
           'Usuario Actualizado',
-          `0 ms de latencia: Datos de ${cleanName} guardados y encolados en outbox.`
+          `Datos de ${cleanName} actualizados correctamente.`
         );
       } else {
         // CREACIÓN DE USUARIO
@@ -233,7 +233,7 @@ export function UserFormModal({
 
         toast.success(
           'Usuario Creado',
-          `0 ms: Usuario ${cleanName} (${role.toUpperCase()}) registrado con éxito.`
+          `Usuario ${cleanName} (${role.toUpperCase()}) registrado con éxito.`
         );
       }
       onClose();

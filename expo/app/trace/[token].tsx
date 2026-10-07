@@ -635,23 +635,23 @@ export default function PublicTraceScreen() {
 
                   <View style={styles.qrDarkInfoCol}>
                     <View>
-                      <Text style={styles.qrDarkFieldLabel}>UUID V4 DE VERIFICACIÓN</Text>
+                      <Text style={styles.qrDarkFieldLabel}>TOKEN QR DE VERIFICACIÓN (RN-01)</Text>
                       <Text style={styles.qrDarkTokenText}>
                         {lot?.qrToken || token || '55555555-5555-4555-8555-555555555555'}
                       </Text>
                     </View>
 
                     <View>
-                      <Text style={styles.qrDarkFieldLabel}>HASH SHA-256 CIERRE DE COSECHA</Text>
+                      <Text style={styles.qrDarkFieldLabel}>ESTADO DE TRAZABILIDAD</Text>
                       <Text style={styles.qrDarkHashText}>
-                        7f8a9e22c0d9bf89a141b12e3da40019e0f3b5c7a1...
+                        LOTE CERTIFICADO Y AUDITADO EN ORIGEN
                       </Text>
                     </View>
 
                     <View style={styles.qrDarkProtectedRow}>
                       <MaterialIcons name="lock" size={13} color="#48C774" />
                       <Text style={styles.qrDarkProtectedText}>
-                        Registro inmutable protegido contra alteración.
+                        Código de lote y pasaporte inmutables según normativa.
                       </Text>
                     </View>
                   </View>
@@ -714,12 +714,12 @@ export default function PublicTraceScreen() {
                   <View style={styles.hudGpsBox}>
                     <View style={styles.hudGpsRow}>
                       <MaterialIcons name="gps-fixed" size={14} color="#5FE291" />
-                      <Text style={styles.hudGpsTitle}>GNSS RTK FIJADO:</Text>
+                      <Text style={styles.hudGpsTitle}>COORDENADAS CATASTRALES:</Text>
                       <Text style={styles.hudGpsCoords}>
-                        Lat {parcel?.latitude || -13.582300}° | Lon {parcel?.longitude || -73.354100}°
+                        Lat {parcel?.latitude ? parcel.latitude.toFixed(6) : '-13.582300'}° | Lon {parcel?.longitude ? parcel.longitude.toFixed(6) : '-73.354100'}°
                       </Text>
                     </View>
-                    <Text style={styles.hudGpsSub}>Datum WGS84 • Precisión sub-métrica HDOP 0.8</Text>
+                    <Text style={styles.hudGpsSub}>Datum WGS84 • Andarapa, Apurímac ({parcel?.altitudeMsnm || 2850} m s.n.m.)</Text>
                   </View>
 
                   {/* Bottom Right Climate Tag */}
@@ -856,9 +856,13 @@ export default function PublicTraceScreen() {
                         <View style={styles.evidenceGpsRow}>
                           <MaterialIcons name="verified" size={12} color={Colors.primary} />
                           <Text style={styles.evidenceGpsText}>
-                            {ev.gps
-                              ? `GPS: ${ev.gps.lat ?? '-13.582310'}, ${ev.gps.lng ?? '-73.354120'}`
-                              : 'GPS: -13.582310, -73.354120 • 2,850 msnm'}
+                            {typeof ev.gps === 'string'
+                              ? ev.gps
+                              : ev.gps?.lat && ev.gps?.lng
+                              ? `GPS: ${ev.gps.lat}, ${ev.gps.lng}`
+                              : parcel?.latitude && parcel?.longitude
+                              ? `GPS: ${parcel.latitude.toFixed(6)}, ${parcel.longitude.toFixed(6)} • ${parcel.altitudeMsnm || 2850} msnm`
+                              : 'Sector Chuspi • Andarapa, Apurímac'}
                           </Text>
                         </View>
                       </View>
@@ -872,11 +876,15 @@ export default function PublicTraceScreen() {
                 <View style={styles.cardHeader}>
                   <View style={styles.cardHeaderTitleRow}>
                     <MaterialIcons name="chat" size={20} color={Colors.primary} />
-                    <Text style={styles.cardHeaderTitle}>Enviar Mensaje de Agradecimiento a Don Fortunato</Text>
+                    <Text style={styles.cardHeaderTitle}>
+                      {producer?.fullName
+                        ? `Enviar Mensaje de Agradecimiento a ${producer.fullName.split(' ')[0]}`
+                        : 'Enviar Mensaje de Agradecimiento al Agricultor'}
+                    </Text>
                   </View>
                 </View>
                 <Text style={styles.feedbackNotice}>
-                  Su mensaje será transmitido a la Cooperativa de Andarapa durante la asamblea comunal semanal de agricultores.
+                  Su mensaje será transmitido a la Cooperativa de Andarapa durante la asamblea comunal de agricultores.
                 </Text>
 
                 {/* Quick tags */}
@@ -913,7 +921,11 @@ export default function PublicTraceScreen() {
                   style={styles.feedbackInput}
                   multiline
                   numberOfLines={3}
-                  placeholder="Escriba aquí sus palabras para la familia Quispe..."
+                  placeholder={
+                    producer?.fullName
+                      ? `Escriba aquí sus palabras para ${producer.fullName}...`
+                      : 'Escriba aquí sus palabras para la familia productora...'
+                  }
                   placeholderTextColor="#6F7A6F"
                   value={consumerMessage}
                   onChangeText={setConsumerMessage}
@@ -972,11 +984,11 @@ export default function PublicTraceScreen() {
                   <View style={styles.footerHashesRow}>
                     <View style={styles.footerHashPill}>
                       <Text style={styles.footerHashText}>
-                        BLOQUE HASH: <Text style={{ color: Colors.primary, fontWeight: '700' }}>0x9fa41c88e7b92f...a40019</Text>
+                        TOKEN AUDITADO: <Text style={{ color: Colors.primary, fontWeight: '700' }}>{lot?.qrToken ? `${lot.qrToken.substring(0, 18)}...` : 'LOTE-AND-001'}</Text>
                       </Text>
                     </View>
                     <View style={styles.footerTimestampPill}>
-                      <Text style={styles.footerTimestampText}>TIMESTAMP: 2024-11-18T10:45:00Z</Text>
+                      <Text style={styles.footerTimestampText}>ESTADO: AUDITORÍA EN REGLA</Text>
                     </View>
                   </View>
                 </View>

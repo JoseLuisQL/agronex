@@ -285,7 +285,7 @@ export default function AdminDashboard() {
                 {metrics.totalActivities}
               </Text>
               <Text style={styles.kpiSubtext}>
-                Actividades registradas en outbox
+                Actividades registradas en los lotes
               </Text>
             </View>
           </View>
@@ -410,7 +410,7 @@ export default function AdminDashboard() {
                 </View>
 
                 <Text style={styles.cardDescription}>
-                  Registro continuo de labores agronómicas capturadas con 0 ms de latencia:
+                  Registro continuo de labores agronómicas realizadas en campo:
                 </Text>
 
                 {/* Lista compacta de labores */}
@@ -505,8 +505,8 @@ export default function AdminDashboard() {
                     activeOpacity={0.85}
                     onPress={() => router.push('/(admin)/research')}
                   >
-                    <MaterialIcons name="table-chart" size={15} color={Colors.primary} style={{ marginRight: 6 }} />
-                    <Text style={styles.researchBtnSecondaryText}>Descargar SPSS (.sps)</Text>
+                    <MaterialIcons name="science" size={15} color={Colors.primary} style={{ marginRight: 6 }} />
+                    <Text style={styles.researchBtnSecondaryText}>Ir al Módulo de Tesis</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -545,7 +545,7 @@ export default function AdminDashboard() {
             payload: { evidenceId, approved: true },
           });
           toast.success(
-            'Auditoría Registrada (0 ms)',
+            'Auditoría Registrada',
             'Evidencia certificada con estado APROBADO: se publicará en la ficha pública de trazabilidad al sincronizar.'
           );
         }}
@@ -556,7 +556,7 @@ export default function AdminDashboard() {
             payload: { evidenceId, approved: false },
           });
           toast.warning(
-            'Auditoría Registrada (0 ms)',
+            'Auditoría Registrada',
             'Evidencia marcada como RECHAZADA: no se publicará en el portal público de trazabilidad.'
           );
         }}

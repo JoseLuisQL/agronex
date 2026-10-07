@@ -330,11 +330,11 @@ export default function LotsScreen() {
                       onPress={() => setSelectedLotForQr(lot)}
                     />
                     <Button
-                      title="Ficha Lote"
+                      title="Ver Trazabilidad"
                       variant="outline"
                       size="sm"
-                      iconName="assignment"
-                      onPress={() => router.push(`/(productor)/lot/${lot.id}` as Href)}
+                      iconName="travel-explore"
+                      onPress={() => router.push(`/trace/${lot.qrToken}` as Href)}
                     />
                     {lot.status !== 'ELIMINADO_LOGICO' && (
                       <Button

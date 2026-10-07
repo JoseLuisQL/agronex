@@ -1,7 +1,7 @@
 // expo/app/(productor)/index.tsx
-// Panel de Campo - Palto Hass Andarapa (Andean Agritech Field OS - OpenDesign / Stitch MCP)
-// Estructura definitiva y pulida para campo con contraste solar a 2,850 m s.n.m.
-// REGLAS: Cero emojis. MaterialIcons vectoriales. Altura compacta y ergonómica.
+// Panel de Campo para el Productor - AGRONEX OS
+// Diseñado para agricultores en Andarapa: fácil de usar, tipografía grande, cero jerga informática, cero emojis.
+// Conexión en tiempo real con el Snapshot y Outbox offline-first.
 
 import React, { useState, useMemo } from 'react';
 import {
@@ -22,6 +22,16 @@ import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
 import { SelectLotModal } from '../../src/components/modals/SelectLotModal';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
+import {
+  AvocadoTreeIcon,
+  QrPassportIcon,
+  OfflineShieldIcon,
+  HarvestCrateIcon,
+} from '../../src/components/icons';
+import {
+  AndarapaTerracesBanner,
+  OfflineVaultIllustration,
+} from '../../src/components/illustrations';
 import type {
   Evidence,
   Activity,
@@ -39,7 +49,7 @@ const getLaborVisualConfig = (type: ActivityType) => {
   switch (type) {
     case 'COSECHA':
       return {
-        title: 'Cosecha de Frutos Hass',
+        title: 'Cosecha de Palta',
         icon: 'shopping-basket' as keyof typeof MaterialIcons.glyphMap,
         color: '#A25700',
         borderColor: '#A25700',
@@ -47,7 +57,7 @@ const getLaborVisualConfig = (type: ActivityType) => {
       };
     case 'RIEGO':
       return {
-        title: 'Riego Tecnificado',
+        title: 'Riego del Lote',
         icon: 'water-drop' as keyof typeof MaterialIcons.glyphMap,
         color: '#1D5C7A',
         borderColor: '#1D5C7A',
@@ -55,7 +65,7 @@ const getLaborVisualConfig = (type: ActivityType) => {
       };
     case 'FERTILIZACION':
       return {
-        title: 'Fertilización / Biol',
+        title: 'Abonado / Biol',
         icon: 'eco' as keyof typeof MaterialIcons.glyphMap,
         color: '#1F6B43',
         borderColor: '#1F6B43',
@@ -63,7 +73,7 @@ const getLaborVisualConfig = (type: ActivityType) => {
       };
     case 'PODA':
       return {
-        title: 'Poda Sanitaria',
+        title: 'Poda de Ramas',
         icon: 'content-cut' as keyof typeof MaterialIcons.glyphMap,
         color: '#6B3FA0',
         borderColor: '#6B3FA0',
@@ -71,7 +81,7 @@ const getLaborVisualConfig = (type: ActivityType) => {
       };
     case 'SANIDAD':
       return {
-        title: 'Control Fitosanitario',
+        title: 'Control de Plagas',
         icon: 'pest-control' as keyof typeof MaterialIcons.glyphMap,
         color: '#B42318',
         borderColor: '#B42318',
@@ -79,7 +89,7 @@ const getLaborVisualConfig = (type: ActivityType) => {
       };
     case 'POSTCOSECHA':
       return {
-        title: 'Postcosecha y Selección',
+        title: 'Clasificación de Fruta',
         icon: 'inventory-2' as keyof typeof MaterialIcons.glyphMap,
         color: '#8A5A12',
         borderColor: '#8A5A12',
@@ -87,7 +97,7 @@ const getLaborVisualConfig = (type: ActivityType) => {
       };
     case 'APLICACION_INSUMOS':
       return {
-        title: 'Aplicación de Insumos',
+        title: 'Aplicación de Insumo',
         icon: 'science' as keyof typeof MaterialIcons.glyphMap,
         color: '#0D766E',
         borderColor: '#0D766E',
@@ -107,13 +117,14 @@ const getLaborVisualConfig = (type: ActivityType) => {
 const formatActivityDate = (dateStr: string) => {
   if (!dateStr) return 'Hoy';
   try {
-    if (dateStr.includes('T')) {
-      const d = new Date(dateStr);
-      const hours = d.getHours().toString().padStart(2, '0');
-      const mins = d.getMinutes().toString().padStart(2, '0');
-      return `${d.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' })} ${hours}:${mins}`;
+    const today = new Date().toISOString().split('T')[0];
+    if (dateStr.startsWith(today)) {
+      return 'Hoy';
     }
-    return dateStr;
+    const d = new Date(dateStr);
+    const day = d.getDate().toString().padStart(2, '0');
+    const month = d.toLocaleDateString('es-PE', { month: 'short' });
+    return `${day} ${month}`;
   } catch {
     return dateStr;
   }
@@ -150,7 +161,7 @@ export default function ProductorDashboard() {
     );
   }, [activities, selectedLotId]);
 
-  // Métricas Clave del Lote (ISO 25010: Precisión agronómica sin datos ficticios)
+  // Resumen comprensible para el productor
   const productionMetrics = useMemo(() => {
     const lotActivities = activities.filter((a) => a.lotId === selectedLotId || !selectedLotId);
     const harvestActs = lotActivities.filter((a) => a.type === 'COSECHA');
@@ -186,60 +197,81 @@ export default function ProductorDashboard() {
       avgDryMatter,
       hasDryMatterData,
       isDryMatterOptimal,
-      sanitaryCount: lotActivities.filter((a) => a.type === 'SANIDAD').length,
       irrigationCount: lotActivities.filter((a) => a.type === 'RIEGO').length,
+      fertilizerCount: lotActivities.filter((a) => a.type === 'FERTILIZACION').length,
     };
   }, [activities, selectedLotId]);
 
-  const renderActivityMeta = (act: Activity) => {
+  // Descripción humana y sencilla de la labor
+  const renderSimpleActivityText = (act: Activity) => {
     switch (act.type) {
       case 'COSECHA': {
         const d = act.specificData as CosechaData | undefined;
-        return `${d?.boxCount || 28} jabas • ~${d?.totalKg || 560} kg • ${d?.dryMatterPercentage || 23.4}% materia seca`;
+        if (d?.boxCount) {
+          const kgText = d.totalKg ? ` (~${d.totalKg} kg)` : '';
+          return `Cosecha: ${d.boxCount} jabas${kgText}`;
+        }
+        return 'Cosecha de palto Hass registrada';
       }
       case 'RIEGO': {
         const d = act.specificData as RiegoData | undefined;
-        return `Goteo • ${d?.durationHours || 2.5} hrs • ${d?.volumeM3 || 18} m³`;
+        if (d?.durationHours) {
+          const methodText = d.method ? ` por ${d.method === 'GOTEO' ? 'goteo' : 'surco'}` : '';
+          return `Riego: ${d.durationHours} horas${methodText}`;
+        }
+        return 'Riego realizado en el lote';
       }
       case 'FERTILIZACION': {
         const d = act.specificData as FertilizacionData | undefined;
-        return `${d?.fertilizerName || 'Biol Foliar'} • ${d?.doseKg || 25} kg • ${d?.applicationMethod || 'Drench'}`;
+        if (d?.fertilizerName) {
+          const doseText = d.doseKg ? ` (${d.doseKg} kg)` : '';
+          return `Abonamiento: ${d.fertilizerName}${doseText}`;
+        }
+        return 'Fertilización / abonamiento realizado';
       }
       case 'PODA': {
         const d = act.specificData as PodaData | undefined;
-        return `Poda ${d?.pruningType || 'Sanitaria'} • Desinfectado`;
+        if (d?.pruningType) {
+          return `Poda ${d.pruningType === 'SANITARIA' ? 'de ramas secas' : 'de formación'}`;
+        }
+        return 'Poda de árboles de palto';
       }
       case 'SANIDAD': {
         const d = act.specificData as SanidadData | undefined;
-        return `Control ${d?.targetPest || 'Trips'} • Carencia: ${d?.waitingPeriodDays || 14} días`;
+        if (d?.targetPest) {
+          return `Control sanitario contra ${d.targetPest}`;
+        }
+        return 'Control de plagas y sanidad vegetal';
       }
       case 'POSTCOSECHA': {
-        const d = act.specificData as PostcosechaData & { caliber?: string };
-        return `Selección y pesado • Calibre ${d?.caliber || '18-20'}`;
+        return act.description || 'Clasificación y selección de fruta';
       }
       case 'APLICACION_INSUMOS': {
-        const d = act.specificData as AplicacionInsumosData & { dose?: string };
-        return `${d?.productName || 'Bioestimulante'} • Dosis: ${d?.dose || '1.5 L/ha'}`;
+        const d = act.specificData as AplicacionInsumosData | undefined;
+        if (d?.productName) {
+          return `Aplicación de insumo: ${d.productName}`;
+        }
+        return 'Aplicación de insumo agrícola';
       }
       default:
-        return act.description || 'Labor agrícola registrada';
+        return act.description || 'Labor agrícola realizada';
     }
   };
 
-  const firstName = user?.name ? user.name.split(' ')[0] : producer?.fullName ? producer.fullName.split(' ')[0] : 'Don Fortunato';
+  const firstName = user?.name ? user.name.split(' ')[0] : producer?.fullName ? producer.fullName.split(' ')[0] : 'Productor';
   const greeting = `Allillanchu, ${firstName}`;
-  const location = `${activeParcel?.name || 'Sector Huaycco'}, Andarapa • 2,850 msnm`;
+  const location = `${activeParcel?.name || 'Sector Huaycco'} • Andarapa (2,850 msnm)`;
 
   return (
     <View style={styles.screen}>
-      {/* 1. Header Unificado con Saludo, Ubicación y Sincronización */}
+      {/* 1. Header con Saludo y Ubicación Clara */}
       <Header
         greeting={greeting}
         location={location}
         campaignBadge="Campaña 2024-2025"
       />
 
-      {/* Alerta de sincronización pendiente */}
+      {/* Alerta de Sincronización en Campo */}
       <OfflineBanner />
 
       <ScrollView
@@ -248,202 +280,184 @@ export default function ProductorDashboard() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.canvas, isDesktop && styles.canvasDesktop]}>
-          {/* ==================================================== */}
-          {/* COLUMNA 1 (Móvil: Apilado | Escritorio: Izquierda)    */}
-          {/* ==================================================== */}
           <View style={[styles.columnWrapper, isDesktop && styles.columnLeftDesktop]}>
-            {/* 2. Tarjeta Unificada de Lote Activo de Trabajo */}
-            <View style={styles.activeLotCard}>
-              <View style={styles.activeLotTopRow}>
-                <View style={styles.lotCodeGroup}>
-                  <MaterialIcons name="nature" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
-                  <Text style={styles.lotCodeText}>{activeLot?.code || 'LOTE-AND-001'}</Text>
+            {/* Banner Panorámico Oficial: Terrazas Andinas de Andarapa */}
+            <View style={styles.landscapeBannerCard}>
+              <AndarapaTerracesBanner width="100%" height={124} />
+              <View style={styles.landscapeBannerOverlay}>
+                <View style={styles.landscapeBadge}>
+                  <MaterialIcons name="terrain" size={14} color="#FFFFFF" style={{ marginRight: 4 }} />
+                  <Text style={styles.landscapeBadgeText}>Andarapa • 2,850 msnm</Text>
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <View style={styles.campaignBadge}>
-                    <MaterialIcons name="event" size={12} color={Colors.primaryDark} style={{ marginRight: 3 }} />
-                    <Text style={styles.campaignBadgeText}>Campaña 2024-2025</Text>
-                  </View>
-                  <View style={styles.varietyBadge}>
-                    <Text style={styles.varietyBadgeText}>
-                      {activeLot?.variety || 'HASS'} • {activeLot?.rootstock || 'TOPA TOPA'}
-                    </Text>
-                  </View>
+                <View style={styles.landscapeVarietyBadge}>
+                  <Text style={styles.landscapeVarietyText}>Palto Hass de Exportación</Text>
                 </View>
               </View>
+            </View>
 
-              <Text style={styles.lotDetailText}>
-                {activeParcel?.name || 'Sector Huaycco'} • {((activeLot?.areaM2 || 18000) / 10000).toFixed(1)} ha • {activeLot?.treeCount || 320} árboles
-              </Text>
+            {/* 2. Tarjeta Clara del Lote Actual de Trabajo */}
+            <View style={styles.lotHeroCard}>
+              <View style={styles.lotHeroTop}>
+                <View style={styles.lotBadgeGroup}>
+                  <View style={styles.treeIconWrap}>
+                    <AvocadoTreeIcon size={26} />
+                  </View>
+                  <View>
+                    <Text style={styles.lotLabelSmall}>ESTÁS TRABAJANDO EN:</Text>
+                    <Text style={styles.lotHeroCode}>{activeLot?.code || 'LOTE-AND-001'}</Text>
+                  </View>
+                </View>
 
-              {/* Botones de acción ergonómicos para el lote */}
-              <View style={styles.lotActionsRow}>
                 <TouchableOpacity
-                  style={styles.lotActionBtnSecondary}
+                  style={styles.changeLotBtn}
                   activeOpacity={0.8}
                   onPress={() => setIsLotModalVisible(true)}
                   accessibilityRole="button"
-                  accessibilityLabel="Cambiar Lote Activo"
+                  accessibilityLabel="Cambiar de lote de trabajo"
                 >
-                  <MaterialIcons name="swap-horiz" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
-                  <Text style={styles.lotActionBtnSecondaryText}>Cambiar Lote</Text>
+                  <MaterialIcons name="swap-horiz" size={20} color={Colors.primary} style={{ marginRight: 4 }} />
+                  <Text style={styles.changeLotBtnText}>Cambiar Lote</Text>
                 </TouchableOpacity>
+              </View>
+
+              <View style={styles.lotInfoDivider} />
+
+              <View style={styles.lotDetailsRow}>
+                <Text style={styles.lotDetailText}>
+                  {activeParcel?.name || 'Sector Huaycco'} • Variedad Palto Hass • {activeLot?.treeCount || 320} plantas
+                </Text>
 
                 <TouchableOpacity
-                  style={styles.lotActionBtnSecondary}
+                  style={styles.qrBadgeLink}
                   activeOpacity={0.8}
                   onPress={() => router.push(`/(productor)/lot/${activeLot?.id || '1'}` as Href)}
                   accessibilityRole="button"
-                  accessibilityLabel="Ver Pasaporte QR del Lote"
+                  accessibilityLabel="Ver Pasaporte QR del lote"
                 >
-                  <MaterialIcons name="qr-code-2" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
-                  <Text style={styles.lotActionBtnSecondaryText}>Pasaporte QR</Text>
+                  <QrPassportIcon size={18} style={{ marginRight: 4 }} />
+                  <Text style={styles.qrBadgeLinkText}>Pasaporte QR</Text>
                 </TouchableOpacity>
               </View>
             </View>
 
-            {/* 3. Botón de Acción Principal Primario (54px ergonómico de campo) */}
+            {/* 3. BOTÓN HERO GIGANTE: ANOTAR TRABAJO DE HOY (64px altura, imposible de perder) */}
             <TouchableOpacity
-              activeOpacity={0.9}
-              style={styles.primaryCtaButton}
-              onPress={() => router.push('/(productor)/register-activity')}
+              activeOpacity={0.88}
+              style={styles.heroRecordBtn}
+              onPress={() =>
+                router.push({
+                  pathname: '/(productor)/register-activity',
+                  params: { lotId: activeLot?.id || selectedLotId },
+                } as any)
+              }
               accessibilityRole="button"
-              accessibilityLabel="Registrar Labor en Campo"
+              accessibilityLabel="Anotar trabajo de hoy en el cuaderno de campo"
             >
-              <View style={styles.primaryCtaLeft}>
-                <View style={styles.primaryCtaIconBox}>
-                  <MaterialIcons name="edit-note" size={26} color="#FFFFFF" />
+              <View style={styles.heroBtnLeft}>
+                <View style={styles.heroBtnIconBox}>
+                  <MaterialIcons name="edit-note" size={32} color="#FFFFFF" />
                 </View>
-                <View style={styles.primaryCtaTextCol}>
-                  <Text style={styles.primaryCtaTitle}>Registrar Labor en Campo</Text>
-                  <Text style={styles.primaryCtaSub}>Cuaderno digital • 7 labores disponibles</Text>
+                <View style={styles.heroBtnTextCol}>
+                  <Text style={styles.heroBtnTitle}>ANOTAR TRABAJO DE HOY</Text>
+                  <Text style={styles.heroBtnSubtitle}>Toca aquí para anotar cosecha, riego o abono</Text>
                 </View>
               </View>
-              <View style={styles.primaryCtaAddCircle}>
-                <MaterialIcons name="add" size={22} color="#FFFFFF" />
+              <View style={styles.heroBtnPlusCircle}>
+                <MaterialIcons name="add" size={26} color="#FFFFFF" />
               </View>
             </TouchableOpacity>
 
-            {/* 4. Resumen Clave del Lote: 3 Métricas Útiles */}
-            <View style={styles.metricsCard}>
-              <View style={styles.metricsHeader}>
-                <Text style={styles.metricsHeaderTitle}>Resumen de Producción</Text>
-                <Text style={styles.metricsHeaderSub}>Lote activo</Text>
+            {/* 4. Tarjeta de Paz Mental (Offline-First con Ilustración de Bóveda Local) */}
+            <View style={styles.peaceCard}>
+              <View style={styles.peaceCardIllustration}>
+                <OfflineVaultIllustration width={84} height={64} />
               </View>
+              <View style={styles.peaceTextCol}>
+                <View style={styles.peaceTitleRow}>
+                  <OfflineShieldIcon size={20} style={{ marginRight: 6 }} />
+                  <Text style={styles.peaceTitle}>Puedes trabajar sin internet</Text>
+                </View>
+                <Text style={styles.peaceSubtitle}>
+                  Tus anotaciones quedan guardadas seguras en este teléfono y se enviarán cuando tengas señal.
+                </Text>
+              </View>
+            </View>
 
-              <View style={styles.metricsRow}>
-                {/* Métrica 1: Cosecha Acopiada */}
-                <View style={styles.metricItem}>
-                  <View style={styles.metricIconWrap}>
-                    <MaterialIcons name="shopping-basket" size={18} color={Colors.tertiary} />
+            {/* 5. Resumen Amigable de la Producción del Lote */}
+            <View style={styles.summaryCard}>
+              <Text style={styles.summaryTitle}>Resumen de tu producción</Text>
+
+              <View style={styles.summaryRow}>
+                {/* Cosecha */}
+                <View style={styles.summaryBox}>
+                  <View style={styles.summaryIconCircleHarvest}>
+                    <HarvestCrateIcon size={22} />
                   </View>
-                  <Text style={styles.metricValue}>{productionMetrics.totalHarvestBoxes} jabas</Text>
-                  <Text style={styles.metricLabel}>~{productionMetrics.totalHarvestKg} kg netos</Text>
+                  <Text style={styles.summaryNumber}>
+                    {productionMetrics.totalHarvestBoxes > 0 ? `${productionMetrics.totalHarvestBoxes}` : '0'}
+                  </Text>
+                  <Text style={styles.summaryUnit}>jabas cosechadas</Text>
+                  <Text style={styles.summarySub}>~{productionMetrics.totalHarvestKg} kg de fruta</Text>
                 </View>
 
-                <View style={styles.metricDivider} />
-
-                {/* Métrica 2: Labores Registradas */}
-                <View style={styles.metricItem}>
-                  <View style={styles.metricIconWrap}>
-                    <MaterialIcons name="assignment-turned-in" size={18} color={Colors.primary} />
+                {/* Labores anotadas */}
+                <View style={styles.summaryBox}>
+                  <View style={styles.summaryIconCircleLabors}>
+                    <MaterialIcons name="assignment-turned-in" size={20} color={Colors.primary} />
                   </View>
-                  <Text style={styles.metricValue}>{productionMetrics.totalLabors} labores</Text>
-                  <Text style={styles.metricLabel}>
-                    {productionMetrics.irrigationCount} riegos • {productionMetrics.sanitaryCount} sanidad
-                  </Text>
-                </View>
-
-                <View style={styles.metricDivider} />
-
-                {/* Métrica 3: Materia Seca */}
-                <View style={styles.metricItem}>
-                  <View style={styles.metricIconWrap}>
-                    <MaterialIcons
-                      name={
-                        !productionMetrics.hasDryMatterData
-                          ? 'science'
-                          : productionMetrics.isDryMatterOptimal
-                          ? 'verified'
-                          : 'help-outline'
-                      }
-                      size={18}
-                      color={
-                        !productionMetrics.hasDryMatterData
-                          ? Colors.textMuted
-                          : productionMetrics.isDryMatterOptimal
-                          ? Colors.primary
-                          : Colors.warning
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.metricValue,
-                      {
-                        color: !productionMetrics.hasDryMatterData
-                          ? Colors.textMuted
-                          : productionMetrics.isDryMatterOptimal
-                          ? Colors.primary
-                          : Colors.warning,
-                      },
-                    ]}
-                  >
-                    {productionMetrics.hasDryMatterData ? `${productionMetrics.avgDryMatter}% MS` : 'S/D'}
-                  </Text>
-                  <Text style={styles.metricLabel}>
-                    {!productionMetrics.hasDryMatterData
-                      ? 'Sin cosecha'
-                      : productionMetrics.isDryMatterOptimal
-                      ? 'Apto exportación'
-                      : 'En monitoreo'}
+                  <Text style={styles.summaryNumber}>{productionMetrics.totalLabors}</Text>
+                  <Text style={styles.summaryUnit}>labores anotadas</Text>
+                  <Text style={styles.summarySub}>
+                    {productionMetrics.irrigationCount} riegos • {productionMetrics.fertilizerCount} abonos
                   </Text>
                 </View>
               </View>
             </View>
           </View>
 
-          {/* ==================================================== */}
-          {/* COLUMNA 2 (Móvil: Apilado | Escritorio: Derecha)     */}
-          {/* ==================================================== */}
+          {/* COLUMNA 2: Lista de Labores Anotadas */}
           <View style={[styles.columnWrapper, isDesktop && styles.columnRightDesktop]}>
-            {/* 5. Lista Limpia de Labores Recientes (Últimas 3-4) */}
-            <View style={styles.activitiesSection}>
-              <View style={styles.activitiesHeaderRow}>
-                <View style={styles.activitiesHeaderLeft}>
-                  <MaterialIcons name="history" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
-                  <Text style={styles.activitiesSectionTitle}>Labores Recientes del Lote</Text>
+            <View style={styles.historyCard}>
+              <View style={styles.historyHeader}>
+                <View style={styles.historyHeaderLeft}>
+                  <MaterialIcons name="history" size={22} color={Colors.primary} style={{ marginRight: 8 }} />
+                  <Text style={styles.historyTitle}>Tus últimos trabajos anotados</Text>
                 </View>
                 {displayActivities.length > 4 ? (
                   <TouchableOpacity
                     onPress={() => router.push(`/(productor)/lot/${activeLot?.id || '1'}` as Href)}
                     accessibilityRole="button"
-                    accessibilityLabel="Ver historial completo del lote"
+                    accessibilityLabel="Ver todas las labores del lote"
                   >
-                    <Text style={styles.seeAllLink}>Ver todas ({displayActivities.length})</Text>
+                    <Text style={styles.historySeeAll}>Ver todas ({displayActivities.length})</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
 
-              <View style={styles.activitiesList}>
-                {displayActivities.length === 0 ? (
-                  <View style={styles.emptyCard}>
-                    <MaterialIcons name="playlist-add" size={32} color={Colors.primary} style={{ marginBottom: 6 }} />
-                    <Text style={styles.emptyTitle}>Sin labores registradas</Text>
-                    <Text style={styles.emptySubtitle}>
-                      Aún no se han registrado actividades en {activeLot?.code || 'este lote'}.
-                    </Text>
-                    <TouchableOpacity
-                      activeOpacity={0.85}
-                      style={styles.emptyButton}
-                      onPress={() => router.push('/(productor)/register-activity')}
-                    >
-                      <MaterialIcons name="add" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-                      <Text style={styles.emptyButtonText}>Registrar Primera Labor</Text>
-                    </TouchableOpacity>
-                  </View>
-                ) : (
-                  displayActivities.slice(0, 4).map((act) => {
+              {displayActivities.length === 0 ? (
+                <View style={styles.emptyHistoryBox}>
+                  <MaterialIcons name="playlist-add" size={40} color={Colors.primary} style={{ marginBottom: 8 }} />
+                  <Text style={styles.emptyHistoryTitle}>Aún no tienes trabajos anotados</Text>
+                  <Text style={styles.emptyHistorySubtitle}>
+                    Toca el botón verde de arriba cuando termines de regar, abonar o cosechar.
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.emptyAddBtn}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/(productor)/register-activity',
+                        params: { lotId: activeLot?.id || selectedLotId },
+                      } as any)
+                    }
+                    activeOpacity={0.85}
+                  >
+                    <MaterialIcons name="add" size={20} color="#FFFFFF" style={{ marginRight: 6 }} />
+                    <Text style={styles.emptyAddBtnText}>Anotar mi primer trabajo</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.historyList}>
+                  {displayActivities.slice(0, 5).map((act) => {
                     const cfg = getLaborVisualConfig(act.type);
                     const matchedEvidence = evidences.find((e) => e.activityId === act.id);
                     const photoUri = matchedEvidence?.remoteUrl || matchedEvidence?.localUri;
@@ -452,7 +466,7 @@ export default function ProductorDashboard() {
                       <TouchableOpacity
                         key={act.id}
                         activeOpacity={0.85}
-                        style={[styles.activityItem, { borderLeftColor: cfg.borderColor }]}
+                        style={[styles.historyItem, { borderLeftColor: cfg.borderColor }]}
                         onPress={() => {
                           if (matchedEvidence) {
                             setInspectEvidence(matchedEvidence);
@@ -461,39 +475,46 @@ export default function ProductorDashboard() {
                             router.push(`/(productor)/lot/${activeLot?.id || '1'}` as Href);
                           }
                         }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Labor ${cfg.title}. ${renderSimpleActivityText(act)}`}
                       >
-                        <View style={styles.activityItemRow}>
+                        <View style={styles.historyItemRow}>
                           <LaborThumbnail
                             photoUri={photoUri}
                             type={act.type}
-                            size={52}
+                            size={56}
                             borderRadius={Radius.md}
                           />
-                          <View style={styles.activityItemContent}>
-                            <View style={styles.activityItemTop}>
-                              <Text style={[styles.activityItemTitle, { color: cfg.color }]}>
+
+                          <View style={styles.historyItemTextCol}>
+                            <View style={styles.historyItemTopRow}>
+                              <Text style={[styles.historyItemTitle, { color: cfg.color }]}>
                                 {cfg.title}
                               </Text>
-                              <Text style={styles.activityItemDate}>
-                                {formatActivityDate(act.createdAt || act.date)}
-                              </Text>
+                              <View style={styles.dateBadge}>
+                                <Text style={styles.dateBadgeText}>
+                                  {formatActivityDate(act.createdAt || act.date)}
+                                </Text>
+                              </View>
                             </View>
-                            <Text style={styles.activityItemMeta} numberOfLines={2}>
-                              {renderActivityMeta(act)}
+
+                            <Text style={styles.historyItemBody}>
+                              {renderSimpleActivityText(act)}
                             </Text>
+
                             {photoUri ? (
-                              <View style={styles.photoWitnessPill}>
-                                <MaterialIcons name="photo-camera" size={12} color={Colors.primary} style={{ marginRight: 3 }} />
-                                <Text style={styles.photoWitnessText}>Foto testigo</Text>
+                              <View style={styles.photoIndicator}>
+                                <MaterialIcons name="photo-camera" size={13} color={Colors.primary} style={{ marginRight: 4 }} />
+                                <Text style={styles.photoIndicatorText}>Foto guardada</Text>
                               </View>
                             ) : null}
                           </View>
                         </View>
                       </TouchableOpacity>
                     );
-                  })
-                )}
-              </View>
+                  })}
+                </View>
+              )}
             </View>
           </View>
         </View>
@@ -542,8 +563,8 @@ const styles = StyleSheet.create({
   },
   canvas: {
     width: '100%',
-    maxWidth: 448,
-    gap: Spacing.sm,
+    maxWidth: 640,
+    gap: Spacing.md,
   },
   canvasDesktop: {
     maxWidth: 1200,
@@ -553,111 +574,168 @@ const styles = StyleSheet.create({
   },
   columnWrapper: {
     width: '100%',
-    gap: Spacing.sm,
+    gap: Spacing.md,
   },
   columnLeftDesktop: {
-    flex: 1,
-    gap: Spacing.sm,
+    flex: 1.1,
+    gap: Spacing.md,
   },
   columnRightDesktop: {
     flex: 1,
-    gap: Spacing.sm,
+    gap: Spacing.md,
   },
 
-  // 1. Active Lot Card
-  activeLotCard: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
+  // Banner Panorámico Oficial de Andarapa
+  landscapeBannerCard: {
+    width: '100%',
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+    borderWidth: 1.5,
     borderColor: Colors.border,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    gap: 8,
+    backgroundColor: Colors.surfaceContainerLow,
+    position: 'relative',
     ...Shadows.card,
   },
-  activeLotTopRow: {
+  landscapeBannerOverlay: {
+    position: 'absolute',
+    bottom: 8,
+    left: 12,
+    right: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  campaignBadge: {
+  landscapeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.secondaryContainer,
-    borderWidth: 1,
-    borderColor: Colors.primaryLine,
+    backgroundColor: 'rgba(31, 107, 67, 0.92)',
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.sm,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.35)',
   },
-  campaignBadgeText: {
-    fontFamily: Fonts.body,
-    fontSize: 10,
-    color: Colors.primaryDark,
+  landscapeBadgeText: {
+    fontFamily: Fonts.heading,
+    fontSize: 11,
     fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: 0.3,
   },
-  lotCodeGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  lotCodeText: {
-    fontFamily: Fonts.mono,
-    fontSize: 16,
-    color: Colors.ink,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  varietyBadge: {
-    backgroundColor: Colors.surfaceSubtle,
+  landscapeVarietyBadge: {
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
     borderWidth: 1,
     borderColor: Colors.border,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.sm,
   },
-  varietyBadgeText: {
-    fontFamily: Fonts.body,
+  landscapeVarietyText: {
+    fontFamily: Fonts.heading,
     fontSize: 10,
-    color: Colors.textSecondary,
     fontWeight: '700',
+    color: Colors.primaryDark,
+  },
+
+  // Tarjeta de Lote Activo
+  lotHeroCard: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    ...Shadows.card,
+  },
+  lotHeroTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  lotBadgeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  treeIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.primaryFixed,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lotLabelSmall: {
+    fontFamily: Fonts.heading,
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.inkMuted,
+    letterSpacing: 0.5,
+  },
+  lotHeroCode: {
+    fontFamily: Fonts.heading,
+    fontSize: 20,
+    fontWeight: '800',
+    color: Colors.primaryDark,
+    letterSpacing: -0.3,
+  },
+  changeLotBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.surfaceContainerLow,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.primaryLine,
+  },
+  changeLotBtnText: {
+    fontFamily: Fonts.heading,
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  lotInfoDivider: {
+    height: 1,
+    backgroundColor: Colors.border,
+    marginVertical: Spacing.sm,
+  },
+  lotDetailsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   lotDetailText: {
     fontFamily: Fonts.body,
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: Colors.ink,
     fontWeight: '500',
   },
-  lotActionsRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    marginTop: 4,
-  },
-  lotActionBtnSecondary: {
-    flex: 1,
-    minHeight: 44,
+  qrBadgeLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: Colors.secondaryContainer,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 8,
+    borderColor: Colors.primaryLine,
   },
-  lotActionBtnSecondaryText: {
-    fontFamily: Fonts.body,
+  qrBadgeLinkText: {
+    fontFamily: Fonts.heading,
     fontSize: 12,
-    color: Colors.primaryDark,
     fontWeight: '700',
+    color: Colors.primaryDark,
   },
 
-  // 2. Primary CTA Button (54px)
-  primaryCtaButton: {
-    minHeight: 54,
+  // Hero CTA Botón Gigante (64px)
+  heroRecordBtn: {
+    minHeight: 68,
     backgroundColor: Colors.primary,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: Colors.primaryDark,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     flexDirection: 'row',
@@ -665,233 +743,275 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     ...Shadows.tactile2,
   },
-  primaryCtaLeft: {
+  heroBtnLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: 12,
   },
-  primaryCtaIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: Radius.sm,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+  heroBtnIconBox: {
+    width: 46,
+    height: 46,
+    borderRadius: Radius.md,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  primaryCtaTextCol: {
+  heroBtnTextCol: {
     justifyContent: 'center',
   },
-  primaryCtaTitle: {
+  heroBtnTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 15,
+    fontSize: 17,
     color: '#FFFFFF',
-    fontWeight: '700',
-    letterSpacing: -0.1,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
-  primaryCtaSub: {
+  heroBtnSubtitle: {
     fontFamily: Fonts.body,
-    fontSize: 11,
-    color: Colors.primaryFixed,
-    marginTop: 1,
+    fontSize: 12,
+    color: Colors.onPrimaryContainer,
+    marginTop: 2,
+    fontWeight: '500',
   },
-  primaryCtaAddCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+  heroBtnPlusCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: Radius.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
     justifyContent: 'center',
     alignItems: 'center',
   },
 
-  // 3. Production Metrics Card
-  metricsCard: {
-    backgroundColor: Colors.surface,
+  // Tarjeta de Paz Mental Offline
+  peaceCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primaryFixed,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.primaryLine,
     borderRadius: Radius.md,
+    padding: Spacing.md,
+    gap: 12,
+  },
+  peaceCardIllustration: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  peaceTextCol: {
+    flex: 1,
+  },
+  peaceTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  peaceTitle: {
+    fontFamily: Fonts.heading,
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.primaryDark,
+  },
+  peaceSubtitle: {
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    color: Colors.ink,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+
+  // Resumen de Producción
+  summaryCard: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
     padding: Spacing.md,
     ...Shadows.card,
   },
-  metricsHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Spacing.xs,
-  },
-  metricsHeaderTitle: {
+  summaryTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 14,
-    color: Colors.ink,
+    fontSize: 15,
     fontWeight: '700',
+    color: Colors.ink,
+    marginBottom: Spacing.sm,
   },
-  metricsHeaderSub: {
-    fontFamily: Fonts.body,
-    fontSize: 11,
-    color: Colors.textMuted,
-  },
-  metricsRow: {
+  summaryRow: {
     flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  summaryBox: {
+    flex: 1,
+    backgroundColor: Colors.surfaceContainerLow,
+    borderRadius: Radius.md,
+    padding: Spacing.md,
     alignItems: 'center',
-    backgroundColor: Colors.surfaceSubtle,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: Radius.md,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: 4,
   },
-  metricItem: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-  },
-  metricIconWrap: {
-    marginBottom: 2,
-  },
-  metricDivider: {
-    width: 1,
+  summaryIconCircleHarvest: {
+    width: 36,
     height: 36,
-    backgroundColor: Colors.border,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.tertiarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
   },
-  metricValue: {
+  summaryIconCircleLabors: {
+    width: 36,
+    height: 36,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.primaryFixed,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  summaryNumber: {
     fontFamily: Fonts.mono,
-    fontSize: 14,
-    color: Colors.primaryDark,
-    fontWeight: '700',
+    fontSize: 26,
+    fontWeight: '800',
+    color: Colors.ink,
+    lineHeight: 30,
   },
-  metricLabel: {
+  summaryUnit: {
+    fontFamily: Fonts.heading,
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.primaryDark,
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  summarySub: {
     fontFamily: Fonts.body,
-    fontSize: 10,
-    color: Colors.textSecondary,
+    fontSize: 11,
+    color: Colors.inkMuted,
+    marginTop: 2,
     textAlign: 'center',
   },
 
-  // 4. Activities Section
-  activitiesSection: {
-    gap: Spacing.xs,
+  // Historial de Labores Anotadas
+  historyCard: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    ...Shadows.card,
+    gap: Spacing.sm,
   },
-  activitiesHeaderRow: {
+  historyHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 2,
   },
-  activitiesHeaderLeft: {
+  historyHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  activitiesSectionTitle: {
+  historyTitle: {
+    fontFamily: Fonts.heading,
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.ink,
+  },
+  historySeeAll: {
+    fontFamily: Fonts.heading,
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  emptyHistoryBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.xl,
+    paddingHorizontal: Spacing.md,
+  },
+  emptyHistoryTitle: {
+    fontFamily: Fonts.heading,
+    fontSize: 15,
+    fontWeight: '700',
+    color: Colors.ink,
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  emptyHistorySubtitle: {
+    fontFamily: Fonts.body,
+    fontSize: 13,
+    color: Colors.inkMuted,
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: Spacing.md,
+  },
+  emptyAddBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+  },
+  emptyAddBtnText: {
     fontFamily: Fonts.heading,
     fontSize: 14,
-    color: Colors.ink,
     fontWeight: '700',
+    color: '#FFFFFF',
   },
-  seeAllLink: {
-    fontFamily: Fonts.body,
-    fontSize: 12,
-    color: Colors.primary,
-    fontWeight: '700',
+  historyList: {
+    gap: 8,
   },
-  activitiesList: {
-    gap: Spacing.xs,
-  },
-  activityItem: {
+  historyItem: {
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: Radius.md,
     padding: Spacing.sm + 2,
     borderLeftWidth: 4,
-    ...Shadows.card,
   },
-  activityItemRow: {
+  historyItemRow: {
     flexDirection: 'row',
-    gap: Spacing.sm,
     alignItems: 'center',
+    gap: 12,
   },
-  activityItemContent: {
+  historyItemTextCol: {
     flex: 1,
-    gap: 2,
   },
-  activityItemTop: {
+  historyItemTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 2,
   },
-  activityItemTitle: {
-    fontFamily: Fonts.body,
-    fontSize: 13,
+  historyItemTitle: {
+    fontFamily: Fonts.heading,
+    fontSize: 14,
     fontWeight: '700',
   },
-  activityItemDate: {
-    fontFamily: Fonts.mono,
-    fontSize: 10,
-    color: Colors.textMuted,
+  dateBadge: {
+    backgroundColor: Colors.surfaceContainerLow,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.pill,
   },
-  activityItemMeta: {
+  dateBadgeText: {
     fontFamily: Fonts.body,
     fontSize: 11,
-    color: Colors.textSecondary,
-    lineHeight: 15,
+    fontWeight: '600',
+    color: Colors.inkMuted,
   },
-  photoWitnessPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: Colors.primarySoft,
-    borderWidth: 1,
-    borderColor: Colors.primaryLine,
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: Radius.xs,
-    marginTop: 3,
-  },
-  photoWitnessText: {
+  historyItemBody: {
     fontFamily: Fonts.body,
-    fontSize: 10,
-    color: Colors.primaryDark,
-    fontWeight: '700',
-  },
-
-  // Empty Card
-  emptyCard: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
-    padding: Spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...Shadows.card,
-  },
-  emptyTitle: {
-    fontFamily: Fonts.heading,
-    fontSize: 15,
+    fontSize: 13,
     color: Colors.ink,
-    fontWeight: '700',
-    marginBottom: 4,
+    lineHeight: 17,
   },
-  emptySubtitle: {
-    fontFamily: Fonts.body,
-    fontSize: 13,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    marginBottom: Spacing.md,
-  },
-  emptyButton: {
-    minHeight: 44,
-    backgroundColor: Colors.primary,
-    borderWidth: 1,
-    borderColor: Colors.primaryDark,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.md,
+  photoIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    marginTop: 4,
   },
-  emptyButtonText: {
+  photoIndicatorText: {
     fontFamily: Fonts.body,
-    fontSize: 13,
-    color: '#FFFFFF',
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.primary,
   },
 });

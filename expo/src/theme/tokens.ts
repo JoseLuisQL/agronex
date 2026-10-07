@@ -272,4 +272,18 @@ export const Shadows = StyleSheet.create({
       },
     }),
   },
+  dialog: {
+    ...Platform.select({
+      web: {
+        boxShadow: '0 20px 25px -5px rgba(22, 32, 26, 0.2), 0 8px 10px -6px rgba(22, 32, 26, 0.1)',
+      } as any,
+      default: {
+        shadowColor: '#16201A',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.2,
+        shadowRadius: 15,
+        elevation: 10,
+      },
+    }),
+  },
 });

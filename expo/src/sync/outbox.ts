@@ -340,6 +340,25 @@ export async function updateUploadAttempt(
   return updated;
 }
 
+export async function resetUploadAttempt(
+  dni: string,
+  evidenceId: string
+): Promise<PendingUpload[]> {
+  const current = await loadUploadQueue(dni);
+  const updated = current.map((u) => {
+    if (u.evidenceId === evidenceId) {
+      return {
+        ...u,
+        attemptCount: 0,
+        error: undefined,
+      };
+    }
+    return u;
+  });
+  await saveUploadQueue(dni, updated);
+  return updated;
+}
+
 export async function clearUploadQueue(dni: string): Promise<void> {
   await removeItem(getUploadQueueStorageKey(dni));
 }

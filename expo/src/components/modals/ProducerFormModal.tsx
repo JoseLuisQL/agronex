@@ -172,7 +172,7 @@ export function ProducerFormModal({
         await dispatch(action);
         toast.success(
           'Productor Actualizado',
-          `Cambios para ${cleanName} guardados con 0 ms de latencia en outbox.`
+          `Cambios para ${cleanName} guardados correctamente.`
         );
       } else {
         // CREACIÓN
@@ -196,7 +196,7 @@ export function ProducerFormModal({
         await dispatch(action);
         toast.success(
           'Productor Registrado',
-          `Productor ${cleanName} agregado al padrón y encolado en outbox.`
+          `Productor ${cleanName} registrado correctamente en el padrón.`
         );
       }
       onClose();

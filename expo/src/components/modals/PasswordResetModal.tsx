@@ -92,7 +92,7 @@ export function PasswordResetModal({
 
       toast.success(
         'Contraseña Restablecida',
-        `0 ms de latencia: Se actualizó la clave de acceso para ${user.name} (DNI ${user.dni}).`
+        `Se actualizó la clave de acceso para ${user.name} (DNI ${user.dni}) correctamente.`
       );
       setPassword('');
       onClose();

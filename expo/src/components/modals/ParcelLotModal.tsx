@@ -116,7 +116,7 @@ export function ParcelLotModal({
     };
 
     await dispatch(action);
-    toast.success('Parcela Registrada', '0 ms de latencia: Parcela guardada en outbox (RN-04).');
+    toast.success('Parcela Registrada', 'Parcela guardada en el dispositivo correctamente.');
     onClose();
   };
 

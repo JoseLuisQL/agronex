@@ -559,9 +559,9 @@ export default function ProducersScreen() {
                         {/* Botón Ver Parcelas */}
                         <TouchableOpacity
                           style={styles.actionBtnSecondary}
-                          onPress={() => router.push('/(admin)/parcels' as Href)}
+                          onPress={() => router.push({ pathname: '/(admin)/parcels', params: { producerId: prod.id } } as any)}
                           activeOpacity={0.8}
-                          accessibilityLabel="Ver Parcelas"
+                          accessibilityLabel={`Ver Parcelas de ${prod.fullName}`}
                         >
                           <MaterialIcons name="map" size={14} color={Colors.textSecondary} />
                           <Text style={styles.actionBtnSecondaryText}>Parcelas</Text>

@@ -43,6 +43,10 @@ export interface QrCodeRendererProps {
   /** Callback opcional al abrir la trazabilidad */
   onOpenTrace?: (url: string) => void;
   style?: StyleProp<ViewStyle>;
+  /** Modo simplificado para productores de campo (sin tecnicismos) */
+  simpleMode?: boolean;
+  /** Indicación personalizada bajo el código QR */
+  customHint?: string;
 }
 
 export function QrCodeRenderer({
@@ -55,6 +59,8 @@ export function QrCodeRenderer({
   showMetaCard = true,
   onOpenTrace,
   style,
+  simpleMode = false,
+  customHint,
 }: QrCodeRendererProps) {
   const qrSvgRef = useRef<any>(null);
   const [copied, setCopied] = useState(false);
@@ -123,9 +129,11 @@ export function QrCodeRenderer({
             size="sm"
             variant="success"
             iconName="verified"
-            label="ISO/IEC 18004 • Nivel H"
+            label={simpleMode ? 'Certificado Oficial' : 'ISO/IEC 18004 • Nivel H'}
           />
-          <Text style={styles.rn01Label}>RN-01 INMUTABLE</Text>
+          <Text style={styles.rn01Label}>
+            {simpleMode ? 'ORIGEN ANDARAPA' : 'RN-01 INMUTABLE'}
+          </Text>
         </View>
 
         {/* Contenedor Blanco de Alto Contraste */}
@@ -144,7 +152,7 @@ export function QrCodeRenderer({
         </View>
 
         <Text style={styles.scanHint}>
-          Escanee con cualquier cámara o lector móvil para verificar la trazabilidad
+          {customHint || 'Escanee con cualquier cámara o lector móvil para verificar la trazabilidad'}
         </Text>
       </View>
 

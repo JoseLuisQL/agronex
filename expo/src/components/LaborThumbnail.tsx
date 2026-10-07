@@ -17,6 +17,14 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../theme/colors';
 import { Radius } from '../theme/tokens';
 import type { ActivityType } from '../../../packages/contracts/src';
+import {
+  HarvestCrateIcon,
+  DripIrrigationIcon,
+  BiolFertilizerIcon,
+  PruningShearsIcon,
+  PestInspectionIcon,
+  AvocadoFruitIcon,
+} from './icons';
 
 export interface LaborVisualConfig {
   icon: keyof typeof MaterialIcons.glyphMap;
@@ -135,6 +143,33 @@ export function LaborThumbnail({
   const calculatedIconSize = iconSize || Math.max(18, Math.round(numericHeight * 0.52));
   const hasValidPhoto = Boolean(photoUri && !imageError);
 
+  const renderVectorIcon = () => {
+    const upper = String(type).toUpperCase();
+    switch (upper) {
+      case 'COSECHA':
+        return <HarvestCrateIcon size={calculatedIconSize} />;
+      case 'RIEGO':
+        return <DripIrrigationIcon size={calculatedIconSize} />;
+      case 'FERTILIZACION':
+        return <BiolFertilizerIcon size={calculatedIconSize} />;
+      case 'PODA':
+        return <PruningShearsIcon size={calculatedIconSize} />;
+      case 'SANIDAD':
+      case 'FITOSANITARIO':
+        return <PestInspectionIcon size={calculatedIconSize} />;
+      case 'POSTCOSECHA':
+        return <AvocadoFruitIcon size={calculatedIconSize} />;
+      default:
+        return (
+          <MaterialIcons
+            name={cfg.icon}
+            size={calculatedIconSize}
+            color={cfg.color}
+          />
+        );
+    }
+  };
+
   return (
     <View
       style={[
@@ -167,11 +202,7 @@ export function LaborThumbnail({
           onError={() => setImageError(true)}
         />
       ) : (
-        <MaterialIcons
-          name={cfg.icon}
-          size={calculatedIconSize}
-          color={cfg.color}
-        />
+        renderVectorIcon()
       )}
     </View>
   );

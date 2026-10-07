@@ -87,7 +87,7 @@ export function DeleteActivityModal({
       await dispatch(action);
       toast.success(
         'Labor Anulada Exitosamente',
-        '0 ms de latencia: Registro archivado lógicamente conservando la trazabilidad de evidencias.'
+        'La labor fue retirada del cuaderno de campo y archivada en el historial de trazabilidad.'
       );
       if (onDeleted) onDeleted();
       onClose();
@@ -121,7 +121,7 @@ export function DeleteActivityModal({
                   <View>
                     <Text style={styles.headerTitle}>Anulación de Labor Agronómica</Text>
                     <Text style={styles.headerSubtitle}>
-                      {lotCode} • Trazabilidad Inmutable SENASA
+                      {lotCode} • Cuaderno de Campo
                     </Text>
                   </View>
                 </View>
@@ -163,7 +163,7 @@ export function DeleteActivityModal({
                     style={{ marginRight: 8, marginTop: 1 }}
                   />
                   <Text style={styles.infoBannerText}>
-                    Conforme al protocolo de trazabilidad de Palto Hass en Andarapa, los registros no se borran físicamente. La labor y sus evidencias fotográficas se archivarán con auditoría digital.
+                    Para mantener el historial del lote, la labor quedará marcada como anulada junto con sus fotografías.
                   </Text>
                 </View>
 

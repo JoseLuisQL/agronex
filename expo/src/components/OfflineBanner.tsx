@@ -65,7 +65,7 @@ export function OfflineBanner() {
               MODO LOCAL: {pendingSyncCount} labor{pendingSyncCount > 1 ? 'es' : ''} pendiente{pendingSyncCount > 1 ? 's' : ''}
             </Text>
             <Text style={styles.warningSubtext}>
-              Guardadas en este teléfono con latencia 0 ms. Toca para ver la cola.
+              Guardadas en este teléfono. Toca para ver la cola.
             </Text>
           </View>
         </View>

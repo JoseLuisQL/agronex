@@ -27,9 +27,10 @@ import { Header } from '../../src/components/Header';
 import { UserAvatar } from '../../src/components/UserAvatar';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
 import { EmptyState } from '../../src/components/EmptyState';
+import { OfflineVaultIllustration } from '../../src/components/illustrations';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
 import { apiRequest } from '../../src/api/client';
-import { loadUploadQueue, type PendingUpload } from '../../src/sync/outbox';
+import { loadUploadQueue, dequeueUpload, resetUploadAttempt, type PendingUpload } from '../../src/sync/outbox';
 import { processUploadQueue } from '../../src/sync/engine';
 import {
   getTodayLimaKey,
@@ -221,9 +222,33 @@ export default function OfflineQueueScreen() {
     setInspectModalVisible(true);
   };
 
+  const handleRetrySingleUpload = async (evidenceId: string) => {
+    if (!user) return;
+    try {
+      await resetUploadAttempt(user.dni, evidenceId);
+      uploadQueueRef(user.dni);
+      toast.info('Reintento Programado', 'La evidencia fue reiniciada para un nuevo intento de subida.');
+      if (isOnline) {
+        handleRetryUploads();
+      }
+    } catch {
+      toast.error('Error', 'No se pudo reiniciar el estado de la evidencia.');
+    }
+  };
+
+  const handleDiscardUpload = async (evidenceId: string) => {
+    if (!user) return;
+    try {
+      await dequeueUpload(user.dni, evidenceId);
+      uploadQueueRef(user.dni);
+      toast.info('Evidencia Descartada', 'La fotografía pendiente fue retirada de la cola de subida.');
+    } catch {
+      toast.error('Error', 'No se pudo descartar la evidencia.');
+    }
+  };
+
   const handleForceHandshake = async () => {
     setHandshakeStatus('testing');
-    toast.info('Diagnóstico de Antena', 'Enviando ping de telemetría a /api/health...');
     const startTime = performance.now();
     try {
       const res = await apiRequest('/api/health');
@@ -232,18 +257,18 @@ export default function OfflineQueueScreen() {
         setRealLatency(latency);
         setHandshakeStatus('success');
         toast.success(
-          'Enlace VPS Activo',
-          `Servidor Hono Bun responde correctamente (${latency} ms).`
+          'Conexión Verificada',
+          `El servidor central responde con normalidad.`
         );
         setTimeout(() => setHandshakeStatus('idle'), 4000);
       } else {
         setHandshakeStatus('error');
-        toast.error('Fallo de Diagnóstico', 'El servidor respondió con código no saludable.');
+        toast.error('Sin Respuesta', 'El servidor no pudo procesar la solicitud de estado.');
         setTimeout(() => setHandshakeStatus('idle'), 4000);
       }
     } catch {
       setHandshakeStatus('error');
-      toast.error('Servidor No Alcanzable', 'Sin enlace de red al backend VPS. Operando en modo campo 0 ms.');
+      toast.error('Sin Conexión', 'No se pudo conectar con el servidor central. Sus datos siguen seguros en el teléfono.');
       setTimeout(() => setHandshakeStatus('idle'), 4000);
     }
   };
@@ -338,7 +363,7 @@ export default function OfflineQueueScreen() {
       {/* 1. Cabecera Oficial Unificada */}
       <Header
         title="Bandeja de Sincronización"
-        subtitle={pendingCount === 0 ? 'Cola al día • Modo 0 ms' : `${pendingCount} acciones pendientes de subida`}
+        subtitle={pendingCount === 0 ? 'Todo sincronizado' : `${pendingCount} acciones pendientes de subida`}
         showBack
         rightAction={
           <TouchableOpacity
@@ -346,12 +371,12 @@ export default function OfflineQueueScreen() {
             style={styles.antennaButton}
             onPress={handleForceHandshake}
             disabled={handshakeStatus === 'testing'}
-            accessibilityLabel="Diagnóstico de enlace con el servidor"
+            accessibilityLabel="Verificar conexión con el servidor"
           >
             {handshakeStatus === 'testing' ? (
               <ActivityIndicator size="small" color={Colors.primary} />
             ) : (
-              <MaterialIcons name="settings-input-antenna" size={20} color={Colors.primary} />
+              <MaterialIcons name="cloud-sync" size={20} color={Colors.primary} />
             )}
           </TouchableOpacity>
         }
@@ -439,15 +464,15 @@ export default function OfflineQueueScreen() {
                 </View>
 
                 <View style={styles.networkTile}>
-                  <Text style={styles.networkTileLabel}>CANAL DE MUTACIONES</Text>
+                  <Text style={styles.networkTileLabel}>MODO DE TRABAJO</Text>
                   <View style={styles.flexRow}>
-                    <MaterialIcons name="dns" size={16} color={Colors.primary} style={{ marginRight: 4 }} />
-                    <Text style={styles.networkTileValue}>POST /api/sync</Text>
+                    <MaterialIcons name="security" size={16} color={Colors.primary} style={{ marginRight: 4 }} />
+                    <Text style={styles.networkTileValue}>Guardado en Celular</Text>
                   </View>
                 </View>
               </View>
 
-              {/* Botón de Test de Diagnóstico */}
+              {/* Botón de Comprobación de Conexión */}
               <TouchableOpacity
                 style={styles.handshakeActionBtn}
                 activeOpacity={0.8}
@@ -462,7 +487,7 @@ export default function OfflineQueueScreen() {
                       handshakeStatus === 'success'
                         ? 'check-circle'
                         : handshakeStatus === 'error'
-                        ? 'error'
+                        ? 'cloud-off'
                         : 'sync'
                     }
                     size={18}
@@ -477,30 +502,33 @@ export default function OfflineQueueScreen() {
                   ]}
                 >
                   {handshakeStatus === 'testing'
-                    ? 'Probando enlace con el servidor...'
+                    ? 'Comprobando conexión con la central...'
                     : handshakeStatus === 'success'
-                    ? `Enlace Exitoso: HTTP 200 (${realLatency ?? 0} ms)`
+                    ? 'Conexión con Central Establecida'
                     : handshakeStatus === 'error'
-                    ? 'Servidor No Disponible o Sin Conexión'
-                    : 'Probar Enlace con Servidor (/api/health)'}
+                    ? 'Sin Conexión con la Central'
+                    : 'Comprobar Conexión con Central'}
                 </Text>
               </TouchableOpacity>
             </View>
 
             {/* Protocolo Offline-First Explicado */}
             <View style={styles.card}>
+              <View style={{ alignItems: 'center', marginVertical: Spacing.xs }}>
+                <OfflineVaultIllustration width={88} height={88} />
+              </View>
               <View style={styles.cardHeaderRow}>
                 <View style={styles.flexRow}>
-                  <MaterialIcons name="offline-bolt" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
-                  <Text style={styles.cardTitle}>Garantía Offline-First Radical</Text>
+                  <MaterialIcons name="security" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
+                  <Text style={styles.cardTitle}>Bóveda Segura en el Teléfono</Text>
                 </View>
               </View>
 
               <Text style={styles.protocolText}>
-                Todas las labores capturadas en campo se guardan de forma instantánea (0 ms) en el almacenamiento local de su dispositivo dentro de la partición de su DNI. No requiere cobertura celular ni internet para continuar registrando.
+                Todas las labores capturadas en campo se guardan de forma inmediata en la memoria de su teléfono. No necesita cobertura celular ni internet para continuar registrando.
               </Text>
               <Text style={styles.protocolSubtext}>
-                Al volver a tener señal o WiFi, el sistema transmite las acciones pendientes en un solo lote atómico hacia el servidor central.
+                Al volver a tener señal o WiFi, sus registros se enviarán automáticamente a la central de forma segura.
               </Text>
             </View>
           </View>
@@ -577,7 +605,7 @@ export default function OfflineQueueScreen() {
                   <View style={styles.cardHeaderRow}>
                     <View style={styles.flexRow}>
                       <MaterialIcons name="outbox" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
-                      <Text style={styles.cardTitle}>Cola de Despacho (Outbox)</Text>
+                      <Text style={styles.cardTitle}>Labores Pendientes de Envío</Text>
                     </View>
                     <View style={styles.pendingCounterPill}>
                       <Text style={styles.pendingCounterText}>{pendingCount} Pendientes</Text>
@@ -711,7 +739,7 @@ export default function OfflineQueueScreen() {
                   <Text style={styles.cardDescription}>
                     {uploadQueue.length === 0
                       ? 'No hay evidencias pendientes de subida. Las fotos adjuntas a sus labores ya fueron transmitidas al servidor.'
-                      : 'Las fotografías se transmiten de forma independiente a las acciones (POST /api/upload) tras sincronizar el outbox. Puede reintentar la transmisión manualmente.'}
+                      : 'Las fotografías se transmiten de forma segura cuando hay cobertura o conexión WiFi. Puede enviar las fotos pendientes manualmente.'}
                   </Text>
 
                   <TouchableOpacity
@@ -733,7 +761,7 @@ export default function OfflineQueueScreen() {
                         ? 'Subiendo evidencias...'
                         : uploadQueue.length === 0
                         ? 'Evidencias al Día'
-                        : 'Reintentar Subida Ahora'}
+                        : 'Enviar Fotos Ahora'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -742,7 +770,7 @@ export default function OfflineQueueScreen() {
                 <View style={styles.card}>
                   <View style={styles.cardHeaderRow}>
                     <Text style={styles.cardTitle}>Detalle de Evidencias en Cola</Text>
-                    <Text style={styles.queueOrderNote}>Maximo 5 reintentos por evidencia</Text>
+                    <Text style={styles.queueOrderNote}>Hasta 5 intentos automáticos</Text>
                   </View>
 
                   {uploadQueue.length === 0 ? (
@@ -786,7 +814,7 @@ export default function OfflineQueueScreen() {
                                     exhausted ? styles.rejectedCodeBadgeText : styles.queueStatusBadgeText,
                                   ]}
                                 >
-                                  {exhausted ? 'FALLO DEFINITIVO' : `Intento ${up.attemptCount}/5`}
+                                  {exhausted ? 'SIN CONEXIÓN' : `Intento ${up.attemptCount}/5`}
                                 </Text>
                               </View>
                             </View>
@@ -795,7 +823,7 @@ export default function OfflineQueueScreen() {
                               <View style={styles.rejectedReasonBox}>
                                 <MaterialIcons name="error-outline" size={16} color={Colors.danger} style={{ marginRight: 6, marginTop: 1 }} />
                                 <View style={{ flex: 1 }}>
-                                  <Text style={styles.rejectedReasonLabel}>ULTIMO ERROR DE SUBIDA:</Text>
+                                  <Text style={styles.rejectedReasonLabel}>ÚLTIMO ERROR DE SUBIDA:</Text>
                                   <Text style={styles.rejectedReasonText}>{up.error}</Text>
                                 </View>
                               </View>
@@ -804,10 +832,30 @@ export default function OfflineQueueScreen() {
                             <View style={styles.queueItemFooter}>
                               <Text style={styles.queueItemUuid}>
                                 {up.lastAttemptAt
-                                  ? `Ultimo intento: ${new Date(up.lastAttemptAt).toLocaleTimeString('es-PE')}`
-                                  : 'Sin intentos de transmision'}
+                                  ? `Último intento: ${new Date(up.lastAttemptAt).toLocaleTimeString('es-PE')}`
+                                  : 'Pendiente de envío'}
                               </Text>
-                              <Text style={styles.queueItemTypeBadge}>POST /api/upload</Text>
+                              <View style={styles.actionButtonsRow}>
+                                <TouchableOpacity
+                                  style={styles.discardButton}
+                                  activeOpacity={0.8}
+                                  onPress={() => handleDiscardUpload(up.evidenceId)}
+                                >
+                                  <MaterialIcons name="delete-outline" size={16} color={Colors.danger} style={{ marginRight: 4 }} />
+                                  <Text style={styles.discardButtonText}>Descartar</Text>
+                                </TouchableOpacity>
+
+                                {exhausted && (
+                                  <TouchableOpacity
+                                    style={styles.correctButton}
+                                    activeOpacity={0.8}
+                                    onPress={() => handleRetrySingleUpload(up.evidenceId)}
+                                  >
+                                    <MaterialIcons name="replay" size={16} color="#FFFFFF" style={{ marginRight: 4 }} />
+                                    <Text style={styles.correctButtonText}>Reintentar</Text>
+                                  </TouchableOpacity>
+                                )}
+                              </View>
                             </View>
                           </View>
                         );

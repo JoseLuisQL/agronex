@@ -15,7 +15,7 @@ import {
   useWindowDimensions,
   Platform,
 } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
@@ -28,6 +28,7 @@ const STATUS_FILTERS = ['TODAS', 'ACTIVA', 'INACTIVA'] as const;
 
 export default function ParcelsScreen() {
   const router = useRouter();
+  const { producerId: paramProducerId } = useLocalSearchParams<{ producerId?: string }>();
   const { snapshot, dispatch } = useApp();
   const toast = useToast();
   const { width } = useWindowDimensions();
@@ -52,6 +53,7 @@ export default function ParcelsScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [irrigationFilter, setIrrigationFilter] = useState<string>('TODAS');
   const [statusFilter, setStatusFilter] = useState<string>('TODAS');
+  const [filterProducerId, setFilterProducerId] = useState<string | null>(paramProducerId || null);
 
   // Estado del Modal de Pasaporte QR
   const [qrModalVisible, setQrModalVisible] = useState(false);
@@ -65,6 +67,10 @@ export default function ParcelsScreen() {
   // Filtrado de parcelas con datos reales
   const filteredParcels = useMemo(() => {
     return parcels.filter((p) => {
+      // Filtro de productor si viene de la pantalla de productores
+      if (filterProducerId && p.producerId !== filterProducerId) {
+        return false;
+      }
       // Filtro de estado
       if (statusFilter !== 'TODAS' && p.status !== statusFilter) {
         return false;
@@ -91,7 +97,7 @@ export default function ParcelsScreen() {
         irrStr.includes(q)
       );
     });
-  }, [parcels, producers, searchQuery, irrigationFilter, statusFilter]);
+  }, [parcels, producers, searchQuery, irrigationFilter, statusFilter, filterProducerId]);
 
   // Cálculos estadísticos estrictamente basados en datos reales
   const stats = useMemo(() => {
@@ -188,7 +194,7 @@ export default function ParcelsScreen() {
     dispatch(action);
     toast.success(
       'Parcela Registrada en Catastro',
-      `"${name.trim()}" (${alt} msnm) guardada con 0 ms de latencia en outbox (RN-04).`
+      `"${name.trim()}" (${alt} msnm) registrada correctamente en el catastro territorial (RN-04).`
     );
 
     // Resetear formulario
@@ -297,8 +303,26 @@ export default function ParcelsScreen() {
               )}
             </View>
 
+            {filterProducerId && (
+              <View style={styles.producerFilterBanner}>
+                <MaterialIcons name="person" size={16} color={Colors.primary} />
+                <Text style={styles.producerFilterText}>
+                  Filtrando por:{' '}
+                  {producers.find((p) => p.id === filterProducerId)?.fullName || 'Productor'}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setFilterProducerId(null)}
+                  style={styles.producerFilterClearBtn}
+                  activeOpacity={0.7}
+                >
+                  <MaterialIcons name="close" size={14} color={Colors.textSecondary} />
+                  <Text style={styles.producerFilterClearText}>Quitar filtro</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
             <View style={styles.filtersAndActionRow}>
-              {/* Filtros rápidos de Riego */}
+              {/* Filtros de Riego */}
               <View style={styles.chipGroup}>
                 <Text style={styles.filterGroupLabel}>Riego:</Text>
                 {IRRIGATION_FILTERS.map((opt) => (
@@ -315,6 +339,31 @@ export default function ParcelsScreen() {
                       style={[
                         styles.filterChipText,
                         irrigationFilter === opt && styles.filterChipTextActive,
+                      ]}
+                    >
+                      {opt}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* Filtros de Estado */}
+              <View style={styles.chipGroup}>
+                <Text style={styles.filterGroupLabel}>Estado:</Text>
+                {STATUS_FILTERS.map((opt) => (
+                  <TouchableOpacity
+                    key={opt}
+                    onPress={() => setStatusFilter(opt)}
+                    style={[
+                      styles.filterChip,
+                      statusFilter === opt && styles.filterChipActive,
+                    ]}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.filterChipText,
+                        statusFilter === opt && styles.filterChipTextActive,
                       ]}
                     >
                       {opt}
@@ -507,7 +556,7 @@ export default function ParcelsScreen() {
                   onPress={() => setShowForm(false)}
                 />
                 <Button
-                  title="Guardar en Catastro (0 ms)"
+                  title="Guardar en Catastro"
                   variant="primary"
                   size="sm"
                   iconName="save"
@@ -900,6 +949,41 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: Fonts.body,
     color: Colors.ink,
+  },
+  producerFilterBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.surfaceContainerHigh,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 6,
+  },
+  producerFilterText: {
+    fontSize: 12,
+    fontFamily: Fonts.body,
+    fontWeight: '700',
+    color: Colors.ink,
+    flex: 1,
+  },
+  producerFilterClearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.xs,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  producerFilterClearText: {
+    fontSize: 10,
+    fontFamily: Fonts.body,
+    color: Colors.textSecondary,
+    fontWeight: '600',
   },
   filtersAndActionRow: {
     flexDirection: 'row',

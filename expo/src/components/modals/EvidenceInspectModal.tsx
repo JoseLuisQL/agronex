@@ -38,7 +38,6 @@ export function EvidenceInspectModal({
   canAudit = false,
 }: EvidenceInspectModalProps) {
   const imageUrl = evidence?.remoteUrl || evidence?.localUri || '';
-  const hashSha256 = '8f4b23c910e5d4829fa7b63c019283e74d1a0b5e9f342817d23a45b6c7d8e9f0';
 
   const [imageError, setImageError] = useState(false);
 
@@ -62,11 +61,11 @@ export function EvidenceInspectModal({
               {/* Header */}
               <View style={styles.modalHeader}>
                 <View style={styles.headerLeft}>
-                  <MaterialIcons name="verified" size={22} color={Colors.primary} style={{ marginRight: 8 }} />
+                  <MaterialIcons name="photo" size={22} color={Colors.primary} style={{ marginRight: 8 }} />
                   <View>
-                    <Text style={styles.headerTitle}>Inspección de Evidencia de Campo</Text>
+                    <Text style={styles.headerTitle}>Inspección de Evidencia</Text>
                     <Text style={styles.headerSubtitle}>
-                      {lotCode} • Andarapa, Apurímac • 2,850 msnm
+                      {lotCode} • Andarapa, Apurímac
                     </Text>
                   </View>
                 </View>
@@ -91,44 +90,36 @@ export function EvidenceInspectModal({
                       <Text style={styles.noImageText}>Evidencia de Labor Registrada</Text>
                       <Text style={styles.noImageSub}>
                         {imageError
-                          ? 'Registro certificado en campo • Vista previa no descargada en caché'
-                          : 'Registro validado por telemetría GNSS y cuaderno de campo'}
+                          ? 'Registro de campo • Vista previa no disponible en este dispositivo'
+                          : 'Registro capturado en campo'}
                       </Text>
                     </View>
                   )}
                   <View style={styles.tagOverlay}>
                     <View style={styles.greenPip} />
-                    <Text style={styles.tagText}>EXIF GPS AUTÉNTICO • ANDARAPA</Text>
+                    <Text style={styles.tagText}>EVIDENCIA DE CAMPO</Text>
                   </View>
                 </View>
 
-                {/* Metadatos y Telemetría */}
+                {/* Metadatos y Estado Real */}
                 <View style={styles.metaSection}>
                   <Text style={styles.captionText}>
-                    {evidence.caption || 'Evidencia fotográfica de cosecha de palto Hass y calibre óptimo.'}
+                    {evidence.caption || 'Registro fotográfico de labor en campo.'}
                   </Text>
 
                   <View style={styles.telemetryGrid}>
                     <View style={styles.telemetryItem}>
                       <View style={styles.itemHeader}>
-                        <MaterialIcons name="place" size={14} color={Colors.primary} />
-                        <Text style={styles.itemLabel}>COORDENADAS WGS84</Text>
+                        <MaterialIcons name="tag" size={14} color={Colors.primary} />
+                        <Text style={styles.itemLabel}>CÓDIGO DE LOTE</Text>
                       </View>
-                      <Text style={styles.itemValue}>-13.582300, -73.354100</Text>
-                    </View>
-
-                    <View style={styles.telemetryItem}>
-                      <View style={styles.itemHeader}>
-                        <MaterialIcons name="terrain" size={14} color={Colors.primary} />
-                        <Text style={styles.itemLabel}>ALTITUD CATASTRAL</Text>
-                      </View>
-                      <Text style={styles.itemValue}>2,850 m s.n.m.</Text>
+                      <Text style={styles.itemValue}>{lotCode}</Text>
                     </View>
 
                     <View style={styles.telemetryItem}>
                       <View style={styles.itemHeader}>
                         <MaterialIcons name="schedule" size={14} color={Colors.primary} />
-                        <Text style={styles.itemLabel}>FECHA Y HORA LOCAL</Text>
+                        <Text style={styles.itemLabel}>FECHA Y HORA</Text>
                       </View>
                       <Text style={styles.itemValue}>
                         {new Date(evidence.capturedAt).toLocaleString('es-PE')}
@@ -138,9 +129,9 @@ export function EvidenceInspectModal({
                     <View style={styles.telemetryItem}>
                       <View style={styles.itemHeader}>
                         <MaterialIcons
-                          name={evidence.uploadStatus === 'UPLOADED' ? 'cloud-done' : 'cloud-queue'}
+                          name={evidence.uploadStatus === 'UPLOADED' ? 'cloud-done' : evidence.uploadStatus === 'FAILED' ? 'cloud-off' : 'cloud-queue'}
                           size={14}
-                          color={evidence.uploadStatus === 'UPLOADED' ? Colors.primary : Colors.secondary}
+                          color={evidence.uploadStatus === 'UPLOADED' ? Colors.primary : evidence.uploadStatus === 'FAILED' ? Colors.error : Colors.secondary}
                         />
                         <Text style={styles.itemLabel}>ESTADO DE CARGA</Text>
                       </View>
@@ -151,12 +142,16 @@ export function EvidenceInspectModal({
                             color:
                               evidence.uploadStatus === 'UPLOADED'
                                 ? Colors.primary
+                                : evidence.uploadStatus === 'FAILED'
+                                ? Colors.error
                                 : Colors.secondary,
                           },
                         ]}
                       >
                         {evidence.uploadStatus === 'UPLOADED'
                           ? 'Sincronizado'
+                          : evidence.uploadStatus === 'FAILED'
+                          ? 'Error al subir'
                           : 'Pendiente (Offline)'}
                       </Text>
                     </View>
@@ -180,7 +175,7 @@ export function EvidenceInspectModal({
                               : Colors.secondary
                           }
                         />
-                        <Text style={styles.itemLabel}>AUDITORÍA TÉCNICA</Text>
+                        <Text style={styles.itemLabel}>ESTADO DE AUDITORÍA</Text>
                       </View>
                       <Text
                         style={[
@@ -196,23 +191,12 @@ export function EvidenceInspectModal({
                         ]}
                       >
                         {evidence.auditStatus === 'APROBADO'
-                          ? 'Aprobada (publicada en QR)'
+                          ? 'Aprobada (en Pasaporte QR)'
                           : evidence.auditStatus === 'RECHAZADO'
                           ? 'Rechazada'
-                          : 'Pendiente de auditoría'}
+                          : 'Pendiente de revisión'}
                       </Text>
                     </View>
-                  </View>
-
-                  {/* Bloque Criptográfico SHA-256 */}
-                  <View style={styles.cryptoBox}>
-                    <View style={styles.cryptoHeader}>
-                      <MaterialIcons name="fingerprint" size={16} color={Colors.textSecondary} />
-                      <Text style={styles.cryptoTitle}>FIRMA DIGITAL INMUTABLE (SHA-256)</Text>
-                    </View>
-                    <Text style={styles.cryptoHash} numberOfLines={2} ellipsizeMode="middle">
-                      {hashSha256}
-                    </Text>
                   </View>
                 </View>
               </ScrollView>
@@ -246,8 +230,8 @@ export function EvidenceInspectModal({
                       onClose();
                     }}
                   >
-                    <MaterialIcons name="verified-user" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-                    <Text style={styles.approveBtnText}>Certificar Auditoría BPA</Text>
+                    <MaterialIcons name="verified" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+                    <Text style={styles.approveBtnText}>Aprobar para QR</Text>
                   </TouchableOpacity>
                 )}
               </View>

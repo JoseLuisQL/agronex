@@ -102,19 +102,19 @@ export default function ProductorLayout() {
           <Text style={[styles.tabLabel, isInicio && styles.tabLabelActive]}>Inicio</Text>
         </TouchableOpacity>
 
-        {/* Tab 2: Parcelas */}
+        {/* Tab 2: Mi Lote */}
         <TouchableOpacity
           activeOpacity={0.7}
           style={[styles.tabButton, isParcelas && styles.tabButtonActive]}
           onPress={() => router.push(`/(productor)/lot/${firstLotId}` as Href)}
-          accessibilityLabel="Parcelas"
+          accessibilityLabel="Mi Lote"
         >
           <MaterialIcons
             name="grid-view"
             size={24}
             color={isParcelas ? Colors.primaryDark : Colors.textSecondary}
           />
-          <Text style={[styles.tabLabel, isParcelas && styles.tabLabelActive]}>Parcelas</Text>
+          <Text style={[styles.tabLabel, isParcelas && styles.tabLabelActive]}>Mi Lote</Text>
         </TouchableOpacity>
 
         {/* Tab 3: Cuaderno */}
@@ -132,16 +132,16 @@ export default function ProductorLayout() {
           <Text style={[styles.tabLabel, isCuaderno && styles.tabLabelActive]}>Cuaderno</Text>
         </TouchableOpacity>
 
-        {/* Tab 4: Alertas (Cola Offline) */}
+        {/* Tab 4: Sincronización (Cola Offline) */}
         <TouchableOpacity
           activeOpacity={0.7}
           style={[styles.tabButton, isAlertas && styles.tabButtonActive]}
           onPress={() => router.push('/(productor)/offline-queue')}
-          accessibilityLabel="Alertas y Sincronización"
+          accessibilityLabel="Sincronización de Campo"
         >
           <View style={styles.alertIconWrapper}>
             <MaterialIcons
-              name="notifications"
+              name="sync"
               size={24}
               color={isAlertas ? Colors.primaryDark : Colors.textSecondary}
             />
@@ -149,11 +149,9 @@ export default function ProductorLayout() {
               <View style={styles.alertCounterBadge}>
                 <Text style={styles.alertCounterText}>{pendingCount}</Text>
               </View>
-            ) : (
-              <View style={styles.alertPip} />
-            )}
+            ) : null}
           </View>
-          <Text style={[styles.tabLabel, isAlertas && styles.tabLabelActive]}>Alertas</Text>
+          <Text style={[styles.tabLabel, isAlertas && styles.tabLabelActive]}>Sincronizar</Text>
         </TouchableOpacity>
 
         {/* Tab 5: Sesión */}
