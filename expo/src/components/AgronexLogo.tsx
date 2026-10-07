@@ -1,25 +1,14 @@
 // expo/src/components/AgronexLogo.tsx
-// Logotipo Oficial e Isotipo de Marca AGRONEX
-// Enterprise Agritech Design System - OpenDesign BrandKit Specification
-// Renderizado nativo vectorial con react-native-svg • Accesibilidad WCAG AA • Cero Emojis
+// Identidad Corporativa Oficial Minimalista y Simétrica — AGRONEX
+// Variantes: 'principal' (Vertical), 'horizontal' (Panorámico), 'symbol' / 'favicon' (Isotipo 1:1)
+// Diseño 100% simétrico, sin contenedor de fondo y sin textos secundarios sobrecargados.
 
 import React from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
-import Svg, {
-  Path,
-  Circle,
-  Line,
-  Ellipse,
-  Defs,
-  LinearGradient,
-  Stop,
-  G,
-  Text as SvgText,
-  TSpan,
-} from 'react-native-svg';
-import { Colors } from '../theme/colors';
+import Svg, { Path, G, Text as SvgText, TSpan } from 'react-native-svg';
+import { Fonts } from '../theme/tokens';
 
-export type LogoVariant = 'horizontal' | 'symbol' | 'badge';
+export type LogoVariant = 'principal' | 'vertical' | 'horizontal' | 'symbol' | 'favicon' | 'badge';
 export type LogoTheme = 'light' | 'dark';
 
 export interface AgronexLogoProps {
@@ -31,231 +20,160 @@ export interface AgronexLogoProps {
   showTagline?: boolean;
 }
 
+function SymmetricalMark({ isDark }: { isDark: boolean }) {
+  const dropLeft = isDark ? '#187A41' : '#0B4F28';
+  const dropRight = isDark ? '#116634' : '#084220';
+  const amberCore = isDark ? '#F59E0B' : '#D4820A';
+  const leftWing = isDark ? '#25A25A' : '#0D6835';
+  const rightWing = isDark ? '#34D399' : '#118243';
+
+  return (
+    <>
+      {/* Gota Botánica Central Simétrica (Dos Tonos Forestales) */}
+      <Path d="M 100 20 L 66 84 C 72 99 85 106 100 106 Z" fill={dropLeft} />
+      <Path d="M 100 20 L 134 84 C 128 99 115 106 100 106 Z" fill={dropRight} />
+
+      {/* Núcleo Ámbar Minimalista Central (Nexus Point) */}
+      <Path d="M 82 111 Q 100 118 118 111 Q 105 135 100 162 Q 95 135 82 111 Z" fill={amberCore} />
+
+      {/* Ala Botánica Izquierda Simétrica */}
+      <G>
+        <Path
+          d="M 27 64 C 58 85 86 125 92 182 C 50 160 27 126 27 86 Z"
+          stroke={leftWing}
+          strokeWidth="11"
+          strokeLinejoin="miter"
+          strokeMiterlimit="10"
+          fill="none"
+        />
+        <Path
+          d="M 43 95 C 58 115 72 140 78 166"
+          stroke={leftWing}
+          strokeWidth="10"
+          strokeLinecap="round"
+          fill="none"
+        />
+        <Path d="M 29 115 L 59 124" stroke={leftWing} strokeWidth="9.5" strokeLinecap="round" />
+        <Path d="M 41 144 L 71 151" stroke={leftWing} strokeWidth="9.5" strokeLinecap="round" />
+      </G>
+
+      {/* Ala Botánica Derecha Simétrica (Espejo Exacto) */}
+      <G transform="translate(200, 0) scale(-1, 1)">
+        <Path
+          d="M 27 64 C 58 85 86 125 92 182 C 50 160 27 126 27 86 Z"
+          stroke={rightWing}
+          strokeWidth="11"
+          strokeLinejoin="miter"
+          strokeMiterlimit="10"
+          fill="none"
+        />
+        <Path
+          d="M 43 95 C 58 115 72 140 78 166"
+          stroke={rightWing}
+          strokeWidth="10"
+          strokeLinecap="round"
+          fill="none"
+        />
+        <Path d="M 29 115 L 59 124" stroke={rightWing} strokeWidth="9.5" strokeLinecap="round" />
+        <Path d="M 41 144 L 71 151" stroke={rightWing} strokeWidth="9.5" strokeLinecap="round" />
+      </G>
+    </>
+  );
+}
+
 export function AgronexLogo({
   variant = 'horizontal',
   theme = 'light',
   height,
   width,
   style,
-  showTagline = true,
 }: AgronexLogoProps) {
   const isDark = theme === 'dark';
+  const wordmarkAgro = isDark ? '#FFFFFF' : '#0A2414';
+  const wordmarkNex = isDark ? '#34D399' : '#118243';
 
-  if (variant === 'symbol') {
-    const size = width || height || 44;
+  // 1. FAVICON & ISOTIPO 1:1 MINIMALISTA SIMÉTRICO (SIN FONDO)
+  if (variant === 'symbol' || variant === 'favicon' || variant === 'badge') {
+    const size = width || height || 40;
     return (
       <View
         style={[styles.container, style]}
         accessible
         accessibilityRole="image"
-        accessibilityLabel="Isotipo oficial de AGRONEX: Palto Hass y Trazabilidad Andina"
+        accessibilityLabel="Isotipo oficial de AGRONEX"
       >
-        <Svg width={size} height={size} viewBox="0 0 200 200">
-          <Defs>
-            <LinearGradient id="symHassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor={isDark ? '#143322' : '#1B3626'} />
-              <stop offset="60%" stopColor={isDark ? '#235237' : '#2B563D'} />
-              <stop offset="100%" stopColor={isDark ? '#3A7A52' : '#3A7550'} />
-            </LinearGradient>
-            <LinearGradient id="symSeedGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#F3B23F" />
-              <stop offset="100%" stopColor="#C97E1C" />
-            </LinearGradient>
-            <LinearGradient id="symLeafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#5FE291" />
-              <stop offset="100%" stopColor="#2B563D" />
-            </LinearGradient>
-          </Defs>
-
-          {/* Marco Hexagonal de Andenería y Red */}
-          <Path
-            d="M 100 10 L 175 52 L 175 148 L 100 190 L 25 148 L 25 52 Z"
-            fill={isDark ? '#0C2014' : '#0F2417'}
-            stroke="#2B563D"
-            strokeWidth="2.5"
-            strokeLinejoin="round"
-          />
-
-          {/* Curvas de nivel topográficas de Andarapa */}
-          <Path
-            d="M 35 135 Q 100 165 165 135"
-            fill="none"
-            stroke="#1E442F"
-            strokeWidth="2"
-            strokeDasharray="3 3"
-          />
-          <Path
-            d="M 45 110 Q 100 135 155 110"
-            fill="none"
-            stroke="#2B563D"
-            strokeWidth="1.8"
-          />
-
-          {/* Silueta de Palta Hass en Crecimiento */}
-          <Path
-            d="M 100 35 C 130 55 145 90 142 125 C 138 160 115 175 100 175 C 85 175 62 160 58 125 C 55 90 70 55 100 35 Z"
-            fill="url(#symHassGrad)"
-            stroke="#5FE291"
-            strokeWidth="2"
-          />
-
-          {/* Semilla Central (Oro Andino) */}
-          <Ellipse cx="100" cy="128" rx="24" ry="28" fill="url(#symSeedGrad)" stroke="#FFE8B5" strokeWidth="1.5" />
-          <Ellipse cx="94" cy="120" rx="8" ry="11" fill="#FFF4D4" opacity="0.45" />
-
-          {/* Hoja de Brote Tecnológico */}
-          <Path
-            d="M 100 35 C 112 18 135 22 140 38 C 130 46 115 44 100 35 Z"
-            fill="url(#symLeafGrad)"
-            stroke="#FFFFFF"
-            strokeWidth="1"
-          />
-
-          {/* Nodos de Trazabilidad QR */}
-          <Circle cx="150" cy="65" r="4" fill="#5FE291" />
-          <Line x1="130" y1="55" x2="150" y2="65" stroke="#5FE291" strokeWidth="1.5" />
-
-          <Circle cx="160" cy="100" r="5" fill="#5FE291" />
-          <Circle cx="160" cy="100" r="2.5" fill={isDark ? '#0C2014' : '#0F2417'} />
-          <Line x1="140" y1="95" x2="160" y2="100" stroke="#5FE291" strokeWidth="1.5" />
-
-          <Circle cx="148" cy="140" r="4" fill="#5FE291" />
-          <Line x1="132" y1="135" x2="148" y2="140" stroke="#5FE291" strokeWidth="1.5" />
+        <Svg width={size} height={size} viewBox="0 0 200 200" fill="none">
+          <SymmetricalMark isDark={isDark} />
         </Svg>
       </View>
     );
   }
 
-  // Horizontal Full Logo
-  const targetHeight = height || 46;
-  const targetWidth = width || (showTagline ? targetHeight * 3.4 : targetHeight * 2.8);
+  // 2. LOGO PRINCIPAL VERTICAL (ISOTIPO SIMÉTRICO + WORDMARK AGRONEX)
+  if (variant === 'principal' || variant === 'vertical') {
+    const viewWidth = 320;
+    const viewHeight = 258;
+    const targetHeight = height || 124;
+    const targetWidth = width || Math.round(targetHeight * (viewWidth / viewHeight));
 
-  const wordmarkColor = isDark ? '#FFFFFF' : '#132E1F';
-  const nexColor = isDark ? '#5FE291' : Colors.primary;
-  const subtitleColor = isDark ? '#A8D6B7' : Colors.primaryDark;
-  const originColor = isDark ? '#6EA582' : '#6A8272';
-  const dividerColor = isDark ? '#255437' : '#D1E4D6';
+    return (
+      <View
+        style={[styles.container, style]}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel="Logo principal de AGRONEX"
+      >
+        <Svg width={targetWidth} height={targetHeight} viewBox={`0 0 ${viewWidth} ${viewHeight}`} fill="none">
+          <G transform="translate(60, 0)">
+            <SymmetricalMark isDark={isDark} />
+          </G>
+          <SvgText
+            x="160"
+            y="242"
+            textAnchor="middle"
+            fontFamily={Fonts.heading}
+            fontSize="46"
+            fontWeight="900"
+            letterSpacing={2}
+            fill={wordmarkAgro}
+          >
+            AGRO
+            <TSpan fill={wordmarkNex}>NEX</TSpan>
+          </SvgText>
+        </Svg>
+      </View>
+    );
+  }
+
+  // 3. LOGO HORIZONTAL (ISOTIPO SIMÉTRICO A LA IZQUIERDA + WORDMARK AGRONEX A LA DERECHA)
+  const viewWidth = 510;
+  const viewHeight = 140;
+  const targetHeight = height || 40;
+  const targetWidth = width || Math.round(targetHeight * (viewWidth / viewHeight));
 
   return (
     <View
       style={[styles.container, style]}
       accessible
       accessibilityRole="image"
-      accessibilityLabel="Logotipo completo de AGRONEX: Trazabilidad y Gestión Agrícola de Palto Hass"
+      accessibilityLabel="Logotipo horizontal de AGRONEX"
     >
-      <Svg
-        width={targetWidth}
-        height={targetHeight}
-        viewBox={showTagline ? '0 0 540 160' : '0 0 460 110'}
-      >
-        <Defs>
-          <LinearGradient id="hzHassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={isDark ? '#143322' : '#1B3626'} />
-            <stop offset="60%" stopColor={isDark ? '#235237' : '#2B563D'} />
-            <stop offset="100%" stopColor={isDark ? '#3A7A52' : '#3A7550'} />
-          </LinearGradient>
-          <LinearGradient id="hzSeedGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#F3B23F" />
-            <stop offset="100%" stopColor="#C97E1C" />
-          </LinearGradient>
-          <LinearGradient id="hzLeafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#5FE291" />
-            <stop offset="100%" stopColor="#2B563D" />
-          </LinearGradient>
-        </Defs>
-
-        {/* Isotipo a la izquierda */}
-        <G transform="translate(0, 0)">
-          <Path
-            d="M 60 5 L 105 31 L 105 89 L 60 115 L 15 89 L 15 31 Z"
-            fill={isDark ? '#0C2014' : '#0F2417'}
-            stroke="#2B563D"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-          />
-          <Path
-            d="M 21 82 Q 60 100 99 82"
-            fill="none"
-            stroke="#1E442F"
-            strokeWidth="1.4"
-            strokeDasharray="2 2"
-          />
-          <Path
-            d="M 27 67 Q 60 82 93 67"
-            fill="none"
-            stroke="#2B563D"
-            strokeWidth="1.2"
-          />
-          <Path
-            d="M 60 21 C 78 33 87 54 85 75 C 83 96 69 105 60 105 C 51 105 37 96 35 75 C 33 54 42 33 60 21 Z"
-            fill="url(#hzHassGrad)"
-            stroke="#5FE291"
-            strokeWidth="1.4"
-          />
-          <Ellipse cx="60" cy="77" rx="14" ry="17" fill="url(#hzSeedGrad)" stroke="#FFE8B5" strokeWidth="1" />
-          <Ellipse cx="56" cy="72" rx="5" ry="6" fill="#FFF4D4" opacity="0.45" />
-          <Path
-            d="M 60 21 C 67 11 81 13 84 23 C 78 28 69 26 60 21 Z"
-            fill="url(#hzLeafGrad)"
-            stroke="#FFFFFF"
-            strokeWidth="0.8"
-          />
-          <Circle cx="90" cy="39" r="2.5" fill="#5FE291" />
-          <Line x1="78" y1="33" x2="90" y2="39" stroke="#5FE291" strokeWidth="1" />
-          <Circle cx="96" cy="60" r="3" fill="#5FE291" />
-          <Line x1="84" y1="57" x2="96" y2="60" stroke="#5FE291" strokeWidth="1" />
-          <Circle cx="89" cy="84" r="2.5" fill="#5FE291" />
-          <Line x1="79" y1="81" x2="89" y2="84" stroke="#5FE291" strokeWidth="1" />
+      <Svg width={targetWidth} height={targetHeight} viewBox={`0 0 ${viewWidth} ${viewHeight}`} fill="none">
+        <G transform="translate(4, -12) scale(0.82)">
+          <SymmetricalMark isDark={isDark} />
         </G>
-
-        {/* Tipografía Oficial */}
-        <G transform="translate(125, 0)">
-          <SvgText
-            x="0"
-            y="54"
-            fontFamily="System"
-            fontWeight="900"
-            fontSize="52"
-            fill={wordmarkColor}
-            letterSpacing={2}
-          >
-            AGRO
-            <TSpan fill={nexColor}>NEX</TSpan>
-          </SvgText>
-
-          <Circle cx="258" cy="28" r="5" fill="#5FE291" />
-          <Circle cx="258" cy="28" r="2.5" fill={isDark ? '#0A1810' : '#132E1F'} />
-
-          <Line x1="2" y1="68" x2="270" y2="68" stroke={dividerColor} strokeWidth="1.5" />
-          <Line x1="2" y1="68" x2="80" y2="68" stroke="#5FE291" strokeWidth="2" />
-
-          {showTagline && (
-            <>
-              <SvgText
-                x="2"
-                y="88"
-                fontFamily="System"
-                fontWeight="700"
-                fontSize="12"
-                fill={subtitleColor}
-                letterSpacing={1}
-              >
-                TRAZABILIDAD & GESTIÓN AGRÍCOLA
-              </SvgText>
-              <SvgText
-                x="2"
-                y="106"
-                fontFamily="System"
-                fontWeight="500"
-                fontSize="10"
-                fill={originColor}
-                letterSpacing={0.8}
-              >
-                PALTO HASS • ANDARAPA, APURÍMAC
-              </SvgText>
-            </>
-          )}
-        </G>
+        <SvgText
+          x="168"
+          y="92"
+          fontFamily={Fonts.heading}
+          fontWeight="900"
+          fontSize="60"
+          letterSpacing={2.5}
+          fill={wordmarkAgro}
+        >
+          AGRO
+          <TSpan fill={wordmarkNex}>NEX</TSpan>
+        </SvgText>
       </Svg>
     </View>
   );

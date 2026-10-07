@@ -146,11 +146,11 @@ export default function LoginScreen() {
       {!isDesktop && (
         <View style={styles.mobileHero}>
           <AgronexLogo
-            variant="horizontal"
+            variant="principal"
             theme="light"
-            height={50}
+            height={118}
             showTagline={false}
-            style={{ marginBottom: Spacing.xs }}
+            style={{ marginBottom: 4 }}
           />
           <Text style={styles.mobileHeroTitle}>
             Trazabilidad y Gestión Agrícola
@@ -168,7 +168,7 @@ export default function LoginScreen() {
             <AgronexLogo
               variant="horizontal"
               theme="light"
-              height={44}
+              height={46}
               showTagline={false}
               style={{ alignSelf: 'flex-start' }}
             />

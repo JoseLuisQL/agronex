@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 140" fill="none">
+  <!-- Isotipo Minimalista Simétrico a la Izquierda (Dark Mode) -->
+  <g transform="translate(8, -12) scale(0.82)">
+    <path d="M 100 20 L 66 84 C 72 99 85 106 100 106 Z" fill="#187A41" />
+    <path d="M 100 20 L 134 84 C 128 99 115 106 100 106 Z" fill="#116634" />
+    <path d="M 82 111 Q 100 118 118 111 Q 105 135 100 162 Q 95 135 82 111 Z" fill="#F59E0B" />
+
+    <g>
+      <path d="M 27 64 C 58 85 86 125 92 182 C 50 160 27 126 27 86 Z"
+            stroke="#25A25A"
+            stroke-width="11"
+            stroke-linejoin="miter"
+            stroke-miterlimit="10"
+            fill="none" />
+      <path d="M 43 95 C 58 115 72 140 78 166"
+            stroke="#25A25A"
+            stroke-width="10"
+            stroke-linecap="round"
+            fill="none" />
+      <path d="M 29 115 L 59 124" stroke="#25A25A" stroke-width="9.5" stroke-linecap="round" />
+      <path d="M 41 144 L 71 151" stroke="#25A25A" stroke-width="9.5" stroke-linecap="round" />
+    </g>
+
+    <g transform="translate(200, 0) scale(-1, 1)">
+      <path d="M 27 64 C 58 85 86 125 92 182 C 50 160 27 126 27 86 Z"
+            stroke="#34D399"
+            stroke-width="11"
+            stroke-linejoin="miter"
+            stroke-miterlimit="10"
+            fill="none" />
+      <path d="M 43 95 C 58 115 72 140 78 166"
+            stroke="#34D399"
+            stroke-width="10"
+            stroke-linecap="round"
+            fill="none" />
+      <path d="M 29 115 L 59 124" stroke="#34D399" stroke-width="9.5" stroke-linecap="round" />
+      <path d="M 41 144 L 71 151" stroke="#34D399" stroke-width="9.5" stroke-linecap="round" />
+    </g>
+  </g>
+
+  <!-- Wordmark Minimalista Limpio Dark Mode: AGRONEX -->
+  <text x="172" y="92"
+        font-family="Chivo, 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+        font-size="60"
+        font-weight="900"
+        letter-spacing="2.5"
+        fill="#FFFFFF">
+    AGRO<tspan fill="#34D399">NEX</tspan>
+  </text>
+</svg>

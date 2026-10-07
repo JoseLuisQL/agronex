@@ -6,10 +6,10 @@
 import React from 'react';
 import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import { Redirect } from 'expo-router';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../src/context/AppProvider';
 import { Colors } from '../src/theme/colors';
-import { Typography, Spacing, Radius, Fonts } from '../src/theme/tokens';
+import { Spacing, Fonts } from '../src/theme/tokens';
+import { AgronexLogo } from '../src/components/AgronexLogo';
 
 export default function IndexDispatcher() {
   const { user, isLoadingSession } = useApp();
@@ -18,11 +18,7 @@ export default function IndexDispatcher() {
     return (
       <View style={styles.loadingContainer}>
         <View style={styles.brandBox}>
-          <View style={styles.logoCircle}>
-            <MaterialIcons name="eco" size={32} color={Colors.primary} />
-          </View>
-          <Text style={styles.brandTitle}>AGRONEX</Text>
-          <Text style={styles.brandSubtitle}>Andean Agritech Field OS • Andarapa</Text>
+          <AgronexLogo variant="principal" theme="light" height={164} showTagline />
         </View>
         <ActivityIndicator size="small" color={Colors.primary} style={styles.spinner} />
         <Text style={styles.loadingText}>Iniciando sesión segura offline...</Text>

@@ -969,7 +969,7 @@ export default function PublicTraceScreen() {
             <View style={styles.footerInnerRow}>
               <View style={styles.footerLeftSection}>
                 <View style={styles.footerSealBox}>
-                  <MaterialIcons name="verified-user" size={30} color={Colors.primary} />
+                  <AgronexLogo variant="symbol" height={34} width={34} />
                 </View>
                 <View>
                   <Text style={styles.footerSealTitle}>

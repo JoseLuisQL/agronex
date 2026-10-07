@@ -12,6 +12,7 @@ import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Fonts } from '../../src/theme/tokens';
 import { Badge } from '../../src/components/Badge';
 import { DesktopSidebar } from '../../src/components/DesktopSidebar';
+import { AgronexLogo } from '../../src/components/AgronexLogo';
 
 export default function AdminLayout() {
   const router = useRouter();
@@ -77,7 +78,7 @@ export default function AdminLayout() {
       <View style={styles.topBar}>
         <View style={styles.topBarLeft}>
           <View style={styles.brandRow}>
-            <MaterialIcons name="eco" size={18} color={Colors.primary} />
+            <AgronexLogo variant="symbol" height={24} width={24} />
             <Text style={styles.brandTitle}>AGRONEX</Text>
             <View style={styles.adminBadge}>
               <Text style={styles.adminBadgeText}>ADMIN & TESIS</Text>
