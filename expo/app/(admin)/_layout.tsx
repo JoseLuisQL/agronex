@@ -8,7 +8,7 @@ import { Slot, useRouter, usePathname, Redirect } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
-import { Colors } from '../../src/theme/colors';
+import { useTheme } from '../../src/theme';
 import { Radius, Spacing, Typography, Fonts } from '../../src/theme/tokens';
 import { Badge } from '../../src/components/Badge';
 import { DesktopSidebar } from '../../src/components/DesktopSidebar';
@@ -19,6 +19,7 @@ export default function AdminLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const { user, isLoadingSession, isOnline, syncNow, logout } = useApp();
+  const { colors, isDark } = useTheme();
   const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -46,8 +47,8 @@ export default function AdminLayout() {
   // 1. Guardián de Estado de Carga
   if (isLoadingSession) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="small" color={Colors.primary} />
+      <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="small" color={colors.primary} />
       </View>
     );
   }
@@ -64,9 +65,9 @@ export default function AdminLayout() {
 
   if (isDesktop) {
     return (
-      <View style={styles.desktopLayoutContainer}>
+      <View style={[styles.desktopLayoutContainer, { backgroundColor: colors.background }]}>
         <DesktopSidebar forcedRole="admin" />
-        <View style={styles.desktopMainContent}>
+        <View style={[styles.desktopMainContent, { backgroundColor: colors.background }]}>
           <Slot />
         </View>
       </View>
@@ -74,18 +75,20 @@ export default function AdminLayout() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Barra Superior Móvil */}
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View style={styles.topBarLeft}>
           <View style={styles.brandRow}>
             <AgronexLogo variant="symbol" height={24} width={24} />
-            <Text style={styles.brandTitle}>AGRONEX</Text>
-            <View style={styles.adminBadge}>
+            <Text style={[styles.brandTitle, { color: colors.primary }]}>AGRONEX</Text>
+            <View style={[styles.adminBadge, { backgroundColor: colors.primaryDark }]}>
               <Text style={styles.adminBadgeText}>ADMIN & TESIS</Text>
             </View>
           </View>
-          <Text style={styles.userName}>{user?.name || 'Ing. Administrador Agrícola'}</Text>
+          <Text style={[styles.userName, { color: colors.textSecondary }]}>
+            {user?.name || 'Ing. Administrador Agrícola'}
+          </Text>
         </View>
 
         <View style={styles.topBarRight}>
@@ -97,94 +100,154 @@ export default function AdminLayout() {
           />
           <TouchableOpacity
             activeOpacity={0.7}
-            style={styles.syncBtn}
+            style={[styles.syncBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
             onPress={syncNow}
             accessibilityLabel="Sincronizar"
           >
-            <MaterialIcons name="sync" size={16} color={Colors.textSecondary} />
+            <MaterialIcons name="sync" size={16} color={colors.textSecondary} />
           </TouchableOpacity>
           <TouchableOpacity
             activeOpacity={0.7}
-            style={styles.logoutBtn}
+            style={[styles.logoutBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
             onPress={handleLogout}
             accessibilityLabel="Salir"
           >
-            <MaterialIcons name="logout" size={12} color={Colors.textSecondary} style={{ marginRight: 2 }} />
-            <Text style={styles.logoutBtnText}>Salir</Text>
+            <MaterialIcons name="logout" size={12} color={colors.textSecondary} style={{ marginRight: 2 }} />
+            <Text style={[styles.logoutBtnText, { color: colors.textSecondary }]}>Salir</Text>
           </TouchableOpacity>
         </View>
       </View>
 
       {/* Navegación Horizontal Móvil de Módulos */}
-      <View style={styles.navBar}>
+      <View style={[styles.navBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.navScroll}>
           <TouchableOpacity
             activeOpacity={0.8}
-            style={[styles.navBtn, pathname === '/(admin)' && styles.navBtnActive]}
+            style={[
+              styles.navBtn,
+              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+              pathname === '/(admin)' && { backgroundColor: colors.primary, borderColor: colors.primaryDark },
+            ]}
             onPress={() => router.push('/(admin)')}
           >
             <AgroIcon name="palta_fruto" size={15} style={{ marginRight: 4 }} />
-            <Text style={[styles.navBtnText, pathname === '/(admin)' && styles.navBtnTextActive]}>
+            <Text
+              style={[
+                styles.navBtnText,
+                { color: colors.textSecondary },
+                pathname === '/(admin)' && styles.navBtnTextActive,
+              ]}
+            >
               Panel General
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.8}
-            style={[styles.navBtn, pathname.includes('producers') && styles.navBtnActive]}
+            style={[
+              styles.navBtn,
+              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+              pathname.includes('producers') && { backgroundColor: colors.primary, borderColor: colors.primaryDark },
+            ]}
             onPress={() => router.push('/(admin)/producers')}
           >
             <AgroIcon name="productor" size={15} style={{ marginRight: 4 }} />
-            <Text style={[styles.navBtnText, pathname.includes('producers') && styles.navBtnTextActive]}>
+            <Text
+              style={[
+                styles.navBtnText,
+                { color: colors.textSecondary },
+                pathname.includes('producers') && styles.navBtnTextActive,
+              ]}
+            >
               Padrón (N=14)
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.8}
-            style={[styles.navBtn, pathname.includes('users') && styles.navBtnActive]}
+            style={[
+              styles.navBtn,
+              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+              pathname.includes('users') && { backgroundColor: colors.primary, borderColor: colors.primaryDark },
+            ]}
             onPress={() => router.push('/(admin)/users')}
           >
             <MaterialIcons
               name="manage-accounts"
               size={15}
-              color={pathname.includes('users') ? '#FFFFFF' : Colors.textSecondary}
+              color={pathname.includes('users') ? '#FFFFFF' : colors.textSecondary}
               style={{ marginRight: 4 }}
             />
-            <Text style={[styles.navBtnText, pathname.includes('users') && styles.navBtnTextActive]}>
+            <Text
+              style={[
+                styles.navBtnText,
+                { color: colors.textSecondary },
+                pathname.includes('users') && styles.navBtnTextActive,
+              ]}
+            >
               Usuarios
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.8}
-            style={[styles.navBtn, pathname.includes('parcels') && styles.navBtnActive]}
+            style={[
+              styles.navBtn,
+              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+              pathname.includes('parcels') && { backgroundColor: colors.primary, borderColor: colors.primaryDark },
+            ]}
             onPress={() => router.push('/(admin)/parcels')}
           >
             <AgroIcon name="parcela" size={15} style={{ marginRight: 4 }} />
-            <Text style={[styles.navBtnText, pathname.includes('parcels') && styles.navBtnTextActive]}>
+            <Text
+              style={[
+                styles.navBtnText,
+                { color: colors.textSecondary },
+                pathname.includes('parcels') && styles.navBtnTextActive,
+              ]}
+            >
               Parcelas
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.8}
-            style={[styles.navBtn, pathname.includes('lots') && styles.navBtnActive]}
+            style={[
+              styles.navBtn,
+              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+              pathname.includes('lots') && { backgroundColor: colors.primary, borderColor: colors.primaryDark },
+            ]}
             onPress={() => router.push('/(admin)/lots')}
           >
             <AgroIcon name="lote_qr" size={15} style={{ marginRight: 4 }} />
-            <Text style={[styles.navBtnText, pathname.includes('lots') && styles.navBtnTextActive]}>
+            <Text
+              style={[
+                styles.navBtnText,
+                { color: colors.textSecondary },
+                pathname.includes('lots') && styles.navBtnTextActive,
+              ]}
+            >
               Lotes & QR
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.8}
-            style={[styles.navBtn, pathname.includes('research') && styles.navBtnActive]}
+            style={[
+              styles.navBtn,
+              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+              pathname.includes('research') && { backgroundColor: colors.primary, borderColor: colors.primaryDark },
+            ]}
             onPress={() => router.push('/(admin)/research')}
           >
             <AgroIcon name="investigacion" size={15} style={{ marginRight: 4 }} />
-            <Text style={[styles.navBtnText, pathname.includes('research') && styles.navBtnTextActive]}>
+            <Text
+              style={[
+                styles.navBtnText,
+                { color: colors.textSecondary },
+                pathname.includes('research') && styles.navBtnTextActive,
+              ]}
+            >
               Tesis SPSS
             </Text>
           </TouchableOpacity>
@@ -203,14 +266,12 @@ export default function AdminLayout() {
 const styles = StyleSheet.create({
   loadingContainer: {
     flex: 1,
-    backgroundColor: Colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
   desktopLayoutContainer: {
     flex: 1,
     flexDirection: 'row',
-    backgroundColor: Colors.background,
     ...Platform.select({
       web: {
         height: '100vh',
@@ -224,14 +285,11 @@ const styles = StyleSheet.create({
   desktopMainContent: {
     flex: 1,
     height: '100%',
-    backgroundColor: Colors.background,
   },
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
   },
   topBar: {
-    backgroundColor: Colors.surface,
     paddingTop: Platform.OS === 'web' ? Spacing.sm : Spacing.xl + 8,
     paddingBottom: Spacing.sm,
     paddingHorizontal: Spacing.md,
@@ -239,7 +297,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
   },
   topBarLeft: {
     flex: 1,
@@ -250,14 +307,12 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   brandTitle: {
-    color: Colors.primary,
     fontSize: 16,
     fontFamily: Fonts.heading,
     fontWeight: '900',
     letterSpacing: 0.5,
   },
   adminBadge: {
-    backgroundColor: Colors.primaryDark,
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: Radius.xs,
@@ -269,7 +324,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   userName: {
-    color: Colors.textSecondary,
     fontSize: 12,
     fontFamily: Fonts.body,
     fontWeight: '600',
@@ -284,9 +338,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: Radius.sm,
-    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -296,20 +348,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     paddingVertical: 5,
     borderRadius: Radius.sm,
-    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: Colors.border,
   },
   logoutBtnText: {
     fontSize: 11,
     fontFamily: Fonts.body,
     fontWeight: '700',
-    color: Colors.textSecondary,
   },
   navBar: {
-    backgroundColor: Colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
   },
   navScroll: {
     paddingHorizontal: Spacing.sm,
@@ -323,18 +370,11 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-  navBtnActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primaryDark,
   },
   navBtnText: {
     fontSize: 12,
     fontFamily: Fonts.body,
     fontWeight: '700',
-    color: Colors.textSecondary,
   },
   navBtnTextActive: {
     color: '#FFFFFF',

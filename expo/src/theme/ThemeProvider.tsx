@@ -49,7 +49,7 @@ const defaultTokens: ThemeTokens = {
 };
 
 export const defaultThemeValue: ThemeContextValue = {
-  mode: 'system',
+  mode: 'light',
   isDark: false,
   colors: lightColors,
   tokens: defaultTokens,
@@ -69,18 +69,36 @@ const memoryStore = new Map<string, string>();
 async function getStoredTheme(): Promise<string | null> {
   try {
     const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
-    return await AsyncStorage.getItem(THEME_STORAGE_KEY);
+    const item = await AsyncStorage.getItem(THEME_STORAGE_KEY);
+    if (item) return item;
   } catch {
-    return memoryStore.get(THEME_STORAGE_KEY) || null;
+    // AsyncStorage fallback
   }
+  if (typeof window !== 'undefined' && window?.localStorage) {
+    try {
+      const item = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (item) return item;
+    } catch {
+      // Web storage fallback
+    }
+  }
+  return memoryStore.get(THEME_STORAGE_KEY) || null;
 }
 
 async function setStoredTheme(value: string): Promise<void> {
+  memoryStore.set(THEME_STORAGE_KEY, value);
+  if (typeof window !== 'undefined' && window?.localStorage) {
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, value);
+    } catch {
+      // Web storage fallback
+    }
+  }
   try {
     const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
     await AsyncStorage.setItem(THEME_STORAGE_KEY, value);
   } catch {
-    memoryStore.set(THEME_STORAGE_KEY, value);
+    // Handled by memoryStore
   }
 }
 
@@ -91,10 +109,11 @@ export interface ThemeProviderProps {
 
 /**
  * Proveedor principal de tema que expone tokens, colores activos y mutador persistente de tema.
+ * Inicializa por defecto en modo claro ('light') conforme al estándar agronómico andino.
  */
 export function ThemeProvider({ children, initialMode }: ThemeProviderProps) {
   const systemColorScheme = useColorScheme();
-  const [mode, setModeState] = useState<ThemeMode>(initialMode ?? 'system');
+  const [mode, setModeState] = useState<ThemeMode>(initialMode ?? 'light');
 
   useEffect(() => {
     if (initialMode) return;

@@ -182,7 +182,7 @@ export function DesktopSidebar({
   style,
 }: DesktopSidebarProps) {
   const { isDesktop } = useResponsive();
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, toggleTheme } = useTheme();
   const router = useRouter();
   const pathname = usePathname();
   const { user, isOnline, isSyncing, outbox, syncNow, logout, snapshot } = useApp();
@@ -190,6 +190,7 @@ export function DesktopSidebar({
 
   const [logoutHovered, setLogoutHovered] = useState(false);
   const [syncHovered, setSyncHovered] = useState(false);
+  const [themeHovered, setThemeHovered] = useState(false);
 
   // Activación estricta en pantallas >= 1024px (VAL-CROSS-001)
   if (!isDesktop && !forceRender) {
@@ -478,6 +479,48 @@ export function DesktopSidebar({
           </Pressable>
         </View>
 
+        {/* Control Accesible de Conmutación de Tema (Light / Dark) */}
+        <Pressable
+          onPress={toggleTheme}
+          onHoverIn={() => setThemeHovered(true)}
+          onHoverOut={() => setThemeHovered(false)}
+          style={[
+            styles.themeControlCard,
+            {
+              backgroundColor: themeHovered ? colors.primarySoft : colors.surfaceSubtle,
+              borderColor: colors.border,
+              ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+            },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+        >
+          <View style={styles.themeControlLeft}>
+            <Icon
+              name={isDark ? 'sun' : 'moon'}
+              size={15}
+              color={isDark ? colors.warning : colors.textSecondary}
+            />
+            <Text style={[styles.themeControlText, { color: colors.text }]}>
+              {isDark ? 'Modo Oscuro' : 'Modo Claro'}
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.themeModePill,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text style={[styles.themeModePillText, { color: colors.textSecondary }]}>
+              {isDark ? 'Oscuro' : 'Claro'}
+            </Text>
+          </View>
+        </Pressable>
+
         <Pressable
           onPress={handleLogout}
           onHoverIn={() => setLogoutHovered(true)}
@@ -695,6 +738,39 @@ const styles = StyleSheet.create({
     borderWidth: 1, // 1px hairline border
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  themeControlCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 44,
+    borderWidth: 1, // 1px hairline border
+    borderRadius: Radius.sm,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 6,
+    marginTop: Spacing.xs,
+    marginBottom: Spacing.xs,
+  },
+  themeControlLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  themeControlText: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  themeModePill: {
+    borderWidth: 1, // 1px hairline border
+    borderRadius: Radius.xs,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  themeModePillText: {
+    fontFamily: Fonts.body,
+    fontSize: 10,
+    fontWeight: '700',
   },
   logoutBtn: {
     flexDirection: 'row',

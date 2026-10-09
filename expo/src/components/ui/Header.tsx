@@ -39,6 +39,8 @@ export interface HeaderProps {
   showAvatar?: boolean;
   /** Mostrar logotipo símbolo de AGRONEX */
   showLogo?: boolean;
+  /** Mostrar botón accesible conmutador de tema (Light/Dark) */
+  showThemeToggle?: boolean;
   /** Acción o componente personalizado a la derecha */
   rightAction?: React.ReactNode;
   /** Saludo opcional que reemplaza el título principal */
@@ -58,13 +60,14 @@ export function Header({
   onBackPress,
   showAvatar = true,
   showLogo = false,
+  showThemeToggle = true,
   rightAction,
   greeting,
   location,
   style,
 }: HeaderProps) {
   const router = useRouter();
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, toggleTheme } = useTheme();
   const { isDesktop } = useResponsive();
   const { user, isOnline, pendingSyncCount, logout, syncNow, isSyncing } = useApp();
   const toast = useToast();
@@ -72,6 +75,7 @@ export function Header({
   const [backHovered, setBackHovered] = useState(false);
   const [syncHovered, setSyncHovered] = useState(false);
   const [logoutHovered, setLogoutHovered] = useState(false);
+  const [themeHovered, setThemeHovered] = useState(false);
 
   const handleLogout = () => {
     toast.confirm({
@@ -201,6 +205,30 @@ export function Header({
 
         {/* Grupo Derecho (Trailing) */}
         <View style={styles.trailingGroup}>
+          {showThemeToggle && (
+            <Pressable
+              onPress={toggleTheme}
+              onHoverIn={() => setThemeHovered(true)}
+              onHoverOut={() => setThemeHovered(false)}
+              style={[
+                styles.themeToggleButton,
+                {
+                  backgroundColor: themeHovered ? colors.primarySoft : colors.surfaceSubtle,
+                  borderColor: colors.border,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Icon
+                name={isDark ? 'sun' : 'moon'}
+                size={18}
+                color={isDark ? colors.warning : colors.textSecondary}
+              />
+            </Pressable>
+          )}
+
           {rightAction ? (
             rightAction
           ) : !isDesktop ? (
@@ -311,6 +339,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  themeToggleButton: {
+    width: 44,
+    height: 44,
+    minWidth: 44,
+    minHeight: 44,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1, // 1px hairline border
+    position: 'relative',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
   iconButton: {
     width: 38,

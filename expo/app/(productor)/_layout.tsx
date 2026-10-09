@@ -8,7 +8,7 @@ import { Slot, useRouter, usePathname, Redirect, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
-import { Colors } from '../../src/theme/colors';
+import { useTheme } from '../../src/theme';
 import { Radius, Spacing, Typography, Fonts } from '../../src/theme/tokens';
 import { DesktopSidebar } from '../../src/components/DesktopSidebar';
 import { AgroIcon } from '../../src/components/AgroIcon';
@@ -17,6 +17,7 @@ export default function ProductorLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const { user, isLoadingSession, outbox, snapshot, logout } = useApp();
+  const { colors, isDark } = useTheme();
   const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -52,8 +53,8 @@ export default function ProductorLayout() {
   // 1. Guardián de Carga de Sesión
   if (isLoadingSession) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="small" color={Colors.primary} />
+      <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="small" color={colors.primary} />
       </View>
     );
   }
@@ -70,9 +71,9 @@ export default function ProductorLayout() {
 
   if (isDesktop) {
     return (
-      <View style={styles.desktopLayoutContainer}>
+      <View style={[styles.desktopLayoutContainer, { backgroundColor: colors.background }]}>
         <DesktopSidebar forcedRole="productor" />
-        <View style={styles.desktopMainContent}>
+        <View style={[styles.desktopMainContent, { backgroundColor: colors.background }]}>
           <Slot />
         </View>
       </View>
@@ -80,63 +81,95 @@ export default function ProductorLayout() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Contenedor Central de Contenido */}
       <View style={styles.content}>
         <Slot />
       </View>
 
       {/* Barra de Navegación Inferior (Shared Bottom Navigation Bar - Stitch MCP) */}
-      <View style={styles.bottomNav}>
+      <View style={[styles.bottomNav, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
         {/* Tab 1: Inicio */}
         <TouchableOpacity
           activeOpacity={0.7}
-          style={[styles.tabButton, isInicio && styles.tabButtonActive]}
+          style={[styles.tabButton, isInicio && { backgroundColor: colors.primarySoft }]}
           onPress={() => router.push('/(productor)')}
           accessibilityLabel="Inicio"
         >
           <AgroIcon name="palta_fruto" size={24} />
-          <Text style={[styles.tabLabel, isInicio && styles.tabLabelActive]}>Inicio</Text>
+          <Text
+            style={[
+              styles.tabLabel,
+              { color: colors.textSecondary },
+              isInicio && { color: colors.primaryDark, fontWeight: '800' },
+            ]}
+          >
+            Inicio
+          </Text>
         </TouchableOpacity>
 
         {/* Tab 2: Mi Lote */}
         <TouchableOpacity
           activeOpacity={0.7}
-          style={[styles.tabButton, isParcelas && styles.tabButtonActive]}
+          style={[styles.tabButton, isParcelas && { backgroundColor: colors.primarySoft }]}
           onPress={() => router.push(`/(productor)/lot/${firstLotId}` as Href)}
           accessibilityLabel="Mi Lote"
         >
           <AgroIcon name="lote_qr" size={24} />
-          <Text style={[styles.tabLabel, isParcelas && styles.tabLabelActive]}>Mi Lote</Text>
+          <Text
+            style={[
+              styles.tabLabel,
+              { color: colors.textSecondary },
+              isParcelas && { color: colors.primaryDark, fontWeight: '800' },
+            ]}
+          >
+            Mi Lote
+          </Text>
         </TouchableOpacity>
 
         {/* Tab 3: Cuaderno */}
         <TouchableOpacity
           activeOpacity={0.7}
-          style={[styles.tabButton, isCuaderno && styles.tabButtonActive]}
+          style={[styles.tabButton, isCuaderno && { backgroundColor: colors.primarySoft }]}
           onPress={() => router.push('/(productor)/register-activity')}
           accessibilityLabel="Cuaderno"
         >
           <AgroIcon name="cosecha" size={24} />
-          <Text style={[styles.tabLabel, isCuaderno && styles.tabLabelActive]}>Cuaderno</Text>
+          <Text
+            style={[
+              styles.tabLabel,
+              { color: colors.textSecondary },
+              isCuaderno && { color: colors.primaryDark, fontWeight: '800' },
+            ]}
+          >
+            Cuaderno
+          </Text>
         </TouchableOpacity>
 
         {/* Tab 4: Sincronización (Cola Offline) */}
         <TouchableOpacity
           activeOpacity={0.7}
-          style={[styles.tabButton, isAlertas && styles.tabButtonActive]}
+          style={[styles.tabButton, isAlertas && { backgroundColor: colors.primarySoft }]}
           onPress={() => router.push('/(productor)/offline-queue')}
           accessibilityLabel="Sincronización de Campo"
         >
           <View style={styles.alertIconWrapper}>
             <AgroIcon name="offline_sync" size={24} />
             {pendingCount > 0 ? (
-              <View style={styles.alertCounterBadge}>
+              <View style={[styles.alertCounterBadge, { backgroundColor: colors.warning }]}>
                 <Text style={styles.alertCounterText}>{pendingCount}</Text>
               </View>
             ) : null}
           </View>
-          <Text style={[styles.tabLabel, isAlertas && styles.tabLabelActive]}>Sincronizar</Text>
+          <Text
+            style={[
+              styles.tabLabel,
+              { color: colors.textSecondary },
+              isAlertas && { color: colors.primaryDark, fontWeight: '800' },
+            ]}
+          >
+            Sincronizar
+          </Text>
         </TouchableOpacity>
 
         {/* Tab 5: Sesión */}
@@ -146,8 +179,8 @@ export default function ProductorLayout() {
           onPress={handleProfilePress}
           accessibilityLabel="Cerrar Sesión"
         >
-          <MaterialIcons name="logout" size={24} color={Colors.textSecondary} />
-          <Text style={styles.tabLabel}>Salir</Text>
+          <MaterialIcons name="logout" size={24} color={colors.textSecondary} />
+          <Text style={[styles.tabLabel, { color: colors.textSecondary }]}>Salir</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -157,14 +190,12 @@ export default function ProductorLayout() {
 const styles = StyleSheet.create({
   loadingContainer: {
     flex: 1,
-    backgroundColor: Colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
   desktopLayoutContainer: {
     flex: 1,
     flexDirection: 'row',
-    backgroundColor: Colors.background,
     ...Platform.select({
       web: {
         height: '100vh',
@@ -178,20 +209,16 @@ const styles = StyleSheet.create({
   desktopMainContent: {
     flex: 1,
     height: '100%',
-    backgroundColor: Colors.background,
   },
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
   },
   content: {
     flex: 1,
   },
   bottomNav: {
     height: 64,
-    backgroundColor: Colors.surface,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
@@ -216,31 +243,14 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: Radius.sm,
   },
-  tabButtonActive: {
-    backgroundColor: Colors.primaryLight,
-  },
   tabLabel: {
     fontSize: 10,
     fontFamily: Fonts.body,
-    color: Colors.textSecondary,
     fontWeight: '600',
     marginTop: 2,
   },
-  tabLabelActive: {
-    color: Colors.primaryDark,
-    fontWeight: '800',
-  },
   alertIconWrapper: {
     position: 'relative',
-  },
-  alertPip: {
-    position: 'absolute',
-    top: 0,
-    right: 2,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Colors.warning,
   },
   alertCounterBadge: {
     position: 'absolute',
@@ -249,7 +259,6 @@ const styles = StyleSheet.create({
     minWidth: 16,
     height: 16,
     borderRadius: Radius.full,
-    backgroundColor: Colors.warning,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,

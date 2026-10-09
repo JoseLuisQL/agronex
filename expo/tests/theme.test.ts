@@ -85,6 +85,7 @@ mock.module('react-native-svg', () => ({
 
 // Carga dinámica para garantizar que mock.module tome efecto antes de la evaluación
 const theme = await import('../src/theme');
+const icons = await import('../src/theme/icons');
 
 const {
   Spacing,
@@ -104,6 +105,11 @@ const {
   defaultThemeValue,
   THEME_STORAGE_KEY,
 } = theme;
+
+const {
+  isSemanticIconName,
+  getIconComponent,
+} = icons;
 
 /**
  * Función utilitaria para calcular la luminancia relativa de un color hexadecimal (sRGB)
@@ -342,7 +348,7 @@ describe('Design System: Motion Presets (motion.ts)', () => {
 
 describe('Design System: ThemeProvider y useTheme (ThemeProvider.tsx)', () => {
   it('VAL-DS-001: provee valores de tema por defecto coherentes', () => {
-    expect(defaultThemeValue.mode).toBe('system');
+    expect(defaultThemeValue.mode).toBe('light');
     expect(defaultThemeValue.isDark).toBe(false);
     expect(defaultThemeValue.colors).toEqual(lightColors);
     expect(defaultThemeValue.tokens.spacing).toEqual(Spacing);
@@ -359,6 +365,24 @@ describe('Design System: ThemeProvider y useTheme (ThemeProvider.tsx)', () => {
     // Si isDark es true, colors debe ser darkColors
     const darkResolution = true ? darkColors : lightColors;
     expect(darkResolution).toEqual(darkColors);
+  });
+
+  it('VAL-THEME-001: registra iconos sun y moon, y asegura light mode por defecto', () => {
+    // Verifica registro semántico de iconos para conmutación de tema
+    expect(isSemanticIconName('sun')).toBe(true);
+    expect(isSemanticIconName('moon')).toBe(true);
+    expect(isSemanticIconName('luna')).toBe(true);
+    expect(isSemanticIconName('dark_mode')).toBe(true);
+
+    const sunComponent = getIconComponent('sun');
+    const moonComponent = getIconComponent('moon');
+    expect(sunComponent).toBeDefined();
+    expect(moonComponent).toBeDefined();
+    expect(sunComponent).not.toBe(moonComponent);
+
+    // Light mode por defecto sin almacenamiento previo
+    expect(defaultThemeValue.mode).toBe('light');
+    expect(defaultThemeValue.isDark).toBe(false);
   });
 });
 

@@ -66,6 +66,7 @@ import {
   TrendingUp,
   Mountain,
   Sun,
+  Moon,
   Thermometer,
   ArrowLeftRight,
   Share2,
@@ -224,7 +225,12 @@ export type UiIconName =
   | 'book'
   | 'notebook'
   | 'book_open'
-  | 'book-open';
+  | 'book-open'
+  | 'sun'
+  | 'moon'
+  | 'luna'
+  | 'dark_mode'
+  | 'light_mode';
 
 export type SemanticIconName = PrimarySemanticIconName | AgronomicIconName | UiIconName;
 
@@ -288,6 +294,10 @@ export const SEMANTIC_ICON_MAP: Record<string, LucideIcon> = {
   altitud: Mountain,
   altitude: Mountain,
   sun: Sun,
+  moon: Moon,
+  luna: Moon,
+  dark_mode: Moon,
+  light_mode: Sun,
   clima: Sun,
   weather: Sun,
   thermometer: Thermometer,
