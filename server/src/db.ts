@@ -62,6 +62,20 @@ export async function ensureSchemaMigrated(client?: IDbClient): Promise<void> {
           created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
         );
       `);
+
+      // 4. Tabla de configuración del sistema (modo de mantenimiento)
+      await db.query(`
+        CREATE TABLE IF NOT EXISTS system_settings (
+          id VARCHAR(32) PRIMARY KEY DEFAULT 'default',
+          maintenance_mode BOOLEAN DEFAULT FALSE,
+          maintenance_message TEXT DEFAULT '',
+          updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+          updated_by VARCHAR(128)
+        );
+        INSERT INTO system_settings (id, maintenance_mode, maintenance_message)
+        VALUES ('default', FALSE, '')
+        ON CONFLICT (id) DO NOTHING;
+      `);
     } catch (e) {
       console.warn('[DB MIGRATION] Aviso durante migración preventiva:', e);
     }
@@ -76,6 +90,112 @@ export async function ensureSchemaMigrated(client?: IDbClient): Promise<void> {
     } finally {
       c.release();
     }
+  }
+}
+
+export interface SystemSettings {
+  id?: string;
+  maintenance_mode: boolean;
+  maintenance_message: string;
+  updated_at?: string;
+  updated_by?: string;
+}
+
+export async function getSystemSettings(client?: IDbClient): Promise<SystemSettings> {
+  const runner = async (db: IDbClient): Promise<SystemSettings> => {
+    try {
+      const res = await db.query(
+        `SELECT maintenance_mode, maintenance_message, updated_at, updated_by
+         FROM system_settings WHERE id = 'default' LIMIT 1`
+      );
+      if (res.rows && res.rows.length > 0) {
+        return {
+          maintenance_mode: Boolean(res.rows[0].maintenance_mode),
+          maintenance_message: res.rows[0].maintenance_message || '',
+          updated_at: res.rows[0].updated_at ? new Date(res.rows[0].updated_at).toISOString() : undefined,
+          updated_by: res.rows[0].updated_by || undefined,
+        };
+      }
+      return {
+        maintenance_mode: false,
+        maintenance_message: '',
+      };
+    } catch {
+      return {
+        maintenance_mode: false,
+        maintenance_message: '',
+      };
+    }
+  };
+
+  if (client) {
+    return runner(client);
+  }
+  if (customWithTx) {
+    return customWithTx(runner);
+  }
+  const c = await pool.connect();
+  try {
+    return await runner(c);
+  } finally {
+    c.release();
+  }
+}
+
+export async function updateSystemSettings(
+  changes: { maintenance_mode?: boolean; maintenance_message?: string; updated_by?: string },
+  client?: IDbClient
+): Promise<SystemSettings> {
+  const runner = async (db: IDbClient): Promise<SystemSettings> => {
+    try {
+      await db.query(`
+        CREATE TABLE IF NOT EXISTS system_settings (
+          id VARCHAR(32) PRIMARY KEY DEFAULT 'default',
+          maintenance_mode BOOLEAN DEFAULT FALSE,
+          maintenance_message TEXT DEFAULT '',
+          updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+          updated_by VARCHAR(128)
+        );
+      `);
+      await db.query(`
+        INSERT INTO system_settings (id, maintenance_mode, maintenance_message)
+        VALUES ('default', FALSE, '')
+        ON CONFLICT (id) DO NOTHING;
+      `);
+    } catch {
+      // ignore
+    }
+
+    const current = await getSystemSettings(db);
+    const newMode = changes.maintenance_mode !== undefined ? changes.maintenance_mode : current.maintenance_mode;
+    const newMessage = changes.maintenance_message !== undefined ? changes.maintenance_message : current.maintenance_message;
+    const updatedBy = changes.updated_by || null;
+
+    await db.query(
+      `UPDATE system_settings
+       SET maintenance_mode = $1, maintenance_message = $2, updated_at = CURRENT_TIMESTAMP, updated_by = $3
+       WHERE id = 'default'`,
+      [newMode, newMessage, updatedBy]
+    );
+
+    return {
+      maintenance_mode: newMode,
+      maintenance_message: newMessage,
+      updated_by: updatedBy || undefined,
+    };
+  };
+
+  if (client) {
+    return runner(client);
+  }
+  if (customWithTx) {
+    return customWithTx(runner);
+  }
+  const c = await pool.connect();
+  try {
+    return await runner(c);
+  } finally {
+    c.release();
   }
 }
 

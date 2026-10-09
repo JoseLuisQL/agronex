@@ -3,7 +3,11 @@
 
 export type SystemMode = 'PRUEBAS' | 'PRODUCCION';
 
-export type SystemActionType = 'SWITCH_MODE' | 'RESET_DATA' | 'SEED_EXECUTED';
+export type SystemActionType =
+  | 'SWITCH_MODE'
+  | 'RESET_DATA'
+  | 'SEED_EXECUTED'
+  | 'MAINTENANCE_TOGGLE';
 
 export interface SystemAuditLog {
   id: string;
@@ -18,6 +22,8 @@ export interface SystemAuditLog {
 
 export interface SystemConfigState {
   mode: SystemMode;
+  isMaintenanceMode?: boolean;
+  maintenanceMessage?: string;
   lastResetAt?: string;
   lastResetBy?: string;
   auditHistory: SystemAuditLog[];
@@ -31,5 +37,12 @@ export interface SwitchModeRequest {
 
 export interface ResetDataRequest {
   confirmToken: string; // Confirmacion explicita: ej. "RESET_CONFIRM"
+  reason?: string;
+}
+
+export interface MaintenanceModeRequest {
+  enabled?: boolean;
+  isMaintenanceMode?: boolean;
+  message?: string;
   reason?: string;
 }

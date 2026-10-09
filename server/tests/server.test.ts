@@ -33,6 +33,18 @@ class MockPgDatabase implements IDbClient {
   activities: any[] = [];
   evidences: any[] = [];
   researchAssessments: any[] = [];
+  systemSettings: {
+    id: string;
+    maintenance_mode: boolean;
+    maintenance_message: string;
+    updated_at?: string;
+    updated_by?: string;
+  } = {
+    id: 'default',
+    maintenance_mode: false,
+    maintenance_message: '',
+  };
+  systemAuditLogs: any[] = [];
 
   savepoints = new Map<string, any>();
   isAborted = false;
@@ -48,6 +60,8 @@ class MockPgDatabase implements IDbClient {
       activities: JSON.parse(JSON.stringify(this.activities)),
       evidences: JSON.parse(JSON.stringify(this.evidences)),
       researchAssessments: JSON.parse(JSON.stringify(this.researchAssessments)),
+      systemSettings: { ...this.systemSettings },
+      systemAuditLogs: JSON.parse(JSON.stringify(this.systemAuditLogs)),
     };
   }
 
@@ -61,6 +75,12 @@ class MockPgDatabase implements IDbClient {
     this.activities = JSON.parse(JSON.stringify(snap.activities));
     this.evidences = JSON.parse(JSON.stringify(snap.evidences));
     this.researchAssessments = JSON.parse(JSON.stringify(snap.researchAssessments));
+    if (snap.systemSettings) {
+      this.systemSettings = { ...snap.systemSettings };
+    }
+    if (snap.systemAuditLogs) {
+      this.systemAuditLogs = JSON.parse(JSON.stringify(snap.systemAuditLogs));
+    }
   }
 
   async query(queryText: string, values: any[] = []): Promise<any> {
@@ -936,6 +956,78 @@ class MockPgDatabase implements IDbClient {
     }
     if (q.includes('FROM RESEARCH_ASSESSMENTS')) {
       return { rowCount: this.researchAssessments.length, rows: this.researchAssessments };
+    }
+
+    // SYSTEM SETTINGS
+    if (q.includes('CREATE TABLE IF NOT EXISTS SYSTEM_SETTINGS')) {
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.includes('INSERT INTO SYSTEM_SETTINGS')) {
+      return { rowCount: 1, rows: [] };
+    }
+    if (
+      q.includes("FROM SYSTEM_SETTINGS WHERE ID = 'DEFAULT'") ||
+      (q.includes('FROM SYSTEM_SETTINGS') && q.includes('MAINTENANCE_MODE'))
+    ) {
+      return {
+        rowCount: 1,
+        rows: [
+          {
+            id: this.systemSettings.id,
+            maintenance_mode: this.systemSettings.maintenance_mode,
+            maintenance_message: this.systemSettings.maintenance_message,
+            updated_at: this.systemSettings.updated_at,
+            updated_by: this.systemSettings.updated_by,
+          },
+        ],
+      };
+    }
+    if (
+      q.includes('UPDATE SYSTEM_SETTINGS') &&
+      q.includes('SET MAINTENANCE_MODE = $1, MAINTENANCE_MESSAGE = $2')
+    ) {
+      this.systemSettings.maintenance_mode = Boolean(values[0]);
+      this.systemSettings.maintenance_message = String(values[1] || '');
+      this.systemSettings.updated_by = values[2] || undefined;
+      this.systemSettings.updated_at = new Date().toISOString();
+      return { rowCount: 1, rows: [] };
+    }
+
+    // SYSTEM AUDIT LOGS
+    if (q.includes('CREATE TABLE IF NOT EXISTS SYSTEM_AUDIT_LOGS')) {
+      return { rowCount: 0, rows: [] };
+    }
+    if (q.includes('INSERT INTO SYSTEM_AUDIT_LOGS')) {
+      this.systemAuditLogs.unshift({
+        id: values[0],
+        action: values[1],
+        previous_mode: values[2],
+        new_mode: values[3],
+        executed_by: values[4],
+        reason: values[5],
+        details: values[6],
+        created_at: new Date().toISOString(),
+      });
+      return { rowCount: 1, rows: [] };
+    }
+    if (q.includes('FROM SYSTEM_AUDIT_LOGS') && q.includes('ORDER BY CREATED_AT DESC LIMIT 1')) {
+      return {
+        rowCount: this.systemAuditLogs.length > 0 ? 1 : 0,
+        rows: this.systemAuditLogs.length > 0 ? [this.systemAuditLogs[0]] : [],
+      };
+    }
+    if (q.includes('FROM SYSTEM_AUDIT_LOGS')) {
+      const rows = this.systemAuditLogs.map((l) => ({
+        id: l.id,
+        action: l.action,
+        previousMode: l.previous_mode,
+        newMode: l.new_mode,
+        timestamp: l.created_at,
+        executedBy: l.executed_by,
+        reason: l.reason,
+        details: l.details,
+      }));
+      return { rowCount: rows.length, rows };
     }
 
     return { rowCount: 0, rows: [] };

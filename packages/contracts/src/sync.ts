@@ -18,6 +18,7 @@ import {
   getSpecificDataSchema,
   validateNonFutureDate,
 } from './validation';
+import type { SystemMode } from './system';
 
 export type { ParcelUpdateChanges, LotUpdateChanges } from './validation';
 
@@ -178,6 +179,9 @@ export interface SnapshotConfig {
   minDryMatterHass: number;    // 21.5%
   publicTraceUrlBase: string; // https://agronex.pe/trace/
   spssExportVersion: string;
+  isMaintenanceMode?: boolean;
+  maintenanceMessage?: string;
+  systemMode?: SystemMode;
 }
 
 export interface PresenceInfo {

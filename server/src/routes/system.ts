@@ -3,7 +3,7 @@
 // sembrado dinámico, restablecimiento de datos e historial de auditoría en tiempo real.
 
 import { Hono } from 'hono';
-import { withTx } from '../db';
+import { withTx, getSystemSettings, updateSystemSettings } from '../db';
 import { authenticateToken } from './auth';
 import { seedProductionDatabase } from '../seedProduction';
 import { seedDatabase } from '../seedAll';
@@ -13,6 +13,7 @@ import type {
   SystemAuditLog,
   SwitchModeRequest,
   ResetDataRequest,
+  MaintenanceModeRequest,
 } from '../../../packages/contracts/src';
 
 export const systemRouter = new Hono();
@@ -75,8 +76,12 @@ systemRouter.get('/config', async (c) => {
       (r: any) => r.action === 'RESET_DATA' || r.action === 'SEED_EXECUTED'
     );
 
+    const settings = await getSystemSettings(client);
+
     const configState: SystemConfigState = {
       mode: currentMode,
+      isMaintenanceMode: settings.maintenance_mode,
+      maintenanceMessage: settings.maintenance_message,
       lastResetAt: lastResetLog ? new Date(lastResetLog.timestamp).toISOString() : undefined,
       lastResetBy: lastResetLog ? lastResetLog.executedBy : undefined,
       auditHistory: logsRes.rows.map((r: any) => ({
@@ -247,3 +252,80 @@ systemRouter.post('/reset', async (c) => {
     });
   });
 });
+
+// 4. Conmutar modo de mantenimiento (POST /api/system/maintenance)
+systemRouter.post('/maintenance', async (c) => {
+  const user = await requireAdminUser(c);
+  if (!user) {
+    return c.json({ ok: false, error: 'Acceso restringido a administradores' }, 403);
+  }
+
+  const body = (await c.req.json().catch(() => null)) as MaintenanceModeRequest | null;
+  let isMaintenanceMode: boolean;
+  if (body?.isMaintenanceMode !== undefined) {
+    isMaintenanceMode = Boolean(body.isMaintenanceMode);
+  } else if (body?.enabled !== undefined) {
+    isMaintenanceMode = Boolean(body.enabled);
+  } else {
+    isMaintenanceMode = true;
+  }
+
+  const maintenanceMessage = body?.message?.trim() || '';
+  const reason =
+    body?.reason?.trim() ||
+    (isMaintenanceMode
+      ? 'Modo de mantenimiento activado por administrador'
+      : 'Modo de mantenimiento desactivado por administrador');
+
+  return withTx(async (client) => {
+    const updatedSettings = await updateSystemSettings(
+      {
+        maintenance_mode: isMaintenanceMode,
+        maintenance_message: maintenanceMessage,
+        updated_by: user.name || user.dni,
+      },
+      client
+    );
+
+    // Obtener modo actual para el log de auditoría
+    const lastLogRes = await client.query(
+      `SELECT new_mode FROM system_audit_logs ORDER BY created_at DESC LIMIT 1`
+    );
+    const currentMode = (lastLogRes.rows[0]?.new_mode as SystemMode) || 'PRUEBAS';
+
+    const auditId = crypto.randomUUID();
+    await client.query(
+      `INSERT INTO system_audit_logs (id, action, previous_mode, new_mode, executed_by, reason, details)
+       VALUES ($1, $2, $3, $4, $5, $6, $7);`,
+      [
+        auditId,
+        'MAINTENANCE_TOGGLE',
+        currentMode,
+        currentMode,
+        user.name || user.dni,
+        reason,
+        isMaintenanceMode
+          ? `Modo de mantenimiento ACTIVADO. Mensaje preventivo: "${maintenanceMessage || 'Sin mensaje'}"`
+          : 'Modo de mantenimiento DESACTIVADO.',
+      ]
+    );
+
+    return c.json({
+      ok: true,
+      isMaintenanceMode: updatedSettings.maintenance_mode,
+      maintenanceMessage: updatedSettings.maintenance_message,
+      message: `Modo de mantenimiento ${isMaintenanceMode ? 'activado' : 'desactivado'} exitosamente.`,
+    });
+  });
+});
+
+// 5. Consultar estado del modo de mantenimiento (GET /api/system/maintenance)
+systemRouter.get('/maintenance', async (c) => {
+  const settings = await getSystemSettings();
+  return c.json({
+    ok: true,
+    isMaintenanceMode: settings.maintenance_mode,
+    maintenanceMessage: settings.maintenance_message,
+  });
+});
+

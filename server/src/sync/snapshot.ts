@@ -1,7 +1,7 @@
 // server/src/sync/snapshot.ts
 // Generador del Snapshot Canónico con filtrado estricto por RBAC
 
-import type { IDbClient } from '../db';
+import { getSystemSettings, type IDbClient } from '../db';
 import type {
   User,
   Snapshot,
@@ -11,6 +11,7 @@ import type {
   Activity,
   Evidence,
   ResearchAssessment,
+  SystemMode,
 } from '../../../packages/contracts/src';
 import { getTodayLimaKey } from '../../../packages/contracts/src';
 
@@ -208,6 +209,20 @@ export async function buildSnapshot(
     }
   }
 
+  const settings = await getSystemSettings(client);
+
+  let currentMode: SystemMode = 'PRUEBAS';
+  try {
+    const lastLogRes = await client.query(
+      `SELECT new_mode FROM system_audit_logs ORDER BY created_at DESC LIMIT 1`
+    );
+    if (lastLogRes?.rows && lastLogRes.rows.length > 0) {
+      currentMode = lastLogRes.rows[0].new_mode as SystemMode;
+    }
+  } catch {
+    // Si la tabla no existe aún, se asume PRUEBAS
+  }
+
   return {
     serverTimeISO: new Date().toISOString(),
     todayKey: getTodayLimaKey(),
@@ -224,6 +239,9 @@ export async function buildSnapshot(
       publicTraceUrlBase:
         process.env.PUBLIC_TRACE_URL || 'https://agronex.pe/trace/',
       spssExportVersion: '28.0',
+      isMaintenanceMode: settings.maintenance_mode,
+      maintenanceMessage: settings.maintenance_message,
+      systemMode: currentMode,
     },
   };
 }

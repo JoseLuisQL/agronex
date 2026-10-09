@@ -2,7 +2,7 @@
 // Orquestador Central del Canal Único de Sincronización (POST /api/sync)
 
 import { Hono } from 'hono';
-import { withTx } from '../db';
+import { withTx, getSystemSettings } from '../db';
 import { authenticateToken } from './auth';
 import { processClientAction, toSafeMessage } from '../sync/actions';
 import { buildSnapshot } from '../sync/snapshot';
@@ -26,6 +26,28 @@ syncRouter.post('/', async (c) => {
       { ok: false, error: 'No autorizado para sincronizar datos' },
       401
     );
+  }
+
+  // Si el sistema está en modo de mantenimiento y el usuario es productor:
+  // Responder con código de mantenimiento y pausar las mutaciones en campo de forma segura.
+  // Los administradores conservan acceso total incluso durante mantenimiento (VAL-ADMIN-SETTINGS-002).
+  if (user.role === 'productor') {
+    const settings = await getSystemSettings();
+    if (settings.maintenance_mode) {
+      return c.json(
+        {
+          ok: false,
+          code: 'MAINTENANCE_MODE',
+          errorCode: 'MAINTENANCE_MODE',
+          error:
+            settings.maintenance_message ||
+            'El sistema se encuentra en mantenimiento preventivo. Las mutaciones en campo están pausadas.',
+          isMaintenanceMode: true,
+          maintenanceMessage: settings.maintenance_message,
+        },
+        503
+      );
+    }
   }
 
   try {

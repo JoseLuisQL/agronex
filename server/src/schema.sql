@@ -176,3 +176,16 @@ CREATE TABLE IF NOT EXISTS consumer_feedback (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_consumer_feedback_qr_token ON consumer_feedback (qr_token);
+
+-- 10. Configuración del sistema y modo de mantenimiento
+CREATE TABLE IF NOT EXISTS system_settings (
+    id VARCHAR(32) PRIMARY KEY DEFAULT 'default',
+    maintenance_mode BOOLEAN DEFAULT FALSE,
+    maintenance_message TEXT DEFAULT '',
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_by VARCHAR(128)
+);
+INSERT INTO system_settings (id, maintenance_mode, maintenance_message)
+VALUES ('default', FALSE, '')
+ON CONFLICT (id) DO NOTHING;
+
