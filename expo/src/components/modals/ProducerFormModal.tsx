@@ -1,6 +1,7 @@
 // expo/src/components/modals/ProducerFormModal.tsx
 // Modal de Alta y Edición de Productores en el Padrón Oficial de Andarapa
-// Patrón: Offline-First Radical • 0 ms de latencia • REGLA: Cero Emojis (MaterialIcons)
+// Andean Botanical Precision • Cero Emojis • Cero Em-Dashes • Lucide Icons
+// Patrón: Offline-First Radical • 0 ms de latencia • WCAG AA/AAA
 
 import React, { useState, useEffect } from 'react';
 import {
@@ -8,15 +9,30 @@ import {
   Text,
   Modal,
   StyleSheet,
-  TouchableOpacity,
-  TextInput,
+  Pressable,
   ScrollView,
   TouchableWithoutFeedback,
   useWindowDimensions,
 } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { Colors } from '../../theme/colors';
+import {
+  User,
+  UserPlus,
+  Pencil,
+  BadgeCheck,
+  Phone,
+  MapPin,
+  Lock,
+  Sparkles,
+  AlertCircle,
+  X,
+  Save,
+  CheckCircle2,
+  Ban,
+  ShieldCheck,
+} from 'lucide-react-native';
+import { useTheme } from '../../theme/ThemeProvider';
 import { Radius, Spacing, Typography, Shadows, Fonts } from '../../theme/tokens';
+import { Button, Input, Badge } from '../ui';
 import { useApp } from '../../context/AppProvider';
 import { useToast } from '../../context/ToastContext';
 import { errorMessage, type ClientAction, type Producer } from '../../../../packages/contracts/src';
@@ -30,7 +46,7 @@ const COMMUNITIES = [
   'Illanya',
 ] as const;
 
-interface ProducerFormModalProps {
+export interface ProducerFormModalProps {
   visible: boolean;
   onClose: () => void;
   producerToEdit?: Producer;
@@ -41,6 +57,7 @@ export function ProducerFormModal({
   onClose,
   producerToEdit,
 }: ProducerFormModalProps) {
+  const { colors, isDark } = useTheme();
   const { snapshot, dispatch } = useApp();
   const toast = useToast();
   const { width } = useWindowDimensions();
@@ -53,38 +70,36 @@ export function ProducerFormModal({
   const [sector, setSector] = useState('');
   const [status, setStatus] = useState<'ACTIVO' | 'INACTIVO'>('ACTIVO');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const generateRandomPassword = () => {
     const randomDigits = Math.floor(1000 + Math.random() * 9000);
     const suggested = `Andarapa${randomDigits}!`;
     setPassword(suggested);
-    setShowPassword(true);
   };
 
-  // Inicializar campos al abrir el modal o cambiar el productor
   useEffect(() => {
-    if (producerToEdit) {
-      setDni(producerToEdit.dni);
-      setFullName(producerToEdit.fullName);
-      setPhone(producerToEdit.phone);
-      setCommunity(producerToEdit.community || 'Huancas');
-      setSector(producerToEdit.sector || '');
-      setStatus(producerToEdit.status || 'ACTIVO');
-      setPassword('');
-      setShowPassword(false);
-      setErrorMsg(null);
-    } else {
-      setDni('');
-      setFullName('');
-      setPhone('');
-      setCommunity('Huancas');
-      setSector('');
-      setStatus('ACTIVO');
-      setPassword('');
-      setShowPassword(false);
-      setErrorMsg(null);
+    if (visible) {
+      if (producerToEdit) {
+        setDni(producerToEdit.dni);
+        setFullName(producerToEdit.fullName);
+        setPhone(producerToEdit.phone || '');
+        setCommunity(producerToEdit.community || 'Huancas');
+        setSector(producerToEdit.sector || '');
+        setStatus(producerToEdit.status || 'ACTIVO');
+        setPassword('');
+        setErrorMsg(null);
+      } else {
+        setDni('');
+        setFullName('');
+        setPhone('');
+        setCommunity('Huancas');
+        setSector('');
+        setStatus('ACTIVO');
+        setPassword('');
+        setErrorMsg(null);
+      }
     }
   }, [producerToEdit, visible]);
 
@@ -139,7 +154,6 @@ export function ProducerFormModal({
       return;
     }
 
-    // Si es creación, verificar que el DNI no esté duplicado en el padrón
     if (!producerToEdit) {
       const existingProducers = snapshot?.producers || [];
       const alreadyExists = existingProducers.some((p) => p.dni === cleanDni);
@@ -152,8 +166,8 @@ export function ProducerFormModal({
     }
 
     try {
+      setIsSubmitting(true);
       if (producerToEdit) {
-        // EDICIÓN
         const action: ClientAction = {
           id: crypto.randomUUID(),
           type: 'PRODUCER_UPDATE',
@@ -175,7 +189,6 @@ export function ProducerFormModal({
           `Cambios para ${cleanName} guardados correctamente.`
         );
       } else {
-        // CREACIÓN
         const newProducerId = crypto.randomUUID();
         const newUserId = crypto.randomUUID();
         const action: ClientAction = {
@@ -204,6 +217,8 @@ export function ProducerFormModal({
       const msg = errorMessage(err) || 'Error al guardar el productor';
       setErrorMsg(msg);
       toast.error('Error al Guardar', msg);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -215,328 +230,384 @@ export function ProducerFormModal({
       onRequestClose={onClose}
     >
       <TouchableWithoutFeedback onPress={onClose}>
-        <View style={styles.modalOverlay}>
+        <View style={[styles.modalOverlay, { backgroundColor: isDark ? 'rgba(0,0,0,0.75)' : 'rgba(10,36,20,0.6)' }]}>
           <TouchableWithoutFeedback>
-            <View style={[styles.modalCard, isDesktop && styles.modalCardDesktop]}>
+            <View
+              style={[
+                styles.modalCard,
+                isDesktop && styles.modalCardDesktop,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
               {/* Header */}
-              <View style={styles.header}>
+              <View
+                style={[
+                  styles.header,
+                  {
+                    backgroundColor: colors.surface,
+                    borderBottomColor: colors.border,
+                  },
+                ]}
+              >
                 <View style={styles.headerLeft}>
-                  <View style={styles.headerIconBox}>
-                    <MaterialIcons
-                      name={producerToEdit ? 'edit' : 'person-add'}
-                      size={22}
-                      color={Colors.primary}
-                    />
+                  <View
+                    style={[
+                      styles.headerIconBox,
+                      {
+                        backgroundColor: colors.primarySoft,
+                        borderColor: colors.primaryBorder,
+                      },
+                    ]}
+                  >
+                    {producerToEdit ? (
+                      <Pencil size={18} color={colors.primary} strokeWidth={1.5} />
+                    ) : (
+                      <UserPlus size={18} color={colors.primary} strokeWidth={1.5} />
+                    )}
                   </View>
                   <View>
-                    <Text style={styles.headerTitle}>
+                    <Text style={[styles.headerTitle, { color: colors.text }]}>
                       {producerToEdit
                         ? 'Editar Productor del Padrón'
                         : 'Registrar Nuevo Productor'}
                     </Text>
-                    <Text style={styles.headerSubtitle}>
-                      Padrón oficial de Palto Hass • Andarapa, Apurímac
+                    <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>
+                      Padrón oficial de Palto Hass (Andarapa, Apurímac)
                     </Text>
                   </View>
                 </View>
-                <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                  <MaterialIcons name="close" size={20} color={Colors.textMuted} />
-                </TouchableOpacity>
+
+                <Pressable
+                  onPress={onClose}
+                  style={({ pressed }) => [
+                    styles.closeBtn,
+                    {
+                      backgroundColor: pressed ? colors.border : colors.surfaceSubtle,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cerrar ventana"
+                >
+                  <X size={16} color={colors.textSecondary} strokeWidth={1.5} />
+                </Pressable>
               </View>
 
-              {/* Barra Técnica */}
-              <View style={styles.technicalBand}>
-                <MaterialIcons name="verified" size={14} color="#7FDA96" />
+              {/* Technical Banner */}
+              <View
+                style={[
+                  styles.technicalBand,
+                  {
+                    backgroundColor: colors.primaryDark,
+                  },
+                ]}
+              >
+                <ShieldCheck size={14} color="#7FDA96" strokeWidth={1.5} />
                 <Text style={styles.technicalBandText}>
-                  REGISTRO FITOSANITARIO SENASA • VALLE DE ANDARAPA (2,850 MSNM)
+                  REGISTRO FITOSANITARIO SENASA : VALLE DE ANDARAPA (2,850 M S.N.M.)
                 </Text>
               </View>
 
-              {/* Mensaje de Error */}
+              {/* Error Banner */}
               {errorMsg && (
-                <View style={styles.errorBanner}>
-                  <MaterialIcons name="error-outline" size={18} color="#BA1A1A" />
-                  <Text style={styles.errorText}>{errorMsg}</Text>
+                <View
+                  style={[
+                    styles.errorBanner,
+                    {
+                      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2',
+                      borderColor: colors.danger,
+                    },
+                  ]}
+                >
+                  <AlertCircle size={16} color={colors.danger} strokeWidth={1.5} />
+                  <Text style={[styles.errorText, { color: colors.danger }]}>{errorMsg}</Text>
                 </View>
               )}
 
+              {/* Form Body */}
               <ScrollView
                 style={styles.formScroll}
                 contentContainerStyle={styles.formContent}
                 showsVerticalScrollIndicator={false}
               >
                 {/* DNI */}
+                <Input
+                  label="DOCUMENTO NACIONAL DE IDENTIDAD (DNI)"
+                  placeholder="8 dígitos (ej: 20000015)"
+                  keyboardType="numeric"
+                  maxLength={8}
+                  value={dni}
+                  onChangeText={setDni}
+                  editable={!producerToEdit}
+                  required
+                  helperText={
+                    producerToEdit
+                      ? 'El DNI es el identificador canónico inmutable del productor.'
+                      : 'Debe contener exactamente 8 dígitos numéricos.'
+                  }
+                  leftIcon={<BadgeCheck size={16} color={colors.textMuted} strokeWidth={1.5} />}
+                />
+
+                {/* Full Name */}
+                <Input
+                  label="NOMBRE COMPLETO DEL PRODUCTOR"
+                  placeholder="Nombres y Apellidos (ej: Don Fortunato Quispe Condori)"
+                  value={fullName}
+                  onChangeText={setFullName}
+                  required
+                  helperText="Titular registrado en el padrón comunal de Andarapa."
+                  leftIcon={<User size={16} color={colors.textMuted} strokeWidth={1.5} />}
+                />
+
+                {/* Phone */}
+                <Input
+                  label="TELÉFONO DE CONTACTO"
+                  placeholder="9 dígitos (ej: 984112233)"
+                  keyboardType="phone-pad"
+                  maxLength={12}
+                  value={phone}
+                  onChangeText={setPhone}
+                  required
+                  helperText="Para avisos de cosecha y auditoría de cuaderno de campo."
+                  leftIcon={<Phone size={16} color={colors.textMuted} strokeWidth={1.5} />}
+                />
+
+                {/* Community Selector */}
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>
-                    DOCUMENTO NACIONAL DE IDENTIDAD (DNI) *
+                  <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
+                    COMUNIDAD / SECTOR PRINCIPAL *
                   </Text>
-                  <View style={styles.inputWrapper}>
-                    <MaterialIcons
-                      name="badge"
-                      size={18}
-                      color={Colors.textMuted}
-                      style={styles.inputIcon}
-                    />
-                    <TextInput
-                      style={[
-                        styles.textInput,
-                        !!producerToEdit && styles.textInputDisabled,
-                      ]}
-                      placeholder="8 dígitos (ej: 20000015)"
-                      placeholderTextColor={Colors.textMuted}
-                      keyboardType="numeric"
-                      maxLength={8}
-                      value={dni}
-                      onChangeText={setDni}
-                      editable={!producerToEdit}
-                    />
-                  </View>
-                  {!!producerToEdit && (
-                    <Text style={styles.helperText}>
-                      El DNI es el identificador criptográfico del usuario y no se puede modificar.
-                    </Text>
-                  )}
-                </View>
-
-                {/* Nombre Completo */}
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>NOMBRE COMPLETO DEL PRODUCTOR *</Text>
-                  <View style={styles.inputWrapper}>
-                    <MaterialIcons
-                      name="person"
-                      size={18}
-                      color={Colors.textMuted}
-                      style={styles.inputIcon}
-                    />
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="Nombres y Apellidos (ej: Don Fortunato Quispe)"
-                      placeholderTextColor={Colors.textMuted}
-                      value={fullName}
-                      onChangeText={setFullName}
-                    />
-                  </View>
-                </View>
-
-                {/* Teléfono */}
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>TELÉFONO DE CONTACTO *</Text>
-                  <View style={styles.inputWrapper}>
-                    <MaterialIcons
-                      name="phone"
-                      size={18}
-                      color={Colors.textMuted}
-                      style={styles.inputIcon}
-                    />
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="9 dígitos (ej: 984112233)"
-                      placeholderTextColor={Colors.textMuted}
-                      keyboardType="phone-pad"
-                      maxLength={12}
-                      value={phone}
-                      onChangeText={setPhone}
-                    />
-                  </View>
-                </View>
-
-                {/* Selector de Comunidad */}
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>COMUNIDAD / SECTOR PRINCIPAL *</Text>
                   <View style={styles.chipsRow}>
-                    {COMMUNITIES.map((c) => (
-                      <TouchableOpacity
-                        key={c}
-                        style={[
-                          styles.chipBtn,
-                          community === c && styles.chipBtnActive,
-                        ]}
-                        onPress={() => setCommunity(c)}
-                      >
-                        <MaterialIcons
-                          name="location-on"
-                          size={14}
-                          color={community === c ? '#FFFFFF' : Colors.primary}
-                        />
-                        <Text
-                          style={[
-                            styles.chipBtnText,
-                            community === c && styles.chipBtnTextActive,
+                    {COMMUNITIES.map((c) => {
+                      const isSelected = community === c;
+                      return (
+                        <Pressable
+                          key={c}
+                          style={({ pressed }) => [
+                            styles.chipBtn,
+                            {
+                              backgroundColor: isSelected
+                                ? colors.primary
+                                : pressed
+                                ? colors.border
+                                : colors.surfaceSubtle,
+                              borderColor: isSelected ? colors.primary : colors.border,
+                            },
                           ]}
+                          onPress={() => setCommunity(c)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Seleccionar comunidad ${c}`}
                         >
-                          {c}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
+                          <MapPin
+                            size={13}
+                            color={isSelected ? '#FFFFFF' : colors.primary}
+                            strokeWidth={1.5}
+                          />
+                          <Text
+                            style={[
+                              styles.chipBtnText,
+                              {
+                                color: isSelected ? '#FFFFFF' : colors.text,
+                                fontWeight: isSelected ? '700' : '600',
+                              },
+                            ]}
+                          >
+                            {c}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 </View>
 
-                {/* Sector específico */}
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>SECTOR / PARAJE ESPECÍFICO *</Text>
-                  <View style={styles.inputWrapper}>
-                    <MaterialIcons
-                      name="place"
-                      size={18}
-                      color={Colors.textMuted}
-                      style={styles.inputIcon}
-                    />
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="Ej: Chuspi Alto, Pampa, San Martín, Valle"
-                      placeholderTextColor={Colors.textMuted}
-                      value={sector}
-                      onChangeText={setSector}
-                    />
-                  </View>
-                </View>
+                {/* Sector / Paraje */}
+                <Input
+                  label="SECTOR / PARAJE ESPECÍFICO"
+                  placeholder="Ej: Chuspi Alto, Pampa, San Martín, Valle"
+                  value={sector}
+                  onChangeText={setSector}
+                  required
+                  helperText="Zona geográfica específica del predio dentro de la comunidad."
+                  leftIcon={<MapPin size={16} color={colors.textMuted} strokeWidth={1.5} />}
+                />
 
-                {/* Credenciales de Acceso */}
-                <View style={styles.credentialsBox}>
+                {/* Credentials Box */}
+                <View
+                  style={[
+                    styles.credentialsBox,
+                    {
+                      backgroundColor: colors.surfaceSubtle,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
                   <View style={styles.credentialsHeader}>
                     <View style={styles.credentialsTitleRow}>
-                      <MaterialIcons name="vpn-key" size={16} color={Colors.primary} />
-                      <Text style={styles.credentialsTitle}>
+                      <Lock size={15} color={colors.primary} strokeWidth={1.5} />
+                      <Text style={[styles.credentialsTitle, { color: colors.primary }]}>
                         CREDENCIALES DE ACCESO AL SISTEMA
                       </Text>
                     </View>
-                    <TouchableOpacity
-                      style={styles.genPassBtn}
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.genPassBtn,
+                        {
+                          backgroundColor: pressed ? colors.border : colors.primarySoft,
+                          borderColor: colors.primaryBorder,
+                        },
+                      ]}
                       onPress={generateRandomPassword}
-                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel="Generar contraseña segura aleatoria"
                     >
-                      <MaterialIcons name="auto-fix-high" size={14} color={Colors.primary} />
-                      <Text style={styles.genPassBtnText}>Generar Segura</Text>
-                    </TouchableOpacity>
+                      <Sparkles size={12} color={colors.primary} strokeWidth={1.5} />
+                      <Text style={[styles.genPassBtnText, { color: colors.primary }]}>
+                        Generar Segura
+                      </Text>
+                    </Pressable>
                   </View>
 
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>
-                      {producerToEdit
+                  <Input
+                    label={
+                      producerToEdit
                         ? 'ACTUALIZAR CONTRASEÑA (OPCIONAL)'
-                        : 'CONTRASEÑA DE ACCESO *'}
-                    </Text>
-                    <View style={styles.inputWrapper}>
-                      <MaterialIcons
-                        name="lock"
-                        size={18}
-                        color={Colors.textMuted}
-                        style={styles.inputIcon}
-                      />
-                      <TextInput
-                        style={[styles.textInput, { paddingRight: 42 }]}
-                        placeholder={
-                          producerToEdit
-                            ? 'Dejar en blanco para mantener la actual'
-                            : 'Opcional (se generará temporal si se omite)'
-                        }
-                        placeholderTextColor={Colors.textMuted}
-                        secureTextEntry={!showPassword}
-                        value={password}
-                        onChangeText={setPassword}
-                      />
-                      <TouchableOpacity
-                        style={styles.inputActionIcon}
-                        onPress={() => setShowPassword(!showPassword)}
-                      >
-                        <MaterialIcons
-                          name={showPassword ? 'visibility-off' : 'visibility'}
-                          size={18}
-                          color={Colors.textMuted}
-                        />
-                      </TouchableOpacity>
-                    </View>
-                    <Text style={styles.helperText}>
-                      {producerToEdit
+                        : 'CONTRASEÑA DE ACCESO *'
+                    }
+                    placeholder={
+                      producerToEdit
+                        ? 'Dejar en blanco para mantener la actual'
+                        : 'Mínimo 8 caracteres (ej: Andarapa2026!)'
+                    }
+                    secureTextEntry
+                    showPasswordToggle
+                    value={password}
+                    onChangeText={setPassword}
+                    helperText={
+                      producerToEdit
                         ? 'Ingrese una nueva clave si el productor la olvidó o requiere restablecimiento.'
-                        : 'El productor usará su DNI (' + (dni || '8 dígitos') + ') y esta contraseña para ingresar.'}
-                    </Text>
-                  </View>
+                        : `El productor usará su DNI (${dni || '8 dígitos'}) y esta clave para iniciar sesión.`
+                    }
+                    leftIcon={<Lock size={16} color={colors.textMuted} strokeWidth={1.5} />}
+                  />
                 </View>
 
-                {/* Estado de Acceso (Habilitar / Deshabilitar) */}
+                {/* Status Option */}
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>
-                    ESTADO DE ACCESO DEL USUARIO (HABILITACIÓN)
+                  <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
+                    ESTADO DE ACCESO DEL PRODUCTOR (HABILITACIÓN)
                   </Text>
                   <View style={styles.statusOptionsRow}>
-                    <TouchableOpacity
-                      style={[
+                    <Pressable
+                      style={({ pressed }) => [
                         styles.statusOptionCard,
-                        status === 'ACTIVO' && styles.statusOptionCardActive,
+                        {
+                          backgroundColor:
+                            status === 'ACTIVO'
+                              ? colors.primarySoft
+                              : pressed
+                              ? colors.border
+                              : colors.surfaceSubtle,
+                          borderColor: status === 'ACTIVO' ? colors.primary : colors.border,
+                        },
                       ]}
                       onPress={() => setStatus('ACTIVO')}
+                      accessibilityRole="button"
+                      accessibilityLabel="Habilitar acceso"
                     >
                       <View style={styles.statusOptionHeader}>
-                        <MaterialIcons
-                          name="check-circle"
-                          size={18}
-                          color={status === 'ACTIVO' ? '#187A41' : Colors.textMuted}
+                        <CheckCircle2
+                          size={16}
+                          color={status === 'ACTIVO' ? colors.primary : colors.textMuted}
+                          strokeWidth={1.5}
                         />
                         <Text
                           style={[
                             styles.statusOptionTitle,
-                            status === 'ACTIVO' && styles.statusOptionTitleActive,
+                            {
+                              color: status === 'ACTIVO' ? colors.primary : colors.textMuted,
+                            },
                           ]}
                         >
                           ACTIVO
                         </Text>
                       </View>
-                      <Text style={styles.statusOptionDesc}>
-                        Acceso habilitado al sistema de campo y captura de labores offline.
+                      <Text style={[styles.statusOptionDesc, { color: colors.textSecondary }]}>
+                        Acceso habilitado al cuaderno de campo y sincronización offline.
                       </Text>
-                    </TouchableOpacity>
+                    </Pressable>
 
-                    <TouchableOpacity
-                      style={[
+                    <Pressable
+                      style={({ pressed }) => [
                         styles.statusOptionCard,
-                        status === 'INACTIVO' && styles.statusOptionCardInactive,
+                        {
+                          backgroundColor:
+                            status === 'INACTIVO'
+                              ? isDark
+                                ? 'rgba(239, 68, 68, 0.15)'
+                                : '#FEE2E2'
+                              : pressed
+                              ? colors.border
+                              : colors.surfaceSubtle,
+                          borderColor: status === 'INACTIVO' ? colors.danger : colors.border,
+                        },
                       ]}
                       onPress={() => setStatus('INACTIVO')}
+                      accessibilityRole="button"
+                      accessibilityLabel="Deshabilitar acceso"
                     >
                       <View style={styles.statusOptionHeader}>
-                        <MaterialIcons
-                          name="block"
-                          size={18}
-                          color={status === 'INACTIVO' ? '#BA1A1A' : Colors.textMuted}
+                        <Ban
+                          size={16}
+                          color={status === 'INACTIVO' ? colors.danger : colors.textMuted}
+                          strokeWidth={1.5}
                         />
                         <Text
                           style={[
                             styles.statusOptionTitle,
-                            status === 'INACTIVO' && styles.statusOptionTitleInactive,
+                            {
+                              color: status === 'INACTIVO' ? colors.danger : colors.textMuted,
+                            },
                           ]}
                         >
                           INACTIVO
                         </Text>
                       </View>
-                      <Text style={styles.statusOptionDesc}>
+                      <Text style={[styles.statusOptionDesc, { color: colors.textSecondary }]}>
                         Acceso bloqueado. El productor no podrá iniciar sesión en la app.
                       </Text>
-                    </TouchableOpacity>
+                    </Pressable>
                   </View>
                 </View>
               </ScrollView>
 
-              {/* Footer Actions */}
-              <View style={styles.footer}>
-                <TouchableOpacity
-                  style={styles.cancelBtn}
+              {/* Footer */}
+              <View
+                style={[
+                  styles.footer,
+                  {
+                    backgroundColor: colors.surface,
+                    borderTopColor: colors.border,
+                  },
+                ]}
+              >
+                <Button
+                  title="Cancelar"
+                  variant="outline"
+                  size="md"
                   onPress={onClose}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.cancelBtnText}>Cancelar</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.submitBtn}
+                  disabled={isSubmitting}
+                />
+                <Button
+                  title={producerToEdit ? 'Guardar Cambios' : 'Registrar Productor'}
+                  variant="primary"
+                  size="md"
+                  leftIcon={<Save size={16} color="#FFFFFF" strokeWidth={1.5} />}
                   onPress={handleSave}
-                  activeOpacity={0.85}
-                >
-                  <MaterialIcons name="save" size={18} color="#FFFFFF" />
-                  <Text style={styles.submitBtnText}>
-                    {producerToEdit ? 'Guardar Cambios' : 'Registrar Productor'}
-                  </Text>
-                </TouchableOpacity>
+                  loading={isSubmitting}
+                />
               </View>
             </View>
           </TouchableWithoutFeedback>
@@ -549,7 +620,6 @@ export function ProducerFormModal({
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(10, 36, 20, 0.65)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.md,
@@ -557,10 +627,8 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxHeight: '90%',
-    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: Colors.border,
     overflow: 'hidden',
     ...Shadows.tactile2,
   },
@@ -571,45 +639,43 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 4,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    backgroundColor: Colors.surface,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
+    flex: 1,
   },
   headerIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.primaryLight,
+    width: 36,
+    height: 36,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: Colors.ink,
   },
   headerSubtitle: {
     fontSize: 11,
     fontFamily: Fonts.body,
-    color: Colors.textSecondary,
-    marginTop: 2,
+    marginTop: 1,
   },
   closeBtn: {
-    padding: 6,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLow,
+    width: 34,
+    height: 34,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   technicalBand: {
-    backgroundColor: Colors.primaryDark,
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
     flexDirection: 'row',
@@ -624,9 +690,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   errorBanner: {
-    backgroundColor: Colors.dangerSoft,
     borderWidth: 1,
-    borderColor: Colors.danger,
     borderRadius: Radius.sm,
     padding: 10,
     marginHorizontal: Spacing.md,
@@ -638,15 +702,14 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 12,
     fontFamily: Fonts.body,
-    color: Colors.danger,
     flex: 1,
   },
   formScroll: {
-    maxHeight: 480,
+    maxHeight: 520,
   },
   formContent: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.sm + 4,
   },
   inputGroup: {
     gap: 6,
@@ -655,64 +718,38 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: Colors.textSecondary,
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
-  inputWrapper: {
-    position: 'relative',
-    width: '100%',
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
   },
-  inputIcon: {
-    position: 'absolute',
-    left: 12,
-    top: 13,
-    zIndex: 1,
-  },
-  textInput: {
-    width: '100%',
-    height: 44,
-    backgroundColor: Colors.surfaceContainerLow,
-    borderWidth: 1,
-    borderColor: Colors.border,
+  chipBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: Radius.sm,
-    paddingLeft: 38,
-    paddingRight: 12,
-    fontSize: 13,
+    borderWidth: 1,
+    minHeight: 38,
+  },
+  chipBtnText: {
+    fontSize: 11,
     fontFamily: Fonts.body,
-    color: Colors.ink,
-    fontWeight: '600',
-  },
-  textInputDisabled: {
-    backgroundColor: Colors.surfaceContainerLow,
-    borderColor: Colors.border,
-    color: Colors.textMuted,
-  },
-  helperText: {
-    fontSize: 10,
-    fontFamily: Fonts.body,
-    color: Colors.textMuted,
-    fontStyle: 'italic',
-  },
-  inputActionIcon: {
-    position: 'absolute',
-    right: 10,
-    top: 10,
-    zIndex: 2,
-    padding: 4,
   },
   credentialsBox: {
-    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: Colors.border,
     borderRadius: Radius.md,
-    padding: Spacing.sm + 4,
-    gap: 10,
-    ...Shadows.tactile1,
+    padding: Spacing.sm + 2,
+    gap: Spacing.xs + 2,
   },
   credentialsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: 4,
   },
   credentialsTitleRow: {
     flexDirection: 'row',
@@ -723,8 +760,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: Colors.primary,
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   genPassBtn: {
     flexDirection: 'row',
@@ -732,67 +768,26 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.primaryLight,
+    borderRadius: Radius.xs,
     borderWidth: 1,
-    borderColor: Colors.primary,
+    minHeight: 30,
   },
   genPassBtnText: {
     fontSize: 10,
-    fontFamily: Fonts.body,
-    fontWeight: '800',
-    color: Colors.primaryDark,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chipBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-  chipBtnActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  chipBtnText: {
-    fontSize: 11,
-    fontFamily: Fonts.body,
-    fontWeight: '600',
-    color: Colors.ink,
-  },
-  chipBtnTextActive: {
-    color: '#FFFFFF',
+    fontFamily: Fonts.mono,
     fontWeight: '800',
   },
   statusOptionsRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   statusOptionCard: {
     flex: 1,
-    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: Colors.border,
     borderRadius: Radius.md,
     padding: 10,
     gap: 4,
-  },
-  statusOptionCardActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primaryLight,
-  },
-  statusOptionCardInactive: {
-    borderColor: Colors.danger,
-    backgroundColor: Colors.dangerSoft,
+    minHeight: 70,
   },
   statusOptionHeader: {
     flexDirection: 'row',
@@ -800,61 +795,22 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   statusOptionTitle: {
-    fontSize: 12,
-    fontFamily: Fonts.heading,
+    fontSize: 11,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: Colors.textMuted,
-  },
-  statusOptionTitleActive: {
-    color: Colors.primaryDark,
-  },
-  statusOptionTitleInactive: {
-    color: Colors.danger,
   },
   statusOptionDesc: {
     fontSize: 10,
     fontFamily: Fonts.body,
-    color: Colors.textSecondary,
     lineHeight: 14,
   },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: 12,
-    padding: Spacing.md,
+    gap: 10,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 4,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    backgroundColor: Colors.surface,
-  },
-  cancelBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-  cancelBtnText: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  submitBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.primary,
-    ...Shadows.tactile1,
-  },
-  submitBtnText: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-    fontWeight: '800',
-    color: '#FFFFFF',
   },
 });

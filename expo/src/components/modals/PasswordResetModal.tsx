@@ -1,6 +1,7 @@
 // expo/src/components/modals/PasswordResetModal.tsx
 // Modal de Restablecimiento Rápido de Contraseña y Credenciales
-// Patrón: Offline-First Radical • 0 ms de latencia • REGLA: Cero Emojis (MaterialIcons)
+// Andean Botanical Precision • Cero Emojis • Cero Em-Dashes • Lucide Icons
+// Patrón: Offline-First Radical • 0 ms de latencia • WCAG AA/AAA
 
 import React, { useState } from 'react';
 import {
@@ -8,20 +9,30 @@ import {
   Text,
   Modal,
   StyleSheet,
-  TouchableOpacity,
-  TextInput,
+  Pressable,
   TouchableWithoutFeedback,
   useWindowDimensions,
 } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { Colors } from '../../theme/colors';
+import {
+  KeyRound,
+  Lock,
+  Sparkles,
+  AlertCircle,
+  X,
+  Check,
+  Shield,
+  Sprout,
+  BadgeCheck,
+} from 'lucide-react-native';
+import { useTheme } from '../../theme/ThemeProvider';
 import { Radius, Spacing, Typography, Shadows, Fonts } from '../../theme/tokens';
+import { Button, Input, Badge } from '../ui';
 import { useApp } from '../../context/AppProvider';
 import { useToast } from '../../context/ToastContext';
 import { errorMessage, type ClientAction, type User } from '../../../../packages/contracts/src';
 import { isValidPassword } from '../../utils/formValidation';
 
-interface PasswordResetModalProps {
+export interface PasswordResetModalProps {
   visible: boolean;
   onClose: () => void;
   user: User | null;
@@ -32,20 +43,20 @@ export function PasswordResetModal({
   onClose,
   user,
 }: PasswordResetModalProps) {
+  const { colors, isDark } = useTheme();
   const { snapshot, dispatch } = useApp();
   const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
 
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const generateRandomPassword = () => {
     const randomDigits = Math.floor(1000 + Math.random() * 9000);
     const suggested = `Andarapa${randomDigits}!`;
     setPassword(suggested);
-    setShowPassword(true);
   };
 
   const handleReset = async () => {
@@ -61,7 +72,7 @@ export function PasswordResetModal({
     }
 
     try {
-      // Dispatch USER_UPDATE
+      setIsSubmitting(true);
       const userAction: ClientAction = {
         id: crypto.randomUUID(),
         type: 'USER_UPDATE',
@@ -74,8 +85,9 @@ export function PasswordResetModal({
       };
       await dispatch(userAction);
 
-      // Si es productor, dispatch PRODUCER_UPDATE también si existe en padrón
-      const prod = snapshot?.producers.find((p) => p.userId === user.id || p.dni === user.dni);
+      const prod = snapshot?.producers.find(
+        (p) => p.userId === user.id || p.dni === user.dni
+      );
       if (prod) {
         const prodAction: ClientAction = {
           id: crypto.randomUUID(),
@@ -100,10 +112,14 @@ export function PasswordResetModal({
       const msg = errorMessage(err) || 'Error al restablecer la contraseña';
       setErrorMsg(msg);
       toast.error('Error al Restablecer', msg);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   if (!user) return null;
+
+  const isAdmin = user.role === 'admin';
 
   return (
     <Modal
@@ -113,121 +129,211 @@ export function PasswordResetModal({
       onRequestClose={onClose}
     >
       <TouchableWithoutFeedback onPress={onClose}>
-        <View style={styles.modalOverlay}>
+        <View style={[styles.modalOverlay, { backgroundColor: isDark ? 'rgba(0,0,0,0.75)' : 'rgba(10,36,20,0.6)' }]}>
           <TouchableWithoutFeedback>
-            <View style={[styles.modalCard, isDesktop && styles.modalCardDesktop]}>
+            <View
+              style={[
+                styles.modalCard,
+                isDesktop && styles.modalCardDesktop,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
               {/* Header */}
-              <View style={styles.header}>
+              <View
+                style={[
+                  styles.header,
+                  {
+                    backgroundColor: colors.surface,
+                    borderBottomColor: colors.border,
+                  },
+                ]}
+              >
                 <View style={styles.headerLeft}>
-                  <View style={styles.headerIconBox}>
-                    <MaterialIcons name="lock-reset" size={22} color="#0D47A1" />
+                  <View
+                    style={[
+                      styles.headerIconBox,
+                      {
+                        backgroundColor: isDark ? 'rgba(56, 189, 248, 0.15)' : '#E0F2FE',
+                        borderColor: isDark ? 'rgba(56, 189, 248, 0.3)' : '#BAE6FD',
+                      },
+                    ]}
+                  >
+                    <KeyRound size={18} color="#0284C7" strokeWidth={1.5} />
                   </View>
                   <View>
-                    <Text style={styles.headerTitle}>Restablecer Contraseña</Text>
-                    <Text style={styles.headerSubtitle}>
-                      {user.name} • DNI {user.dni}
+                    <Text style={[styles.headerTitle, { color: colors.text }]}>
+                      Restablecer Contraseña
+                    </Text>
+                    <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>
+                      {user.name} (DNI {user.dni})
                     </Text>
                   </View>
                 </View>
-                <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                  <MaterialIcons name="close" size={20} color={Colors.textMuted} />
-                </TouchableOpacity>
+
+                <Pressable
+                  onPress={onClose}
+                  style={({ pressed }) => [
+                    styles.closeBtn,
+                    {
+                      backgroundColor: pressed ? colors.border : colors.surfaceSubtle,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cerrar ventana"
+                >
+                  <X size={16} color={colors.textSecondary} strokeWidth={1.5} />
+                </Pressable>
               </View>
 
-              {/* Mensaje de Error */}
+              {/* Error Banner */}
               {errorMsg && (
-                <View style={styles.errorBanner}>
-                  <MaterialIcons name="error-outline" size={18} color="#BA1A1A" />
-                  <Text style={styles.errorText}>{errorMsg}</Text>
+                <View
+                  style={[
+                    styles.errorBanner,
+                    {
+                      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2',
+                      borderColor: colors.danger,
+                    },
+                  ]}
+                >
+                  <AlertCircle size={16} color={colors.danger} strokeWidth={1.5} />
+                  <Text style={[styles.errorText, { color: colors.danger }]}>{errorMsg}</Text>
                 </View>
               )}
 
+              {/* Content Body */}
               <View style={styles.content}>
-                {/* Info Card */}
-                <View style={styles.userSummaryCard}>
+                {/* User Summary Card */}
+                <View
+                  style={[
+                    styles.userSummaryCard,
+                    {
+                      backgroundColor: colors.surfaceSubtle,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
                   <View style={styles.summaryRow}>
-                    <Text style={styles.summaryLabel}>USUARIO:</Text>
-                    <Text style={styles.summaryValue}>{user.name}</Text>
+                    <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>
+                      USUARIO:
+                    </Text>
+                    <Text style={[styles.summaryValue, { color: colors.text }]}>
+                      {user.name}
+                    </Text>
                   </View>
+
                   <View style={styles.summaryRow}>
-                    <Text style={styles.summaryLabel}>DNI (LOGIN):</Text>
-                    <Text style={[styles.summaryValue, styles.summaryMono]}>{user.dni}</Text>
+                    <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>
+                      DNI (LOGIN):
+                    </Text>
+                    <Text style={[styles.summaryValue, styles.summaryMono, { color: colors.primary }]}>
+                      {user.dni}
+                    </Text>
                   </View>
+
                   <View style={styles.summaryRow}>
-                    <Text style={styles.summaryLabel}>ROL ASIGNADO:</Text>
-                    <View style={[styles.roleTag, user.role === 'admin' ? styles.roleTagAdmin : styles.roleTagProd]}>
-                      <Text style={[styles.roleTagText, user.role === 'admin' ? styles.roleTagAdminText : styles.roleTagProdText]}>
-                        {user.role === 'admin' ? 'ADMINISTRADOR' : 'PRODUCTOR HASS'}
+                    <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>
+                      ROL ASIGNADO:
+                    </Text>
+                    <View
+                      style={[
+                        styles.roleTag,
+                        {
+                          backgroundColor: isAdmin
+                            ? isDark
+                              ? 'rgba(56, 189, 248, 0.15)'
+                              : '#E0F2FE'
+                            : colors.primarySoft,
+                          borderColor: isAdmin ? '#0284C7' : colors.primaryBorder,
+                        },
+                      ]}
+                    >
+                      {isAdmin ? (
+                        <Shield size={12} color="#0284C7" strokeWidth={1.5} />
+                      ) : (
+                        <Sprout size={12} color={colors.primary} strokeWidth={1.5} />
+                      )}
+                      <Text
+                        style={[
+                          styles.roleTagText,
+                          {
+                            color: isAdmin ? '#0284C7' : colors.primary,
+                          },
+                        ]}
+                      >
+                        {isAdmin ? 'ADMINISTRADOR' : 'PRODUCTOR HASS'}
                       </Text>
                     </View>
                   </View>
                 </View>
 
-                {/* Input Clave */}
-                <View style={styles.inputGroup}>
+                {/* Password Input Section */}
+                <View style={styles.passwordSection}>
                   <View style={styles.inputHeader}>
-                    <Text style={styles.inputLabel}>NUEVA CONTRASEÑA *</Text>
-                    <TouchableOpacity
-                      style={styles.genBtn}
+                    <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
+                      NUEVA CONTRASEÑA *
+                    </Text>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.genBtn,
+                        {
+                          backgroundColor: pressed ? colors.border : colors.primarySoft,
+                          borderColor: colors.primaryBorder,
+                        },
+                      ]}
                       onPress={generateRandomPassword}
-                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel="Generar clave segura aleatoria"
                     >
-                      <MaterialIcons name="auto-fix-high" size={13} color={Colors.primary} />
-                      <Text style={styles.genBtnText}>Generar Segura</Text>
-                    </TouchableOpacity>
+                      <Sparkles size={12} color={colors.primary} strokeWidth={1.5} />
+                      <Text style={[styles.genBtnText, { color: colors.primary }]}>
+                        Generar Segura
+                      </Text>
+                    </Pressable>
                   </View>
 
-                  <View style={styles.inputWrapper}>
-                    <MaterialIcons
-                      name="vpn-key"
-                      size={18}
-                      color={Colors.textMuted}
-                      style={styles.inputIcon}
-                    />
-                    <TextInput
-                      style={[styles.textInput, { paddingRight: 42 }]}
-                      placeholder="Mínimo 4 caracteres (ej: Andarapa2026!)"
-                      placeholderTextColor={Colors.textMuted}
-                      secureTextEntry={!showPassword}
-                      value={password}
-                      onChangeText={setPassword}
-                      autoFocus
-                    />
-                    <TouchableOpacity
-                      style={styles.inputActionIcon}
-                      onPress={() => setShowPassword(!showPassword)}
-                    >
-                      <MaterialIcons
-                        name={showPassword ? 'visibility-off' : 'visibility'}
-                        size={18}
-                        color={Colors.textMuted}
-                      />
-                    </TouchableOpacity>
-                  </View>
-                  <Text style={styles.helperText}>
-                    Comunique esta nueva contraseña al usuario para que pueda acceder a su cuenta.
-                  </Text>
+                  <Input
+                    placeholder="Mínimo 8 caracteres (ej: Andarapa2026!)"
+                    secureTextEntry
+                    showPasswordToggle
+                    value={password}
+                    onChangeText={setPassword}
+                    autoFocus
+                    helperText="Comunique esta nueva contraseña al usuario para que pueda acceder a su cuenta."
+                    leftIcon={<Lock size={16} color={colors.textMuted} strokeWidth={1.5} />}
+                  />
                 </View>
               </View>
 
               {/* Footer */}
-              <View style={styles.footer}>
-                <TouchableOpacity
-                  style={styles.cancelBtn}
+              <View
+                style={[
+                  styles.footer,
+                  {
+                    backgroundColor: colors.surface,
+                    borderTopColor: colors.border,
+                  },
+                ]}
+              >
+                <Button
+                  title="Cancelar"
+                  variant="outline"
+                  size="md"
                   onPress={onClose}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.cancelBtnText}>Cancelar</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.submitBtn}
+                  disabled={isSubmitting}
+                />
+                <Button
+                  title="Confirmar Clave"
+                  variant="primary"
+                  size="md"
+                  leftIcon={<Check size={16} color="#FFFFFF" strokeWidth={1.5} />}
                   onPress={handleReset}
-                  activeOpacity={0.85}
-                >
-                  <MaterialIcons name="check" size={18} color="#FFFFFF" />
-                  <Text style={styles.submitBtnText}>Confirmar Restablecimiento</Text>
-                </TouchableOpacity>
+                  loading={isSubmitting}
+                />
               </View>
             </View>
           </TouchableWithoutFeedback>
@@ -240,17 +346,14 @@ export function PasswordResetModal({
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(10, 36, 20, 0.65)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.md,
   },
   modalCard: {
     width: '100%',
-    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: Colors.border,
     overflow: 'hidden',
     ...Shadows.tactile2,
   },
@@ -261,23 +364,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 4,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    backgroundColor: Colors.surface,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
+    flex: 1,
   },
   headerIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: Colors.surfaceContainerLow,
+    width: 36,
+    height: 36,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -285,22 +386,22 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: Fonts.heading,
     fontWeight: '800',
-    color: Colors.ink,
   },
   headerSubtitle: {
     fontSize: 11,
     fontFamily: Fonts.body,
-    color: Colors.textSecondary,
+    marginTop: 1,
   },
   closeBtn: {
-    padding: 6,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLow,
+    width: 34,
+    height: 34,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   errorBanner: {
-    backgroundColor: Colors.dangerSoft,
     borderWidth: 1,
-    borderColor: Colors.danger,
     borderRadius: Radius.sm,
     padding: 10,
     marginHorizontal: Spacing.md,
@@ -312,19 +413,16 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 12,
     fontFamily: Fonts.body,
-    color: Colors.danger,
     flex: 1,
   },
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.sm + 4,
   },
   userSummaryCard: {
-    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: Colors.border,
     borderRadius: Radius.md,
-    padding: Spacing.sm + 4,
+    padding: Spacing.sm + 2,
     gap: 8,
     ...Shadows.tactile1,
   },
@@ -337,56 +435,44 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: Colors.textSecondary,
+    letterSpacing: 0.4,
   },
   summaryValue: {
     fontSize: 12,
     fontFamily: Fonts.body,
     fontWeight: '700',
-    color: Colors.ink,
   },
   summaryMono: {
     fontFamily: Fonts.mono,
-    color: Colors.primary,
   },
   roleTag: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: Radius.xs,
-  },
-  roleTagProd: {
-    backgroundColor: Colors.primaryLight,
     borderWidth: 1,
-    borderColor: Colors.primary,
-  },
-  roleTagAdmin: {
-    backgroundColor: Colors.primaryDark,
   },
   roleTagText: {
     fontSize: 9,
     fontFamily: Fonts.mono,
     fontWeight: '800',
   },
-  roleTagProdText: {
-    color: Colors.primaryDark,
-  },
-  roleTagAdminText: {
-    color: '#FFFFFF',
-  },
-  inputGroup: {
-    gap: 6,
+  passwordSection: {
+    gap: 4,
   },
   inputHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: 4,
   },
   inputLabel: {
     fontSize: 10,
     fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: Colors.textSecondary,
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   genBtn: {
     flexDirection: 'row',
@@ -395,91 +481,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: Radius.xs,
-    backgroundColor: Colors.primaryLight,
     borderWidth: 1,
-    borderColor: Colors.primary,
+    minHeight: 28,
   },
   genBtnText: {
     fontSize: 10,
-    fontFamily: Fonts.body,
+    fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: Colors.primaryDark,
-  },
-  inputWrapper: {
-    position: 'relative',
-    width: '100%',
-  },
-  inputIcon: {
-    position: 'absolute',
-    left: 12,
-    top: 13,
-    zIndex: 1,
-  },
-  inputActionIcon: {
-    position: 'absolute',
-    right: 10,
-    top: 10,
-    zIndex: 2,
-    padding: 4,
-  },
-  textInput: {
-    width: '100%',
-    height: 44,
-    backgroundColor: Colors.surfaceContainerLow,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.sm,
-    paddingLeft: 38,
-    paddingRight: 12,
-    fontSize: 13,
-    fontFamily: Fonts.body,
-    color: Colors.ink,
-    fontWeight: '600',
-  },
-  helperText: {
-    fontSize: 10,
-    fontFamily: Fonts.body,
-    color: Colors.textMuted,
-    fontStyle: 'italic',
   },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: 12,
-    padding: Spacing.md,
+    gap: 10,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 4,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    backgroundColor: Colors.surface,
-  },
-  cancelBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-  cancelBtnText: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  submitBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.primary,
-    ...Shadows.tactile1,
-  },
-  submitBtnText: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-    fontWeight: '800',
-    color: '#FFFFFF',
   },
 });
