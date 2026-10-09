@@ -1,6 +1,7 @@
 // expo/src/components/ui/index.ts
 // AGRONEX Enterprise Agritech OS - Primitivas UI Accesibles (Andean Botanical Precision)
-// Exportaciones centralizadas de Text, Box, Stack, Button, IconButton e Input
+// Exportaciones centralizadas de Text, Box, Stack, Button, IconButton, Input,
+// Card, Badge, Skeleton, EmptyState, DesktopSidebar y Header
 
 export * from './Text';
 export * from './Box';
@@ -8,3 +9,9 @@ export * from './Stack';
 export * from './Button';
 export * from './IconButton';
 export * from './Input';
+export * from './Card';
+export * from './Badge';
+export * from './Skeleton';
+export * from './EmptyState';
+export * from './DesktopSidebar';
+export * from './Header';

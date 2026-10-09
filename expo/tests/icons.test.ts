@@ -13,6 +13,8 @@ mock.module('react-native', () => ({
   },
   StyleSheet: {
     create: (styles: any) => styles,
+    hairlineWidth: 1,
+    absoluteFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   },
   useColorScheme: () => 'light',
   useWindowDimensions: () => ({ width: 375, height: 812 }),
@@ -23,7 +25,28 @@ mock.module('react-native', () => ({
   View: (props: any) => React.createElement('rn-view', props, props.children),
   Pressable: (props: any) => React.createElement('rn-pressable', props, props.children),
   TextInput: (props: any) => React.createElement('rn-text-input', props, props.children),
+  Image: (props: any) => React.createElement('rn-image', props),
+  TouchableOpacity: (props: any) => React.createElement('rn-touchable-opacity', props, props.children),
+  ScrollView: (props: any) => React.createElement('rn-scroll-view', props, props.children),
   ActivityIndicator: (props: any) => React.createElement('rn-activity-indicator', props),
+  NativeEventEmitter: class NativeEventEmitter {
+    addListener() {
+      return { remove: () => {} };
+    }
+    removeAllListeners() {}
+  },
+  TurboModuleRegistry: {
+    get: () => null,
+    getEnforcing: () => null,
+  },
+  PixelRatio: {
+    get: () => 1,
+    getFontScale: () => 1,
+    roundToNearestPixel: (n: number) => n,
+  },
+  Dimensions: {
+    get: () => ({ width: 375, height: 812 }),
+  },
 }));
 
 mock.module('react-native-reanimated', () => ({
@@ -34,6 +57,16 @@ mock.module('react-native-reanimated', () => ({
   useSharedValue: (val: any) => ({ value: val }),
   useAnimatedStyle: (fn: any) => fn(),
   withSpring: (val: any) => val,
+  withTiming: (val: any) => val,
+  withRepeat: (val: any) => val,
+  cancelAnimation: () => {},
+  Easing: {
+    linear: 'linear',
+    bezier: () => 'bezier',
+    inOut: () => 'in-out',
+    ease: 'ease',
+  },
+  interpolate: (val: any, input: any[], output: any[]) => output[1] ?? output[0],
   useReducedMotion: () => false,
 }));
 
