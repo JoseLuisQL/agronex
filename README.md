@@ -33,11 +33,16 @@ Para garantizar 0 ms de latencia visual y permitir el trabajo continuo en zonas 
 - **VPS Autonomo (`server`)**: Diseñado para despliegue en infraestructura propia mediante Bun y PostgreSQL 17, optimizado para alto volumen de almacenamiento local de evidencias fotograficas (`/uploads`).
 - **Edge Serverless (`functions`)**: Diseñado para distribucion global en Cloudflare Workers y Durable Objects, garantizando coordinacion distribuida con el actor `AgronexStore`.
 
-### 5. Frontend Multiplataforma
-- **Expo SDK 54 / React Native 0.81.5**: Provee una base de codigo unificada para dispositivos moviles Android y navegadores de escritorio.
+### 5. Frontend Multiplataforma y Sistema de Diseno Oficial
+- **Expo SDK 54 / React Native 0.81.5 (New Architecture)**: Provee una base de codigo unificada para dispositivos moviles Android e iOS, asi como para navegadores web de escritorio y tablets (Web SPA).
 - **Expo Router v6**: Enrutamiento declarativo basado en sistema de archivos (`expo/app/`).
-- **TanStack Query v5 + Context API Modular**: Gestion de cache y sincronizacion en segundo plano con refresco adaptativo.
-- **Directiva Visual**: Prohibicion absoluta de caracteres emoji; la simbologia se implementa exclusivamente mediante iconografia vectorial profesional (`@expo/vector-icons`) y diseno enterprise agritech.
+- **Sistema de Diseno "Andean Botanical Precision"**: Sistema de diseno sobrio, minimalista y de alta precision tecnica (inspirado en Linear y Things 3), adaptado a la realidad del palto Hass en Andarapa. Documentado exhaustivamente en `DESIGN.md` y `CLAUDE.md`.
+- **Tokens y Soporte Dual Light / Dark**:
+  - Paleta neutra de 11 pasos (`neutral-50` a `neutral-950`), verde botanico institucional (`#1F6B43`) y colores semanticos agronomicos (`harvest`, `irrigation`, `pruning`, `danger`, `warning`, `success`) con contraste verificado WCAG AAA/AA para lectura solar en campo.
+  - Escala de espaciados de base 4px (0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64), bordes hairline de 1px sin sombras borrosas y breakpoints responsivos (`sm: 640`, `md: 768`, `lg: 1024`, `xl: 1280`).
+- **Primitivas UI Accesibles (`expo/src/components/ui/`)**: Primitivas tipadas y accesibles (`Text`, `Box`, `Stack`, `Button`, `IconButton`, `Input`, `Card`, `Badge`, `Skeleton`, `EmptyState`, `DesktopSidebar`, `Header`) con areas tactiles minimas de 44x44px, estados hover y anillos de foco visibles en web.
+- **Iconografia Vectorial Unificada**: Prohibicion estricta y absoluta de caracteres emoji; toda la simbologia se implementa mediante `lucide-react-native` a traves del componente `Icon` con grosor de trazo uniforme (`strokeWidth: 1.5`).
+- **Motion con Intencion**: Animaciones fluidas ejecutadas en el hilo de UI mediante `react-native-reanimated` v4 (resortes calibrados a 0.97 para pulsacion, skeletons con shimmer geometrico sin layout shift) respetando la accesibilidad de reduccion de movimiento (`useReducedMotion`).
 
 ### 6. Control de Acceso Basado en Roles (RBAC)
 - **`productor`**: Acceso restringido estrictamente a sus parcelas, lotes y actividades (`ownProducerId`). Captura offline de cuaderno de campo y evidencias fotograficas.
