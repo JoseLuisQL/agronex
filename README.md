@@ -40,13 +40,18 @@ Para garantizar 0 ms de latencia visual y permitir el trabajo continuo en zonas 
 - **Tokens y Soporte Dual Light / Dark**:
   - Paleta neutra de 11 pasos (`neutral-50` a `neutral-950`), verde botanico institucional (`#1F6B43`) y colores semanticos agronomicos (`harvest`, `irrigation`, `pruning`, `danger`, `warning`, `success`) con contraste verificado WCAG AAA/AA para lectura solar en campo.
   - Escala de espaciados de base 4px (0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64), bordes hairline de 1px sin sombras borrosas y breakpoints responsivos (`sm: 640`, `md: 768`, `lg: 1024`, `xl: 1280`).
-- **Primitivas UI Accesibles (`expo/src/components/ui/`)**: Primitivas tipadas y accesibles (`Text`, `Box`, `Stack`, `Button`, `IconButton`, `Input`, `Card`, `Badge`, `Skeleton`, `EmptyState`, `DesktopSidebar`, `Header`) con areas tactiles minimas de 44x44px, estados hover y anillos de foco visibles en web.
+- **Primitivas UI Accesibles (`expo/src/components/ui/`)**: Primitivas tipadas y accesibles (`Text`, `Box`, `Stack`, `Button`, `IconButton`, `Input`, `Card`, `Badge`, `Skeleton`, `Switch`, `EmptyState`, `DesktopSidebar`, `Header`) con areas tactiles minimas de 44x44px, estados hover y anillos de foco visibles en web.
+- **Control de Tema Accesible (Light / Dark)**: Inicializacion por defecto en Modo Claro (`light`) para maxima legibilidad bajo radiacion solar andina, con boton accesible en `Header.tsx` (`sun` / `moon`), control de pie en `DesktopSidebar.tsx` y persistencia en AsyncStorage.
 - **Iconografia Vectorial Unificada**: Prohibicion estricta y absoluta de caracteres emoji; toda la simbologia se implementa mediante `lucide-react-native` a traves del componente `Icon` con grosor de trazo uniforme (`strokeWidth: 1.5`).
 - **Motion con Intencion**: Animaciones fluidas ejecutadas en el hilo de UI mediante `react-native-reanimated` v4 (resortes calibrados a 0.97 para pulsacion, skeletons con shimmer geometrico sin layout shift) respetando la accesibilidad de reduccion de movimiento (`useReducedMotion`).
 
-### 6. Control de Acceso Basado en Roles (RBAC)
+### 6. Control de Acceso Basado en Roles (RBAC) y Modulos del Sistema
 - **`productor`**: Acceso restringido estrictamente a sus parcelas, lotes y actividades (`ownProducerId`). Captura offline de cuaderno de campo y evidencias fotograficas.
-- **`admin`**: Acceso integral al padron de productores, autorizacion de lotes, generacion de codigos QR, auditoria agronomica de actividades y modulo de investigacion cientifica (Pretest/Postest, matrices SPSS y exportaciones XLSX).
+- **`admin`**: Acceso integral al padron de productores, autorizacion de lotes, generacion de codigos QR, auditoria agronomica de actividades, modulo de investigacion cientifica (Pretest/Postest, matrices SPSS y exportaciones XLSX), y **Modulo de Configuracion del Sistema (`app/(admin)/settings.tsx`)**:
+  - **Conmutacion de Entorno**: Alternancia segura entre Modo Pruebas / Demostracion ($N=14$ productores para tesis) y Modo Produccion Limpia con registro en `system_audit_logs`.
+  - **Modo de Mantenimiento**: Activacion de mantenimiento programado con mensaje a productores (`POST /api/system/maintenance`); el backend pausa las mutaciones en campo de forma segura sin perdida de datos en outbox.
+  - **Selector de Tema**: Claro, Oscuro o Automatico del Sistema.
+  - **Telemetria en Tiempo Real**: Estado de conexion PostgreSQL 17, runtime Bun 1.3.6 y latencia de API (`GET /api/health`).
 - **`publico`**: Acceso de solo lectura sin autenticacion a la ruta `/trace/[token]` para consultar la ficha de trazabilidad y certificacion de origen del lote.
 
 ### 7. Reglas de Negocio Agronomicas (Palto Hass Andarapa)

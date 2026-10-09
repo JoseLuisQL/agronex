@@ -126,8 +126,11 @@ Placeholder geométrico con efecto de shimmer animado en el hilo de UI mediante 
 
 ### 3.8 `Icon` (`src/theme/icons.ts`)
 Wrapper único sobre `lucide-react-native` con mapeo semántico exhaustivo:
-- `home`, `search`, `lot`, `harvest`, `irrigation`, `pruning`, `pest`, `sync`, `settings`, `user`, `chevronRight`, `calendar`, `mapPin`, `shieldCheck`, etc.
+- `home`, `search`, `lot`, `harvest`, `irrigation`, `pruning`, `pest`, `sync`, `settings`, `user`, `chevronRight`, `calendar`, `mapPin`, `shieldCheck`, `sun`, `moon`, etc.
 - Grosor de línea inmutable: `1.5`.
+
+### 3.9 `Switch` (`src/components/ui/Switch.tsx`)
+Primitiva accesible de interruptor con física de resorte Reanimated en el hilo de UI, área táctil mínima de 44x44px (`accessibilityRole="switch"`), soporte para `useReducedMotion()` y estados adaptativos de color primario en modo activo.
 
 ---
 
@@ -137,17 +140,36 @@ Wrapper único sobre `lucide-react-native` con mapeo semántico exhaustivo:
 +-----------------------------------------------------------------------------------+
 |  Pantalla < 1024px (Móvil)                  Pantalla >= 1024px (Escritorio/Tablet)|
 +-----------------------------------------------------------------------------------+
-|  [Header Superior Compacto]                 +-------------+---------------------+ |
+|  [Header Superior con Toggle de Tema]       +-------------+---------------------+ |
 |  [Contenido Central con Scroll]             | Desktop-    | Header Superior     | |
 |  [BottomNav Fijo de 5 Tabs (64px)]          | Sidebar     | Contenido Centrado  | |
 |                                             | Fija (260px)| max-w-7xl (1280px)  | |
+|                                             | [Theme Ctrl]| [Theme Toggle Button| |
 |                                             +-------------+---------------------+ |
 +-----------------------------------------------------------------------------------+
 ```
 
 ---
 
-## 5. Directivas de Código para Nuevas Pantallas
+## 5. Módulo de Configuración del Sistema (`app/(admin)/settings.tsx`)
+
+### 5.1 Conmutación de Tema
+- La aplicación inicializa por defecto en Modo Claro (`light`), asegurando contraste solar óptimo.
+- Botón accesible en `Header.tsx` (`sun` / `moon`) y tarjeta de control en el pie de `DesktopSidebar.tsx`.
+- Selector dedicado en Configuración: Claro, Oscuro o Automático del Sistema.
+
+### 5.2 Control de Entorno Operativo (Pruebas vs Producción Limpia)
+- Permite alternar entre el padrón de demostración científica ($N=14$ productores, parcelas, evaluaciones pretest/posttest) y una base de datos limpia de producción.
+- Exige confirmación explícita mediante diálogo modal y registra auditoría en `system_audit_logs`.
+
+### 5.3 Modo de Mantenimiento Técnico
+- Permite suspender temporalmente la sincronización de campo de los productores con un mensaje explicativo personalizado.
+- El backend responde con código controlado `MAINTENANCE_MODE` (HTTP 503), protegiendo la cola local `outbox` sin pérdida de registros.
+- Los administradores retienen acceso total para configuración, auditoría y pruebas.
+
+---
+
+## 6. Directivas de Código para Nuevas Pantallas
 
 1. Importar `useTheme()` y `useResponsive()` desde `src/theme`.
 2. Usar exclusivamente primitivas de `src/components/ui/` o `src/components/`.

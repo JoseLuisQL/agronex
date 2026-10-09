@@ -21,18 +21,20 @@ All frontend modifications in `expo/` must adhere to these non-negotiable rules:
    - Support both Light and Dark modes symmetrically.
 
 4. **Accessible UI Primitives First**:
-   - Use primitives from `expo/src/components/ui/` (`Text`, `Box`, `Stack`, `Button`, `IconButton`, `Input`, `Card`, `Badge`, `Skeleton`).
+   - Use primitives from `expo/src/components/ui/` (`Text`, `Box`, `Stack`, `Button`, `IconButton`, `Input`, `Card`, `Badge`, `Skeleton`, `Switch`).
    - Every interactive element must guarantee at least a 44x44px touch target (`hitSlop` if necessary).
    - In web, buttons and links must provide `:hover`, `cursor: pointer`, and visible focus rings (`focus-visible`).
    - On native touch, buttons must exhibit Reanimated scale 0.97 spring physics with light haptic feedback.
+   - Header (`Header.tsx`) and Sidebar (`DesktopSidebar.tsx`) include visible accessible theme toggles (`sun` / `moon`).
 
 5. **No Layout Shifts (Skeletons Required)**:
    - Any screen or component loading data from Snapshot/API must render a geometric `Skeleton` matching the loaded card's exact dimensions.
    - Shimmer animations must run on the UI thread via Reanimated worklets and respect `useReducedMotion()`.
 
-6. **Desktop & Mobile Symmetry**:
-   - Mobile viewports (<1024px) use compact headers and the 64px bottom navigation bar.
+6. **Desktop & Mobile Symmetry & Administration**:
+   - Mobile viewports (<1024px) use compact headers with theme toggles and the 64px bottom navigation bar.
    - Desktop viewports (>=1024px) activate `DesktopSidebar` with content constrained to `max-w-7xl` (1280px).
+   - The System Settings module is located at `app/(admin)/settings.tsx`, providing environment mode switching (Pruebas vs Producción Limpia), maintenance mode toggle, theme selector, and system telemetry.
 
 7. **Verification Gate Before Handoff**:
    - Always verify: `bun x tsc --noEmit --project expo/tsconfig.json` (0 errors).
