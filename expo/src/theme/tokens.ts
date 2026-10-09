@@ -1,28 +1,82 @@
 // expo/src/theme/tokens.ts
-// AGRONEX Enterprise Agritech OS - Tokens Estructurales y Tipográficos Refactorizados
-// Inspirado en el sistema de diseño de OpenDesign y Stitch MCP
+// AGRONEX Enterprise Agritech OS - Tokens Estructurales y Tipográficos
+// Sistema Andean Botanical Precision (Inspirado en la rigurosidad de Linear y Things 3)
 
 import { Platform, StyleSheet } from 'react-native';
 
-export const Spacing = {
-  xs: 4, // 4px
-  sm: 8, // 8px
-  md: 16, // 16px (gutter oficial)
-  lg: 24, // 24px
-  xl: 32, // 32px
-  xxl: 48, // 48px
-};
+/**
+ * Escala de Espaciado Oficial (Base 4):
+ * 0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64
+ */
+export const SpacingScale = [0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64] as const;
 
+export const Spacing = {
+  // Escala numérica directa
+  0: 0,
+  4: 4,
+  8: 8,
+  12: 12,
+  16: 16,
+  20: 20,
+  24: 24,
+  32: 32,
+  40: 40,
+  48: 48,
+  64: 64,
+
+  // Nombres canónicos de la escala
+  none: 0,
+  xs: 4,      // 4px - micro-separador, padding de chips
+  sm: 8,      // 8px - espaciado compacto
+  md: 12,     // 12px - separación media de formulario
+  base: 16,   // 16px - gutter estándar de contenido
+  lg: 20,     // 20px - separación destacada
+  xl: 24,     // 24px - padding de tarjetas y vistas
+  '2xl': 32,  // 32px - separación entre secciones
+  '3xl': 40,  // 40px - márgenes de encabezado
+  '4xl': 48,  // 48px - separación amplia
+  '5xl': 64,  // 64px - altura de barra de navegación
+
+  // Aliases de compatibilidad previa
+  gutter: 16,
+  xxl: 48,
+} as const;
+
+export type SpacingKey = keyof typeof Spacing;
+
+/**
+ * Escala de Radios de Borde:
+ * none (0), xs (4), sm (8), md (12), lg (16), xl (24), full (9999)
+ */
 export const Radius = {
-  xs: 4,
-  sm: 8,
-  DEFAULT: 12,
-  md: 14,
-  lg: 18,
-  xl: 24,
-  full: 9999,
+  none: 0,
+  xs: 4,       // 4px - chips micro, badges compactos
+  sm: 8,       // 8px - inputs, botones secundarios
+  md: 12,      // 12px - tarjetas estándar, botones principales
+  DEFAULT: 12, // 12px - radio por defecto
+  lg: 16,      // 16px - modales, tarjetas destacadas
+  xl: 24,      // 24px - contenedores amplios
+  full: 9999,  // 9999px - avatares y pills
   pill: 9999,
-};
+} as const;
+
+export type RadiusKey = keyof typeof Radius;
+
+/**
+ * Breakpoints Normalizados de Pantalla:
+ * sm: 640px (móvil ancho)
+ * md: 768px (tablets verticales)
+ * lg: 1024px (escritorio / tablets horizontales)
+ * xl: 1280px (pantalla ancha de escritorio)
+ */
+export const Breakpoints = {
+  sm: 640,
+  md: 768,
+  lg: 1024,
+  xl: 1280,
+} as const;
+
+export type BreakpointKey = keyof typeof Breakpoints;
 
 const fontDisplay = Platform.select({
   web: '"Space Grotesk", "Chivo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
@@ -52,7 +106,67 @@ export const Typography = {
     body: fontBody,
     mono: fontMono,
   },
-  // Display & Heroes
+  // Escala Modular Oficial (Andean Botanical Precision)
+  display: {
+    fontFamily: fontDisplay,
+    fontSize: 32,
+    fontWeight: '700' as const,
+    lineHeight: 38,
+    letterSpacing: -0.5,
+  },
+  h1: {
+    fontFamily: fontDisplay,
+    fontSize: 24,
+    fontWeight: '700' as const,
+    lineHeight: 30,
+    letterSpacing: -0.3,
+  },
+  h2: {
+    fontFamily: fontDisplay,
+    fontSize: 20,
+    fontWeight: '600' as const,
+    lineHeight: 26,
+    letterSpacing: -0.2,
+  },
+  h3: {
+    fontFamily: fontDisplay,
+    fontSize: 18,
+    fontWeight: '600' as const,
+    lineHeight: 24,
+  },
+  bodyLg: {
+    fontFamily: fontBody,
+    fontSize: 16,
+    fontWeight: '500' as const,
+    lineHeight: 24,
+  },
+  body: {
+    fontFamily: fontBody,
+    fontSize: 14,
+    fontWeight: '400' as const,
+    lineHeight: 20,
+  },
+  bodySm: {
+    fontFamily: fontBody,
+    fontSize: 13,
+    fontWeight: '500' as const,
+    lineHeight: 18,
+  },
+  caption: {
+    fontFamily: fontBody,
+    fontSize: 12,
+    fontWeight: '500' as const,
+    lineHeight: 16,
+    letterSpacing: 0.2,
+  },
+  mono: {
+    fontFamily: fontMono,
+    fontSize: 13,
+    fontWeight: '600' as const,
+    lineHeight: 18,
+  },
+
+  // Aliases de compatibilidad previa
   displayHero: {
     fontFamily: fontDisplay,
     fontSize: 30,
@@ -79,28 +193,12 @@ export const Typography = {
     fontWeight: '600' as const,
     lineHeight: 23,
   },
-
-  // Body Copy
-  bodyLg: {
-    fontFamily: fontBody,
-    fontSize: 16,
-    fontWeight: '600' as const,
-    lineHeight: 23,
-  },
-  body: {
-    fontFamily: fontBody,
-    fontSize: 15,
-    fontWeight: '500' as const,
-    lineHeight: 22,
-  },
   bodySmall: {
     fontFamily: fontBody,
     fontSize: 13,
     fontWeight: '500' as const,
     lineHeight: 18,
   },
-
-  // Technical Metrics & Badges (Tabular Nums)
   labelNumeric: {
     fontFamily: fontMono,
     fontSize: 16,
@@ -121,8 +219,6 @@ export const Typography = {
     lineHeight: 14,
     letterSpacing: 0.3,
   },
-
-  // Aliases de compatibilidad total
   hero: {
     fontFamily: fontDisplay,
     fontSize: 28,
@@ -147,11 +243,6 @@ export const Typography = {
     fontSize: 16,
     fontWeight: '600' as const,
     lineHeight: 22,
-  },
-  mono: {
-    fontFamily: fontMono,
-    fontSize: 14,
-    fontWeight: '700' as const,
   },
   badge: {
     fontFamily: fontBody,
@@ -193,12 +284,6 @@ export const Typography = {
     fontSize: 12,
     fontWeight: '600' as const,
     lineHeight: 16,
-  },
-  bodySm: {
-    fontFamily: fontBody,
-    fontSize: 13,
-    fontWeight: '500' as const,
-    lineHeight: 18,
   },
   bodyXs: {
     fontFamily: fontBody,
