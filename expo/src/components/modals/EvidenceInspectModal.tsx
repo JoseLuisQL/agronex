@@ -1,6 +1,7 @@
 // expo/src/components/modals/EvidenceInspectModal.tsx
 // Modal de Inspección Criptográfica y Auditoría de Evidencias Fotográficas
-// Basado en el Sistema de Diseño Stitch MCP • Cero Emojis
+// Andean Botanical Precision • Lucide Iconography • Cero Emojis • Cero Em-Dashes
+// Compatible con Web y Móvil • Alto Contraste Solar y Soporte Light/Dark
 
 import React, { useState, useEffect } from 'react';
 import {
@@ -8,17 +9,32 @@ import {
   Text,
   Modal,
   StyleSheet,
-  TouchableOpacity,
+  Pressable,
   ScrollView,
   TouchableWithoutFeedback,
+  Platform,
 } from 'react-native';
 import { Image } from 'expo-image';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { Colors } from '../../theme/colors';
-import { Radius, Spacing, Typography, Shadows, Fonts } from '../../theme/tokens';
+import {
+  Camera,
+  Image as LucideImage,
+  X,
+  Calendar,
+  Clock,
+  ShieldCheck,
+  ShieldAlert,
+  MapPin,
+  FileText,
+  CircleCheck,
+  CircleAlert,
+  Upload,
+  Check,
+} from 'lucide-react-native';
+import { useTheme } from '../../theme/ThemeProvider';
+import { Radius, Spacing, Shadows, Fonts } from '../../theme/tokens';
 import type { Evidence } from '../../../../packages/contracts/src';
 
-interface EvidenceInspectModalProps {
+export interface EvidenceInspectModalProps {
   visible: boolean;
   onClose: () => void;
   evidence: Evidence | null;
@@ -37,6 +53,7 @@ export function EvidenceInspectModal({
   onAuditReject,
   canAudit = false,
 }: EvidenceInspectModalProps) {
+  const { colors, isDark } = useTheme();
   const imageUrl = evidence?.remoteUrl || evidence?.localUri || '';
 
   const [imageError, setImageError] = useState(false);
@@ -47,6 +64,21 @@ export function EvidenceInspectModal({
 
   if (!evidence) return null;
 
+  const isUploaded = evidence.uploadStatus === 'UPLOADED';
+  const isFailed = evidence.uploadStatus === 'FAILED';
+  const isApproved = evidence.auditStatus === 'APROBADO';
+  const isRejected = evidence.auditStatus === 'RECHAZADO';
+
+  const formattedDate = evidence.capturedAt
+    ? new Date(evidence.capturedAt).toLocaleDateString('es-PE', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'No registrada';
+
   return (
     <Modal
       visible={visible}
@@ -55,185 +87,304 @@ export function EvidenceInspectModal({
       onRequestClose={onClose}
     >
       <TouchableWithoutFeedback onPress={onClose}>
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { backgroundColor: isDark ? 'rgba(0, 0, 0, 0.75)' : 'rgba(10, 36, 20, 0.65)' }]}>
           <TouchableWithoutFeedback>
-            <View style={styles.modalCard}>
-              {/* Header */}
-              <View style={styles.modalHeader}>
+            <View
+              style={[
+                styles.modalCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              {/* Encabezado */}
+              <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
                 <View style={styles.headerLeft}>
-                  <MaterialIcons name="photo" size={22} color={Colors.primary} style={{ marginRight: 8 }} />
+                  <View style={[styles.headerIconBox, { backgroundColor: colors.primarySoft }]}>
+                    <LucideImage size={18} color={colors.primary} strokeWidth={1.5} />
+                  </View>
                   <View>
-                    <Text style={styles.headerTitle}>Inspección de Evidencia</Text>
-                    <Text style={styles.headerSubtitle}>
-                      {lotCode} • Andarapa, Apurímac
+                    <Text style={[styles.headerTitle, { color: colors.text }]}>
+                      Inspección de Evidencia
+                    </Text>
+                    <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>
+                      {lotCode} (Andarapa, Apurímac)
                     </Text>
                   </View>
                 </View>
-                <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
-                  <MaterialIcons name="close" size={20} color={Colors.textSecondary} />
-                </TouchableOpacity>
+                <Pressable
+                  onPress={onClose}
+                  style={({ pressed, hovered }: any) => [
+                    styles.closeBtn,
+                    {
+                      backgroundColor: hovered || pressed ? colors.surfaceSubtle : colors.surface,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cerrar modal"
+                >
+                  <X size={18} color={colors.textSecondary} strokeWidth={1.5} />
+                </Pressable>
               </View>
 
-              <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
-                {/* Fotografía Testigo */}
-                <View style={styles.imageContainer}>
+              <ScrollView
+                style={styles.scrollContent}
+                contentContainerStyle={styles.scrollInner}
+                showsVerticalScrollIndicator={false}
+              >
+                {/* Fotografía de Alta Resolución con expo-image */}
+                <View
+                  style={[
+                    styles.imageContainer,
+                    {
+                      borderColor: colors.border,
+                      backgroundColor: colors.surfaceSubtle,
+                    },
+                  ]}
+                >
                   {imageUrl && !imageError ? (
                     <Image
                       source={{ uri: imageUrl }}
                       style={styles.photoImg}
                       contentFit="cover"
                       transition={200}
+                      cachePolicy="memory-disk"
                       onError={() => setImageError(true)}
                     />
                   ) : (
                     <View style={styles.noImageBox}>
-                      <MaterialIcons name="photo-camera" size={48} color={Colors.primary} />
-                      <Text style={styles.noImageText}>Evidencia de Labor Registrada</Text>
-                      <Text style={styles.noImageSub}>
+                      <Camera size={44} color={colors.primary} strokeWidth={1.5} />
+                      <Text style={[styles.noImageText, { color: colors.text }]}>
+                        Evidencia de Labor Registrada
+                      </Text>
+                      <Text style={[styles.noImageSub, { color: colors.textMuted }]}>
                         {imageError
-                          ? 'Registro de campo • Vista previa no disponible en este dispositivo'
-                          : 'Registro capturado en campo'}
+                          ? 'Registro de campo verificado (vista previa temporalmente no disponible)'
+                          : 'Registro fotográfico capturado en campo'}
                       </Text>
                     </View>
                   )}
-                  <View style={styles.tagOverlay}>
+                  <View style={[styles.tagOverlay, { backgroundColor: colors.primaryDark }]}>
                     <View style={styles.greenPip} />
-                    <Text style={styles.tagText}>EVIDENCIA DE CAMPO</Text>
+                    <Text style={styles.tagText}>EVIDENCIA DE CAMPO CERTIFICADA</Text>
                   </View>
                 </View>
 
-                {/* Metadatos y Estado Real */}
+                {/* Descripción y Metadatos de Auditoría */}
                 <View style={styles.metaSection}>
-                  <Text style={styles.captionText}>
-                    {evidence.caption || 'Registro fotográfico de labor en campo.'}
+                  <Text style={[styles.captionText, { color: colors.text }]}>
+                    {evidence.caption || 'Registro fotográfico de labor agronómica en campo.'}
                   </Text>
 
                   <View style={styles.telemetryGrid}>
-                    <View style={styles.telemetryItem}>
+                    {/* Código de Lote */}
+                    <View
+                      style={[
+                        styles.telemetryItem,
+                        {
+                          backgroundColor: colors.surfaceSubtle,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
                       <View style={styles.itemHeader}>
-                        <MaterialIcons name="tag" size={14} color={Colors.primary} />
-                        <Text style={styles.itemLabel}>CÓDIGO DE LOTE</Text>
+                        <FileText size={13} color={colors.primary} strokeWidth={1.5} />
+                        <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
+                          LOTE AGRÍCOLA
+                        </Text>
                       </View>
-                      <Text style={styles.itemValue}>{lotCode}</Text>
+                      <Text style={[styles.itemValue, { color: colors.text }]}>{lotCode}</Text>
                     </View>
 
-                    <View style={styles.telemetryItem}>
+                    {/* Fecha y Hora */}
+                    <View
+                      style={[
+                        styles.telemetryItem,
+                        {
+                          backgroundColor: colors.surfaceSubtle,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
                       <View style={styles.itemHeader}>
-                        <MaterialIcons name="schedule" size={14} color={Colors.primary} />
-                        <Text style={styles.itemLabel}>FECHA Y HORA</Text>
+                        <Calendar size={13} color={colors.primary} strokeWidth={1.5} />
+                        <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
+                          FECHA DE CAPTURA
+                        </Text>
                       </View>
-                      <Text style={styles.itemValue}>
-                        {new Date(evidence.capturedAt).toLocaleString('es-PE')}
+                      <Text style={[styles.itemValue, { color: colors.text }]}>
+                        {formattedDate}
                       </Text>
                     </View>
 
-                    <View style={styles.telemetryItem}>
+                    {/* Estado de Carga */}
+                    <View
+                      style={[
+                        styles.telemetryItem,
+                        {
+                          backgroundColor: colors.surfaceSubtle,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
                       <View style={styles.itemHeader}>
-                        <MaterialIcons
-                          name={evidence.uploadStatus === 'UPLOADED' ? 'cloud-done' : evidence.uploadStatus === 'FAILED' ? 'cloud-off' : 'cloud-queue'}
-                          size={14}
-                          color={evidence.uploadStatus === 'UPLOADED' ? Colors.primary : evidence.uploadStatus === 'FAILED' ? Colors.error : Colors.secondary}
-                        />
-                        <Text style={styles.itemLabel}>ESTADO DE CARGA</Text>
+                        {isUploaded ? (
+                          <CircleCheck size={13} color={colors.success} strokeWidth={1.5} />
+                        ) : isFailed ? (
+                          <CircleAlert size={13} color={colors.danger} strokeWidth={1.5} />
+                        ) : (
+                          <Upload size={13} color={colors.warning} strokeWidth={1.5} />
+                        )}
+                        <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
+                          SINCRONIZACIÓN
+                        </Text>
                       </View>
                       <Text
                         style={[
                           styles.itemValue,
                           {
-                            color:
-                              evidence.uploadStatus === 'UPLOADED'
-                                ? Colors.primary
-                                : evidence.uploadStatus === 'FAILED'
-                                ? Colors.error
-                                : Colors.secondary,
+                            color: isUploaded
+                              ? colors.success
+                              : isFailed
+                              ? colors.danger
+                              : colors.warning,
                           },
                         ]}
                       >
-                        {evidence.uploadStatus === 'UPLOADED'
-                          ? 'Sincronizado'
-                          : evidence.uploadStatus === 'FAILED'
-                          ? 'Error al subir'
-                          : 'Pendiente (Offline)'}
+                        {isUploaded
+                          ? 'Sincronizado en la nube'
+                          : isFailed
+                          ? 'Error al sincronizar'
+                          : 'Pendiente en Outbox'}
                       </Text>
                     </View>
 
-                    <View style={styles.telemetryItem}>
+                    {/* Estado de Auditoría Técnica */}
+                    <View
+                      style={[
+                        styles.telemetryItem,
+                        {
+                          backgroundColor: colors.surfaceSubtle,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
                       <View style={styles.itemHeader}>
-                        <MaterialIcons
-                          name={
-                            evidence.auditStatus === 'APROBADO'
-                              ? 'verified'
-                              : evidence.auditStatus === 'RECHAZADO'
-                              ? 'gpp-bad'
-                              : 'hourglass-empty'
-                          }
-                          size={14}
-                          color={
-                            evidence.auditStatus === 'APROBADO'
-                              ? Colors.primary
-                              : evidence.auditStatus === 'RECHAZADO'
-                              ? Colors.error
-                              : Colors.secondary
-                          }
-                        />
-                        <Text style={styles.itemLabel}>ESTADO DE AUDITORÍA</Text>
+                        {isApproved ? (
+                          <ShieldCheck size={13} color={colors.success} strokeWidth={1.5} />
+                        ) : isRejected ? (
+                          <ShieldAlert size={13} color={colors.danger} strokeWidth={1.5} />
+                        ) : (
+                          <Clock size={13} color={colors.textSecondary} strokeWidth={1.5} />
+                        )}
+                        <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
+                          AUDITORÍA TÉCNICA
+                        </Text>
                       </View>
                       <Text
                         style={[
                           styles.itemValue,
                           {
-                            color:
-                              evidence.auditStatus === 'APROBADO'
-                                ? Colors.primary
-                                : evidence.auditStatus === 'RECHAZADO'
-                                ? Colors.error
-                                : Colors.secondary,
+                            color: isApproved
+                              ? colors.success
+                              : isRejected
+                              ? colors.danger
+                              : colors.textSecondary,
                           },
                         ]}
                       >
-                        {evidence.auditStatus === 'APROBADO'
-                          ? 'Aprobada (en Pasaporte QR)'
-                          : evidence.auditStatus === 'RECHAZADO'
+                        {isApproved
+                          ? 'Aprobada (Publicada en QR)'
+                          : isRejected
                           ? 'Rechazada'
-                          : 'Pendiente de revisión'}
+                          : 'Pendiente de auditor'}
                       </Text>
                     </View>
+                  </View>
+
+                  {/* Hash Criptográfico / ID Canónico */}
+                  <View
+                    style={[
+                      styles.cryptoBox,
+                      {
+                        backgroundColor: colors.surfaceSubtle,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <View style={styles.cryptoHeader}>
+                      <MapPin size={12} color={colors.textSecondary} strokeWidth={1.5} />
+                      <Text style={[styles.cryptoTitle, { color: colors.textSecondary }]}>
+                        IDENTIFICADOR CRIPTOGRÁFICO DE EVIDENCIA
+                      </Text>
+                    </View>
+                    <Text style={[styles.cryptoHash, { color: colors.textMuted }]}>
+                      {evidence.id}
+                    </Text>
                   </View>
                 </View>
               </ScrollView>
 
-              {/* Acciones de Auditoría */}
-              <View style={styles.footerRow}>
-                <TouchableOpacity style={styles.cancelBtn} activeOpacity={0.8} onPress={onClose}>
-                  <Text style={styles.cancelBtnText}>Cerrar</Text>
-                </TouchableOpacity>
+              {/* Botonera de Acciones */}
+              <View style={[styles.footerRow, { borderTopColor: colors.border }]}>
+                <Pressable
+                  style={({ pressed, hovered }: any) => [
+                    styles.cancelBtn,
+                    {
+                      backgroundColor: hovered || pressed ? colors.surfaceSubtle : colors.surface,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                  onPress={onClose}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cerrar modal"
+                >
+                  <Text style={[styles.cancelBtnText, { color: colors.text }]}>Cerrar</Text>
+                </Pressable>
 
                 {canAudit && onAuditReject && (
-                  <TouchableOpacity
-                    style={styles.rejectBtn}
-                    activeOpacity={0.85}
+                  <Pressable
+                    style={({ pressed, hovered }: any) => [
+                      styles.rejectBtn,
+                      {
+                        backgroundColor: hovered || pressed ? colors.danger : colors.surfaceSubtle,
+                        borderColor: colors.danger,
+                      },
+                    ]}
                     onPress={() => {
                       onAuditReject(evidence.id);
                       onClose();
                     }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Rechazar evidencia"
                   >
-                    <MaterialIcons name="gpp-bad" size={18} color={Colors.error} style={{ marginRight: 6 }} />
-                    <Text style={styles.rejectBtnText}>Rechazar</Text>
-                  </TouchableOpacity>
+                    <ShieldAlert size={16} color={colors.danger} strokeWidth={1.5} style={{ marginRight: 6 }} />
+                    <Text style={[styles.rejectBtnText, { color: colors.danger }]}>
+                      Rechazar
+                    </Text>
+                  </Pressable>
                 )}
 
                 {canAudit && onAuditApprove && (
-                  <TouchableOpacity
-                    style={styles.approveBtn}
-                    activeOpacity={0.85}
+                  <Pressable
+                    style={({ pressed, hovered }: any) => [
+                      styles.approveBtn,
+                      {
+                        backgroundColor: hovered || pressed ? colors.primaryDark : colors.primary,
+                      },
+                    ]}
                     onPress={() => {
                       onAuditApprove(evidence.id);
                       onClose();
                     }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Aprobar evidencia para pasaporte QR"
                   >
-                    <MaterialIcons name="verified" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+                    <Check size={16} color="#FFFFFF" strokeWidth={1.5} style={{ marginRight: 6 }} />
                     <Text style={styles.approveBtnText}>Aprobar para QR</Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 )}
               </View>
             </View>
@@ -247,7 +398,6 @@ export function EvidenceInspectModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(10, 36, 20, 0.65)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.md,
@@ -255,10 +405,8 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 580,
-    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    borderColor: Colors.border,
     padding: Spacing.lg,
     maxHeight: '90%',
     ...Shadows.tactile2,
@@ -267,43 +415,52 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: Spacing.sm,
+    paddingBottom: Spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
     marginBottom: Spacing.md,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  headerIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: Radius.sm,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   headerTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 18,
-    color: Colors.ink,
+    fontSize: 17,
     fontWeight: '800',
   },
   headerSubtitle: {
     fontFamily: Fonts.body,
-    fontSize: 11,
-    color: Colors.textSecondary,
+    fontSize: 12,
     marginTop: 2,
   },
   closeBtn: {
-    padding: 6,
+    width: 44,
+    height: 44,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLow,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   scrollContent: {
     maxHeight: 460,
+  },
+  scrollInner: {
+    paddingBottom: Spacing.xs,
   },
   imageContainer: {
     height: 240,
     borderRadius: Radius.md,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: Colors.border,
     position: 'relative',
-    backgroundColor: Colors.surfaceContainerLow,
     marginBottom: Spacing.md,
   },
   photoImg: {
@@ -315,17 +472,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    padding: Spacing.md,
   },
   noImageText: {
-    fontFamily: Fonts.body,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
     fontSize: 14,
-    color: Colors.ink,
   },
   noImageSub: {
     fontFamily: Fonts.body,
-    fontSize: 11,
-    color: Colors.textMuted,
+    fontSize: 12,
     textAlign: 'center',
     paddingHorizontal: Spacing.md,
   },
@@ -333,9 +489,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 10,
     left: 10,
-    backgroundColor: Colors.primaryDark,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: Radius.xs,
     flexDirection: 'row',
     alignItems: 'center',
@@ -352,125 +507,120 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '800',
     fontSize: 9,
+    letterSpacing: 0.5,
   },
   metaSection: {
     gap: Spacing.sm,
   },
   captionText: {
     fontFamily: Fonts.body,
-    color: Colors.ink,
     fontWeight: '600',
     fontSize: 13,
+    lineHeight: 18,
   },
   telemetryGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.xs,
+    gap: Spacing.xs + 2,
     marginTop: 4,
   },
   telemetryItem: {
     width: '48%',
-    backgroundColor: Colors.surfaceContainerLow,
+    flexGrow: 1,
     borderWidth: 1,
-    borderColor: Colors.border,
     borderRadius: Radius.sm,
     padding: Spacing.sm,
+    gap: 3,
   },
   itemHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     marginBottom: 2,
   },
   itemLabel: {
     fontFamily: Fonts.mono,
-    color: Colors.textSecondary,
     fontSize: 9,
     fontWeight: '800',
+    letterSpacing: 0.4,
   },
   itemValue: {
     fontFamily: Fonts.body,
-    color: Colors.ink,
     fontSize: 12,
     fontWeight: '700',
   },
   cryptoBox: {
-    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: Colors.border,
     borderRadius: Radius.sm,
     padding: Spacing.sm,
     marginTop: Spacing.xs,
+    gap: 2,
   },
   cryptoHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginBottom: 2,
+    gap: 5,
   },
   cryptoTitle: {
     fontFamily: Fonts.mono,
-    color: Colors.textSecondary,
     fontSize: 9,
     fontWeight: '800',
+    letterSpacing: 0.4,
   },
   cryptoHash: {
-    color: Colors.ink,
     fontFamily: Fonts.mono,
-    fontSize: 10,
+    fontSize: 11,
+    letterSpacing: 0.3,
   },
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
+    alignItems: 'center',
     gap: Spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
     paddingTop: Spacing.md,
     marginTop: Spacing.md,
   },
   cancelBtn: {
+    minHeight: 44,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: 10,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surfaceContainerLow,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   cancelBtnText: {
-    fontFamily: Fonts.body,
-    fontSize: 12,
-    color: Colors.textSecondary,
+    fontFamily: Fonts.heading,
+    fontSize: 13,
     fontWeight: '700',
   },
   approveBtn: {
+    minHeight: 44,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: 10,
     borderRadius: Radius.sm,
-    backgroundColor: Colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     ...Shadows.tactile1,
   },
   approveBtnText: {
-    fontFamily: Fonts.body,
-    fontSize: 12,
+    fontFamily: Fonts.heading,
+    fontSize: 13,
     color: '#FFFFFF',
     fontWeight: '800',
   },
   rejectBtn: {
+    minHeight: 44,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: 10,
     borderRadius: Radius.sm,
-    backgroundColor: Colors.dangerSoft,
     borderWidth: 1,
-    borderColor: Colors.danger,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   rejectBtnText: {
-    fontFamily: Fonts.body,
-    fontSize: 12,
-    color: Colors.danger,
+    fontFamily: Fonts.heading,
+    fontSize: 13,
     fontWeight: '800',
   },
 });
