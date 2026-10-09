@@ -267,6 +267,14 @@ export function DesktopSidebar({
       route: '/(admin)/research',
       isActive: pathname.includes('research'),
     },
+    {
+      label: 'Configuración',
+      subtitle: 'Parámetros del sistema',
+      iconName: 'settings',
+      materialIcon: 'settings',
+      route: '/(admin)/settings' as Href,
+      isActive: pathname.includes('settings'),
+    },
   ];
 
   const productorNavItems: NavItem[] = [

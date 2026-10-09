@@ -251,6 +251,32 @@ export default function AdminLayout() {
               Tesis SPSS
             </Text>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            style={[
+              styles.navBtn,
+              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+              pathname.includes('settings') && { backgroundColor: colors.primary, borderColor: colors.primaryDark },
+            ]}
+            onPress={() => router.push('/(admin)/settings')}
+          >
+            <MaterialIcons
+              name="settings"
+              size={15}
+              color={pathname.includes('settings') ? '#FFFFFF' : colors.textSecondary}
+              style={{ marginRight: 4 }}
+            />
+            <Text
+              style={[
+                styles.navBtnText,
+                { color: colors.textSecondary },
+                pathname.includes('settings') && styles.navBtnTextActive,
+              ]}
+            >
+              Configuración
+            </Text>
+          </TouchableOpacity>
         </ScrollView>
       </View>
 
