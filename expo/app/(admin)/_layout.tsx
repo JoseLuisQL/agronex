@@ -13,6 +13,7 @@ import { Radius, Spacing, Typography, Fonts } from '../../src/theme/tokens';
 import { Badge } from '../../src/components/Badge';
 import { DesktopSidebar } from '../../src/components/DesktopSidebar';
 import { AgronexLogo } from '../../src/components/AgronexLogo';
+import { AgroIcon } from '../../src/components/AgroIcon';
 
 export default function AdminLayout() {
   const router = useRouter();
@@ -122,12 +123,7 @@ export default function AdminLayout() {
             style={[styles.navBtn, pathname === '/(admin)' && styles.navBtnActive]}
             onPress={() => router.push('/(admin)')}
           >
-            <MaterialIcons
-              name="dashboard"
-              size={15}
-              color={pathname === '/(admin)' ? '#FFFFFF' : Colors.textSecondary}
-              style={{ marginRight: 4 }}
-            />
+            <AgroIcon name="palta_fruto" size={15} style={{ marginRight: 4 }} />
             <Text style={[styles.navBtnText, pathname === '/(admin)' && styles.navBtnTextActive]}>
               Panel General
             </Text>
@@ -138,12 +134,7 @@ export default function AdminLayout() {
             style={[styles.navBtn, pathname.includes('producers') && styles.navBtnActive]}
             onPress={() => router.push('/(admin)/producers')}
           >
-            <MaterialIcons
-              name="people"
-              size={15}
-              color={pathname.includes('producers') ? '#FFFFFF' : Colors.textSecondary}
-              style={{ marginRight: 4 }}
-            />
+            <AgroIcon name="productor" size={15} style={{ marginRight: 4 }} />
             <Text style={[styles.navBtnText, pathname.includes('producers') && styles.navBtnTextActive]}>
               Padrón (N=14)
             </Text>
@@ -170,12 +161,7 @@ export default function AdminLayout() {
             style={[styles.navBtn, pathname.includes('parcels') && styles.navBtnActive]}
             onPress={() => router.push('/(admin)/parcels')}
           >
-            <MaterialIcons
-              name="map"
-              size={15}
-              color={pathname.includes('parcels') ? '#FFFFFF' : Colors.textSecondary}
-              style={{ marginRight: 4 }}
-            />
+            <AgroIcon name="parcela" size={15} style={{ marginRight: 4 }} />
             <Text style={[styles.navBtnText, pathname.includes('parcels') && styles.navBtnTextActive]}>
               Parcelas
             </Text>
@@ -186,12 +172,7 @@ export default function AdminLayout() {
             style={[styles.navBtn, pathname.includes('lots') && styles.navBtnActive]}
             onPress={() => router.push('/(admin)/lots')}
           >
-            <MaterialIcons
-              name="qr-code"
-              size={15}
-              color={pathname.includes('lots') ? '#FFFFFF' : Colors.textSecondary}
-              style={{ marginRight: 4 }}
-            />
+            <AgroIcon name="lote_qr" size={15} style={{ marginRight: 4 }} />
             <Text style={[styles.navBtnText, pathname.includes('lots') && styles.navBtnTextActive]}>
               Lotes & QR
             </Text>
@@ -202,12 +183,7 @@ export default function AdminLayout() {
             style={[styles.navBtn, pathname.includes('research') && styles.navBtnActive]}
             onPress={() => router.push('/(admin)/research')}
           >
-            <MaterialIcons
-              name="science"
-              size={15}
-              color={pathname.includes('research') ? '#FFFFFF' : Colors.textSecondary}
-              style={{ marginRight: 4 }}
-            />
+            <AgroIcon name="investigacion" size={15} style={{ marginRight: 4 }} />
             <Text style={[styles.navBtnText, pathname.includes('research') && styles.navBtnTextActive]}>
               Tesis SPSS
             </Text>

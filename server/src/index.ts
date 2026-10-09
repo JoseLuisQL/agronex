@@ -13,8 +13,15 @@ import { traceRouter } from './routes/trace';
 import { uploadRouter, UPLOADS_BASE_DIR } from './routes/upload';
 import { exportRouter } from './routes/export';
 import { presenceRouter } from './routes/presence';
+import { systemRouter } from './routes/system';
+import { ensureSchemaMigrated } from './db';
 
 export const app = new Hono();
+
+// Migración preventiva e idempotente de esquema en arranque (agrega audit_status, etc.)
+ensureSchemaMigrated().catch((err) => {
+  console.warn('[AGRONEX] Aviso en migración preventiva de esquema:', err);
+});
 
 // Middlewares globales
 app.use('*', logger());
@@ -71,6 +78,7 @@ app.route('/api/trace', traceRouter);
 app.route('/api/upload', uploadRouter);
 app.route('/api/export', exportRouter);
 app.route('/api/presence', presenceRouter);
+app.route('/api/system', systemRouter);
 
 // Servir evidencias fotográficas de campo con protección anti directory-traversal
 app.get('/uploads/:lotId/:file', async (c) => {

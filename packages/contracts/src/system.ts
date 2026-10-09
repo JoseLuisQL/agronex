@@ -1,0 +1,35 @@
+// packages/contracts/src/system.ts
+// Contratos de gestion de entorno, semillas y auditoria de sistema (AGRONEX)
+
+export type SystemMode = 'PRUEBAS' | 'PRODUCCION';
+
+export type SystemActionType = 'SWITCH_MODE' | 'RESET_DATA' | 'SEED_EXECUTED';
+
+export interface SystemAuditLog {
+  id: string;
+  action: SystemActionType;
+  previousMode?: SystemMode;
+  newMode: SystemMode;
+  timestamp: string; // ISO-8601
+  executedBy: string; // Nombre o DNI del administrador
+  reason?: string;
+  details?: string;
+}
+
+export interface SystemConfigState {
+  mode: SystemMode;
+  lastResetAt?: string;
+  lastResetBy?: string;
+  auditHistory: SystemAuditLog[];
+}
+
+export interface SwitchModeRequest {
+  mode: SystemMode;
+  reason?: string;
+  adminPassword?: string;
+}
+
+export interface ResetDataRequest {
+  confirmToken: string; // Confirmacion explicita: ej. "RESET_CONFIRM"
+  reason?: string;
+}

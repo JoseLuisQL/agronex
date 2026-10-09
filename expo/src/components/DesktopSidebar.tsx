@@ -1,5 +1,5 @@
 // expo/src/components/DesktopSidebar.tsx
-// Barra Lateral de Escritorio (Desktop Sidebar) - Andean Agritech Enterprise OS (OpenDesign / Stitch)
+// Barra Lateral de Escritorio (Desktop Sidebar) - AGRONEX
 // Diseñado para pantallas de escritorio (width >= 1024px)
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
@@ -10,10 +10,10 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../context/AppProvider';
 import { useToast } from '../context/ToastContext';
 import { Colors } from '../theme/colors';
-import { Radius, Spacing, Typography, Fonts } from '../theme/tokens';
-import { Badge } from './Badge';
+import { Radius, Spacing, Fonts } from '../theme/tokens';
 import { UserAvatar } from './UserAvatar';
 import { AgronexLogo } from './AgronexLogo';
+import { AgroIcon, type AgroIconName } from './AgroIcon';
 import type { UserRole } from '../../../packages/contracts/src';
 
 interface DesktopSidebarProps {
@@ -25,7 +25,8 @@ interface DesktopSidebarProps {
 interface NavItem {
   label: string;
   subtitle: string;
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon?: keyof typeof MaterialIcons.glyphMap;
+  agroIcon?: AgroIconName;
   route: Href;
   isActive: boolean;
   badgeCount?: number;
@@ -49,17 +50,14 @@ export function DesktopSidebar({
     toast.confirm({
       title: 'Cerrar Sesión',
       message:
-        '¿Está seguro de que desea salir de Andarapa OS? Los registros guardados en cola offline permanecen seguros en este dispositivo.',
+        '¿Está seguro de que desea cerrar sesión? Los registros pendientes permanecen guardados en este dispositivo.',
       confirmText: 'Cerrar Sesión',
       cancelText: 'Cancelar',
       variant: 'danger',
       iconName: 'logout',
       onConfirm: async () => {
         await logout();
-        toast.success(
-          'Sesión Finalizada',
-          'Ha cerrado sesión correctamente en Agronex OS.'
-        );
+        toast.success('Sesión Finalizada', 'Ha cerrado sesión correctamente.');
         router.replace('/(auth)/login');
       },
     });
@@ -67,44 +65,49 @@ export function DesktopSidebar({
 
   const adminNavItems: NavItem[] = [
     {
-      label: 'Consola General',
-      subtitle: 'Supervisión y KPIs',
-      icon: 'dashboard' as const,
+      label: 'Panel General',
+      subtitle: 'Resumen y métricas',
+      agroIcon: 'palta_fruto',
+      icon: 'dashboard',
       route: '/(admin)',
       isActive: pathname === '/(admin)',
     },
     {
-      label: 'Padrón de Productores',
-      subtitle: 'Muestra Oficial N=14',
-      icon: 'people' as const,
+      label: 'Productores',
+      subtitle: 'Padrón registrado',
+      agroIcon: 'productor',
+      icon: 'people',
       route: '/(admin)/producers',
       isActive: pathname.includes('producers'),
     },
     {
-      label: 'Usuarios y Credenciales',
-      subtitle: 'Roles RBAC y Accesos',
-      icon: 'manage-accounts' as const,
+      label: 'Usuarios y Accesos',
+      subtitle: 'Roles y credenciales',
+      icon: 'manage-accounts',
       route: '/(admin)/users',
       isActive: pathname.includes('users'),
     },
     {
-      label: 'Parcelas Georreferenciadas',
-      subtitle: 'Altitud RN-04 (2000-3800m)',
-      icon: 'map' as const,
+      label: 'Parcelas',
+      subtitle: 'Catastro georreferenciado',
+      agroIcon: 'parcela',
+      icon: 'map',
       route: '/(admin)/parcels',
       isActive: pathname.includes('parcels'),
     },
     {
-      label: 'Lotes Hass & Pasaporte QR',
-      subtitle: 'Trazabilidad y Calidad MS',
-      icon: 'qr-code-2' as const,
+      label: 'Lotes y Códigos QR',
+      subtitle: 'Trazabilidad por lote',
+      agroIcon: 'lote_qr',
+      icon: 'qr-code-2',
       route: '/(admin)/lots',
       isActive: pathname.includes('lots'),
     },
     {
-      label: 'Módulo Científico SPSS',
-      subtitle: 'Contrastación Pre/Postest',
-      icon: 'science' as const,
+      label: 'Investigación SPSS',
+      subtitle: 'Evaluaciones Pre/Postest',
+      agroIcon: 'investigacion',
+      icon: 'science',
       route: '/(admin)/research',
       isActive: pathname.includes('research'),
     },
@@ -112,30 +115,34 @@ export function DesktopSidebar({
 
   const productorNavItems: NavItem[] = [
     {
-      label: 'Panel de Campo',
-      subtitle: 'Resumen y labores de hoy',
-      icon: 'home' as const,
+      label: 'Inicio',
+      subtitle: 'Resumen de mis lotes',
+      agroIcon: 'palta_fruto',
+      icon: 'home',
       route: '/(productor)',
       isActive: pathname === '/(productor)' || pathname === '/',
     },
     {
-      label: 'Mi Lote & Pasaporte',
-      subtitle: 'Trazabilidad y Cuaderno',
-      icon: 'grid-view' as const,
+      label: 'Mi Lote y QR',
+      subtitle: 'Ficha y código QR',
+      agroIcon: 'lote_qr',
+      icon: 'grid-view',
       route: `/(productor)/lot/${firstLotId}`,
       isActive: pathname.includes('/lot/'),
     },
     {
-      label: 'Cuaderno de Campo',
-      subtitle: 'Registro de labores agrícolas',
-      icon: 'menu-book' as const,
+      label: 'Registrar Labor',
+      subtitle: 'Cuaderno de campo',
+      agroIcon: 'cosecha',
+      icon: 'menu-book',
       route: '/(productor)/register-activity',
       isActive: pathname.includes('register-activity'),
     },
     {
       label: 'Sincronización',
-      subtitle: pendingCount > 0 ? `${pendingCount} registro(s) por enviar` : 'Al día con la central',
-      icon: 'sync' as const,
+      subtitle: pendingCount > 0 ? `${pendingCount} pendiente(s)` : 'Al día',
+      agroIcon: 'offline_sync',
+      icon: 'sync',
       route: '/(productor)/offline-queue',
       isActive: pathname.includes('offline-queue'),
       badgeCount: pendingCount,
@@ -146,48 +153,38 @@ export function DesktopSidebar({
 
   return (
     <View style={styles.sidebar}>
-      {/* 1. Header de Marca Oficial AGRONEX */}
+      {/* 1. Marca Oficial AGRONEX */}
       <View style={styles.brandContainer}>
-        <AgronexLogo variant="horizontal" height={36} showTagline={false} style={{ alignSelf: 'flex-start' }} />
+        <AgronexLogo variant="horizontal" height={34} showTagline={false} style={{ alignSelf: 'flex-start' }} />
       </View>
 
-      {/* 2. Badge Agroclimático de Territorio */}
-      <View style={styles.altitudeCard}>
-        <MaterialIcons name="terrain" size={16} color={Colors.primary} />
-        <View style={styles.altitudeTextCol}>
-          <Text style={styles.altitudeTitle}>VALLE ANDARAPA</Text>
-          <Text style={styles.altitudeSub}>2,850 m s.n.m. • Apurímac</Text>
-        </View>
-      </View>
-
-      {/* 3. Tarjeta de Usuario y Rol */}
+      {/* 2. Tarjeta de Usuario Activo */}
       <View style={styles.userCard}>
         <UserAvatar
           uri={(user as { avatar?: string } | null)?.avatar || null}
-          size={42}
+          size={38}
           role={role as UserRole}
-          name={user?.name || (role === 'admin' ? 'Ing. Administrador Agrícola' : 'Don Fortunato Quispe')}
+          name={user?.name || (role === 'admin' ? 'Administrador' : 'Productor')}
           isOnline={isOnline}
           showOnlinePip={true}
         />
         <View style={styles.userInfo}>
           <Text style={styles.userName} numberOfLines={1}>
-            {user?.name || (role === 'admin' ? 'Ing. Administrador Agrícola' : 'Don Fortunato Quispe')}
+            {user?.name || (role === 'admin' ? 'Administrador' : 'Productor')}
           </Text>
           <View style={styles.userRoleRow}>
             <View style={[styles.rolePill, role === 'admin' ? styles.rolePillAdmin : styles.rolePillProductor]}>
               <Text style={styles.rolePillText}>
-                {role === 'admin' ? 'ADMINISTRADOR' : 'PRODUCTOR HASS'}
+                {role === 'admin' ? 'ADMIN' : 'PRODUCTOR'}
               </Text>
             </View>
-            <Text style={styles.userDniText}>DNI: {user?.dni || (role === 'admin' ? '10000001' : '20000002')}</Text>
+            <Text style={styles.userDniText}>DNI {user?.dni || '---'}</Text>
           </View>
         </View>
       </View>
 
-      {/* 4. Menú de Navegación Vertical */}
+      {/* 3. Menú de Navegación Vertical */}
       <View style={styles.navSection}>
-        <Text style={styles.navSectionTitle}>MÓDULOS DEL SISTEMA</Text>
         <ScrollView style={styles.navList} showsVerticalScrollIndicator={false}>
           {navItems.map((item) => {
             const active = item.isActive;
@@ -199,12 +196,16 @@ export function DesktopSidebar({
                 onPress={() => router.push(item.route)}
                 accessibilityLabel={item.label}
               >
-                <View style={[styles.navIconBox, active && styles.navIconBoxActive]}>
-                  <MaterialIcons
-                    name={item.icon}
-                    size={20}
-                    color={active ? '#FFFFFF' : Colors.textSecondary}
-                  />
+                <View style={[styles.navIconBox, active && (item.agroIcon ? styles.navIconBoxActiveAgro : styles.navIconBoxActive)]}>
+                  {item.agroIcon ? (
+                    <AgroIcon name={item.agroIcon} size={20} />
+                  ) : item.icon ? (
+                    <MaterialIcons
+                      name={item.icon}
+                      size={19}
+                      color={active ? '#FFFFFF' : Colors.textSecondary}
+                    />
+                  ) : null}
                 </View>
                 <View style={styles.navItemTexts}>
                   <Text style={[styles.navItemLabel, active && styles.navItemLabelActive]}>
@@ -224,10 +225,8 @@ export function DesktopSidebar({
             );
           })}
 
-          {/* Botones de Acción Rápida en Sidebar */}
-          {role === 'admin' && (
+          {role === 'admin' && (onNewParcelLotPress || onNewAssessmentPress) && (
             <View style={styles.quickActionsContainer}>
-              <Text style={styles.quickActionsTitle}>ACCIONES DIRECTAS</Text>
               {onNewParcelLotPress && (
                 <TouchableOpacity
                   activeOpacity={0.85}
@@ -235,7 +234,7 @@ export function DesktopSidebar({
                   onPress={onNewParcelLotPress}
                 >
                   <MaterialIcons name="add-location-alt" size={16} color={Colors.primary} />
-                  <Text style={styles.quickActionText}>+ Nueva Parcela / Lote</Text>
+                  <Text style={styles.quickActionText}>Nueva Parcela / Lote</Text>
                 </TouchableOpacity>
               )}
               {onNewAssessmentPress && (
@@ -245,69 +244,49 @@ export function DesktopSidebar({
                   onPress={onNewAssessmentPress}
                 >
                   <MaterialIcons name="science" size={16} color={Colors.secondary} />
-                  <Text style={styles.quickActionTextSec}>+ Evaluación SPSS</Text>
+                  <Text style={styles.quickActionTextSec}>Evaluación SPSS</Text>
                 </TouchableOpacity>
               )}
-            </View>
-          )}
-
-          {role === 'productor' && (
-            <View style={styles.quickActionsContainer}>
-              <TouchableOpacity
-                activeOpacity={0.85}
-                style={styles.producerActionQuickBtn}
-                onPress={() => router.push('/(productor)/register-activity')}
-              >
-                <MaterialIcons name="add-circle" size={18} color="#FFFFFF" />
-                <Text style={styles.producerActionQuickText}>Registrar Labor</Text>
-              </TouchableOpacity>
             </View>
           )}
         </ScrollView>
       </View>
 
-      {/* 5. Pie del Sidebar: Telemetría y Sincronización */}
+      {/* 4. Pie del Sidebar: Estado de Red y Cerrar Sesión */}
       <View style={styles.footer}>
-        {/* Estado de Conectividad & Sincronización */}
         <View style={styles.telemetryCard}>
-          <View style={styles.telemetryHeader}>
-            <View style={styles.telemetryStatusRow}>
-              <View style={[styles.telemetryDot, isOnline ? styles.dotOnline : styles.dotOffline]} />
-              <Text style={styles.telemetryStatusText}>
-                {isOnline ? 'CANAL EN LÍNEA' : 'MODO LOCAL OFFLINE'}
-              </Text>
-            </View>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              style={styles.telemetrySyncBtn}
-              onPress={syncNow}
-              disabled={isSyncing}
-              accessibilityLabel="Sincronizar ahora"
-            >
-              <MaterialIcons
-                name="sync"
-                size={16}
-                color={isSyncing ? Colors.primary : Colors.textSecondary}
-              />
-            </TouchableOpacity>
-          </View>
-          <View style={styles.telemetryDetails}>
-            <Text style={styles.telemetrySubText}>
+          <View style={styles.telemetryStatusRow}>
+            <View style={[styles.telemetryDot, isOnline ? styles.dotOnline : styles.dotOffline]} />
+            <Text style={styles.telemetryStatusText}>
               {pendingCount > 0
-                ? `${pendingCount} pendiente(s) en Outbox`
-                : 'Base de datos sincronizada'}
+                ? `${pendingCount} pendiente(s)`
+                : isOnline
+                ? 'Conectado'
+                : 'Sin conexión'}
             </Text>
           </View>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            style={styles.telemetrySyncBtn}
+            onPress={syncNow}
+            disabled={isSyncing}
+            accessibilityLabel="Sincronizar ahora"
+          >
+            <MaterialIcons
+              name="sync"
+              size={15}
+              color={isSyncing ? Colors.primary : Colors.textSecondary}
+            />
+          </TouchableOpacity>
         </View>
 
-        {/* Botón Salir / Logout */}
         <TouchableOpacity
           activeOpacity={0.7}
           style={styles.logoutBtn}
           onPress={handleLogout}
           accessibilityLabel="Cerrar sesión"
         >
-          <MaterialIcons name="logout" size={16} color={Colors.error} />
+          <MaterialIcons name="logout" size={15} color={Colors.error} />
           <Text style={styles.logoutText}>Cerrar Sesión</Text>
         </TouchableOpacity>
       </View>
@@ -317,7 +296,7 @@ export function DesktopSidebar({
 
 const styles = StyleSheet.create({
   sidebar: {
-    width: 280,
+    width: 260,
     backgroundColor: Colors.surface,
     borderRightWidth: 1,
     borderRightColor: Colors.border,
@@ -341,81 +320,9 @@ const styles = StyleSheet.create({
   brandContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
-    paddingBottom: Spacing.sm + 2,
+    paddingBottom: Spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
-  },
-  brandIconWrapper: {
-    width: 38,
-    height: 38,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandTextWrapper: {
-    flex: 1,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  brandName: {
-    fontFamily: Fonts.heading,
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.primaryDark,
-    letterSpacing: 0.5,
-  },
-  versionBadge: {
-    backgroundColor: Colors.primaryDark,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: Radius.xs,
-  },
-  versionText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontFamily: Fonts.mono,
-    fontWeight: '700',
-  },
-  brandTagline: {
-    fontFamily: Fonts.body,
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-    marginTop: 1,
-  },
-  altitudeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    backgroundColor: Colors.primarySoft,
-    borderWidth: 1,
-    borderColor: Colors.primaryLine,
-    borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 6,
-    marginTop: Spacing.xs + 2,
-    marginBottom: Spacing.sm,
-  },
-  altitudeTextCol: {
-    flex: 1,
-  },
-  altitudeTitle: {
-    fontFamily: Fonts.mono,
-    fontSize: 10,
-    fontWeight: '700',
-    color: Colors.primaryDark,
-    letterSpacing: 0.5,
-  },
-  altitudeSub: {
-    fontFamily: Fonts.body,
-    fontSize: 10,
-    fontWeight: '500',
-    color: Colors.textSecondary,
   },
   userCard: {
     flexDirection: 'row',
@@ -426,6 +333,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     borderRadius: Radius.md,
     padding: Spacing.sm,
+    marginTop: Spacing.sm,
     marginBottom: Spacing.sm,
   },
   userInfo: {
@@ -441,11 +349,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 3,
+    marginTop: 2,
   },
   rolePill: {
     paddingHorizontal: 5,
-    paddingVertical: 1.5,
+    paddingVertical: 1,
     borderRadius: Radius.xs,
   },
   rolePillAdmin: {
@@ -468,16 +376,6 @@ const styles = StyleSheet.create({
   },
   navSection: {
     flex: 1,
-    marginTop: Spacing.xs,
-  },
-  navSectionTitle: {
-    fontFamily: Fonts.body,
-    fontSize: 10,
-    fontWeight: '700',
-    color: Colors.textMuted,
-    letterSpacing: 0.8,
-    marginBottom: Spacing.xs + 2,
-    paddingHorizontal: 4,
   },
   navList: {
     flex: 1,
@@ -485,7 +383,7 @@ const styles = StyleSheet.create({
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 9,
+    paddingVertical: 8,
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.md,
     marginBottom: 4,
@@ -495,8 +393,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primarySoft,
   },
   navIconBox: {
-    width: 32,
-    height: 32,
+    width: 30,
+    height: 30,
     borderRadius: Radius.sm,
     backgroundColor: Colors.surfaceSubtle,
     alignItems: 'center',
@@ -505,6 +403,9 @@ const styles = StyleSheet.create({
   },
   navIconBoxActive: {
     backgroundColor: Colors.primary,
+  },
+  navIconBoxActiveAgro: {
+    backgroundColor: '#E8F5E9',
   },
   navItemTexts: {
     flex: 1,
@@ -559,15 +460,6 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.border,
     gap: 6,
   },
-  quickActionsTitle: {
-    fontFamily: Fonts.body,
-    fontSize: 9,
-    fontWeight: '700',
-    color: Colors.textMuted,
-    letterSpacing: 0.8,
-    marginBottom: 2,
-    paddingHorizontal: 4,
-  },
   quickActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -602,22 +494,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.secondary,
   },
-  producerActionQuickBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: Spacing.sm,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.primary,
-  },
-  producerActionQuickText: {
-    fontFamily: Fonts.body,
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
   footer: {
     paddingTop: Spacing.sm,
     borderTopWidth: 1,
@@ -625,16 +501,15 @@ const styles = StyleSheet.create({
     gap: Spacing.xs + 2,
   },
   telemetryCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: Colors.surfaceSubtle,
     borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: Radius.sm,
-    padding: Spacing.xs + 4,
-  },
-  telemetryHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 6,
   },
   telemetryStatusRow: {
     flexDirection: 'row',
@@ -642,9 +517,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   telemetryDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   dotOnline: {
     backgroundColor: Colors.primary,
@@ -653,9 +528,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.warning,
   },
   telemetryStatusText: {
-    fontFamily: Fonts.mono,
-    fontSize: 10,
-    fontWeight: '700',
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    fontWeight: '600',
     color: Colors.ink,
   },
   telemetrySyncBtn: {
@@ -668,21 +543,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  telemetryDetails: {
-    marginTop: 2,
-  },
-  telemetrySubText: {
-    fontFamily: Fonts.body,
-    fontSize: 10,
-    fontWeight: '500',
-    color: Colors.textMuted,
-  },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 8,
+    paddingVertical: 7,
     borderRadius: Radius.sm,
     backgroundColor: Colors.dangerSoft,
     borderWidth: 1,

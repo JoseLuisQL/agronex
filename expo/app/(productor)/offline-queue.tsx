@@ -24,12 +24,10 @@ import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
 import { Header } from '../../src/components/Header';
-import { UserAvatar } from '../../src/components/UserAvatar';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
 import { EmptyState } from '../../src/components/EmptyState';
-import { OfflineVaultIllustration } from '../../src/components/illustrations';
+import { AgroIcon } from '../../src/components/AgroIcon';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
-import { apiRequest } from '../../src/api/client';
 import { loadUploadQueue, dequeueUpload, resetUploadAttempt, type PendingUpload } from '../../src/sync/outbox';
 import { processUploadQueue } from '../../src/sync/engine';
 import {
@@ -52,7 +50,6 @@ export default function OfflineQueueScreen() {
     isSyncing,
     syncNow,
     lastSyncTime,
-    snapshot,
   } = useApp();
   const toast = useToast();
   const { width } = useWindowDimensions();
@@ -61,8 +58,6 @@ export default function OfflineQueueScreen() {
   const [activeTab, setActiveTab] = useState<'pending' | 'rejected' | 'uploads'>(
     tab === 'rejected' ? 'rejected' : tab === 'uploads' ? 'uploads' : 'pending'
   );
-  const [handshakeStatus, setHandshakeStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle');
-  const [realLatency, setRealLatency] = useState<number | null>(null);
   const [inspectModalVisible, setInspectModalVisible] = useState(false);
   const [inspectEvidence, setInspectEvidence] = useState<Evidence | null>(null);
 
@@ -99,11 +94,11 @@ export default function OfflineQueueScreen() {
     if (!isOnline) {
       toast.warning(
         'Modo Sin Cobertura',
-        'El dispositivo opera offline. Las acciones se encuentran seguras localmente y se enviarán automáticamente con red.'
+        'El dispositivo opera sin red. Las acciones se enviarán automáticamente al recuperar conexión.'
       );
       return;
     }
-    toast.info('Sincronizando Outbox', 'Enviando acciones pendientes al servidor central...');
+    toast.info('Sincronizando', 'Enviando acciones pendientes al servidor...');
     try {
       await syncNow();
       toast.success('Sincronización Exitosa', 'Cola de acciones procesada y datos actualizados.');
@@ -117,7 +112,7 @@ export default function OfflineQueueScreen() {
     if (!isOnline) {
       toast.warning(
         'Modo Sin Cobertura',
-        'Las evidencias permanecen seguras en el dispositivo y se subirán automáticamente al recuperar señal.'
+        'Las evidencias se subirán automáticamente al recuperar señal.'
       );
       return;
     }
@@ -247,32 +242,6 @@ export default function OfflineQueueScreen() {
     }
   };
 
-  const handleForceHandshake = async () => {
-    setHandshakeStatus('testing');
-    const startTime = performance.now();
-    try {
-      const res = await apiRequest('/api/health');
-      const latency = Math.round(performance.now() - startTime);
-      if (res.ok) {
-        setRealLatency(latency);
-        setHandshakeStatus('success');
-        toast.success(
-          'Conexión Verificada',
-          `El servidor central responde con normalidad.`
-        );
-        setTimeout(() => setHandshakeStatus('idle'), 4000);
-      } else {
-        setHandshakeStatus('error');
-        toast.error('Sin Respuesta', 'El servidor no pudo procesar la solicitud de estado.');
-        setTimeout(() => setHandshakeStatus('idle'), 4000);
-      }
-    } catch {
-      setHandshakeStatus('error');
-      toast.error('Sin Conexión', 'No se pudo conectar con el servidor central. Sus datos siguen seguros en el teléfono.');
-      setTimeout(() => setHandshakeStatus('idle'), 4000);
-    }
-  };
-
   const getActionIcon = (type: string): keyof typeof MaterialIcons.glyphMap => {
     switch (type) {
       case 'ACTIVITY_CREATE':
@@ -360,196 +329,35 @@ export default function OfflineQueueScreen() {
 
   return (
     <View style={styles.screen}>
-      {/* 1. Cabecera Oficial Unificada */}
+      {/* 1. Cabecera Unificada */}
       <Header
-        title="Bandeja de Sincronización"
-        subtitle={pendingCount === 0 ? 'Todo sincronizado' : `${pendingCount} acciones pendientes de subida`}
-        showBack
-        rightAction={
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={styles.antennaButton}
-            onPress={handleForceHandshake}
-            disabled={handshakeStatus === 'testing'}
-            accessibilityLabel="Verificar conexión con el servidor"
-          >
-            {handshakeStatus === 'testing' ? (
-              <ActivityIndicator size="small" color={Colors.primary} />
-            ) : (
-              <MaterialIcons name="cloud-sync" size={20} color={Colors.primary} />
-            )}
-          </TouchableOpacity>
+        title="Sincronización"
+        subtitle={
+          lastSyncTime
+            ? `Última sincronización: ${new Date(lastSyncTime).toLocaleTimeString('es-PE')}`
+            : pendingCount === 0
+            ? 'Al día con el servidor'
+            : `${pendingCount} pendiente(s)`
         }
+        showBack
       />
 
-      {/* 2. Contenido Principal */}
+      {/* 2. Contenido Principal (Contenedor Único y Limpio) */}
       <ScrollView
         style={styles.container}
         contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.canvas, isDesktop && styles.canvasDesktop]}>
-          {/* ======================================================= */}
-          {/* COLUMNA 1 (En Móvil: Arriba | En Escritorio: Izquierda) */}
-          {/* ======================================================= */}
-          <View style={[styles.columnWrapper, isDesktop && styles.columnLeftDesktop]}>
-            {/* Tarjeta del Operador Titular */}
-            <View style={styles.card}>
-              <View style={styles.operatorRow}>
-                <UserAvatar
-                  name={user?.name || snapshot?.me?.name || 'Productor Titular'}
-                  size={44}
-                  role={user?.role || 'productor'}
-                  showOnlinePip={isOnline}
-                />
-                <View style={styles.operatorTextGroup}>
-                  <Text style={styles.operatorName}>
-                    {user?.name || snapshot?.me?.name || 'Productor Titular'}
-                  </Text>
-                  <Text style={styles.operatorSub}>
-                    DNI: {user?.dni || snapshot?.me?.dni || '---'} • Rol: {user?.role === 'admin' ? 'Administrador' : 'Productor Agrícola'}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Monitor de Conectividad y Red */}
-            <View style={styles.card}>
-              <View style={styles.cardHeaderRow}>
-                <View style={styles.flexRow}>
-                  <MaterialIcons name="sensors" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
-                  <Text style={styles.cardTitle}>Estado de Conectividad</Text>
-                </View>
-                <View style={[styles.statusBadge, isOnline ? styles.statusBadgeOnline : styles.statusBadgeOffline]}>
-                  <Text style={[styles.statusBadgeText, isOnline ? styles.statusTextOnline : styles.statusTextOffline]}>
-                    {isOnline ? 'EN LÍNEA' : 'OFFLINE'}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.networkInfoGrid}>
-                <View style={styles.networkTile}>
-                  <Text style={styles.networkTileLabel}>ESTADO DE RED</Text>
-                  <View style={styles.flexRow}>
-                    <MaterialIcons
-                      name={isOnline ? 'wifi' : 'wifi-off'}
-                      size={16}
-                      color={isOnline ? Colors.primary : Colors.outline}
-                      style={{ marginRight: 4 }}
-                    />
-                    <Text style={styles.networkTileValue}>
-                      {isOnline ? 'Conectado a Internet' : 'Sin señal de datos'}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.networkTile}>
-                  <Text style={styles.networkTileLabel}>LATENCIA AL SERVIDOR</Text>
-                  <View style={styles.flexRow}>
-                    <MaterialIcons name="speed" size={16} color={Colors.primary} style={{ marginRight: 4 }} />
-                    <Text style={styles.networkTileValue}>
-                      {realLatency !== null ? `${realLatency} ms` : isOnline ? 'Comprobando...' : 'No disponible'}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.networkTile}>
-                  <Text style={styles.networkTileLabel}>ÚLTIMA SINCRONIZACIÓN</Text>
-                  <View style={styles.flexRow}>
-                    <MaterialIcons name="history" size={16} color={Colors.primary} style={{ marginRight: 4 }} />
-                    <Text style={styles.networkTileValue}>
-                      {lastSyncTime ? new Date(lastSyncTime).toLocaleTimeString('es-PE') : 'Pendiente'}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.networkTile}>
-                  <Text style={styles.networkTileLabel}>MODO DE TRABAJO</Text>
-                  <View style={styles.flexRow}>
-                    <MaterialIcons name="security" size={16} color={Colors.primary} style={{ marginRight: 4 }} />
-                    <Text style={styles.networkTileValue}>Guardado en Celular</Text>
-                  </View>
-                </View>
-              </View>
-
-              {/* Botón de Comprobación de Conexión */}
-              <TouchableOpacity
-                style={styles.handshakeActionBtn}
-                activeOpacity={0.8}
-                onPress={handleForceHandshake}
-                disabled={handshakeStatus === 'testing'}
-              >
-                {handshakeStatus === 'testing' ? (
-                  <ActivityIndicator size="small" color={Colors.primary} style={{ marginRight: 6 }} />
-                ) : (
-                  <MaterialIcons
-                    name={
-                      handshakeStatus === 'success'
-                        ? 'check-circle'
-                        : handshakeStatus === 'error'
-                        ? 'cloud-off'
-                        : 'sync'
-                    }
-                    size={18}
-                    color={handshakeStatus === 'error' ? Colors.error : Colors.primary}
-                    style={{ marginRight: 6 }}
-                  />
-                )}
-                <Text
-                  style={[
-                    styles.handshakeActionBtnText,
-                    handshakeStatus === 'error' && { color: Colors.error },
-                  ]}
-                >
-                  {handshakeStatus === 'testing'
-                    ? 'Comprobando conexión con la central...'
-                    : handshakeStatus === 'success'
-                    ? 'Conexión con Central Establecida'
-                    : handshakeStatus === 'error'
-                    ? 'Sin Conexión con la Central'
-                    : 'Comprobar Conexión con Central'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Protocolo Offline-First Explicado */}
-            <View style={styles.card}>
-              <View style={{ alignItems: 'center', marginVertical: Spacing.xs }}>
-                <OfflineVaultIllustration width={88} height={88} />
-              </View>
-              <View style={styles.cardHeaderRow}>
-                <View style={styles.flexRow}>
-                  <MaterialIcons name="security" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
-                  <Text style={styles.cardTitle}>Bóveda Segura en el Teléfono</Text>
-                </View>
-              </View>
-
-              <Text style={styles.protocolText}>
-                Todas las labores capturadas en campo se guardan de forma inmediata en la memoria de su teléfono. No necesita cobertura celular ni internet para continuar registrando.
-              </Text>
-              <Text style={styles.protocolSubtext}>
-                Al volver a tener señal o WiFi, sus registros se enviarán automáticamente a la central de forma segura.
-              </Text>
-            </View>
-          </View>
-
-          {/* ======================================================= */}
-          {/* COLUMNA 2 (En Móvil: Abajo | En Escritorio: Derecha)     */}
-          {/* ======================================================= */}
-          <View style={[styles.columnWrapper, isDesktop && styles.columnRightDesktop]}>
-            {/* Selector de Pestañas: Pendientes / Rechazados */}
+        <View style={[styles.canvas, isDesktop && { maxWidth: 820 }]}>
+          <View style={styles.columnWrapper}>
+            {/* Selector de Pestañas: Pendientes / Rechazados / Evidencias */}
             <View style={styles.tabsContainer}>
               <TouchableOpacity
                 style={[styles.tabButton, activeTab === 'pending' && styles.tabButtonActive]}
                 activeOpacity={0.8}
                 onPress={() => setActiveTab('pending')}
               >
-                <MaterialIcons
-                  name="outbox"
-                  size={18}
-                  color={activeTab === 'pending' ? Colors.primary : Colors.onSurfaceVariant}
-                  style={{ marginRight: 6 }}
-                />
+                <AgroIcon name="offline_sync" size={18} style={{ marginRight: 6 }} />
                 <Text style={[styles.tabButtonText, activeTab === 'pending' && styles.tabButtonTextActive]}>
                   Pendientes ({pendingCount})
                 </Text>
@@ -604,7 +412,7 @@ export default function OfflineQueueScreen() {
                 <View style={styles.card}>
                   <View style={styles.cardHeaderRow}>
                     <View style={styles.flexRow}>
-                      <MaterialIcons name="outbox" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
+                      <AgroIcon name="offline_sync" size={20} style={{ marginRight: 6 }} />
                       <Text style={styles.cardTitle}>Labores Pendientes de Envío</Text>
                     </View>
                     <View style={styles.pendingCounterPill}>
@@ -666,11 +474,17 @@ export default function OfflineQueueScreen() {
                             <View style={styles.queueItemTop}>
                               <View style={styles.flexRow}>
                                 <View style={styles.queueIconBox}>
-                                  <MaterialIcons
-                                    name={getActionIcon(item.type)}
-                                    size={18}
-                                    color={Colors.primary}
-                                  />
+                                  {item.type === 'ACTIVITY_CREATE' ? (
+                                    <AgroIcon name={item.payload.type.toLowerCase() as any} size={20} />
+                                  ) : item.type === 'PARCEL_CREATE' || item.type === 'PARCEL_UPDATE' ? (
+                                    <AgroIcon name="parcela" size={20} />
+                                  ) : item.type === 'LOT_CREATE' || item.type === 'LOT_UPDATE' ? (
+                                    <AgroIcon name="lote_qr" size={20} />
+                                  ) : item.type === 'PRODUCER_CREATE' || item.type === 'PRODUCER_UPDATE' ? (
+                                    <AgroIcon name="productor" size={20} />
+                                  ) : (
+                                    <AgroIcon name="offline_sync" size={20} />
+                                  )}
                                 </View>
                                 <View style={{ marginLeft: 8, flex: 1 }}>
                                   <Text style={styles.queueItemTitle} numberOfLines={1}>

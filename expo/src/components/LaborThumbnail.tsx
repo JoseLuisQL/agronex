@@ -25,6 +25,7 @@ import {
   PestInspectionIcon,
   AvocadoFruitIcon,
 } from './icons';
+import { AgroIcon } from './AgroIcon';
 
 export interface LaborVisualConfig {
   icon: keyof typeof MaterialIcons.glyphMap;
@@ -140,7 +141,7 @@ export function LaborThumbnail({
   const finalHeight = height !== undefined ? height : size;
 
   const numericHeight = typeof finalHeight === 'number' ? finalHeight : typeof size === 'number' ? size : 46;
-  const calculatedIconSize = iconSize || Math.max(18, Math.round(numericHeight * 0.52));
+  const calculatedIconSize = iconSize || Math.max(20, Math.round(numericHeight * 0.72));
   const hasValidPhoto = Boolean(photoUri && !imageError);
 
   const renderVectorIcon = () => {
@@ -158,15 +159,12 @@ export function LaborThumbnail({
       case 'FITOSANITARIO':
         return <PestInspectionIcon size={calculatedIconSize} />;
       case 'POSTCOSECHA':
-        return <AvocadoFruitIcon size={calculatedIconSize} />;
+        return <AgroIcon name="postcosecha" size={calculatedIconSize} />;
+      case 'APLICACION_INSUMOS':
+      case 'INSUMOS':
+        return <AgroIcon name="insumos" size={calculatedIconSize} />;
       default:
-        return (
-          <MaterialIcons
-            name={cfg.icon}
-            size={calculatedIconSize}
-            color={cfg.color}
-          />
-        );
+        return <AgroIcon name="palta_fruto" size={calculatedIconSize} />;
     }
   };
 

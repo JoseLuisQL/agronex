@@ -20,7 +20,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
-import { Card, Badge, Button, Header, UserAvatar, QrCodeRenderer, EmptyState, useToast } from '../../src/components';
+import { Card, Badge, Button, Header, UserAvatar, QrCodeRenderer, EmptyState, useToast, AgroIcon } from '../../src/components';
 import type { ClientAction, Parcel, Lot, Producer } from '../../../packages/contracts/src';
 
 const IRRIGATION_FILTERS = ['TODAS', 'GOTEO', 'GRAVEDAD', 'ASPERSION'] as const;
@@ -225,7 +225,7 @@ export default function ParcelsScreen() {
     <View style={styles.screen}>
       <Header
         title="Catastro de Parcelas"
-        subtitle={`${stats.totalCount} parcelas • ${stats.totalAreaHa} Ha • Andarapa`}
+        subtitle={`${stats.totalCount} parcelas • ${stats.totalAreaHa} Ha`}
         showBack
       />
 
@@ -239,7 +239,7 @@ export default function ParcelsScreen() {
           <View style={styles.statsContainer}>
             <View style={styles.statBox}>
               <View style={styles.statHeader}>
-                <MaterialIcons name="landscape" size={16} color={Colors.primary} />
+                <AgroIcon name="parcela" size={18} style={{ marginRight: 4 }} />
                 <Text style={styles.statLabel}>PARCELAS</Text>
               </View>
               <Text style={styles.statNumber}>{stats.totalCount}</Text>
@@ -248,7 +248,7 @@ export default function ParcelsScreen() {
 
             <View style={styles.statBox}>
               <View style={styles.statHeader}>
-                <MaterialIcons name="straighten" size={16} color={Colors.primary} />
+                <AgroIcon name="arbol_palto" size={18} style={{ marginRight: 4 }} />
                 <Text style={styles.statLabel}>SUPERFICIE</Text>
               </View>
               <Text style={styles.statNumber}>{stats.totalAreaHa} Ha</Text>
@@ -257,7 +257,7 @@ export default function ParcelsScreen() {
 
             <View style={styles.statBox}>
               <View style={styles.statHeader}>
-                <MaterialIcons name="terrain" size={16} color="#0284C7" />
+                <AgroIcon name="palta_fruto" size={18} style={{ marginRight: 4 }} />
                 <Text style={styles.statLabel}>ALTITUD MEDIA</Text>
               </View>
               <Text style={styles.statNumber}>{stats.avgAlt} msnm</Text>
@@ -266,7 +266,7 @@ export default function ParcelsScreen() {
 
             <View style={styles.statBox}>
               <View style={styles.statHeader}>
-                <MaterialIcons name="water-drop" size={16} color="#0D9488" />
+                <AgroIcon name="riego" size={18} style={{ marginRight: 4 }} />
                 <Text style={styles.statLabel}>RIEGO TECNIFICADO</Text>
               </View>
               <Text style={styles.statNumber}>{stats.goteo} Goteo</Text>
@@ -277,7 +277,7 @@ export default function ParcelsScreen() {
 
             <View style={styles.statBox}>
               <View style={styles.statHeader}>
-                <MaterialIcons name="qr-code-2" size={16} color="#A25700" />
+                <AgroIcon name="lote_qr" size={18} style={{ marginRight: 4 }} />
                 <Text style={styles.statLabel}>LOTES & QR</Text>
               </View>
               <Text style={styles.statNumber}>{stats.lotCount} Lotes</Text>
@@ -601,7 +601,7 @@ export default function ParcelsScreen() {
                     <View style={styles.cardHeader}>
                       <View style={{ flex: 1, marginRight: 8 }}>
                         <View style={styles.cardTitleRow}>
-                          <MaterialIcons name="landscape" size={17} color={Colors.primary} style={{ marginRight: 5 }} />
+                          <AgroIcon name="parcela" size={18} style={{ marginRight: 6 }} />
                           <Text style={styles.cardTitleText} numberOfLines={1}>
                             {parcel.name}
                           </Text>
@@ -695,7 +695,7 @@ export default function ParcelsScreen() {
                         <View style={styles.lotsPillsWrap}>
                           {parcelLots.map((lot) => (
                             <View key={lot.id} style={styles.lotMiniBadge}>
-                              <MaterialIcons name="eco" size={12} color={Colors.primary} style={{ marginRight: 3 }} />
+                              <AgroIcon name="arbol_palto" size={13} style={{ marginRight: 4 }} />
                               <Text style={styles.lotMiniBadgeText}>
                                 {lot.code} ({lot.variety})
                               </Text>
@@ -744,7 +744,7 @@ export default function ParcelsScreen() {
               {/* Cabecera del Modal */}
               <View style={styles.modalHeader}>
                 <View style={styles.modalHeaderTitleGroup}>
-                  <MaterialIcons name="qr-code-2" size={24} color={Colors.primary} style={{ marginRight: 8 }} />
+                  <AgroIcon name="lote_qr" size={26} style={{ marginRight: 8 }} />
                   <View>
                     <Text style={styles.modalTitle}>Pasaporte Digital y Trazabilidad</Text>
                     <Text style={styles.modalSubtitle}>

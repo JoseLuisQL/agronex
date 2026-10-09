@@ -22,8 +22,8 @@ import { Header } from '../../../src/components/Header';
 import { Badge } from '../../../src/components/Badge';
 import { LaborThumbnail } from '../../../src/components/LaborThumbnail';
 import { QrCodeRenderer } from '../../../src/components/QrCodeRenderer';
+import { AgroIcon } from '../../../src/components/AgroIcon';
 import { DeleteActivityModal } from '../../../src/components/modals/DeleteActivityModal';
-import { TracePassportIllustration } from '../../../src/components/illustrations';
 import type {
   Activity,
   ActivityType,
@@ -195,8 +195,7 @@ export default function LotDetailScreen() {
             <MaterialIcons name="spa" size={22} color={Colors.primary} />
           </View>
           <Text style={styles.quickStatLabel}>VARIEDAD</Text>
-          <Text style={styles.quickStatValue}>Palto {lot?.variety || 'Hass'}</Text>
-          <Text style={styles.quickStatSub}>Calidad Exportación</Text>
+          <Text style={styles.quickStatValue}>{lot?.variety || 'Hass'}</Text>
         </View>
 
         {/* Árboles */}
@@ -205,8 +204,7 @@ export default function LotDetailScreen() {
             <MaterialIcons name="park" size={22} color={Colors.primary} />
           </View>
           <Text style={styles.quickStatLabel}>ÁRBOLES</Text>
-          <Text style={styles.quickStatValue}>{lot?.treeCount || 180} plantas</Text>
-          <Text style={styles.quickStatSub}>En producción</Text>
+          <Text style={styles.quickStatValue}>{lot?.treeCount || 0} plantas</Text>
         </View>
 
         {/* Sector y Altitud */}
@@ -214,9 +212,8 @@ export default function LotDetailScreen() {
           <View style={styles.quickStatIconWrap}>
             <MaterialIcons name="landscape" size={22} color={Colors.primary} />
           </View>
-          <Text style={styles.quickStatLabel}>SECTOR</Text>
-          <Text style={styles.quickStatValue}>{producer?.sector || 'Andarapa'}</Text>
-          <Text style={styles.quickStatSub}>{parcel?.altitudeMsnm || 2850} msnm</Text>
+          <Text style={styles.quickStatLabel}>ALTITUD</Text>
+          <Text style={styles.quickStatValue}>{parcel?.altitudeMsnm || 0} msnm</Text>
         </View>
       </View>
 
@@ -244,29 +241,11 @@ export default function LotDetailScreen() {
   const renderQrPassportCard = () => (
     <View style={styles.card}>
       <View style={styles.sectionHeaderRow}>
-        <MaterialIcons name="qr-code-2" size={24} color={Colors.primary} style={{ marginRight: 8 }} />
+        <AgroIcon name="lote_qr" size={24} style={{ marginRight: 8 }} />
         <View>
           <Text style={styles.sectionTitle}>Pasaporte QR de Trazabilidad</Text>
-          <Text style={styles.sectionSubtitle}>Identificación oficial del lote para exportación</Text>
+          <Text style={styles.sectionSubtitle}>Código verificable del lote</Text>
         </View>
-      </View>
-
-      {/* Ilustración de Trazabilidad y Rutas de Exportación Internacional */}
-      <View style={styles.passportBannerCard}>
-        <TracePassportIllustration width="100%" height={130} />
-      </View>
-
-      {/* Mensaje de orientación claro y sin tecnicismos */}
-      <View style={styles.qrAdviceCard}>
-        <MaterialIcons
-          name="verified"
-          size={24}
-          color={Colors.primary}
-          style={styles.qrAdviceIcon}
-        />
-        <Text style={styles.qrAdviceMessage}>
-          Muestra este código al inspector de SENASA o al comprador para demostrar el origen y las labores de tu palta.
-        </Text>
       </View>
 
       {/* Código QR grande y limpio */}
@@ -285,35 +264,33 @@ export default function LotDetailScreen() {
           showActions={false}
           showMetaCard={false}
           simpleMode={true}
-          customHint="Escanea con la cámara de cualquier celular para ver la trazabilidad"
+          customHint="Escanea para consultar la ficha de trazabilidad"
           onOpenTrace={openPublicTrace}
         />
       </View>
 
-      {/* Botones Grandes Táctiles para Campo */}
+      {/* Botones de Acción */}
       <View style={styles.qrActionButtonsStack}>
-        {/* Botón Principal: Compartir QR */}
         <TouchableOpacity
           style={styles.bigShareBtn}
           onPress={handleShareQr}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="Compartir Pasaporte QR con comprador o inspector"
+          accessibilityLabel="Compartir Pasaporte QR"
         >
           <MaterialIcons name="share" size={22} color="#FFFFFF" style={{ marginRight: 8 }} />
           <Text style={styles.bigShareBtnText}>Compartir Pasaporte QR</Text>
         </TouchableOpacity>
 
-        {/* Botón Secundario: Ver lo que ve el comprador */}
         <TouchableOpacity
           style={styles.bigTraceBtn}
           onPress={openPublicTrace}
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel="Ver la ficha pública de trazabilidad del lote"
+          accessibilityLabel="Ver ficha pública de trazabilidad"
         >
           <MaterialIcons name="visibility" size={20} color={Colors.primary} style={{ marginRight: 8 }} />
-          <Text style={styles.bigTraceBtnText}>Ver lo que ve el Comprador</Text>
+          <Text style={styles.bigTraceBtnText}>Ver Ficha Pública</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -325,10 +302,10 @@ export default function LotDetailScreen() {
   const renderQualityCard = () => (
     <View style={styles.card}>
       <View style={styles.sectionHeaderRow}>
-        <MaterialIcons name="eco" size={22} color={Colors.primary} style={{ marginRight: 8 }} />
+        <AgroIcon name="palta_fruto" size={24} style={{ marginRight: 8 }} />
         <View>
-          <Text style={styles.sectionTitle}>Madurez de la Fruta (Materia Seca)</Text>
-          <Text style={styles.sectionSubtitle}>Medición técnica para autorizar la cosecha</Text>
+          <Text style={styles.sectionTitle}>Materia Seca y Cosecha</Text>
+          <Text style={styles.sectionSubtitle}>Indicador de madurez registrado</Text>
         </View>
       </View>
 
@@ -358,12 +335,11 @@ export default function LotDetailScreen() {
                   dryMatterMetrics.isOptimal ? styles.qualityStatusTextOptimal : styles.qualityStatusTextDev,
                 ]}
               >
-                {dryMatterMetrics.isOptimal ? 'LISTO PARA COSECHA' : 'EN MADURACIÓN'}
+                {dryMatterMetrics.isOptimal ? 'APTO (≥ 21.5%)' : 'EN MADURACIÓN'}
               </Text>
             </View>
           </View>
 
-          {/* Barra de Progreso */}
           <View style={styles.progressBarTrack}>
             <View
               style={[
@@ -377,11 +353,11 @@ export default function LotDetailScreen() {
           </View>
 
           <View style={styles.progressLegendRow}>
-            <Text style={styles.progressLegendText}>Mínimo para exportar: 21.5% SENASA</Text>
+            <Text style={styles.progressLegendText}>Umbral mínimo: 21.5%</Text>
             <Text style={styles.progressLegendText}>
               {dryMatterMetrics.totalBoxes > 0
                 ? `${dryMatterMetrics.totalBoxes} jabas cosechadas`
-                : `${harvestActs.length} cosechas anotadas`}
+                : `${harvestActs.length} cosechas registradas`}
             </Text>
           </View>
         </View>
@@ -464,12 +440,16 @@ export default function LotDetailScreen() {
               onPress={() => setActiveFilter(opt.key)}
               activeOpacity={0.7}
             >
-              <MaterialIcons
-                name={opt.icon}
-                size={16}
-                color={isSelected ? '#FFFFFF' : Colors.primary}
-                style={{ marginRight: 6 }}
-              />
+              {opt.key === 'TODAS' ? (
+                <MaterialIcons
+                  name={opt.icon}
+                  size={16}
+                  color={isSelected ? '#FFFFFF' : Colors.primary}
+                  style={{ marginRight: 6 }}
+                />
+              ) : (
+                <AgroIcon name={opt.key} size={18} style={{ marginRight: 6 }} />
+              )}
               <Text style={[styles.filterChipText, isSelected && styles.filterChipTextActive]}>
                 {opt.label} ({count})
               </Text>

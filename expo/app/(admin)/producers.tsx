@@ -19,7 +19,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
-import { Badge, Header, UserAvatar, EmptyState, useToast } from '../../src/components';
+import { Badge, Header, UserAvatar, EmptyState, useToast, AgroIcon } from '../../src/components';
 import { AssessmentModal } from '../../src/components/modals/AssessmentModal';
 import { ProducerFormModal } from '../../src/components/modals/ProducerFormModal';
 import type { Producer, ClientAction } from '../../../packages/contracts/src';
@@ -206,19 +206,17 @@ export default function ProducersScreen() {
     <View style={styles.screen}>
       <Header
         title="Padrón de Productores"
-        subtitle={`${fullList.length} registrados • N=14 Muestra Andarapa`}
+        subtitle={`${fullList.length} productores registrados`}
         showBack
         rightAction={
-          !isDesktop ? (
-            <TouchableOpacity
-              style={styles.headerActionBtn}
-              onPress={handleOpenCreate}
-              activeOpacity={0.8}
-            >
-              <MaterialIcons name="person-add" size={15} color="#FFFFFF" />
-              <Text style={styles.headerActionBtnText}>Nuevo</Text>
-            </TouchableOpacity>
-          ) : undefined
+          <TouchableOpacity
+            style={styles.headerActionBtn}
+            onPress={handleOpenCreate}
+            activeOpacity={0.8}
+          >
+            <MaterialIcons name="person-add" size={15} color="#FFFFFF" />
+            <Text style={styles.headerActionBtnText}>Nuevo Productor</Text>
+          </TouchableOpacity>
         }
       />
 
@@ -228,38 +226,13 @@ export default function ProducersScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.mainWrapper, isDesktop && styles.mainWrapperDesktop]}>
-          {/* Barra Superior Desktop: Título institucional y botón de alta */}
-          {isDesktop && (
-            <View style={styles.desktopActionBar}>
-              <View style={styles.desktopTitleCol}>
-                <View style={styles.badgeLine}>
-                  <Text style={styles.badgeLineRoot}>ADMINISTRACIÓN</Text>
-                  <MaterialIcons name="chevron-right" size={13} color={Colors.textMuted} />
-                  <Text style={styles.badgeLineCurrent}>PADRÓN DE PRODUCTORES</Text>
-                  <View style={styles.dotDivider} />
-                  <Text style={styles.badgeLineMeta}>MUESTRA N=14 • VALLE DE ANDARAPA</Text>
-                </View>
-                <Text style={styles.desktopHeading}>Padrón Oficial de Productores de Palto Hass</Text>
-              </View>
-
-              <TouchableOpacity
-                style={styles.addProducerBtnDesktop}
-                onPress={handleOpenCreate}
-                activeOpacity={0.85}
-              >
-                <MaterialIcons name="person-add" size={16} color="#FFFFFF" />
-                <Text style={styles.addProducerBtnText}>Nuevo Productor</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
           {/* Bento Grid de 4 Métricas Territoriales Esenciales */}
           <View style={[styles.bentoGrid, isDesktop && styles.bentoGridDesktop]}>
             <View style={styles.bentoCard}>
               <View style={styles.bentoCardHeader}>
                 <Text style={styles.bentoLabel}>PRODUCTORES</Text>
                 <View style={styles.bentoIconWrapper}>
-                  <MaterialIcons name="people-alt" size={15} color={Colors.primary} />
+                  <AgroIcon name="productor" size={20} />
                 </View>
               </View>
               <Text style={styles.bentoValue}>{fullList.length}</Text>
@@ -272,7 +245,7 @@ export default function ProducersScreen() {
               <View style={styles.bentoCardHeader}>
                 <Text style={styles.bentoLabel}>COMUNIDADES</Text>
                 <View style={styles.bentoIconWrapper}>
-                  <MaterialIcons name="share-location" size={15} color={Colors.primary} />
+                  <AgroIcon name="parcela" size={20} />
                 </View>
               </View>
               <Text style={styles.bentoValue}>5 Sectores</Text>
@@ -283,22 +256,22 @@ export default function ProducersScreen() {
               <View style={styles.bentoCardHeader}>
                 <Text style={styles.bentoLabel}>PARCELAS</Text>
                 <View style={styles.bentoIconWrapper}>
-                  <MaterialIcons name="landscape" size={15} color={Colors.primary} />
+                  <AgroIcon name="arbol_palto" size={20} />
                 </View>
               </View>
               <Text style={styles.bentoValue}>{totalParcelsCount}</Text>
-              <Text style={styles.bentoSubtext}>~{totalTrees.toLocaleString()} árboles palto Hass</Text>
+              <Text style={styles.bentoSubtext}>{totalTrees.toLocaleString()} árboles registrados</Text>
             </View>
 
             <View style={styles.bentoCard}>
               <View style={styles.bentoCardHeader}>
                 <Text style={styles.bentoLabel}>LOTES Y QR</Text>
                 <View style={styles.bentoIconWrapper}>
-                  <MaterialIcons name="qr-code-2" size={15} color={Colors.primary} />
+                  <AgroIcon name="lote_qr" size={20} />
                 </View>
               </View>
-              <Text style={styles.bentoValue}>{lots.length || 14}</Text>
-              <Text style={styles.bentoSubtext}>Trazabilidad SENASA activa</Text>
+              <Text style={styles.bentoValue}>{lots.length}</Text>
+              <Text style={styles.bentoSubtext}>Lotes con código QR</Text>
             </View>
           </View>
 
@@ -798,8 +771,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   bentoIconWrapper: {
-    width: 24,
-    height: 24,
+    width: 28,
+    height: 28,
     borderRadius: Radius.sm,
     backgroundColor: Colors.surfaceContainerLow,
     alignItems: 'center',

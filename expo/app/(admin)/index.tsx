@@ -21,6 +21,7 @@ import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tok
 import { Header } from '../../src/components/Header';
 import { UserAvatar } from '../../src/components/UserAvatar';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
+import { AgroIcon } from '../../src/components/AgroIcon';
 import { useToast } from '../../src/components';
 import { ParcelLotModal } from '../../src/components/modals/ParcelLotModal';
 import { AssessmentModal } from '../../src/components/modals/AssessmentModal';
@@ -175,51 +176,10 @@ export default function AdminDashboard() {
     <View style={styles.screen}>
       {/* 1. Cabecera Oficial Unificada */}
       <Header
-        greeting="Consola Territorial"
-        location="ADMINISTRACIÓN • ANDARAPA OS"
-        campaignBadge="Campaña 2024-2025"
+        title="Panel de Administración"
+        subtitle="Supervisión operativa y trazabilidad"
         rightAction={
-          <View style={styles.topBarRight}>
-            {isDesktop && (
-              <View style={styles.desktopActionButtonsRow}>
-                <TouchableOpacity
-                  style={styles.quickActionBtnPrimary}
-                  activeOpacity={0.85}
-                  onPress={() => {
-                    setParcelLotDefaultTab('parcel');
-                    setIsParcelLotModalVisible(true);
-                  }}
-                >
-                  <MaterialIcons name="add-location-alt" size={16} color="#FFFFFF" />
-                  <Text style={styles.quickActionBtnPrimaryText}>Nueva Parcela</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.quickActionBtnPrimary}
-                  activeOpacity={0.85}
-                  onPress={() => {
-                    setParcelLotDefaultTab('lot');
-                    setIsParcelLotModalVisible(true);
-                  }}
-                >
-                  <MaterialIcons name="qr-code" size={16} color="#FFFFFF" />
-                  <Text style={styles.quickActionBtnPrimaryText}>Nuevo Lote QR</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.quickActionBtnSecondary}
-                  activeOpacity={0.85}
-                  onPress={() => {
-                    setSelectedProducerForAssessment(producers[0]?.id);
-                    setIsAssessmentModalVisible(true);
-                  }}
-                >
-                  <MaterialIcons name="assignment" size={16} color={Colors.primary} />
-                  <Text style={styles.quickActionBtnSecondaryText}>Evaluación SPSS</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
+          !isDesktop ? (
             <TouchableOpacity
               activeOpacity={0.7}
               style={styles.syncIconButton}
@@ -233,7 +193,7 @@ export default function AdminDashboard() {
                 color={Colors.primary}
               />
             </TouchableOpacity>
-          </View>
+          ) : undefined
         }
       />
 
@@ -243,15 +203,6 @@ export default function AdminDashboard() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.canvas, isDesktop && styles.canvasDesktop]}>
-          {/* 2. Sección de Bienvenida Ejecutiva (Sin chips redundantes) */}
-          <View style={styles.welcomeSection}>
-            <View style={styles.welcomeTextCol}>
-              <Text style={styles.welcomeTitle}>Supervisión Territorial Andarapa</Text>
-              <Text style={styles.welcomeSubtitle}>
-                Valle Agrícola de Andarapa, Apurímac • Monitoreo agronómico en tiempo real y trazabilidad exportable.
-              </Text>
-            </View>
-          </View>
 
           {/* 3. Bento Grid de 4 KPIs Esenciales Territoriales */}
           <View style={[styles.kpiGrid, isDesktop && styles.kpiGridDesktop]}>
@@ -264,7 +215,7 @@ export default function AdminDashboard() {
               <View style={styles.kpiTopRow}>
                 <Text style={styles.kpiLabel}>PRODUCTORES</Text>
                 <View style={styles.kpiIconWrapper}>
-                  <MaterialIcons name="people-alt" size={18} color={Colors.primary} />
+                  <AgroIcon name="productor" size={24} />
                 </View>
               </View>
               <Text style={styles.kpiValuePrimary}>{metrics.totalProd}</Text>
@@ -282,7 +233,7 @@ export default function AdminDashboard() {
               <View style={styles.kpiTopRow}>
                 <Text style={styles.kpiLabel}>SUPERFICIE CATASTRADA</Text>
                 <View style={styles.kpiIconWrapper}>
-                  <MaterialIcons name="terrain" size={18} color={Colors.secondary} />
+                  <AgroIcon name="parcela" size={24} />
                 </View>
               </View>
               <Text style={styles.kpiValue}>{metrics.surfaceHa} ha</Text>
@@ -300,7 +251,7 @@ export default function AdminDashboard() {
               <View style={styles.kpiTopRow}>
                 <Text style={styles.kpiLabel}>LOTES CON CÓDIGO QR</Text>
                 <View style={styles.kpiIconWrapper}>
-                  <MaterialIcons name="qr-code-2" size={18} color={Colors.primary} />
+                  <AgroIcon name="lote_qr" size={24} />
                 </View>
               </View>
               <Text style={styles.kpiValuePrimary}>{metrics.totalLots}</Text>
@@ -314,7 +265,7 @@ export default function AdminDashboard() {
               <View style={styles.kpiTopRow}>
                 <Text style={styles.kpiLabel}>LABORES EN CAMPO</Text>
                 <View style={styles.kpiIconWrapper}>
-                  <MaterialIcons name="assignment" size={18} color={Colors.tertiary} />
+                  <AgroIcon name="cosecha" size={24} />
                 </View>
               </View>
               <Text style={[styles.kpiValue, { color: Colors.tertiary }]}>
@@ -334,7 +285,7 @@ export default function AdminDashboard() {
                 {/* Cabecera de la Tarjeta */}
                 <View style={styles.cardHeaderRow}>
                   <View style={styles.flexRow}>
-                    <MaterialIcons name="location-on" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
+                    <AgroIcon name="productor" size={20} style={{ marginRight: 6 }} />
                     <Text style={styles.cardTitle}>Padrón & Cobertura Territorial</Text>
                   </View>
                   <TouchableOpacity
@@ -437,7 +388,7 @@ export default function AdminDashboard() {
               <View style={styles.card}>
                 <View style={styles.cardHeaderRow}>
                   <View style={styles.flexRow}>
-                    <MaterialIcons name="history-edu" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
+                    <AgroIcon name="cosecha" size={20} style={{ marginRight: 6 }} />
                     <Text style={styles.cardTitle}>Trazabilidad Reciente en Campo</Text>
                   </View>
                   <View style={styles.counterPill}>
@@ -519,7 +470,7 @@ export default function AdminDashboard() {
               <View style={styles.card}>
                 <View style={styles.cardHeaderRow}>
                   <View style={styles.flexRow}>
-                    <MaterialIcons name="science" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
+                    <AgroIcon name="investigacion" size={20} style={{ marginRight: 6 }} />
                     <Text style={styles.cardTitle}>Investigación Científica (N=14)</Text>
                   </View>
                   <TouchableOpacity
@@ -553,7 +504,7 @@ export default function AdminDashboard() {
                     activeOpacity={0.85}
                     onPress={() => router.push('/(admin)/research')}
                   >
-                    <MaterialIcons name="science" size={15} color={Colors.primary} style={{ marginRight: 6 }} />
+                    <AgroIcon name="investigacion" size={16} style={{ marginRight: 6 }} />
                     <Text style={styles.researchBtnSecondaryText}>Ir al Módulo de Tesis</Text>
                   </TouchableOpacity>
                 </View>

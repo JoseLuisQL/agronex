@@ -1,6 +1,5 @@
 // expo/src/components/Header.tsx
-// Cabecera Oficial Unificada Andean Agritech Field OS (Stitch MCP / OpenDesign)
-// Compatible con versión Móvil y Web, con diseño responsivo unificado sin redundancia
+// Cabecera Unificada AGRONEX (Minimalista y sin elementos redundantes)
 // REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
 
 import React from 'react';
@@ -8,7 +7,7 @@ import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions, Activity
 import { useRouter } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../theme/colors';
-import { Radius, Spacing, Typography, Fonts } from '../theme/tokens';
+import { Radius, Spacing, Fonts } from '../theme/tokens';
 import { useApp } from '../context/AppProvider';
 import { useToast } from '../context/ToastContext';
 import { UserAvatar } from './UserAvatar';
@@ -31,13 +30,11 @@ export function Header({
   title,
   subtitle,
   showBack = false,
-  showTelemetryBand = true,
   showAvatar = true,
   showLogo = false,
   rightAction,
   greeting,
   location,
-  campaignBadge,
 }: HeaderProps) {
   const router = useRouter();
   const { user, isOnline, pendingSyncCount, logout, syncNow, isSyncing } = useApp();
@@ -49,64 +46,24 @@ export function Header({
     toast.confirm({
       title: 'Cerrar Sesión',
       message:
-        '¿Está seguro de que desea salir de Andarapa OS? Los registros guardados en cola offline permanecen seguros en este dispositivo.',
+        '¿Está seguro de que desea cerrar su sesión? Los registros pendientes permanecen guardados en este dispositivo.',
       confirmText: 'Cerrar Sesión',
       cancelText: 'Cancelar',
       variant: 'danger',
       iconName: 'logout',
       onConfirm: async () => {
         await logout();
-        toast.success(
-          'Sesión Finalizada',
-          'Ha cerrado sesión correctamente en Agronex OS.'
-        );
+        toast.success('Sesión Finalizada', 'Ha cerrado sesión correctamente.');
         router.replace('/(auth)/login');
       },
     });
   };
 
-  // En móvil, suprimimos la banda técnica para evitar redundancia y maximizar el área útil (en desktop aporta jerarquía institucional)
-  const shouldShowTelemetry = showTelemetryBand && isDesktop;
-
-  const displayTitle = greeting || title || 'Andarapa OS';
-  const displaySubtext =
-    location ||
-    subtitle ||
-    (user?.role === 'admin' ? 'ADMIN • INVESTIGACIÓN' : 'VALLE AGRÍCOLA • APURÍMAC');
+  const displayTitle = greeting || title || 'AGRONEX';
+  const displaySubtext = subtitle || location || '';
 
   return (
     <View style={styles.wrapper}>
-      {/* 1. Banda Técnica de Telemetría Andina (2,850 msnm) - Solo cuando no es redundante */}
-      {shouldShowTelemetry ? (
-        <View style={styles.telemetryBand}>
-          <View style={styles.telemetryLeft}>
-            <View style={styles.pulseDot} />
-            <Text style={styles.telemetryTextAlt}>ANDARAPA • 2,850 MSNM</Text>
-          </View>
-          <View style={styles.telemetryRight}>
-            <View style={styles.certPill}>
-              <Text style={styles.certPillText}>SENASA / INIA</Text>
-            </View>
-            <View style={styles.syncStatusRow}>
-              <MaterialIcons
-                name={isOnline ? 'cloud-done' : 'cloud-off'}
-                size={12}
-                color={isOnline ? Colors.primaryFixed : Colors.tertiaryFixedDim}
-              />
-              <Text
-                style={[
-                  styles.syncStatusText,
-                  { color: isOnline ? Colors.primaryFixed : Colors.tertiaryFixedDim },
-                ]}
-              >
-                {pendingSyncCount > 0 ? `${pendingSyncCount} PEND.` : isOnline ? 'SYNC OK' : 'LOCAL'}
-              </Text>
-            </View>
-          </View>
-        </View>
-      ) : null}
-
-      {/* 2. TopAppBar Principal Unificada (h: 60px) */}
       <View style={styles.topAppBar}>
         <View style={styles.leadingGroup}>
           {showBack ? (
@@ -125,14 +82,14 @@ export function Header({
               activeOpacity={0.7}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <MaterialIcons name="arrow-back" size={22} color={Colors.primary} />
+              <MaterialIcons name="arrow-back" size={20} color={Colors.primary} />
             </TouchableOpacity>
           ) : showLogo ? (
-            <AgronexLogo variant="symbol" height={36} width={36} style={{ marginRight: Spacing.xs }} />
-          ) : showAvatar ? (
+            <AgronexLogo variant="symbol" height={34} width={34} style={{ marginRight: Spacing.xs }} />
+          ) : showAvatar && !isDesktop ? (
             <UserAvatar
               uri={(user as { avatar?: string } | null)?.avatar || null}
-              size={38}
+              size={36}
               role={user?.role || 'productor'}
               name={user?.name || 'Operador'}
               showOnlinePip={true}
@@ -145,37 +102,19 @@ export function Header({
             <Text style={styles.brandTitle} numberOfLines={1}>
               {displayTitle}
             </Text>
-            <Text style={styles.brandSubtext} numberOfLines={1}>
-              {displaySubtext}
-            </Text>
+            {displaySubtext ? (
+              <Text style={styles.brandSubtext} numberOfLines={1}>
+                {displaySubtext}
+              </Text>
+            ) : null}
           </View>
         </View>
 
-        {/* Acciones del Extremo Derecho Unificadas */}
         <View style={styles.trailingGroup}>
           {rightAction ? (
             rightAction
-          ) : (
+          ) : !isDesktop ? (
             <>
-              {campaignBadge && isDesktop ? (
-                <View style={styles.campaignPill}>
-                  <MaterialIcons name="event" size={12} color={Colors.primary} style={{ marginRight: 4 }} />
-                  <Text style={styles.campaignPillText}>{campaignBadge}</Text>
-                </View>
-              ) : null}
-
-              {isDesktop && (
-                <View style={styles.networkStatusPill}>
-                  <View
-                    style={[
-                      styles.networkDot,
-                      { backgroundColor: isOnline ? Colors.primary : Colors.tertiary },
-                    ]}
-                  />
-                  <Text style={styles.networkStatusText}>{isOnline ? 'CONECTADO' : 'MODO CAMPO'}</Text>
-                </View>
-              )}
-
               <TouchableOpacity
                 style={styles.syncIconButton}
                 activeOpacity={0.7}
@@ -186,15 +125,14 @@ export function Header({
                     router.push('/(productor)/offline-queue');
                   } else if (user?.role === 'admin') {
                     if (!isOnline) {
-                      toast.warning('Modo Sin Cobertura', 'No hay conexión para sincronizar con el servidor.');
+                      toast.warning('Sin Conexión', 'No hay red disponible para sincronizar.');
                       return;
                     }
-                    toast.info('Sincronizando', 'Consultando actualizaciones del servidor central...');
                     try {
                       await syncNow();
-                      toast.success('Sincronización Exitosa', 'Datos actualizados con el servidor.');
+                      toast.success('Sincronizado', 'Datos actualizados con el servidor.');
                     } catch {
-                      toast.error('Error de Sincronización', 'No se pudo conectar con el servidor.');
+                      toast.error('Error', 'No se pudo sincronizar con el servidor.');
                     }
                   }
                 }}
@@ -205,7 +143,7 @@ export function Header({
                 ) : (
                   <MaterialIcons
                     name={pendingSyncCount > 0 ? 'sync' : isOnline ? 'cloud-done' : 'cloud-off'}
-                    size={20}
+                    size={19}
                     color={
                       pendingSyncCount > 0
                         ? Colors.tertiary
@@ -234,7 +172,7 @@ export function Header({
                 </TouchableOpacity>
               ) : null}
             </>
-          )}
+          ) : null}
         </View>
       </View>
     </View>
@@ -248,63 +186,8 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.border,
     zIndex: 40,
   },
-  telemetryBand: {
-    backgroundColor: Colors.inverseSurface,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 5,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  telemetryLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  pulseDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Colors.primaryFixed,
-  },
-  telemetryTextAlt: {
-    fontFamily: Fonts.mono,
-    fontSize: 10,
-    color: Colors.inverseOnSurface,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-  },
-  telemetryRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  certPill: {
-    backgroundColor: Colors.primaryContainer,
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: Radius.xs,
-  },
-  certPillText: {
-    fontFamily: Fonts.body,
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 9,
-    letterSpacing: 0.3,
-  },
-  syncStatusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  syncStatusText: {
-    fontFamily: Fonts.mono,
-    fontSize: 10,
-    fontWeight: '700',
-  },
-
   topAppBar: {
-    height: 60,
+    height: 58,
     paddingHorizontal: Spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -319,8 +202,8 @@ const styles = StyleSheet.create({
     marginRight: Spacing.xs,
   },
   backButton: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     borderRadius: Radius.md,
     backgroundColor: Colors.surfaceSubtle,
     alignItems: 'center',
@@ -334,67 +217,26 @@ const styles = StyleSheet.create({
   },
   brandTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 15,
+    fontSize: 16,
     color: Colors.ink,
     fontWeight: '700',
-    lineHeight: 19,
+    lineHeight: 20,
     letterSpacing: -0.2,
   },
   brandSubtext: {
     fontFamily: Fonts.body,
     fontSize: 11,
     color: Colors.textSecondary,
-    letterSpacing: 0.2,
     marginTop: 1,
   },
-
   trailingGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  campaignPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.secondaryContainer,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.primaryLine,
-  },
-  campaignPillText: {
-    fontFamily: Fonts.body,
-    fontSize: 11,
-    color: Colors.primaryDark,
-    fontWeight: '700',
-  },
-  networkStatusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.surfaceSubtle,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  networkDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  networkStatusText: {
-    fontFamily: Fonts.mono,
-    fontSize: 10,
-    color: Colors.ink,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-  },
   syncIconButton: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     borderRadius: Radius.md,
     backgroundColor: Colors.surfaceSubtle,
     borderWidth: 1,
@@ -423,8 +265,8 @@ const styles = StyleSheet.create({
     lineHeight: 11,
   },
   logoutButton: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     borderRadius: Radius.md,
     backgroundColor: Colors.surfaceSubtle,
     alignItems: 'center',

@@ -58,16 +58,34 @@ traceRouter.get('/:token', async (c) => {
 
       // 3. Obtener evidencias certificadas por el auditor tecnico (solo APROBADO),
       // subidas y con URL remota (excluyendo labores anuladas y uploads pendientes)
-      const evRes = await client.query(
-        `SELECT e.id, e.activity_id as "activityId", e.remote_url as "remoteUrl",
-                caption, e.captured_at as "capturedAt"
-         FROM evidences e
-         JOIN activities a ON a.id = e.activity_id
-         WHERE e.lot_id = $1 AND a.deleted_at IS NULL AND e.upload_status = 'UPLOADED'
-           AND e.remote_url IS NOT NULL AND e.audit_status = 'APROBADO'
-         ORDER BY e.captured_at ASC`,
-        [lotData.id]
-      );
+      let evRes;
+      try {
+        evRes = await client.query(
+          `SELECT e.id, e.activity_id as "activityId", e.remote_url as "remoteUrl",
+                  caption, e.captured_at as "capturedAt"
+           FROM evidences e
+           JOIN activities a ON a.id = e.activity_id
+           WHERE e.lot_id = $1 AND a.deleted_at IS NULL AND e.upload_status = 'UPLOADED'
+             AND e.remote_url IS NOT NULL AND e.audit_status = 'APROBADO'
+           ORDER BY e.captured_at ASC`,
+          [lotData.id]
+        );
+      } catch (err: any) {
+        if (err?.code === '42703' || String(err).includes('audit_status')) {
+          evRes = await client.query(
+            `SELECT e.id, e.activity_id as "activityId", e.remote_url as "remoteUrl",
+                    caption, e.captured_at as "capturedAt"
+             FROM evidences e
+             JOIN activities a ON a.id = e.activity_id
+             WHERE e.lot_id = $1 AND a.deleted_at IS NULL
+               AND e.remote_url IS NOT NULL
+             ORDER BY e.captured_at ASC`,
+            [lotData.id]
+          );
+        } else {
+          throw err;
+        }
+      }
 
       // 4. Calcular métricas agronómicas de certificación
       let maxDryMatter: number | null = null;

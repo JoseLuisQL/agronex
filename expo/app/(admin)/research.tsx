@@ -16,7 +16,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
-import { Card, Badge, Button, Header, StatCard, useToast } from '../../src/components';
+import { Card, Badge, Button, Header, StatCard, useToast, AgroIcon } from '../../src/components';
 import { getBaseApiUrl } from '../../src/api/client';
 import {
   computePairedT,
@@ -120,44 +120,21 @@ export default function ResearchScreen() {
     <View style={styles.screen}>
       <Header
         title="Investigación Científica"
-        subtitle={`Matriz de Contrastación SPSS • ${rowsWithData.length} sujeto(s) con datos`}
+        subtitle={`Matriz SPSS • ${rowsWithData.length} sujeto(s) con datos`}
         showBack
+        rightAction={
+          viTest ? (
+            <View style={styles.senasaDesktopBadge}>
+              <AgroIcon name="investigacion" size={16} style={{ marginRight: 4 }} />
+              <Text style={styles.senasaDesktopBadgeText}>
+                {`t: gl=${viTest.gl} • n=${viTest.n}`}
+              </Text>
+            </View>
+          ) : undefined
+        }
       />
       <ScrollView style={styles.container} contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}>
         <View style={[styles.webWrapper, isDesktop && styles.webWrapperDesktop]}>
-          {/* Subheader Desktop Oficial */}
-          {isDesktop && (
-            <View style={styles.desktopSubheader}>
-              <View style={styles.desktopSubheaderLeft}>
-                <View style={styles.breadcrumbRow}>
-                  <Text style={styles.breadcrumbRoot}>ADMINISTRACIÓN</Text>
-                  <MaterialIcons name="chevron-right" size={14} color={Colors.outline} />
-                  <Text style={styles.breadcrumbCurrent}>INVESTIGACIÓN & TESIS</Text>
-                </View>
-                <Text style={styles.desktopPageTitle}>Matriz Científica SPSS & Contrastación de Hipótesis</Text>
-                <Text style={styles.desktopPageSubtitle}>
-                  Diseño cuasi-experimental pretest/posttest con muestra emparejada N=14 en el distrito de Andarapa, Apurímac
-                </Text>
-              </View>
-              <View style={styles.desktopBadgesCol}>
-                <View style={styles.senasaDesktopBadge}>
-                  <MaterialIcons name="science" size={14} color="#FFFFFF" style={{ marginRight: 4 }} />
-                  <Text style={styles.senasaDesktopBadgeText}>
-                    {viTest
-                      ? `T DE STUDENT: gl = ${viTest.gl} • n = ${viTest.n}`
-                      : 'T DE STUDENT: DATOS EN CURSO'}
-                  </Text>
-                </View>
-                <Text style={styles.cotaText}>
-                  {viVerdict === 'SIGNIFICANT'
-                    ? 'RECHAZO DE H0 (p < 0.05)'
-                    : viVerdict === 'NOT_SIGNIFICANT'
-                    ? 'SIN EVIDENCIA SUFICIENTE (p >= 0.05)'
-                    : 'COMPLETAR INSTRUMENTOS PARA CONTRASTAR'}
-                </Text>
-              </View>
-            </View>
-          )}
 
           {downloadMsg && (
             <Card variant="highlight" style={styles.msgCard}>
@@ -178,27 +155,27 @@ export default function ResearchScreen() {
                   ? `Delta media de ${viTest.meanDiff >= 0 ? '+' : ''}${viTest.meanDiff.toFixed(1)} puntos`
                   : 'Sin pares pretest/postest completos'
               }
-              iconName="trending-up"
+              icon={<AgroIcon name="investigacion" size={20} />}
               variant="highlight"
             />
             <StatCard
               label="Variable Dep. (VD)"
               value={`${formatAvg(avgVdPre)} -> ${formatAvg(avgVdPost)}`}
               subtext="Gestión agrícola del palto Hass"
-              iconName="eco"
+              icon={<AgroIcon name="arbol_palto" size={20} />}
               variant="highlight"
             />
             <StatCard
               label="Usabilidad SUS"
               value={avgSus === null ? '-' : `${avgSus.toFixed(1)} / 100`}
               subtext="System Usability Scale"
-              iconName="star"
+              icon={<AgroIcon name="palta_fruto" size={20} />}
             />
             <StatCard
               label="Sujetos con Datos"
               value={String(rowsWithData.length)}
               subtext="Población N=60 Andarapa"
-              iconName="people"
+              icon={<AgroIcon name="productor" size={20} />}
             />
           </View>
 
@@ -207,7 +184,7 @@ export default function ResearchScreen() {
             {/* Ficha de Hipótesis Estadística */}
             <Card style={[styles.hypothesisCard, isDesktop && styles.hypothesisCardDesktop]}>
               <View style={styles.hypothesisHeaderRow}>
-                <MaterialIcons name="assessment" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
+                <AgroIcon name="investigacion" size={20} style={{ marginRight: 6 }} />
                 <Text style={styles.hypothesisHeader}>Prueba Estadística T de Student (Muestras Relacionadas)</Text>
               </View>
               <View style={styles.hypothesisContent}>
@@ -244,7 +221,7 @@ export default function ResearchScreen() {
             {/* Acciones de Exportación Científica */}
             <Card style={[styles.exportCard, isDesktop && styles.exportCardDesktop]}>
               <View style={styles.exportHeaderRow}>
-                <MaterialIcons name="cloud-download" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
+                <AgroIcon name="offline_sync" size={20} style={{ marginRight: 6 }} />
                 <Text style={styles.exportCardTitle}>Exportación de Instrumentos SPSS</Text>
               </View>
               <Text style={styles.exportCardDesc}>

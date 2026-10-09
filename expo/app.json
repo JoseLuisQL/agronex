@@ -43,7 +43,8 @@
         {
           "cameraPermission": "AGRONEX utiliza la camara para capturar evidencias fotograficas de las labores agricolas de campo."
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }

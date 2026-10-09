@@ -14,6 +14,57 @@ import type {
 } from '../../../packages/contracts/src';
 import { getTodayLimaKey } from '../../../packages/contracts/src';
 
+/**
+ * Consulta de evidencias con resiliencia y auto-migración preventiva:
+ * si la base de datos de PostgreSQL aún no tenía la columna audit_status (error 42703),
+ * no tumba el inicio de sesión con error 500: migra o cae a null de forma segura.
+ */
+async function queryEvidencesSafely(
+  client: IDbClient,
+  joinActivitiesAndWhere = '',
+  values: any[] = []
+): Promise<Evidence[]> {
+  try {
+    const evRows = await client.query(
+      `SELECT e.id, e.activity_id as "activityId", e.lot_id as "lotId",
+              e.remote_url as "remoteUrl", e.upload_status as "uploadStatus", e.caption,
+              e.captured_at as "capturedAt", e.uploaded_at as "uploadedAt",
+              e.audit_status as "auditStatus", e.audited_by as "auditedBy", e.audited_at as "auditedAt"
+       FROM evidences e
+       ${joinActivitiesAndWhere}
+       ORDER BY e.captured_at DESC`,
+      values
+    );
+    return evRows.rows as Evidence[];
+  } catch (err: any) {
+    if (err?.code === '42703' || String(err).includes('audit_status')) {
+      try {
+        await client.query(`
+          ALTER TABLE evidences ADD COLUMN IF NOT EXISTS audit_status VARCHAR(16)
+            CHECK (audit_status IS NULL OR audit_status IN ('APROBADO', 'RECHAZADO'));
+          ALTER TABLE evidences ADD COLUMN IF NOT EXISTS audited_by UUID REFERENCES users(id);
+          ALTER TABLE evidences ADD COLUMN IF NOT EXISTS audited_at TIMESTAMP WITH TIME ZONE;
+        `);
+      } catch {
+        // Ignorar si la transacción no permite DDL
+      }
+
+      const fallbackRows = await client.query(
+        `SELECT e.id, e.activity_id as "activityId", e.lot_id as "lotId",
+                e.remote_url as "remoteUrl", e.upload_status as "uploadStatus", e.caption,
+                e.captured_at as "capturedAt", e.uploaded_at as "uploadedAt",
+                NULL as "auditStatus", NULL as "auditedBy", NULL as "auditedAt"
+         FROM evidences e
+         ${joinActivitiesAndWhere}
+         ORDER BY e.captured_at DESC`,
+        values
+      );
+      return fallbackRows.rows as Evidence[];
+    }
+    throw err;
+  }
+}
+
 export async function buildSnapshot(
   client: IDbClient,
   user: User
@@ -84,15 +135,7 @@ export async function buildSnapshot(
     `);
     activities = actRows.rows;
 
-    const evRows = await client.query(`
-      SELECT id, activity_id as "activityId", lot_id as "lotId",
-             remote_url as "remoteUrl", upload_status as "uploadStatus", caption,
-             captured_at as "capturedAt", uploaded_at as "uploadedAt",
-             audit_status as "auditStatus", audited_by as "auditedBy", audited_at as "auditedAt"
-      FROM evidences
-      ORDER BY captured_at DESC
-    `);
-    evidences = evRows.rows;
+    evidences = await queryEvidencesSafely(client);
 
     const assRows = await client.query(`
       SELECT id, producer_id as "producerId", instrument_type as "instrumentType",
@@ -157,18 +200,11 @@ export async function buildSnapshot(
       );
       activities = actRows.rows;
 
-      const evRows = await client.query(
-        `SELECT e.id, e.activity_id as "activityId", e.lot_id as "lotId",
-                e.remote_url as "remoteUrl", e.upload_status as "uploadStatus", e.caption,
-                e.captured_at as "capturedAt", e.uploaded_at as "uploadedAt",
-                e.audit_status as "auditStatus", e.audited_by as "auditedBy", e.audited_at as "auditedAt"
-         FROM evidences e
-         JOIN activities a ON a.id = e.activity_id
-         WHERE a.producer_id = $1 AND a.deleted_at IS NULL
-         ORDER BY e.captured_at DESC`,
+      evidences = await queryEvidencesSafely(
+        client,
+        `JOIN activities a ON a.id = e.activity_id WHERE a.producer_id = $1 AND a.deleted_at IS NULL`,
         [myProducer.id]
       );
-      evidences = evRows.rows;
     }
   }
 

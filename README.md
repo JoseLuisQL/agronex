@@ -104,14 +104,18 @@ Para compilar, ejecutar y probar el proyecto se requiere el siguiente software e
    psql -U postgres -d agronex_db -f server/src/schema.sql
    ```
 
-5. **Aprovisionar el usuario administrador inicial**:
-   Ejecute el script de inicializacion para crear o actualizar al superadministrador con contrasena cifrada en `bcrypt`:
+5. **Aprovisionar los usuarios de prueba (Administrador y Productores)**:
+   Para crear o actualizar al superadministrador (`10000001`):
    ```bash
-   bun run seed:admin
+   bun run seed:admin -- --dni 10000001 --name "Ing. Administrador Agricola" --password "DemoPassword2026"
    ```
-   *Tambien puede especificar credenciales directamente por CLI*:
+   *Opcional — Sembrar el padron completo de 14 productores, parcelas, lotes QR y evaluaciones SPSS*:
    ```bash
-   bun run seed:admin -- --dni 10000001 --name "Ing. Administrador" --password "AdminPass2026*"
+   # En Windows PowerShell
+   $env:SEED_PRODUCER_PASSWORD="DemoPassword2026"; bun run server/src/seedAll.ts
+
+   # En Linux / macOS / Git Bash
+   SEED_PRODUCER_PASSWORD="DemoPassword2026" bun run server/src/seedAll.ts
    ```
 
 6. **Iniciar el servidor backend VPS**:
@@ -259,45 +263,68 @@ El script DDL idempotente se ubica en `server/src/schema.sql`.
 
 ---
 
-## Usuarios Iniciales
+## Usuarios Iniciales y Credenciales de Prueba
 
-El sistema implementa un script de aprovisionamiento seguro e idempotente para crear o actualizar al usuario administrador inicial.
+El sistema provee herramientas de aprovisionamiento idempotentes para inicializar tanto al usuario administrador como al padron completo de 14 productores de prueba con sus parcelas, lotes QR y evaluaciones cientificas.
 
-### Creacion del Administrador con `seed:admin`
+### 1. Credenciales Principales de Acceso (Demo / Desarrollo Local)
 
-El script se encuentra en `server/scripts/seed-admin.ts` y cuenta con un atajo en la raiz del monorepo:
+Al inicializar los datos de prueba (`seedAll.ts`, `seed.sql`, modo Edge Demo con `ENABLE_DEMO_SEED=1`, o acceso rapido con `EXPO_PUBLIC_ENABLE_DEMO_ACCESS=1`), las cuentas principales para iniciar sesion son:
+
+| Rol | DNI | Contrasena de Prueba | Nombre / Titular | Alcance |
+|---|---|---|---|---|
+| **Administrador** (`admin`) | `10000001` | `DemoPassword2026` *(o `AdminPassAndarapa2026*` si se usa `.env` con `seed:admin`)* | Ing. Administrador Agricola | Acceso total: padron de productores, catastro de parcelas, emision de lotes QR, auditoria de evidencias y matriz cientifica SPSS |
+| **Productor Principal** (`productor`) | `20000002` | `DemoPassword2026` | Don Fortunato Quispe Condori | Acceso a sus parcelas (`Parcela Chuspi Alta`), lotes (`LOTE-AND-001`) y registro offline de cuaderno de campo |
+
+> **Nota para Modo Offline**: Los DNIs `10000001` y `20000002` cuentan tambien con semilla local preconfigurada en `expo/src/sync/initialSeed.ts` para pruebas sin conexion a internet.
+
+### 2. Sembrado Completo del Padron (Admin + 14 Productores)
+
+Para cargar en PostgreSQL al Administrador (`10000001`) junto con los **14 productores del estudio**, sus parcelas, lotes con codigo QR y evaluaciones Pretest/Postest, ejecute:
 
 ```bash
-# Modo Interactivo: Si la terminal es interactiva (TTY), solicitara los datos por consola
+# En Windows PowerShell
+$env:SEED_PRODUCER_PASSWORD="DemoPassword2026"; bun run server/src/seedAll.ts
+
+# En Linux / macOS / Git Bash
+SEED_PRODUCER_PASSWORD="DemoPassword2026" bun run server/src/seedAll.ts
+```
+
+Con este comando quedan habilitadas las siguientes 14 cuentas con rol `productor` (todas con la contrasena definida en `SEED_PRODUCER_PASSWORD`, ej. `DemoPassword2026`):
+
+| N° | DNI | Productor | Comunidad / Sector | Lote Asignado | Token QR Publico (`/trace/[token]`) |
+|---|---|---|---|---|---|
+| 1 | `20000002` | Don Fortunato Quispe Condori | Huancas / Chuspi | `LOTE-AND-001` | `55555555-5555-4555-8555-555555555555` |
+| 2 | `20000003` | Benancio Alcarraz Rojas | Huancas / Centro | `LOTE-AND-002` | `55555555-5555-4555-8555-555555555556` |
+| 3 | `20000004` | Saturnino Cardenas Vega | Chuspi / Valle Alto | `LOTE-AND-003` | `55555555-5555-4555-8555-555555555557` |
+| 4 | `20000005` | Teofila Mendoza Palomino | Chuspi / El Mirador | `LOTE-AND-004` | `55555555-5555-4555-8555-555555555558` |
+| 5 | `20000006` | Celedonio Huaman Bendezu | Andarapa Centro / San Martin | `LOTE-AND-005` | `55555555-5555-4555-8555-555555555559` |
+| 6 | `20000007` | Justina Vivanco Barrientos | Andarapa Centro / Santa Rosa | `LOTE-AND-006` | `55555555-5555-4555-8555-555555555560` |
+| 7 | `20000008` | Flabio Gomez Altamirano | Tullpay / Bajo | `LOTE-AND-007` | `55555555-5555-4555-8555-555555555561` |
+| 8 | `20000009` | Primitiva Carrasco Lima | Tullpay / Alto | `LOTE-AND-008` | `55555555-5555-4555-8555-555555555562` |
+| 9 | `20000010` | Bonifacio Pillaca Perez | Illanya / Sector 1 | `LOTE-AND-009` | `55555555-5555-4555-8555-555555555563` |
+| 10 | `20000011` | Herminia Gutierrez Ramos | Illanya / Sector 2 | `LOTE-AND-010` | `55555555-5555-4555-8555-555555555564` |
+| 11 | `20000012` | Nemesio Saune Ccahuana | Huancas / Cuchicancha | `LOTE-AND-011` | `55555555-5555-4555-8555-555555555565` |
+| 12 | `20000013` | Rosalia Yupanqui Allcca | Chuspi / La Florida | `LOTE-AND-012` | `55555555-5555-4555-8555-555555555566` |
+| 13 | `20000014` | Wenceslao Cuadros Meza | Andarapa Centro / Progreso | `LOTE-AND-013` | `55555555-5555-4555-8555-555555555567` |
+| 14 | `20000015` | Epifania Miranda Valenzuela | Tullpay / Pampa | `LOTE-AND-014` | `55555555-5555-4555-8555-555555555568` |
+
+### 3. Creacion o Actualizacion Individual del Administrador (`seed:admin`)
+
+El script `server/scripts/seed-admin.ts` permite crear o actualizar exclusivamente la cuenta de administrador:
+
+```bash
+# Modo Interactivo (solicita DNI, nombre y contrasena por consola)
 bun run seed:admin
+
+# Mediante argumentos CLI
+bun run seed:admin -- --dni 10000001 --name "Ing. Administrador Agricola" --password "DemoPassword2026" --phone 987654321
+
+# Mediante variables de entorno
+ADMIN_DNI=10000001 ADMIN_NAME="Ing. Administrador Agricola" ADMIN_PASSWORD="DemoPassword2026" bun run seed:admin
 ```
 
-Tambien puede ejecutarse proporcionando argumentos CLI:
-```bash
-bun run seed:admin -- --dni 10000001 --name "Ing. Administrador Andarapa" --password "AdminClave2026*" --phone 987654321
-```
-
-O mediante variables de entorno:
-```bash
-ADMIN_DNI=10000001 ADMIN_NAME="Ing. Administrador Andarapa" ADMIN_PASSWORD="AdminClave2026*" bun run seed:admin
-```
-
-El script realiza lo siguiente:
-- Valida que el DNI posea 8 digitos exactos y que la contrasena tenga al menos 8 caracteres.
-- Cifra la contrasena con `bcryptjs` utilizando 12 rondas de salt.
-- Si el usuario no existe, lo inserta en `users` con rol `admin` y estado activo.
-- Si el usuario ya existe, actualiza sus credenciales y nombre de forma segura e idempotente.
-
-### Credenciales de Prueba para Desarrollo Local
-
-Para pruebas locales en entornos de desarrollo nuevos o bases de datos recien creadas, puede inicializar las siguientes credenciales estandar:
-
-| Rol | DNI | Contrasena de Prueba | Descripcion |
-|---|---|---|---|
-| Administrador | `10000001` | `AdminPass2026*` | Acceso total al sistema y gestion cientifica |
-| Productor Demo | `40000001` | `Productor2026*` | Productor con parcelas en Huancas, Andarapa |
-
-*Nota de Seguridad*: Ninguna contrasena real o de entornos de produccion se versiona en el repositorio. En despliegues reales, utilice siempre contrasenas robustas mediante `bun run seed:admin`.
+*Nota de Seguridad*: Ninguna contrasena real o de entornos de produccion se versiona en el repositorio. En despliegues productivos, utilice siempre contrasenas robustas mediante `bun run seed:admin`.
 
 ---
 

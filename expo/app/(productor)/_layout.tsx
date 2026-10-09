@@ -11,6 +11,7 @@ import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Fonts } from '../../src/theme/tokens';
 import { DesktopSidebar } from '../../src/components/DesktopSidebar';
+import { AgroIcon } from '../../src/components/AgroIcon';
 
 export default function ProductorLayout() {
   const router = useRouter();
@@ -94,11 +95,7 @@ export default function ProductorLayout() {
           onPress={() => router.push('/(productor)')}
           accessibilityLabel="Inicio"
         >
-          <MaterialIcons
-            name="home"
-            size={24}
-            color={isInicio ? Colors.primaryDark : Colors.textSecondary}
-          />
+          <AgroIcon name="palta_fruto" size={24} />
           <Text style={[styles.tabLabel, isInicio && styles.tabLabelActive]}>Inicio</Text>
         </TouchableOpacity>
 
@@ -109,11 +106,7 @@ export default function ProductorLayout() {
           onPress={() => router.push(`/(productor)/lot/${firstLotId}` as Href)}
           accessibilityLabel="Mi Lote"
         >
-          <MaterialIcons
-            name="grid-view"
-            size={24}
-            color={isParcelas ? Colors.primaryDark : Colors.textSecondary}
-          />
+          <AgroIcon name="lote_qr" size={24} />
           <Text style={[styles.tabLabel, isParcelas && styles.tabLabelActive]}>Mi Lote</Text>
         </TouchableOpacity>
 
@@ -124,11 +117,7 @@ export default function ProductorLayout() {
           onPress={() => router.push('/(productor)/register-activity')}
           accessibilityLabel="Cuaderno"
         >
-          <MaterialIcons
-            name="menu-book"
-            size={24}
-            color={isCuaderno ? Colors.primaryDark : Colors.textSecondary}
-          />
+          <AgroIcon name="cosecha" size={24} />
           <Text style={[styles.tabLabel, isCuaderno && styles.tabLabelActive]}>Cuaderno</Text>
         </TouchableOpacity>
 
@@ -140,11 +129,7 @@ export default function ProductorLayout() {
           accessibilityLabel="Sincronización de Campo"
         >
           <View style={styles.alertIconWrapper}>
-            <MaterialIcons
-              name="sync"
-              size={24}
-              color={isAlertas ? Colors.primaryDark : Colors.textSecondary}
-            />
+            <AgroIcon name="offline_sync" size={24} />
             {pendingCount > 0 ? (
               <View style={styles.alertCounterBadge}>
                 <Text style={styles.alertCounterText}>{pendingCount}</Text>

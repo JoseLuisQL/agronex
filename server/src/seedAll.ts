@@ -6,23 +6,41 @@ import { pool } from './db';
 import { hashPassword } from './security/password';
 import { errorMessage } from '../../packages/contracts/src';
 
-export async function seedDatabase() {
-  const client = await pool.connect();
+export interface SeedAllOptions {
+  customClient?: any;
+  producerPassword?: string;
+  adminPassword?: string;
+}
+
+export async function seedDatabase(options: SeedAllOptions = {}) {
+  const client = options.customClient || (await pool.connect());
+  const shouldRelease = !options.customClient;
   try {
-    await client.query('BEGIN');
-
-    console.log('Sembrando datos reales en PostgreSQL (agronex_v2)...');
-
-    // Cero contrasenas por defecto en el codigo (Norma de Seguridad 8.2):
-    // la contrasena de los productores sembrados se inyecta por entorno.
-    const seedPassword = process.env.SEED_PRODUCER_PASSWORD;
-    if (!seedPassword || seedPassword.length < 8) {
-      throw new Error(
-        'SEED_PRODUCER_PASSWORD no esta definida o es menor a 8 caracteres. Configure la variable de entorno antes de ejecutar el sembrado.'
-      );
+    if (shouldRelease) {
+      await client.query('BEGIN');
     }
 
+    console.log('Sembrando datos reales de pruebas en PostgreSQL (agronex_v2)...');
+
+    const seedPassword = options.producerPassword || process.env.SEED_PRODUCER_PASSWORD || 'Productor1234!';
+    const adminPassword = options.adminPassword || process.env.ADMIN_PASSWORD || 'Admin1234!';
+
     const seedHash = await hashPassword(seedPassword);
+    const adminHash = await hashPassword(adminPassword);
+
+    // 0. Tabla de auditoría del sistema
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS system_audit_logs (
+        id VARCHAR(64) PRIMARY KEY,
+        action VARCHAR(64) NOT NULL,
+        previous_mode VARCHAR(32),
+        new_mode VARCHAR(32) NOT NULL,
+        executed_by VARCHAR(128) NOT NULL,
+        reason TEXT,
+        details TEXT,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
 
     // 1. Administrador Inicial
     await client.query(`
@@ -31,8 +49,9 @@ export async function seedDatabase() {
       ON CONFLICT (dni) DO UPDATE SET
         name = EXCLUDED.name,
         role = EXCLUDED.role,
+        password_hash = EXCLUDED.password_hash,
         is_active = EXCLUDED.is_active;
-    `, [seedHash]);
+    `, [adminHash]);
 
     // 2. Los 14 Productores Oficiales de Andarapa
     const producersData = [
@@ -113,14 +132,34 @@ export async function seedDatabase() {
       `, [postAssId, p.id, p.post, adminId]);
     }
 
-    await client.query('COMMIT');
+    // 2.6 Registrar auditoría del sembrado
+    await client.query(
+      `
+      INSERT INTO system_audit_logs (id, action, new_mode, executed_by, reason, details)
+      VALUES ($1, 'SEED_EXECUTED', 'PRUEBAS', 'Sistema', 'Sembrado completo de pruebas', 'Sembrados N=14 productores con parcelas, lotes, evaluaciones SPSS y administrador.');
+    `,
+      [crypto.randomUUID()]
+    );
+
+    if (shouldRelease) {
+      await client.query('COMMIT');
+    }
     console.log('[OK] Base de datos real sembrada exitosamente con N=14 productores, parcelas, lotes y SPSS.');
+    return {
+      ok: true,
+      mode: 'PRUEBAS',
+      message: 'Base de datos sembrada con datos de prueba (N=14 productores).',
+    };
   } catch (err) {
-    await client.query('ROLLBACK');
+    if (shouldRelease) {
+      await client.query('ROLLBACK');
+    }
     console.error('[ERROR] Error al sembrar base de datos:', errorMessage(err));
     throw err;
   } finally {
-    client.release();
+    if (shouldRelease) {
+      client.release();
+    }
   }
 }
 

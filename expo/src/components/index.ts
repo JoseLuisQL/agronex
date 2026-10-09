@@ -13,6 +13,7 @@ export * from './EmptyState';
 export * from './FieldStepper';
 export * from './FieldChipGroup';
 export * from './AgronexLogo';
+export * from './AgroIcon';
 export * from './icons';
 export * from './illustrations';
 export * from './modals';

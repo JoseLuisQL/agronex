@@ -25,13 +25,9 @@ import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspec
 import {
   AvocadoTreeIcon,
   QrPassportIcon,
-  OfflineShieldIcon,
   HarvestCrateIcon,
 } from '../../src/components/icons';
-import {
-  AndarapaTerracesBanner,
-  OfflineVaultIllustration,
-} from '../../src/components/illustrations';
+import { AgroIcon } from '../../src/components/AgroIcon';
 import type {
   Evidence,
   Activity,
@@ -259,16 +255,15 @@ export default function ProductorDashboard() {
   };
 
   const firstName = user?.name ? user.name.split(' ')[0] : producer?.fullName ? producer.fullName.split(' ')[0] : 'Productor';
-  const greeting = `Allillanchu, ${firstName}`;
-  const location = `${activeParcel?.name || 'Sector Huaycco'} • Andarapa (2,850 msnm)`;
+  const greeting = `Hola, ${firstName}`;
+  const location = activeParcel?.name || 'Panel de Productor';
 
   return (
     <View style={styles.screen}>
-      {/* 1. Header con Saludo y Ubicación Clara */}
+      {/* 1. Header Limpio */}
       <Header
         greeting={greeting}
         location={location}
-        campaignBadge="Campaña 2024-2025"
       />
 
       {/* Alerta de Sincronización en Campo */}
@@ -281,20 +276,6 @@ export default function ProductorDashboard() {
       >
         <View style={[styles.canvas, isDesktop && styles.canvasDesktop]}>
           <View style={[styles.columnWrapper, isDesktop && styles.columnLeftDesktop]}>
-            {/* Banner Panorámico Oficial: Terrazas Andinas de Andarapa */}
-            <View style={styles.landscapeBannerCard}>
-              <AndarapaTerracesBanner width="100%" height={124} />
-              <View style={styles.landscapeBannerOverlay}>
-                <View style={styles.landscapeBadge}>
-                  <MaterialIcons name="terrain" size={14} color="#FFFFFF" style={{ marginRight: 4 }} />
-                  <Text style={styles.landscapeBadgeText}>Andarapa • 2,850 msnm</Text>
-                </View>
-                <View style={styles.landscapeVarietyBadge}>
-                  <Text style={styles.landscapeVarietyText}>Palto Hass de Exportación</Text>
-                </View>
-              </View>
-            </View>
-
             {/* 2. Tarjeta Clara del Lote Actual de Trabajo */}
             <View style={styles.lotHeroCard}>
               <View style={styles.lotHeroTop}>
@@ -303,7 +284,7 @@ export default function ProductorDashboard() {
                     <AvocadoTreeIcon size={26} />
                   </View>
                   <View>
-                    <Text style={styles.lotLabelSmall}>ESTÁS TRABAJANDO EN:</Text>
+                    <Text style={styles.lotLabelSmall}>LOTE ACTIVO</Text>
                     <Text style={styles.lotHeroCode}>{activeLot?.code || 'LOTE-AND-001'}</Text>
                   </View>
                 </View>
@@ -324,7 +305,7 @@ export default function ProductorDashboard() {
 
               <View style={styles.lotDetailsRow}>
                 <Text style={styles.lotDetailText}>
-                  {activeParcel?.name || 'Sector Huaycco'} • Variedad Palto Hass • {activeLot?.treeCount || 320} plantas
+                  {activeParcel?.name || 'Parcela'} • Variedad {activeLot?.variety || 'Hass'} • {activeLot?.treeCount || 0} plantas
                 </Text>
 
                 <TouchableOpacity
@@ -340,7 +321,7 @@ export default function ProductorDashboard() {
               </View>
             </View>
 
-            {/* 3. BOTÓN HERO GIGANTE: ANOTAR TRABAJO DE HOY (64px altura, imposible de perder) */}
+            {/* 3. BOTÓN PRINCIPAL: ANOTAR TRABAJO DE HOY */}
             <TouchableOpacity
               activeOpacity={0.88}
               style={styles.heroRecordBtn}
@@ -358,8 +339,8 @@ export default function ProductorDashboard() {
                   <MaterialIcons name="edit-note" size={32} color="#FFFFFF" />
                 </View>
                 <View style={styles.heroBtnTextCol}>
-                  <Text style={styles.heroBtnTitle}>ANOTAR TRABAJO DE HOY</Text>
-                  <Text style={styles.heroBtnSubtitle}>Toca aquí para anotar cosecha, riego o abono</Text>
+                  <Text style={styles.heroBtnTitle}>REGISTRAR LABOR</Text>
+                  <Text style={styles.heroBtnSubtitle}>Cosecha, riego, abonado, poda o sanidad</Text>
                 </View>
               </View>
               <View style={styles.heroBtnPlusCircle}>
@@ -367,23 +348,7 @@ export default function ProductorDashboard() {
               </View>
             </TouchableOpacity>
 
-            {/* 4. Tarjeta de Paz Mental (Offline-First con Ilustración de Bóveda Local) */}
-            <View style={styles.peaceCard}>
-              <View style={styles.peaceCardIllustration}>
-                <OfflineVaultIllustration width={84} height={64} />
-              </View>
-              <View style={styles.peaceTextCol}>
-                <View style={styles.peaceTitleRow}>
-                  <OfflineShieldIcon size={20} style={{ marginRight: 6 }} />
-                  <Text style={styles.peaceTitle}>Puedes trabajar sin internet</Text>
-                </View>
-                <Text style={styles.peaceSubtitle}>
-                  Tus anotaciones quedan guardadas seguras en este teléfono y se enviarán cuando tengas señal.
-                </Text>
-              </View>
-            </View>
-
-            {/* 5. Resumen Amigable de la Producción del Lote */}
+            {/* 4. Resumen de la Producción del Lote */}
             <View style={styles.summaryCard}>
               <Text style={styles.summaryTitle}>Resumen de tu producción</Text>
 
@@ -403,7 +368,7 @@ export default function ProductorDashboard() {
                 {/* Labores anotadas */}
                 <View style={styles.summaryBox}>
                   <View style={styles.summaryIconCircleLabors}>
-                    <MaterialIcons name="assignment-turned-in" size={20} color={Colors.primary} />
+                    <AgroIcon name="palta_fruto" size={24} />
                   </View>
                   <Text style={styles.summaryNumber}>{productionMetrics.totalLabors}</Text>
                   <Text style={styles.summaryUnit}>labores anotadas</Text>

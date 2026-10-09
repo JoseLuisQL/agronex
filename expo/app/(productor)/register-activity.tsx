@@ -28,6 +28,7 @@ import { FieldStepper } from '../../src/components/FieldStepper';
 import { FieldChipGroup } from '../../src/components/FieldChipGroup';
 import { SelectLotModal } from '../../src/components/modals/SelectLotModal';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
+import { AgroIcon } from '../../src/components/AgroIcon';
 import { LaborSuccessBadge } from '../../src/components/illustrations';
 import {
   MAX_EVIDENCE_PHOTOS,
@@ -502,11 +503,7 @@ export default function RegisterActivityScreen() {
                       accessibilityLabel={item.title}
                     >
                       <View style={[styles.laborIconWrap, isSelected && styles.laborIconWrapSelected]}>
-                        <MaterialIcons
-                          name={item.icon}
-                          size={24}
-                          color={isSelected ? '#FFFFFF' : item.color}
-                        />
+                        <AgroIcon name={item.key} size={28} />
                       </View>
                       <View style={styles.laborTextCol}>
                         <Text style={[styles.laborTitle, isSelected && styles.laborTitleSelected]}>
@@ -926,14 +923,6 @@ export default function RegisterActivityScreen() {
                 <MaterialIcons name="add" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
                 <Text style={styles.saveSecondaryBtnText}>Guardar y anotar otro trabajo</Text>
               </TouchableOpacity>
-
-              {/* Mensaje de Paz Mental (Offline-First) */}
-              <View style={styles.offlineReassurance}>
-                <MaterialIcons name="shield" size={16} color={Colors.primary} style={{ marginRight: 6 }} />
-                <Text style={styles.offlineReassuranceText}>
-                  Tu trabajo queda guardado seguro en este celular, no necesitas señal de internet.
-                </Text>
-              </View>
             </View>
           </View>
         </View>
@@ -958,7 +947,7 @@ export default function RegisterActivityScreen() {
         lotCode={activeLot?.code || 'LOTE-AND-001'}
       />
 
-      {/* MODAL OFICIAL DE ÉXITO CON EMBLEMA DE OPENDESIGN */}
+      {/* MODAL DE ÉXITO */}
       <Modal
         visible={isSuccessModalVisible}
         transparent
@@ -970,14 +959,13 @@ export default function RegisterActivityScreen() {
       >
         <View style={styles.successModalBackdrop}>
           <View style={styles.successModalCard}>
-            {/* Emblema Vectorial Generado en OpenDesign */}
             <View style={styles.successBadgeWrap}>
-              <LaborSuccessBadge width={134} height={134} />
+              <LaborSuccessBadge width={110} height={110} />
             </View>
 
-            <Text style={styles.successModalTitle}>¡Trabajo Guardado Seguro!</Text>
+            <Text style={styles.successModalTitle}>Labor Registrada</Text>
             <Text style={styles.successModalSubtitle}>
-              Tu labor quedó registrada en la memoria de este teléfono. No necesitas internet ni señal de celular.
+              El registro se guardó correctamente en el cuaderno del lote.
             </Text>
 
             {/* Resumen del Trabajo */}

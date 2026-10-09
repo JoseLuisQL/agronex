@@ -19,7 +19,7 @@ import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../src/theme/colors';
 import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
-import { Card, Badge, Button, Header, QrCodeRenderer, EmptyState } from '../../src/components';
+import { Card, Badge, Button, Header, QrCodeRenderer, EmptyState, AgroIcon } from '../../src/components';
 import type { ClientAction, Lot } from '../../../packages/contracts/src';
 
 export default function LotsScreen() {
@@ -242,24 +242,36 @@ export default function LotsScreen() {
           {isDesktop && (
             <View style={styles.kpiRowDesktop}>
               <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>TOTAL LOTES</Text>
+                <View style={styles.kpiTopRow}>
+                  <Text style={styles.kpiLabel}>TOTAL LOTES</Text>
+                  <AgroIcon name="lote_qr" size={20} />
+                </View>
                 <Text style={styles.kpiValue}>{lots.length}</Text>
-                <Text style={styles.kpiSub}>{activeLotsCount} activos en campaña</Text>
+                <Text style={styles.kpiSub}>{activeLotsCount} activos</Text>
               </View>
               <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>SUPERFICIE CULTIVADA</Text>
+                <View style={styles.kpiTopRow}>
+                  <Text style={styles.kpiLabel}>SUPERFICIE CULTIVADA</Text>
+                  <AgroIcon name="parcela" size={20} />
+                </View>
                 <Text style={styles.kpiValue}>{totalAreaHa} Ha</Text>
-                <Text style={styles.kpiSub}>Valle Andarapa (2,850 msnm)</Text>
+                <Text style={styles.kpiSub}>Área total en lotes</Text>
               </View>
               <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>POBLACIÓN BOTÁNICA</Text>
+                <View style={styles.kpiTopRow}>
+                  <Text style={styles.kpiLabel}>POBLACIÓN BOTÁNICA</Text>
+                  <AgroIcon name="arbol_palto" size={20} />
+                </View>
                 <Text style={styles.kpiValue}>{totalTrees} Árboles</Text>
-                <Text style={styles.kpiSub}>Palto Hass s/ Topa Topa</Text>
+                <Text style={styles.kpiSub}>Total en producción</Text>
               </View>
               <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>TRAZABILIDAD QR</Text>
+                <View style={styles.kpiTopRow}>
+                  <Text style={styles.kpiLabel}>TRAZABILIDAD QR</Text>
+                  <AgroIcon name="lote_qr" size={20} />
+                </View>
                 <Text style={styles.kpiValue}>100%</Text>
-                <Text style={styles.kpiSub}>RN-01 Tokens Inmutables</Text>
+                <Text style={styles.kpiSub}>Tokens QR emitidos</Text>
               </View>
             </View>
           )}
@@ -283,7 +295,7 @@ export default function LotsScreen() {
                 >
                   <View style={styles.lotHeader}>
                     <View style={styles.lotCodeRow}>
-                      <MaterialIcons name="eco" size={20} color={Colors.primary} />
+                      <AgroIcon name="arbol_palto" size={20} style={{ marginRight: 6 }} />
                       <Text style={styles.lotCode}>{lot.code}</Text>
                       <Badge size="sm" variant="success" label={`Variedad ${lot.variety}`} />
                     </View>
@@ -365,7 +377,7 @@ export default function LotsScreen() {
             <View style={[styles.modalCard, isDesktop && styles.modalCardDesktop]}>
               <View style={styles.modalHeader}>
                 <View style={styles.modalHeaderLeft}>
-                  <MaterialIcons name="qr-code-2" size={24} color={Colors.primary} style={{ marginRight: 8 }} />
+                  <AgroIcon name="lote_qr" size={24} style={{ marginRight: 8 }} />
                   <View>
                     <Text style={styles.modalTitle}>Pasaporte QR de Trazabilidad</Text>
                     <Text style={styles.modalSubtitle}>
@@ -660,6 +672,12 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     padding: Spacing.md,
     ...Shadows.tactile1,
+  },
+  kpiTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
   },
   kpiLabel: {
     fontSize: 10,
