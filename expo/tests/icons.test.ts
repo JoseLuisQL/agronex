@@ -19,9 +19,21 @@ mock.module('react-native', () => ({
   Touchable: {
     Mixin: {},
   },
+  Text: (props: any) => React.createElement('rn-text', props, props.children),
+  View: (props: any) => React.createElement('rn-view', props, props.children),
+  Pressable: (props: any) => React.createElement('rn-pressable', props, props.children),
+  TextInput: (props: any) => React.createElement('rn-text-input', props, props.children),
+  ActivityIndicator: (props: any) => React.createElement('rn-activity-indicator', props),
 }));
 
 mock.module('react-native-reanimated', () => ({
+  default: {
+    createAnimatedComponent: (Comp: any) => Comp,
+    View: (props: any) => React.createElement('animated-view', props, props.children),
+  },
+  useSharedValue: (val: any) => ({ value: val }),
+  useAnimatedStyle: (fn: any) => fn(),
+  withSpring: (val: any) => val,
   useReducedMotion: () => false,
 }));
 
