@@ -63,6 +63,10 @@ import {
   Sparkles,
   Activity,
   TrendingUp,
+  Mountain,
+  Sun,
+  Thermometer,
+  ArrowLeftRight,
   type LucideIcon,
   type LucideProps,
 } from 'lucide-react-native';
@@ -263,6 +267,15 @@ export const SEMANTIC_ICON_MAP: Record<string, LucideIcon> = {
   qr: QrCode,
   offline: WifiOff,
   offline_sync: RefreshCw,
+  mountain: Mountain,
+  altitud: Mountain,
+  altitude: Mountain,
+  sun: Sun,
+  clima: Sun,
+  weather: Sun,
+  thermometer: Thermometer,
+  temperatura: Thermometer,
+  swap: ArrowLeftRight,
 
   // 3. Controles Direccionales y Chevron
   chevron_right: ChevronRight,

@@ -178,14 +178,17 @@ export function Badge({
   }[size];
 
   const renderIcon = () => {
-    if (icon) return <View style={styles.iconMargin}>{icon}</View>;
-    if (!iconName) return null;
+    const effectiveIconName = typeof icon === 'string' ? icon : iconName;
+    if (icon && typeof icon !== 'string') {
+      return <View style={styles.iconMargin}>{icon}</View>;
+    }
+    if (!effectiveIconName) return null;
 
     // Si es un icono semántico de Lucide
-    if (isSemanticIconName(iconName)) {
+    if (isSemanticIconName(effectiveIconName)) {
       return (
         <View style={styles.iconMargin}>
-          <Icon name={iconName as SemanticIconName} size={sizeMetrics.iconSize} color={themeColors.text} />
+          <Icon name={effectiveIconName as SemanticIconName} size={sizeMetrics.iconSize} color={themeColors.text} />
         </View>
       );
     }
@@ -194,7 +197,7 @@ export function Badge({
     return (
       <View style={styles.iconMargin}>
         <MaterialIcons
-          name={iconName as keyof typeof MaterialIcons.glyphMap}
+          name={effectiveIconName as keyof typeof MaterialIcons.glyphMap}
           size={sizeMetrics.iconSize}
           color={themeColors.text}
         />
