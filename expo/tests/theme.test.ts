@@ -15,10 +15,27 @@ mock.module('react-native', () => ({
   },
   useColorScheme: () => 'light',
   useWindowDimensions: () => ({ width: 375, height: 812 }),
+  Touchable: {
+    Mixin: {},
+  },
 }));
 
 mock.module('react-native-reanimated', () => ({
   useReducedMotion: () => false,
+}));
+
+mock.module('react-native-svg', () => ({
+  default: 'Svg',
+  Svg: 'Svg',
+  Path: 'Path',
+  Circle: 'Circle',
+  Line: 'Line',
+  Polygon: 'Polygon',
+  Polyline: 'Polyline',
+  Rect: 'Rect',
+  G: 'G',
+  Text: 'Text',
+  TSpan: 'TSpan',
 }));
 
 // Carga dinámica para garantizar que mock.module tome efecto antes de la evaluación

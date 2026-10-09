@@ -1,16 +1,16 @@
 // expo/src/components/AgroIcon.tsx
 // Componente Oficial de Iconografía Agrícola Profesional - AGRONEX Enterprise Agritech OS
-// Renderizado de imágenes PNG transparentes de alta resolución (Palto Hass Andarapa)
-// Cero emojis • Rendimiento nativo sin parpadeo
+// Envoltorio sobre Icon (Lucide React Native con strokeWidth constante 1.5)
+// Cero emojis • Reemplazo total de bitmaps PNG por glifos vectoriales nítidos
 
 import React from 'react';
 import {
-  Image,
-  StyleSheet,
-  type ImageStyle,
   type StyleProp,
+  type ViewStyle,
   type DimensionValue,
 } from 'react-native';
+import { Icon, type SemanticIconName } from '../theme/icons';
+import { type ThemeColors } from '../theme/colors';
 
 export type AgroIconName =
   | 'cosecha'
@@ -28,29 +28,14 @@ export type AgroIconName =
   | 'investigacion'
   | 'offline_sync';
 
-export const AGRO_ICON_SOURCES: Record<AgroIconName, any> = {
-  cosecha: require('../../assets/icons/cosecha.png'),
-  riego: require('../../assets/icons/riego.png'),
-  fertilizacion: require('../../assets/icons/fertilizacion.png'),
-  poda: require('../../assets/icons/poda.png'),
-  sanidad: require('../../assets/icons/sanidad.png'),
-  postcosecha: require('../../assets/icons/postcosecha.png'),
-  insumos: require('../../assets/icons/insumos.png'),
-  arbol_palto: require('../../assets/icons/arbol_palto.png'),
-  palta_fruto: require('../../assets/icons/palta_fruto.png'),
-  parcela: require('../../assets/icons/parcela.png'),
-  lote_qr: require('../../assets/icons/lote_qr.png'),
-  productor: require('../../assets/icons/productor.png'),
-  investigacion: require('../../assets/icons/investigacion.png'),
-  offline_sync: require('../../assets/icons/offline_sync.png'),
-};
-
 export interface AgroIconProps {
   name: AgroIconName | string;
   size?: number;
   width?: DimensionValue;
   height?: DimensionValue;
-  style?: StyleProp<ImageStyle>;
+  color?: keyof ThemeColors | string;
+  strokeWidth?: number;
+  style?: StyleProp<ViewStyle>;
 }
 
 export function normalizeIconName(raw: string): AgroIconName {
@@ -105,32 +90,45 @@ export function normalizeIconName(raw: string): AgroIconName {
   }
 }
 
+// Mapeo semántico de colores agronómicos por defecto para cada labor
+export const AGRO_DEFAULT_COLORS: Record<AgroIconName, keyof ThemeColors> = {
+  cosecha: 'harvest',
+  riego: 'irrigation',
+  fertilizacion: 'primary',
+  poda: 'pruning',
+  sanidad: 'danger',
+  postcosecha: 'harvest',
+  insumos: 'secondary',
+  arbol_palto: 'primary',
+  palta_fruto: 'primary',
+  parcela: 'primary',
+  lote_qr: 'primary',
+  productor: 'primary',
+  investigacion: 'info',
+  offline_sync: 'primary',
+};
+
 export function AgroIcon({
   name,
   size = 32,
   width,
   height,
+  color,
+  strokeWidth = 1.5,
   style,
 }: AgroIconProps) {
-  const iconKey = normalizeIconName(name);
-  const source = AGRO_ICON_SOURCES[iconKey] || AGRO_ICON_SOURCES.palta_fruto;
-
-  const finalWidth = width !== undefined ? width : size;
-  const finalHeight = height !== undefined ? height : size;
+  const normalizedKey = normalizeIconName(name);
+  const finalSize = typeof width === 'number' ? width : typeof height === 'number' ? height : size;
+  const resolvedColor = color ?? AGRO_DEFAULT_COLORS[normalizedKey] ?? 'primary';
 
   return (
-    <Image
-      source={source}
-      style={[
-        {
-          width: finalWidth,
-          height: finalHeight,
-        },
-        style,
-      ]}
-      resizeMode="contain"
-      accessibilityRole="image"
-      accessibilityLabel={`Icono ${iconKey}`}
+    <Icon
+      name={normalizedKey as SemanticIconName}
+      size={finalSize}
+      color={resolvedColor}
+      strokeWidth={strokeWidth}
+      style={style}
+      accessibilityLabel={`Icono ${normalizedKey}`}
     />
   );
 }

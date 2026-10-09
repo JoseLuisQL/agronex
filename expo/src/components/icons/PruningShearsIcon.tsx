@@ -1,8 +1,8 @@
 // expo/src/components/icons/PruningShearsIcon.tsx
 import React from 'react';
-import { AgroIcon } from '../AgroIcon';
+import { Icon } from '../../theme/icons';
 import type { IconProps } from './types';
 
-export function PruningShearsIcon({ size = 24, style }: IconProps) {
-  return <AgroIcon name="poda" size={size} style={style as any} />;
+export function PruningShearsIcon({ size = 24, color = 'pruning', strokeWidth = 1.5, style }: IconProps) {
+  return <Icon name="poda" size={size} color={color} strokeWidth={strokeWidth} style={style} />;
 }

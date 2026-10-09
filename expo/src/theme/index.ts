@@ -6,3 +6,4 @@ export * from './colors';
 export * from './motion';
 export * from './ThemeProvider';
 export * from './useResponsive';
+export * from './icons';

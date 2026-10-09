@@ -63,6 +63,27 @@ export const Radius = {
 export type RadiusKey = keyof typeof Radius;
 
 /**
+ * Escala Oficial de Tamaños de Iconos (Andean Botanical Precision):
+ * xs (14), sm (16), md (20), base (24 - estándar), lg (28), xl (32), 2xl (40)
+ */
+export const IconSizes = {
+  xs: 14,
+  sm: 16,
+  md: 20,
+  base: 24,
+  lg: 28,
+  xl: 32,
+  '2xl': 40,
+} as const;
+
+export type IconSizeKey = keyof typeof IconSizes;
+
+export const IconTokens = {
+  strokeWidth: 1.5,
+  size: IconSizes,
+} as const;
+
+/**
  * Breakpoints Normalizados de Pantalla:
  * sm: 640px (móvil ancho)
  * md: 768px (tablets verticales)
