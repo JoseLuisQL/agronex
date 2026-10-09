@@ -1,23 +1,23 @@
 // expo/src/components/QrCodeRenderer.tsx
 // Componente Oficial de Generación e Inspección de Códigos QR Vectoriales
 // Basado en react-native-qrcode-svg y react-native-svg • ISO/IEC 18004
-// Trazabilidad Oficial de Palto Hass Andarapa (RN-01 Tokens Inmutables) • Cero Emojis
+// Trazabilidad Oficial de Palto Hass Andarapa (RN-01 Tokens Inmutables) • Andean Botanical Precision • Cero Emojis
 
 import React, { useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
+  Pressable,
   Platform,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { Colors } from '../theme/colors';
-import { Radius, Spacing, Typography, Shadows } from '../theme/tokens';
-import { Badge } from './Badge';
+import { useTheme } from '../theme/ThemeProvider';
+import { Radius, Spacing, Fonts } from '../theme/tokens';
+import { Icon } from '../theme/icons';
+import { Badge } from './ui/Badge';
 
 export interface QrCodeRendererProps {
   /** Token inmutable del lote o identificador de trazabilidad */
@@ -62,6 +62,7 @@ export function QrCodeRenderer({
   simpleMode = false,
   customHint,
 }: QrCodeRendererProps) {
+  const { colors } = useTheme();
   const qrSvgRef = useRef<any>(null);
   const [copied, setCopied] = useState(false);
   const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
@@ -83,7 +84,6 @@ export function QrCodeRenderer({
         setCopied(true);
         setTimeout(() => setCopied(false), 2200);
       } else {
-        // Fallback básico
         setCopied(true);
         setTimeout(() => setCopied(false), 2200);
       }
@@ -123,7 +123,15 @@ export function QrCodeRenderer({
   return (
     <View style={[styles.container, style]}>
       {/* Marco Oficial del Código QR */}
-      <View style={styles.qrFrameWrapper}>
+      <View
+        style={[
+          styles.qrFrameWrapper,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
+          },
+        ]}
+      >
         <View style={styles.qrHeaderBadgeRow}>
           <Badge
             size="sm"
@@ -131,17 +139,17 @@ export function QrCodeRenderer({
             iconName="verified"
             label={simpleMode ? 'Certificado Oficial' : 'ISO/IEC 18004 • Nivel H'}
           />
-          <Text style={styles.rn01Label}>
+          <Text style={[styles.rn01Label, { color: colors.textMuted }]}>
             {simpleMode ? 'ORIGEN ANDARAPA' : 'RN-01 INMUTABLE'}
           </Text>
         </View>
 
-        {/* Contenedor Blanco de Alto Contraste */}
+        {/* Contenedor Blanco de Alto Contraste para escaneo óptimo */}
         <View style={styles.qrPaper}>
           <QRCode
             value={resolvedUrl}
             size={size}
-            color="#062011"
+            color="#0C100D"
             backgroundColor="#FFFFFF"
             ecl={ecl}
             quietZone={8}
@@ -151,99 +159,163 @@ export function QrCodeRenderer({
           />
         </View>
 
-        <Text style={styles.scanHint}>
+        <Text style={[styles.scanHint, { color: colors.textSecondary }]}>
           {customHint || 'Escanee con cualquier cámara o lector móvil para verificar la trazabilidad'}
         </Text>
       </View>
 
       {/* Notificación de descarga o copia */}
       {downloadNotice && (
-        <View style={styles.noticeBox}>
-          <MaterialIcons name="check-circle" size={14} color="#187A41" style={{ marginRight: 5 }} />
-          <Text style={styles.noticeText}>{downloadNotice}</Text>
+        <View
+          style={[
+            styles.noticeBox,
+            {
+              backgroundColor: colors.primarySoft,
+              borderColor: colors.primaryBorder,
+            },
+          ]}
+        >
+          <View style={{ marginRight: 6 }}>
+            <Icon name="check_circle" size={14} color={colors.primary} />
+          </View>
+          <Text style={[styles.noticeText, { color: colors.primary }]}>{downloadNotice}</Text>
         </View>
       )}
 
       {/* Barra de Acciones */}
       {showActions && (
         <View style={styles.actionsBar}>
-          <TouchableOpacity
-            style={[styles.actionBtn, copied && styles.actionBtnActive]}
+          <Pressable
+            style={({ pressed }) => [
+              styles.actionBtn,
+              {
+                backgroundColor: copied ? colors.primary : colors.surfaceSubtle,
+                borderColor: copied ? colors.primary : colors.border,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
             onPress={handleCopyUrl}
-            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Copiar enlace público de trazabilidad"
           >
-            <MaterialIcons
-              name={copied ? 'done' : 'content-copy'}
-              size={15}
-              color={copied ? '#FFFFFF' : Colors.primary}
-              style={{ marginRight: 5 }}
-            />
-            <Text style={[styles.actionBtnText, copied && styles.actionBtnTextActive]}>
+            <View style={{ marginRight: 5 }}>
+              <Icon
+                name={copied ? 'check' : 'copy'}
+                size={14}
+                color={copied ? '#FFFFFF' : colors.primary}
+              />
+            </View>
+            <Text
+              style={[
+                styles.actionBtnText,
+                { color: copied ? '#FFFFFF' : colors.text },
+              ]}
+            >
               {copied ? 'Enlace Copiado' : 'Copiar URL'}
             </Text>
-          </TouchableOpacity>
+          </Pressable>
 
-          <TouchableOpacity
-            style={styles.actionBtn}
+          <Pressable
+            style={({ pressed }) => [
+              styles.actionBtn,
+              {
+                backgroundColor: colors.surfaceSubtle,
+                borderColor: colors.border,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
             onPress={handleDownloadQr}
-            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Descargar código QR en formato PNG"
           >
-            <MaterialIcons name="file-download" size={16} color={Colors.primary} style={{ marginRight: 5 }} />
-            <Text style={styles.actionBtnText}>Descargar PNG</Text>
-          </TouchableOpacity>
+            <View style={{ marginRight: 5 }}>
+              <Icon name="download" size={14} color={colors.primary} />
+            </View>
+            <Text style={[styles.actionBtnText, { color: colors.text }]}>Descargar PNG</Text>
+          </Pressable>
 
           {onOpenTrace && (
-            <TouchableOpacity
-              style={[styles.actionBtn, styles.actionBtnPrimary]}
+            <Pressable
+              style={({ pressed }) => [
+                styles.actionBtn,
+                {
+                  backgroundColor: colors.primary,
+                  borderColor: colors.primary,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
               onPress={() => onOpenTrace(resolvedUrl)}
-              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Abrir pasaporte público de trazabilidad"
             >
-              <MaterialIcons name="open-in-new" size={15} color="#FFFFFF" style={{ marginRight: 5 }} />
-              <Text style={styles.actionBtnPrimaryText}>Ver Ficha</Text>
-            </TouchableOpacity>
+              <View style={{ marginRight: 5 }}>
+                <Icon name="external_link" size={14} color="#FFFFFF" />
+              </View>
+              <Text style={[styles.actionBtnText, { color: '#FFFFFF' }]}>Ver Ficha</Text>
+            </Pressable>
           )}
         </View>
       )}
 
       {/* Ficha Técnica Compacta */}
       {showMetaCard && meta && (
-        <View style={styles.metaCard}>
+        <View
+          style={[
+            styles.metaCard,
+            {
+              backgroundColor: colors.surfaceSubtle,
+              borderColor: colors.border,
+            },
+          ]}
+        >
           <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>LOTE / CÓDIGO</Text>
-            <Text style={styles.metaValue}>{meta.lotCode || 'LOTE CATASTRADO'}</Text>
+            <Text style={[styles.metaLabel, { color: colors.textMuted }]}>LOTE / CÓDIGO</Text>
+            <Text style={[styles.metaValue, { color: colors.text }]}>
+              {meta.lotCode || 'LOTE CATASTRADO'}
+            </Text>
           </View>
 
           {meta.variety && (
             <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>VARIEDAD</Text>
-              <Text style={styles.metaValue}>Palto {meta.variety}</Text>
+              <Text style={[styles.metaLabel, { color: colors.textMuted }]}>VARIEDAD</Text>
+              <Text style={[styles.metaValue, { color: colors.text }]}>
+                Palto {meta.variety}
+              </Text>
             </View>
           )}
 
           {meta.parcelName && (
             <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>PARCELA</Text>
-              <Text style={styles.metaValue}>{meta.parcelName}</Text>
+              <Text style={[styles.metaLabel, { color: colors.textMuted }]}>PARCELA</Text>
+              <Text style={[styles.metaValue, { color: colors.text }]}>{meta.parcelName}</Text>
             </View>
           )}
 
           {meta.producerName && (
             <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>TITULAR</Text>
-              <Text style={styles.metaValue}>{meta.producerName}</Text>
+              <Text style={[styles.metaLabel, { color: colors.textMuted }]}>TITULAR</Text>
+              <Text style={[styles.metaValue, { color: colors.text }]}>{meta.producerName}</Text>
             </View>
           )}
 
           {meta.altitudeMsnm !== undefined && (
             <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>ALTITUD</Text>
-              <Text style={styles.metaValue}>{meta.altitudeMsnm} m s.n.m.</Text>
+              <Text style={[styles.metaLabel, { color: colors.textMuted }]}>ALTITUD</Text>
+              <Text style={[styles.metaValue, { color: colors.text }]}>
+                {meta.altitudeMsnm} m s.n.m.
+              </Text>
             </View>
           )}
 
-          <View style={[styles.metaRow, styles.metaRowToken]}>
-            <Text style={styles.metaLabel}>TOKEN UUID</Text>
-            <Text style={styles.metaTokenText} numberOfLines={1}>
+          <View style={[styles.metaRow, styles.metaRowToken, { borderTopColor: colors.border }]}>
+            <Text style={[styles.metaLabel, { color: colors.textMuted }]}>TOKEN UUID</Text>
+            <Text
+              style={[
+                styles.metaTokenText,
+                { color: colors.textSecondary },
+              ]}
+              numberOfLines={1}
+            >
               {token}
             </Text>
           </View>
@@ -261,12 +333,9 @@ const styles = StyleSheet.create({
   },
   qrFrameWrapper: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: '#CBD5CF',
+    borderWidth: 1,
     borderRadius: Radius.lg,
     padding: Spacing.md,
-    ...Shadows.card,
     width: '100%',
     maxWidth: 320,
   },
@@ -280,7 +349,6 @@ const styles = StyleSheet.create({
   rn01Label: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#6F7A6F',
     letterSpacing: 0.5,
   },
   qrPaper: {
@@ -294,7 +362,7 @@ const styles = StyleSheet.create({
   },
   scanHint: {
     fontSize: 11,
-    color: '#4B5563',
+    fontFamily: Fonts.body,
     textAlign: 'center',
     marginTop: Spacing.sm,
     lineHeight: 15,
@@ -302,17 +370,15 @@ const styles = StyleSheet.create({
   noticeBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#DCFCE7',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: '#187A41',
   },
   noticeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#187A41',
+    fontFamily: Fonts.heading,
   },
   actionsBar: {
     flexDirection: 'row',
@@ -326,40 +392,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    minHeight: 40,
     paddingHorizontal: 12,
-    height: 38,
-    backgroundColor: '#F0F5EF',
     borderWidth: 1,
-    borderColor: '#CBD5CF',
     borderRadius: Radius.sm,
-  },
-  actionBtnActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
   },
   actionBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.primary,
-  },
-  actionBtnTextActive: {
-    color: '#FFFFFF',
-  },
-  actionBtnPrimary: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  actionBtnPrimaryText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontFamily: Fonts.heading,
   },
   metaCard: {
     width: '100%',
     maxWidth: 340,
-    backgroundColor: '#F9FAF9',
     borderWidth: 1,
-    borderColor: '#E2E8E4',
     borderRadius: Radius.md,
     padding: Spacing.sm,
     gap: 5,
@@ -371,24 +417,21 @@ const styles = StyleSheet.create({
   },
   metaRowToken: {
     borderTopWidth: 1,
-    borderTopColor: '#E2E8E4',
     paddingTop: 4,
     marginTop: 2,
   },
   metaLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#6F7A6F',
     letterSpacing: 0.5,
   },
   metaValue: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#062011',
+    fontFamily: Fonts.heading,
   },
   metaTokenText: {
     fontSize: 10,
-    color: '#4B5563',
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
     maxWidth: 200,
   },

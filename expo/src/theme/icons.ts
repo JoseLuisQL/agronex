@@ -67,6 +67,11 @@ import {
   Sun,
   Thermometer,
   ArrowLeftRight,
+  Share2,
+  Copy,
+  ExternalLink,
+  Lock,
+  BookOpen,
   type LucideIcon,
   type LucideProps,
 } from 'lucide-react-native';
@@ -207,7 +212,16 @@ export type UiIconName =
   | 'sparkles'
   | 'activity'
   | 'trending_up'
-  | 'trending-up';
+  | 'trending-up'
+  | 'share'
+  | 'copy'
+  | 'external_link'
+  | 'external-link'
+  | 'lock'
+  | 'book'
+  | 'notebook'
+  | 'book_open'
+  | 'book-open';
 
 export type SemanticIconName = PrimarySemanticIconName | AgronomicIconName | UiIconName;
 
@@ -354,6 +368,15 @@ export const SEMANTIC_ICON_MAP: Record<string, LucideIcon> = {
   activity: Activity,
   trending_up: TrendingUp,
   'trending-up': TrendingUp,
+  share: Share2,
+  copy: Copy,
+  external_link: ExternalLink,
+  'external-link': ExternalLink,
+  lock: Lock,
+  book: BookOpen,
+  notebook: BookOpen,
+  book_open: BookOpen,
+  'book-open': BookOpen,
 };
 
 /**
