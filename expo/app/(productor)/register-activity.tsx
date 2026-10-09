@@ -1,7 +1,8 @@
 // expo/app/(productor)/register-activity.tsx
-// Cuaderno Digital de Campo - Registro Sencillo de Labores para el Productor
-// Diseñado para agricultores de Andarapa: fácil de entender, botones táctiles gigantes, cero tecnicismos, cero emojis.
-// Cumple con contratos oficiales de AGRONEX, reglas agronómicas (RN-02 fecha válida, RN-03 materia seca >= 21.5% exportación).
+// Cuaderno Digital de Campo - Registro de Labores para el Productor
+// Andean Botanical Precision (Enterprise Agritech OS) • Cero Emojis
+// Conexión reactiva instantánea (0 ms de latencia visual) con Snapshot y Outbox offline-first.
+// Cumple con reglas agronómicas: RN-02 (fecha válida en America/Lima), RN-03 (materia seca >= 21.5% exportación).
 
 import React, { useState, useMemo } from 'react';
 import {
@@ -10,25 +11,25 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  Image,
   Platform,
   Modal,
-  useWindowDimensions,
+  TextInput,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
-import { Colors } from '../../src/theme/colors';
-import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
-import { Header } from '../../src/components/Header';
-import { UserAvatar } from '../../src/components/UserAvatar';
+import { useTheme } from '../../src/theme/ThemeProvider';
+import { useResponsive } from '../../src/theme/useResponsive';
+import { Radius, Spacing, Fonts, Shadows } from '../../src/theme/tokens';
+import { Icon, type SemanticIconName } from '../../src/theme/icons';
+import { Header } from '../../src/components/ui/Header';
+import { Card, Badge } from '../../src/components/ui';
 import { FieldStepper } from '../../src/components/FieldStepper';
-import { FieldChipGroup } from '../../src/components/FieldChipGroup';
+import { FieldChipGroup, type FieldChipOption } from '../../src/components/FieldChipGroup';
 import { SelectLotModal } from '../../src/components/modals/SelectLotModal';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
-import { AgroIcon } from '../../src/components/AgroIcon';
 import { LaborSuccessBadge } from '../../src/components/illustrations';
 import {
   MAX_EVIDENCE_PHOTOS,
@@ -36,6 +37,7 @@ import {
   resizeWebDataUri,
   type PickerAssetLike,
 } from '../../src/utils/photoEvidence';
+import { SIMPLE_LABORS, type SimpleLaborOption } from '../../src/utils/labors';
 import {
   getTodayLimaKey,
   validateNonFutureDate,
@@ -46,31 +48,26 @@ import {
   type LocalEvidenceInput,
 } from '../../../packages/contracts/src';
 
-interface SimpleLaborOption {
-  key: ActivityType;
-  title: string;
-  sub: string;
-  icon: keyof typeof MaterialIcons.glyphMap;
-  color: string;
+function triggerLightHaptic() {
+  if (Platform.OS !== 'web') {
+    try {
+      const Haptics = require('expo-haptics');
+      Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle?.Light);
+    } catch {
+      // Entorno sin soporte de hápticos
+    }
+  }
 }
 
-const SIMPLE_LABORS: SimpleLaborOption[] = [
-  { key: 'COSECHA', title: 'Cosechar', sub: 'Anotar jabas cosechadas', icon: 'shopping-basket', color: '#A25700' },
-  { key: 'RIEGO', title: 'Regar', sub: 'Horas y método de riego', icon: 'water-drop', color: '#1D5C7A' },
-  { key: 'FERTILIZACION', title: 'Abonar / Biol', sub: 'Nutrición del árbol y suelo', icon: 'eco', color: '#1F6B43' },
-  { key: 'PODA', title: 'Podar', sub: 'Limpieza de ramas secas', icon: 'content-cut', color: '#6B3FA0' },
-  { key: 'SANIDAD', title: 'Curar Plagas', sub: 'Control de trips y queresas', icon: 'pest-control', color: '#B42318' },
-  { key: 'POSTCOSECHA', title: 'Clasificar Fruta', sub: 'Selección y pesado de palta', icon: 'inventory-2', color: '#8A5A12' },
-  { key: 'APLICACION_INSUMOS', title: 'Echar Insumo', sub: 'Foliares y bioestimulantes', icon: 'science', color: '#0D766E' },
-];
+export { SIMPLE_LABORS, type SimpleLaborOption };
 
 export default function RegisterActivityScreen() {
   const router = useRouter();
   const { lotId } = useLocalSearchParams<{ lotId?: string }>();
   const { snapshot, dispatch } = useApp();
   const toast = useToast();
-  const { width } = useWindowDimensions();
-  const isDesktop = width >= 1024;
+  const { colors } = useTheme();
+  const { isDesktop } = useResponsive();
 
   const lots = snapshot?.lots || [];
   const defaultLotId = lots[0]?.id || '1';
@@ -83,10 +80,8 @@ export default function RegisterActivityScreen() {
 
   // Tipo de Labor Activa
   const [activityType, setActivityType] = useState<ActivityType>('COSECHA');
-  const [date, setDate] = useState(getTodayLimaKey());
   const [photos, setPhotos] = useState<LocalEvidenceInput[]>([]);
   const [inspectIndex, setInspectIndex] = useState(0);
-  const [photoError, setPhotoError] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Fechas rápidas de campo (RN-02: No futuras en America/Lima)
@@ -99,6 +94,7 @@ export default function RegisterActivityScreen() {
     const dd = String(d.getDate()).padStart(2, '0');
     return `${yyyy}-${mm}-${dd}`;
   }, [todayLima]);
+
   const dayBeforeYesterdayLima = useMemo(() => {
     const parts = todayLima.split('-').map(Number);
     const d = new Date(parts[0], parts[1] - 1, parts[2] - 2);
@@ -108,43 +104,28 @@ export default function RegisterActivityScreen() {
     return `${yyyy}-${mm}-${dd}`;
   }, [todayLima]);
 
-  const dateOptions = [
-    { key: todayLima, label: 'Hoy', subLabel: 'Labor de hoy' },
-    { key: yesterdayLima, label: 'Ayer', subLabel: 'Realizada ayer' },
-    { key: dayBeforeYesterdayLima, label: 'Anteayer', subLabel: 'Hace 2 días' },
+  const [date, setDate] = useState(todayLima);
+  const [customDateInput, setCustomDateInput] = useState(todayLima);
+  const [isCustomDateMode, setIsCustomDateMode] = useState(false);
+
+  const dateOptions: FieldChipOption[] = [
+    { key: todayLima, label: 'Hoy', subLabel: 'Labor de hoy', semanticIcon: 'calendar' },
+    { key: yesterdayLima, label: 'Ayer', subLabel: 'Labor de ayer', semanticIcon: 'calendar' },
+    { key: dayBeforeYesterdayLima, label: 'Anteayer', subLabel: 'Hace 2 días', semanticIcon: 'calendar' },
+    { key: 'CUSTOM', label: 'Otra fecha', subLabel: 'Fecha anterior', semanticIcon: 'clock' },
   ];
 
-  // 1. Cosecha (Valores amigables reales - 1 jaba inicial)
+  const isCurrentDateValid = validateNonFutureDate(date);
+
+  // 1. Cosecha
   const [cratesCount, setCratesCount] = useState(1);
   const [harvestDestiny, setHarvestDestiny] = useState<'EXPORTACION' | 'NACIONAL' | 'AGROINDUSTRIA'>('EXPORTACION');
   const [dryMatter, setDryMatter] = useState(23.4);
   const [caliber, setCaliber] = useState('Calibre 14-16');
 
-  // Función de reinicio completo del formulario
-  const resetForm = () => {
-    setPhotos([]);
-    setInspectIndex(0);
-    setPhotoError(false);
-    setErrorMsg(null);
-    setDate(getTodayLimaKey());
-    setCratesCount(1);
-    setHarvestDestiny('EXPORTACION');
-    setDryMatter(23.4);
-    setDurationHours(2.0);
-    setVolumeM3(15);
-    setDoseKg(10);
-    setFertilizerType('ORGANICO');
-    setFertilizerName('Biol Enriquecido');
-    setWaitingPeriodDays(14);
-    setTemperatureCelsius(5.5);
-    setStorageDays(3);
-    setWashDisinfectionKey('SI');
-  };
-
   // 2. Riego
   const [irrigationMethod, setIrrigationMethod] = useState<'GOTEO' | 'GRAVEDAD' | 'ASPERSION'>('GOTEO');
   const [durationHours, setDurationHours] = useState(2.5);
-  const [volumeM3, setVolumeM3] = useState(18);
   const [waterSource, setWaterSource] = useState('Canal Huaycco Alto');
 
   // 3. Fertilización
@@ -164,16 +145,32 @@ export default function RegisterActivityScreen() {
   const [waitingPeriodDays, setWaitingPeriodDays] = useState(14);
 
   // 6. Postcosecha
-  const [packagingBatch] = useState('BATCH-2024-HASS-088');
   const [washDisinfectionKey, setWashDisinfectionKey] = useState('SI');
-  const [temperatureCelsius, setTemperatureCelsius] = useState(5.5);
   const [storageDays, setStorageDays] = useState(3);
 
   // 7. Aplicación de Insumos
   const [insumoType, setInsumoType] = useState<'ENMIENDA_SUELO' | 'BIOESTIMULANTE' | 'REGULADOR_CRECIMIENTO'>('BIOESTIMULANTE');
   const [insumoName, setInsumoName] = useState('Extracto de Algas');
-  const [doseTotal, setDoseTotal] = useState('2.5 L/ha');
-  const [agronomicPurpose, setAgronomicPurpose] = useState('Estimular floración y cuajado del fruto');
+
+  // Función de reinicio completo del formulario
+  const resetForm = () => {
+    setPhotos([]);
+    setInspectIndex(0);
+    setErrorMsg(null);
+    setDate(getTodayLimaKey());
+    setCustomDateInput(getTodayLimaKey());
+    setIsCustomDateMode(false);
+    setCratesCount(1);
+    setHarvestDestiny('EXPORTACION');
+    setDryMatter(23.4);
+    setDurationHours(2.5);
+    setDoseKg(25);
+    setFertilizerType('ORGANICO');
+    setFertilizerName('Biol Enriquecido');
+    setWaitingPeriodDays(14);
+    setStorageDays(3);
+    setWashDisinfectionKey('SI');
+  };
 
   const activeLot = lots.find((l) => l.id === selectedLotId) || lots[0];
   const activeParcel = snapshot?.parcels?.find((p) => p.id === activeLot?.parcelId);
@@ -184,7 +181,7 @@ export default function RegisterActivityScreen() {
   const estimatedKg = cratesCount * 20;
   const isDryMatterExportPass = dryMatter >= 21.5;
 
-  // Estado del Modal de Éxito con Emblema de OpenDesign
+  // Estado del Modal de Éxito
   const [isSuccessModalVisible, setIsSuccessModalVisible] = useState(false);
   const [savedSuccessSummary, setSavedSuccessSummary] = useState('');
 
@@ -208,7 +205,6 @@ export default function RegisterActivityScreen() {
       const merged = [...prev, ...incoming].slice(0, MAX_EVIDENCE_PHOTOS);
       return merged;
     });
-    setPhotoError(false);
   };
 
   // Manejo de Cámara y Fotos
@@ -251,6 +247,7 @@ export default function RegisterActivityScreen() {
   };
 
   const handleLaunchCamera = async () => {
+    triggerLightHaptic();
     if (Platform.OS === 'web') {
       openWebFilePicker(true);
       return;
@@ -271,27 +268,46 @@ export default function RegisterActivityScreen() {
   };
 
   const removePhoto = (id: string) => {
+    triggerLightHaptic();
     setPhotos((prev) => prev.filter((p) => p.id !== id));
     setInspectIndex(0);
+  };
+
+  const handleDateSelect = (key: string) => {
+    if (key === 'CUSTOM') {
+      setIsCustomDateMode(true);
+    } else {
+      setIsCustomDateMode(false);
+      setDate(key);
+      setCustomDateInput(key);
+    }
+  };
+
+  const handleCustomDateChange = (val: string) => {
+    setCustomDateInput(val);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+      setDate(val);
+    }
   };
 
   // Guardado de la Labor
   const handleSubmit = (registerAnother = false) => {
     setErrorMsg(null);
+    triggerLightHaptic();
 
-    // RN-02: No fechas futuras
+    // RN-02: No fechas futuras en zona America/Lima
     if (!validateNonFutureDate(date)) {
-      const msg = 'La fecha no puede ser futura.';
+      const msg = 'RN-02: La fecha no puede ser futura en la zona horaria de Andarapa (America/Lima).';
       setErrorMsg(msg);
-      toast.error('Fecha inválida', msg);
+      toast.error('Fecha Inválida (RN-02)', msg);
       return;
     }
 
     // RN-03: Control de materia seca para exportación
     if (activityType === 'COSECHA' && harvestDestiny === 'EXPORTACION' && dryMatter < 21.5) {
-      const msg = 'Para exportar palta Hass, la materia seca debe ser de 21.5% o más. Si cosechó antes, elija "Mercado Nacional".';
+      const msg = 'RN-03: Para exportar palta Hass, la materia seca debe ser de 21.5% o más. Si cosechó antes, elija "Mercado Local".';
       setErrorMsg(msg);
-      toast.warning('Atención en Cosecha', msg);
+      toast.warning('Criterio de Exportación (RN-03)', msg);
       return;
     }
 
@@ -311,7 +327,6 @@ export default function RegisterActivityScreen() {
         specificData = {
           method: irrigationMethod,
           durationHours,
-          volumeM3,
           waterSource,
         };
         break;
@@ -341,9 +356,9 @@ export default function RegisterActivityScreen() {
         break;
       case 'POSTCOSECHA':
         specificData = {
-          packagingBatch,
+          packagingBatch: 'BATCH-2024-HASS-088',
           washDisinfection: washDisinfectionKey === 'SI',
-          temperatureCelsius,
+          temperatureCelsius: 5.5,
           storageDays,
         };
         break;
@@ -351,8 +366,8 @@ export default function RegisterActivityScreen() {
         specificData = {
           productType: insumoType,
           productName: insumoName,
-          doseTotal,
-          purpose: agronomicPurpose,
+          doseTotal: '2.5 L/ha',
+          purpose: 'Estimular floración y cuajado del fruto',
         };
         break;
     }
@@ -382,32 +397,32 @@ export default function RegisterActivityScreen() {
     let summaryText = '';
     switch (activityType) {
       case 'COSECHA':
-        summaryText = `${cratesCount} jabas cosechadas (~${estimatedKg} kg) con ${dryMatter}% de materia seca`;
+        summaryText = `${cratesCount} jabas cosechadas (~${estimatedKg} kg) con ${dryMatter}% MS (${harvestDestiny})`;
         break;
       case 'RIEGO':
-        summaryText = `${durationHours} horas de riego por ${irrigationMethod === 'GOTEO' ? 'goteo' : 'surco'}`;
+        summaryText = `${durationHours} horas de riego por ${irrigationMethod.toLowerCase()}`;
         break;
       case 'FERTILIZACION':
-        summaryText = `${doseKg} kg de ${fertilizerName}`;
+        summaryText = `${doseKg} kg de ${fertilizerName} (${fertilizerType.toLowerCase()})`;
         break;
       case 'PODA':
         summaryText = `Poda ${pruningType.toLowerCase()} en ${activeLot?.code || 'lote'}`;
         break;
       case 'SANIDAD':
-        summaryText = `Control fitosanitario contra ${targetPest}`;
+        summaryText = `Control fitosanitario contra ${targetPest} (${productName})`;
         break;
       case 'POSTCOSECHA':
-        summaryText = `Clasificación y empaque de fruta`;
+        summaryText = `Clasificación ${caliber} con ${storageDays} días de acopio`;
         break;
       case 'APLICACION_INSUMOS':
-        summaryText = `Aplicación de ${insumoName}`;
+        summaryText = `Aplicación de ${insumoName} (${insumoType.toLowerCase()})`;
         break;
       default:
         summaryText = `Labor de ${activityType} registrada`;
     }
 
     if (registerAnother) {
-      toast.success('Trabajo Guardado', 'Se guardó en tu teléfono. Ya puedes anotar otro trabajo.');
+      toast.success('Trabajo Guardado', 'Se guardó en tu cuaderno local. Listo para anotar otro trabajo.');
       resetForm();
     } else {
       setSavedSuccessSummary(summaryText);
@@ -415,8 +430,28 @@ export default function RegisterActivityScreen() {
     }
   };
 
+  const getLaborAccentColor = (key: SimpleLaborOption['accentKey']) => {
+    switch (key) {
+      case 'harvest':
+        return { main: colors.harvest, soft: colors.harvestSoft };
+      case 'irrigation':
+        return { main: colors.irrigation, soft: colors.irrigationSoft };
+      case 'pruning':
+        return { main: colors.pruning, soft: colors.pruningSoft };
+      case 'danger':
+        return { main: colors.danger, soft: colors.dangerSoft };
+      case 'warning':
+        return { main: colors.warning, soft: colors.warningSoft };
+      case 'primaryDark':
+        return { main: colors.primaryDark, soft: colors.primarySoft };
+      case 'primary':
+      default:
+        return { main: colors.primary, soft: colors.primarySoft };
+    }
+  };
+
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header
         title="Anotar Trabajo"
         subtitle={`${activeLot?.code || 'Lote 1'} • ${activeParcel?.name || 'Sector Huaycco'}`}
@@ -429,137 +464,292 @@ export default function RegisterActivityScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.canvas, isDesktop && styles.canvasDesktop]}>
-          <View style={styles.columnWrapper}>
-            {/* Mensaje de Ayuda / Error Amigable */}
-            {errorMsg ? (
-              <View style={styles.alertCard} accessibilityRole="alert">
-                <MaterialIcons name="info" size={22} color={Colors.tertiary} style={{ marginRight: 8 }} />
-                <Text style={styles.alertText}>{errorMsg}</Text>
+          {/* Mensaje de Error / Alerta RN-02 */}
+          {errorMsg ? (
+            <Card
+              variant="flat"
+              style={[
+                styles.alertCard,
+                {
+                  backgroundColor: colors.dangerSoft,
+                  borderColor: colors.danger,
+                },
+              ]}
+              accessibilityRole="alert"
+            >
+              <View style={styles.alertHeaderRow}>
+                <Icon name="alert" size={20} color={colors.danger} />
+                <Text style={[styles.alertText, { color: colors.danger }]}>
+                  {errorMsg}
+                </Text>
               </View>
-            ) : null}
+            </Card>
+          ) : null}
 
-            {/* SECCIÓN 1: DÓNDE ESTÁS TRABAJANDO (Lote) */}
-            <View style={styles.sectionCard}>
-              <View style={styles.sectionHeaderRow}>
-                <View style={styles.stepBadge}>
-                  <Text style={styles.stepBadgeText}>1</Text>
+          {/* SECCIÓN 1: DÓNDE Y CUÁNDO TRABAJASTE (Lote & Fecha RN-02) */}
+          <Card style={styles.sectionCard} variant="outlined">
+            <View style={styles.sectionHeaderRow}>
+              <View style={[styles.stepBadge, { backgroundColor: colors.primary }]}>
+                <Text style={styles.stepBadgeText}>1</Text>
+              </View>
+              <View style={styles.sectionHeaderCol}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  Lote y Fecha de Labor
+                </Text>
+                <Text style={[styles.sectionHelper, { color: colors.textMuted }]}>
+                  Selecciona la ubicación y fecha del trabajo realizado
+                </Text>
+              </View>
+            </View>
+
+            {/* Selector de Lote */}
+            <View
+              style={[
+                styles.lotBox,
+                {
+                  backgroundColor: colors.surfaceSubtle,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <View style={styles.lotLeft}>
+                <View style={[styles.lotIconCircle, { backgroundColor: colors.primarySoft }]}>
+                  <Icon name="lot" size={22} color={colors.primary} />
                 </View>
-                <Text style={styles.sectionTitle}>¿En qué lote trabajaste?</Text>
+                <View style={styles.lotMetaCol}>
+                  <View style={styles.lotCodeRow}>
+                    <Text style={[styles.lotCode, { color: colors.text }]}>
+                      {activeLot?.code || 'LOTE-AND-001'}
+                    </Text>
+                    <Badge variant="success" size="sm" label="HASS" />
+                  </View>
+                  <Text style={[styles.lotSub, { color: colors.textMuted }]}>
+                    {activeParcel?.name || 'Sector Huaycco'} • {activeLot?.treeCount || 340} árboles
+                  </Text>
+                </View>
               </View>
 
-              <View style={styles.lotBox}>
-                <View style={styles.lotLeft}>
-                  <MaterialIcons name="nature" size={24} color={Colors.primary} style={{ marginRight: 8 }} />
-                  <View>
-                    <Text style={styles.lotCode}>{activeLot?.code || 'LOTE-AND-001'}</Text>
-                    <Text style={styles.lotSub}>
-                      {activeParcel?.name || 'Sector Huaycco'} • Palto Hass
+              <TouchableOpacity
+                style={[
+                  styles.changeLotBtn,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.borderStrong,
+                  },
+                ]}
+                onPress={() => {
+                  triggerLightHaptic();
+                  setIsLotModalVisible(true);
+                }}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Cambiar de lote"
+              >
+                <Text style={[styles.changeLotBtnText, { color: colors.primary }]}>
+                  Cambiar
+                </Text>
+                <Icon name="arrow_right" size={16} color={colors.primary} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Selector de Fecha de la Labor (RN-02: No futuras en America/Lima) */}
+            <View style={styles.dateSelectorContainer}>
+              <FieldChipGroup
+                label="¿Cuándo realizaste esta labor?"
+                helperText="Regla RN-02: No se admiten fechas futuras en Andarapa"
+                options={dateOptions}
+                selectedKey={isCustomDateMode ? 'CUSTOM' : date}
+                onSelect={handleDateSelect}
+              />
+
+              {/* Input de Fecha Personalizada */}
+              {isCustomDateMode && (
+                <View
+                  style={[
+                    styles.customDateBox,
+                    {
+                      backgroundColor: colors.surfaceSubtle,
+                      borderColor: colors.borderStrong,
+                    },
+                  ]}
+                >
+                  <View style={styles.customDateLabelRow}>
+                    <Icon name="calendar" size={18} color={colors.primary} />
+                    <Text style={[styles.customDateLabel, { color: colors.text }]}>
+                      Ingresar fecha exacta (AAAA-MM-DD):
                     </Text>
                   </View>
-                </View>
-                <TouchableOpacity
-                  style={styles.changeLotBtn}
-                  onPress={() => setIsLotModalVisible(true)}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cambiar de lote"
-                >
-                  <Text style={styles.changeLotBtnText}>Cambiar</Text>
-                  <MaterialIcons name="swap-horiz" size={18} color={Colors.primary} />
-                </TouchableOpacity>
-              </View>
-
-              {/* Selector de fecha de la labor (RN-02: No futuras en America/Lima) */}
-              <View style={{ marginTop: Spacing.md }}>
-                <FieldChipGroup
-                  label="¿Cuándo realizaste esta labor?"
-                  options={dateOptions}
-                  selectedKey={date}
-                  onSelect={(k) => setDate(k)}
-                />
-              </View>
-            </View>
-
-            {/* SECCIÓN 2: QUÉ TRABAJO HICISTE HOY */}
-            <View style={styles.sectionCard}>
-              <View style={styles.sectionHeaderRow}>
-                <View style={styles.stepBadge}>
-                  <Text style={styles.stepBadgeText}>2</Text>
-                </View>
-                <Text style={styles.sectionTitle}>¿Qué trabajo hiciste hoy?</Text>
-              </View>
-
-              <View style={styles.laborsGrid}>
-                {SIMPLE_LABORS.map((item) => {
-                  const isSelected = activityType === item.key;
-                  return (
-                    <TouchableOpacity
-                      key={item.key}
-                      style={[styles.laborBtn, isSelected && styles.laborBtnSelected]}
-                      onPress={() => setActivityType(item.key)}
-                      activeOpacity={0.8}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: isSelected }}
-                      accessibilityLabel={item.title}
-                    >
-                      <View style={[styles.laborIconWrap, isSelected && styles.laborIconWrapSelected]}>
-                        <AgroIcon name={item.key} size={28} />
-                      </View>
-                      <View style={styles.laborTextCol}>
-                        <Text style={[styles.laborTitle, isSelected && styles.laborTitleSelected]}>
-                          {item.title}
-                        </Text>
-                        <Text style={[styles.laborSub, isSelected && styles.laborSubSelected]}>
-                          {item.sub}
-                        </Text>
-                      </View>
-                      {isSelected ? (
-                        <MaterialIcons name="check-circle" size={20} color={Colors.primary} />
-                      ) : null}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* SECCIÓN 3: CUÁNTO Y CÓMO LO HICISTE */}
-            <View style={styles.sectionCard}>
-              <View style={styles.sectionHeaderRow}>
-                <View style={styles.stepBadge}>
-                  <Text style={styles.stepBadgeText}>3</Text>
-                </View>
-                <Text style={styles.sectionTitle}>Detalles del trabajo</Text>
-              </View>
-
-              {/* DETALLES DE COSECHA */}
-              {activityType === 'COSECHA' && (
-                <View style={styles.detailsGap}>
-                  <FieldStepper
-                    label="¿Cuántas jabas cosechaste?"
-                    value={cratesCount}
-                    onChange={setCratesCount}
-                    unit="jabas"
-                    min={1}
-                    max={500}
-                    step={1}
-                    quickIncrements={[5, 10, 20]}
-                    helperText={`Equivale a ~${estimatedKg} kilos de fruta`}
-                  />
-
-                  <FieldChipGroup
-                    label="¿A dónde se llevará la fruta?"
-                    options={[
-                      { key: 'EXPORTACION', label: 'Para Exportar', subLabel: 'Fruta de calidad exterior', iconName: 'flight-takeoff' },
-                      { key: 'NACIONAL', label: 'Mercado Local', subLabel: 'Venta en Andahuaylas o Lima', iconName: 'storefront' },
-                      { key: 'AGROINDUSTRIA', label: 'Procesamiento', subLabel: 'Para pulpa o aceite', iconName: 'factory' },
+                  <TextInput
+                    style={[
+                      styles.customDateInput,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: isCurrentDateValid ? colors.borderStrong : colors.danger,
+                        color: colors.text,
+                      },
                     ]}
-                    selectedKey={harvestDestiny}
-                    onSelect={(k) => setHarvestDestiny(k as any)}
+                    value={customDateInput}
+                    onChangeText={handleCustomDateChange}
+                    placeholder="YYYY-MM-DD"
+                    placeholderTextColor={colors.textMuted}
+                    maxLength={10}
+                    accessibilityLabel="Fecha de labor AAAA-MM-DD"
                   />
+                </View>
+              )}
 
-                  {harvestDestiny === 'EXPORTACION' && (
+              {/* Indicador de Validación RN-02 */}
+              <View style={styles.dateValidationRow}>
+                {isCurrentDateValid ? (
+                  <View style={styles.validationBadgeOk}>
+                    <Icon name="check" size={16} color={colors.primary} />
+                    <Text style={[styles.validationTextOk, { color: colors.primary }]}>
+                      Fecha conforme (RN-02: {date} en America/Lima)
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={styles.validationBadgeErr}>
+                    <Icon name="alert" size={16} color={colors.danger} />
+                    <Text style={[styles.validationTextErr, { color: colors.danger }]}>
+                      Fecha futura no permitida por regla RN-02
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          </Card>
+
+          {/* SECCIÓN 2: QUÉ TRABAJO HICISTE HOY (Iconografía Vectorial Limpia) */}
+          <Card style={styles.sectionCard} variant="outlined">
+            <View style={styles.sectionHeaderRow}>
+              <View style={[styles.stepBadge, { backgroundColor: colors.primary }]}>
+                <Text style={styles.stepBadgeText}>2</Text>
+              </View>
+              <View style={styles.sectionHeaderCol}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  ¿Qué trabajo hiciste hoy?
+                </Text>
+                <Text style={[styles.sectionHelper, { color: colors.textMuted }]}>
+                  Selecciona la labor técnica ejecutada en el lote
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.laborsGrid}>
+              {SIMPLE_LABORS.map((item) => {
+                const isSelected = activityType === item.key;
+                const { main, soft } = getLaborAccentColor(item.accentKey);
+                return (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[
+                      styles.laborBtn,
+                      {
+                        backgroundColor: isSelected ? soft : colors.surface,
+                        borderColor: isSelected ? main : colors.borderStrong,
+                      },
+                      isSelected && Shadows.tactile1,
+                    ]}
+                    onPress={() => {
+                      triggerLightHaptic();
+                      setActivityType(item.key);
+                    }}
+                    activeOpacity={0.8}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isSelected }}
+                    accessibilityLabel={item.title}
+                  >
+                    <View
+                      style={[
+                        styles.laborIconWrap,
+                        {
+                          backgroundColor: isSelected ? main : colors.surfaceSubtle,
+                        },
+                      ]}
+                    >
+                      <Icon
+                        name={item.iconName}
+                        size={24}
+                        color={isSelected ? '#FFFFFF' : main}
+                      />
+                    </View>
+
+                    <View style={styles.laborTextCol}>
+                      <Text
+                        style={[
+                          styles.laborTitle,
+                          { color: isSelected ? main : colors.text },
+                        ]}
+                      >
+                        {item.title}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.laborSub,
+                          { color: isSelected ? colors.textSecondary : colors.textMuted },
+                        ]}
+                      >
+                        {item.sub}
+                      </Text>
+                    </View>
+
+                    {isSelected ? (
+                      <View style={styles.checkIconWrap}>
+                        <Icon name="check" size={18} color={main} />
+                      </View>
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </Card>
+
+          {/* SECCIÓN 3: CUÁNTO Y CÓMO LO HICISTE (Steppers Táctiles de Alta Visibilidad) */}
+          <Card style={styles.sectionCard} variant="outlined">
+            <View style={styles.sectionHeaderRow}>
+              <View style={[styles.stepBadge, { backgroundColor: colors.primary }]}>
+                <Text style={styles.stepBadgeText}>3</Text>
+              </View>
+              <View style={styles.sectionHeaderCol}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  Detalles y Cantidades de Labor
+                </Text>
+                <Text style={[styles.sectionHelper, { color: colors.textMuted }]}>
+                  Controles de gran formato con objetivos táctiles para guantes de campo
+                </Text>
+              </View>
+            </View>
+
+            {/* DETALLES DE COSECHA */}
+            {activityType === 'COSECHA' && (
+              <View style={styles.detailsGap}>
+                <FieldStepper
+                  label="¿Cuántas jabas cosechaste?"
+                  value={cratesCount}
+                  onChange={setCratesCount}
+                  unit="jabas"
+                  min={1}
+                  max={500}
+                  step={1}
+                  quickIncrements={[5, 10, 20]}
+                  helperText={`Equivale a ~${estimatedKg} kg de fruta fresca (20 kg/jaba)`}
+                />
+
+                <FieldChipGroup
+                  label="¿A dónde se llevará la fruta?"
+                  options={[
+                    { key: 'EXPORTACION', label: 'Para Exportar', subLabel: 'Fruta de calidad exterior', semanticIcon: 'harvest' },
+                    { key: 'NACIONAL', label: 'Mercado Local', subLabel: 'Venta en Andahuaylas o Lima', semanticIcon: 'lot' },
+                    { key: 'AGROINDUSTRIA', label: 'Procesamiento', subLabel: 'Para pulpa o aceite', semanticIcon: 'postcosecha' },
+                  ]}
+                  selectedKey={harvestDestiny}
+                  onSelect={(k) => setHarvestDestiny(k as any)}
+                />
+
+                {harvestDestiny === 'EXPORTACION' && (
+                  <View style={styles.dryMatterSection}>
                     <FieldStepper
-                      label="Materia seca medida"
+                      label="Materia seca medida (% MS)"
                       value={dryMatter}
                       onChange={setDryMatter}
                       unit="% MS"
@@ -567,283 +757,349 @@ export default function RegisterActivityScreen() {
                       max={32.0}
                       step={0.1}
                       quickIncrements={[21.5, 22.5, 23.5]}
-                      helperText={isDryMatterExportPass ? 'Apto para exportación (≥ 21.5%)' : 'Aún bajo (mínimo 21.5%)'}
+                      helperText={
+                        isDryMatterExportPass
+                          ? 'RN-03: Conforme para exportación (≥ 21.5% MS)'
+                          : 'RN-03: Insuficiente para exportación (mínimo 21.5% MS)'
+                      }
                     />
-                  )}
 
-                  <FieldChipGroup
-                    label="Tamaño predominante de la palta"
-                    options={[
-                      { key: 'Calibre 14-16', label: 'Mediana (14-16)', subLabel: 'Tamaño preferido' },
-                      { key: 'Calibre 12-14', label: 'Grande (12-14)', subLabel: 'Palta pesada' },
-                      { key: 'Calibre 18-20', label: 'Pequeña (18-20)', subLabel: 'Palta estándar' },
-                      { key: 'Descarte', label: 'Segunda / Descarte', subLabel: 'Para mercado local' },
-                    ]}
-                    selectedKey={caliber}
-                    onSelect={setCaliber}
-                  />
-                </View>
-              )}
+                    <View
+                      style={[
+                        styles.dryMatterFeedback,
+                        {
+                          backgroundColor: isDryMatterExportPass ? colors.primarySoft : colors.warningSoft,
+                          borderColor: isDryMatterExportPass ? colors.primary : colors.warning,
+                        },
+                      ]}
+                    >
+                      <Icon
+                        name={isDryMatterExportPass ? 'check' : 'alert'}
+                        size={18}
+                        color={isDryMatterExportPass ? colors.primary : colors.warning}
+                      />
+                      <Text
+                        style={[
+                          styles.dryMatterFeedbackText,
+                          { color: isDryMatterExportPass ? colors.primaryDark : colors.warning },
+                        ]}
+                      >
+                        {isDryMatterExportPass
+                          ? 'Materia seca óptima para embarque internacional de palto Hass.'
+                          : 'Advertencia: Si exportas con menos de 21.5%, la fruta no madurará adecuadamente.'}
+                      </Text>
+                    </View>
+                  </View>
+                )}
 
-              {/* DETALLES DE RIEGO */}
-              {activityType === 'RIEGO' && (
-                <View style={styles.detailsGap}>
-                  <FieldStepper
-                    label="¿Cuántas horas regaste?"
-                    value={durationHours}
-                    onChange={setDurationHours}
-                    unit="horas"
-                    min={0.5}
-                    max={24}
-                    step={0.5}
-                    quickIncrements={[1, 2, 4]}
-                    helperText="Tiempo que corrió el agua"
-                  />
+                <FieldChipGroup
+                  label="Tamaño predominante de la palta"
+                  options={[
+                    { key: 'Calibre 14-16', label: 'Mediana (14-16)', subLabel: 'Tamaño preferido' },
+                    { key: 'Calibre 12-14', label: 'Grande (12-14)', subLabel: 'Palta pesada' },
+                    { key: 'Calibre 18-20', label: 'Pequeña (18-20)', subLabel: 'Palta estándar' },
+                    { key: 'Descarte', label: 'Segunda / Descarte', subLabel: 'Para mercado local' },
+                  ]}
+                  selectedKey={caliber}
+                  onSelect={setCaliber}
+                />
+              </View>
+            )}
 
-                  <FieldChipGroup
-                    label="¿Cómo regaste?"
-                    options={[
-                      { key: 'GOTEO', label: 'Por Goteo', subLabel: 'Mangueras con goteros', iconName: 'water-drop' },
-                      { key: 'GRAVEDAD', label: 'Por Gravedad', subLabel: 'Pase por surco de tierra', iconName: 'waves' },
-                      { key: 'ASPERSION', label: 'Por Aspersión', subLabel: 'Aspersores en alto', iconName: 'shower' },
-                    ]}
-                    selectedKey={irrigationMethod}
-                    onSelect={(k) => setIrrigationMethod(k as any)}
-                  />
+            {/* DETALLES DE RIEGO */}
+            {activityType === 'RIEGO' && (
+              <View style={styles.detailsGap}>
+                <FieldStepper
+                  label="¿Cuántas horas regaste?"
+                  value={durationHours}
+                  onChange={setDurationHours}
+                  unit="horas"
+                  min={0.5}
+                  max={24}
+                  step={0.5}
+                  quickIncrements={[1, 2, 4]}
+                  helperText="Tiempo de apertura de válvulas"
+                />
 
-                  <FieldChipGroup
-                    label="¿De dónde vino el agua?"
-                    columns={1}
-                    options={[
-                      { key: 'Canal Huaycco Alto', label: 'Canal Huaycco Alto', subLabel: 'Agua de quebrada' },
-                      { key: 'Reservorio Comunal', label: 'Reservorio Comunal', subLabel: 'Tanque de la comunidad' },
-                      { key: 'Canal Principal', label: 'Canal Principal Andarapa', subLabel: 'Riego general' },
-                    ]}
-                    selectedKey={waterSource}
-                    onSelect={setWaterSource}
-                  />
-                </View>
-              )}
+                <FieldChipGroup
+                  label="¿Cómo regaste?"
+                  options={[
+                    { key: 'GOTEO', label: 'Por Goteo', subLabel: 'Mangueras tecnificadas', semanticIcon: 'irrigation' },
+                    { key: 'GRAVEDAD', label: 'Por Gravedad', subLabel: 'Surco tradicional', semanticIcon: 'irrigation' },
+                    { key: 'ASPERSION', label: 'Por Aspersión', subLabel: 'Microaspersores', semanticIcon: 'irrigation' },
+                  ]}
+                  selectedKey={irrigationMethod}
+                  onSelect={(k) => setIrrigationMethod(k as any)}
+                />
 
-              {/* DETALLES DE FERTILIZACIÓN */}
-              {activityType === 'FERTILIZACION' && (
-                <View style={styles.detailsGap}>
-                  <FieldChipGroup
-                    label="¿Qué tipo de abono usaste?"
-                    options={[
-                      { key: 'ORGANICO', label: 'Abono Natural', subLabel: 'Biol o compost de la chacra', iconName: 'eco' },
-                      { key: 'FOLIARES', label: 'Foliar a la Hoja', subLabel: 'Fumigado a las hojas', iconName: 'nature' },
-                      { key: 'QUIMICO', label: 'Fertilizante Mineral', subLabel: 'De bolsa o comercial', iconName: 'science' },
-                    ]}
-                    selectedKey={fertilizerType}
-                    onSelect={(k) => setFertilizerType(k as any)}
-                  />
+                <FieldChipGroup
+                  label="¿De dónde vino el agua?"
+                  columns={1}
+                  options={[
+                    { key: 'Canal Huaycco Alto', label: 'Canal Huaycco Alto', subLabel: 'Quebrada natural' },
+                    { key: 'Reservorio Comunal', label: 'Reservorio Comunal', subLabel: 'Tanque de Andarapa' },
+                    { key: 'Canal Principal', label: 'Canal Principal Andarapa', subLabel: 'Riego general' },
+                  ]}
+                  selectedKey={waterSource}
+                  onSelect={setWaterSource}
+                />
+              </View>
+            )}
 
-                  <FieldChipGroup
-                    label="Nombre del abono"
-                    options={[
-                      { key: 'Biol Enriquecido', label: 'Biol Enriquecido', subLabel: 'Preparado propio' },
-                      { key: 'Guano de las Islas', label: 'Guano de las Islas', subLabel: 'Certificado orgánico' },
-                      { key: 'Compost Orgánico', label: 'Compost Maduro', subLabel: 'Materia orgánica' },
-                      { key: 'Sulfato de Potasio', label: 'Sulfato de Potasio', subLabel: 'Para llenado de fruta' },
-                    ]}
-                    selectedKey={fertilizerName}
-                    onSelect={setFertilizerName}
-                  />
+            {/* DETALLES DE FERTILIZACIÓN */}
+            {activityType === 'FERTILIZACION' && (
+              <View style={styles.detailsGap}>
+                <FieldChipGroup
+                  label="¿Qué tipo de abono usaste?"
+                  options={[
+                    { key: 'ORGANICO', label: 'Abono Natural', subLabel: 'Biol o compost de la chacra', semanticIcon: 'fertilizacion' },
+                    { key: 'FOLIARES', label: 'Foliar a la Hoja', subLabel: 'Nutrición directa', semanticIcon: 'fertilizacion' },
+                    { key: 'QUIMICO', label: 'Fertilizante Mineral', subLabel: 'De bolsa o comercial', semanticIcon: 'fertilizacion' },
+                  ]}
+                  selectedKey={fertilizerType}
+                  onSelect={(k) => setFertilizerType(k as any)}
+                />
 
-                  <FieldStepper
-                    label="¿Cuánto echaste en total?"
-                    value={doseKg}
-                    onChange={setDoseKg}
-                    unit="kilos / litros"
-                    min={1}
-                    max={500}
-                    step={5}
-                    quickIncrements={[10, 25, 50]}
-                  />
+                <FieldChipGroup
+                  label="Nombre del abono"
+                  options={[
+                    { key: 'Biol Enriquecido', label: 'Biol Enriquecido', subLabel: 'Preparado propio' },
+                    { key: 'Guano de las Islas', label: 'Guano de las Islas', subLabel: 'Certificado orgánico' },
+                    { key: 'Compost Orgánico', label: 'Compost Maduro', subLabel: 'Materia orgánica' },
+                    { key: 'Sulfato de Potasio', label: 'Sulfato de Potasio', subLabel: 'Llenado de fruta' },
+                  ]}
+                  selectedKey={fertilizerName}
+                  onSelect={setFertilizerName}
+                />
 
-                  <FieldChipGroup
-                    label="¿Cómo lo aplicaste?"
-                    options={[
-                      { key: 'DRENCH', label: 'Al pie del árbol (Drench)', subLabel: 'Directo al tronco' },
-                      { key: 'AL_SUELO', label: 'Al suelo en corona', subLabel: 'Bajo la copa del árbol' },
-                      { key: 'FOLIAR', label: 'Fumigado a las hojas', subLabel: 'Con mochila o bomba' },
-                    ]}
-                    selectedKey={applicationMethod}
-                    onSelect={(k) => setApplicationMethod(k as any)}
-                  />
-                </View>
-              )}
+                <FieldStepper
+                  label="¿Cuánto echaste en total?"
+                  value={doseKg}
+                  onChange={setDoseKg}
+                  unit="kilos / litros"
+                  min={1}
+                  max={500}
+                  step={5}
+                  quickIncrements={[10, 25, 50]}
+                  helperText="Dosis total incorporada al lote"
+                />
 
-              {/* DETALLES DE PODA */}
-              {activityType === 'PODA' && (
-                <View style={styles.detailsGap}>
-                  <FieldChipGroup
-                    label="¿Qué tipo de poda hiciste?"
-                    columns={1}
-                    options={[
-                      { key: 'SANITARIA', label: 'Poda Sanitaria', subLabel: 'Cortar ramas secas, enfermas o rotas', iconName: 'healing' },
-                      { key: 'FORMACION', label: 'Poda de Formación', subLabel: 'Guiar el crecimiento del árbol joven', iconName: 'nature-people' },
-                      { key: 'MANTENIMIENTO', label: 'Poda de Luz y Mantenimiento', subLabel: 'Abrir el centro para que entre el sol', iconName: 'wb-sunny' },
-                    ]}
-                    selectedKey={pruningType}
-                    onSelect={(k) => setPruningType(k as any)}
-                  />
+                <FieldChipGroup
+                  label="¿Cómo lo aplicaste?"
+                  options={[
+                    { key: 'DRENCH', label: 'Al pie del árbol (Drench)', subLabel: 'Directo al tronco' },
+                    { key: 'AL_SUELO', label: 'Al suelo en corona', subLabel: 'Bajo la copa' },
+                    { key: 'FOLIAR', label: 'Fumigado a hojas', subLabel: 'Mochila o bomba' },
+                  ]}
+                  selectedKey={applicationMethod}
+                  onSelect={(k) => setApplicationMethod(k as any)}
+                />
+              </View>
+            )}
 
-                  <FieldChipGroup
-                    label="¿Desinfectaste las tijeras / serrucho?"
-                    options={[
-                      { key: 'SI', label: 'Sí, desinfectado', subLabel: 'Con alcohol o lejía', iconName: 'verified' },
-                      { key: 'NO', label: 'No se desinfectó', subLabel: 'Uso directo', iconName: 'warning' },
-                    ]}
-                    selectedKey={toolsDisinfectedKey}
-                    onSelect={setToolsDisinfectedKey}
-                  />
+            {/* DETALLES DE PODA */}
+            {activityType === 'PODA' && (
+              <View style={styles.detailsGap}>
+                <FieldChipGroup
+                  label="¿Qué tipo de poda hiciste?"
+                  columns={1}
+                  options={[
+                    { key: 'SANITARIA', label: 'Poda Sanitaria', subLabel: 'Cortar ramas secas, enfermas o rotas', semanticIcon: 'pruning' },
+                    { key: 'FORMACION', label: 'Poda de Formación', subLabel: 'Guiar estructura del árbol joven', semanticIcon: 'pruning' },
+                    { key: 'MANTENIMIENTO', label: 'Poda de Luz y Mantenimiento', subLabel: 'Abrir centro para el sol', semanticIcon: 'pruning' },
+                  ]}
+                  selectedKey={pruningType}
+                  onSelect={(k) => setPruningType(k as any)}
+                />
 
-                  <FieldChipGroup
-                    label="¿Sellaste los cortes grandes?"
-                    options={[
-                      { key: 'SI', label: 'Sí, cortes sellados', subLabel: 'Pasta bordelesa o pintura', iconName: 'brush' },
-                      { key: 'NO', label: 'Sin pasta selladora', subLabel: 'Corte expuesto', iconName: 'help-outline' },
-                    ]}
-                    selectedKey={wasteTreatedKey}
-                    onSelect={setWasteTreatedKey}
-                  />
-                </View>
-              )}
+                <FieldChipGroup
+                  label="¿Desinfectaste las herramientas?"
+                  options={[
+                    { key: 'SI', label: 'Sí, desinfectado', subLabel: 'Alcohol o hipoclorito', semanticIcon: 'check' },
+                    { key: 'NO', label: 'No se desinfectó', subLabel: 'Uso directo', semanticIcon: 'alert' },
+                  ]}
+                  selectedKey={toolsDisinfectedKey}
+                  onSelect={setToolsDisinfectedKey}
+                />
 
-              {/* DETALLES DE SANIDAD */}
-              {activityType === 'SANIDAD' && (
-                <View style={styles.detailsGap}>
-                  <FieldChipGroup
-                    label="¿Qué plaga o problema atacó?"
-                    options={[
-                      { key: 'Trips', label: 'Trips', subLabel: 'Mancha la cáscara de la fruta' },
-                      { key: 'Arañita roja', label: 'Arañita Roja', subLabel: 'Seca y amarillea las hojas' },
-                      { key: 'Queresa', label: 'Queresa', subLabel: 'Escama en ramas y tronco' },
-                      { key: 'Antracnosis', label: 'Antracnosis', subLabel: 'Manchas negras o pudrición' },
-                    ]}
-                    selectedKey={targetPest}
-                    onSelect={setTargetPest}
-                  />
+                <FieldChipGroup
+                  label="¿Sellaste los cortes grandes?"
+                  options={[
+                    { key: 'SI', label: 'Sí, cortes sellados', subLabel: 'Pasta bordelesa o pintura', semanticIcon: 'check' },
+                    { key: 'NO', label: 'Sin pasta selladora', subLabel: 'Corte expuesto', semanticIcon: 'alert' },
+                  ]}
+                  selectedKey={wasteTreatedKey}
+                  onSelect={setWasteTreatedKey}
+                />
+              </View>
+            )}
 
-                  <FieldChipGroup
-                    label="¿Qué producto usaste?"
-                    options={[
-                      { key: 'Bio-Neem Andino', label: 'Bio-Neem Andino', subLabel: 'Aceite de neem natural' },
-                      { key: 'Caldo Sulfocálcico', label: 'Caldo Sulfocálcico', subLabel: 'Azufre y cal hervida' },
-                      { key: 'Jabón Potásico', label: 'Jabón Potásico', subLabel: 'Lavado de follaje' },
-                      { key: 'Aceite Agrícola', label: 'Aceite Agrícola', subLabel: 'Para asfixiar queresas' },
-                    ]}
-                    selectedKey={productName}
-                    onSelect={setProductName}
-                  />
+            {/* DETALLES DE SANIDAD */}
+            {activityType === 'SANIDAD' && (
+              <View style={styles.detailsGap}>
+                <FieldChipGroup
+                  label="¿Qué plaga o problema atacó?"
+                  options={[
+                    { key: 'Trips', label: 'Trips', subLabel: 'Manchas en cáscara' },
+                    { key: 'Arañita roja', label: 'Arañita Roja', subLabel: 'Seca hojas' },
+                    { key: 'Queresa', label: 'Queresa', subLabel: 'Escama en ramas' },
+                    { key: 'Antracnosis', label: 'Antracnosis', subLabel: 'Pudrición o manchas' },
+                  ]}
+                  selectedKey={targetPest}
+                  onSelect={setTargetPest}
+                />
 
-                  <FieldStepper
-                    label="Días de espera antes de cosechar"
-                    value={waitingPeriodDays}
-                    onChange={setWaitingPeriodDays}
-                    unit="días"
-                    min={0}
-                    max={60}
-                    step={1}
-                    quickIncrements={[7, 14, 21]}
-                    helperText="Tiempo de carencia para que no queden residuos"
-                  />
-                </View>
-              )}
+                <FieldChipGroup
+                  label="¿Qué producto usaste?"
+                  options={[
+                    { key: 'Bio-Neem Andino', label: 'Bio-Neem Andino', subLabel: 'Aceite de neem' },
+                    { key: 'Caldo Sulfocálcico', label: 'Caldo Sulfocálcico', subLabel: 'Azufre y cal' },
+                    { key: 'Jabón Potásico', label: 'Jabón Potásico', subLabel: 'Lavado de follaje' },
+                    { key: 'Aceite Agrícola', label: 'Aceite Agrícola', subLabel: 'Asfixia queresas' },
+                  ]}
+                  selectedKey={productName}
+                  onSelect={setProductName}
+                />
 
-              {/* DETALLES DE POSTCOSECHA */}
-              {activityType === 'POSTCOSECHA' && (
-                <View style={styles.detailsGap}>
-                  <FieldChipGroup
-                    label="Tamaño seleccionado"
-                    options={[
-                      { key: 'Calibre 14-16', label: 'Calibre 14-16', subLabel: 'Primera calidad' },
-                      { key: 'Calibre 12-14', label: 'Calibre 12-14', subLabel: 'Fruta grande' },
-                      { key: 'Calibre 18-20', label: 'Calibre 18-20', subLabel: 'Fruta estándar' },
-                    ]}
-                    selectedKey={caliber}
-                    onSelect={setCaliber}
-                  />
+                <FieldStepper
+                  label="Días de carencia (Espera antes de cosecha)"
+                  value={waitingPeriodDays}
+                  onChange={setWaitingPeriodDays}
+                  unit="días"
+                  min={0}
+                  max={60}
+                  step={1}
+                  quickIncrements={[7, 14, 21]}
+                  helperText="Tiempo de carencia obligatorio para certificar residuo cero"
+                />
+              </View>
+            )}
 
-                  <FieldStepper
-                    label="Días guardado antes de entregar"
-                    value={storageDays}
-                    onChange={setStorageDays}
-                    unit="días"
-                    min={1}
-                    max={30}
-                    step={1}
-                    quickIncrements={[2, 3, 5]}
-                  />
+            {/* DETALLES DE POSTCOSECHA */}
+            {activityType === 'POSTCOSECHA' && (
+              <View style={styles.detailsGap}>
+                <FieldChipGroup
+                  label="Tamaño seleccionado"
+                  options={[
+                    { key: 'Calibre 14-16', label: 'Calibre 14-16', subLabel: 'Primera calidad' },
+                    { key: 'Calibre 12-14', label: 'Calibre 12-14', subLabel: 'Fruta grande' },
+                    { key: 'Calibre 18-20', label: 'Calibre 18-20', subLabel: 'Fruta estándar' },
+                  ]}
+                  selectedKey={caliber}
+                  onSelect={setCaliber}
+                />
 
-                  <FieldChipGroup
-                    label="¿Lavado y desinfectado?"
-                    options={[
-                      { key: 'SI', label: 'Sí, agua tratada', subLabel: 'Desinfección de campo', iconName: 'verified' },
-                      { key: 'NO', label: 'Sin lavado', subLabel: 'Directo a jaba', iconName: 'help-outline' },
-                    ]}
-                    selectedKey={washDisinfectionKey}
-                    onSelect={setWashDisinfectionKey}
-                  />
-                </View>
-              )}
+                <FieldStepper
+                  label="Días de acopio antes de entrega"
+                  value={storageDays}
+                  onChange={setStorageDays}
+                  unit="días"
+                  min={1}
+                  max={30}
+                  step={1}
+                  quickIncrements={[2, 3, 5]}
+                  helperText="Días bajo sombra o cámara de frío"
+                />
 
-              {/* DETALLES DE INSUMOS */}
-              {activityType === 'APLICACION_INSUMOS' && (
-                <View style={styles.detailsGap}>
-                  <FieldChipGroup
-                    label="Tipo de insumo"
-                    options={[
-                      { key: 'BIOESTIMULANTE', label: 'Bioestimulante', subLabel: 'Para fuerza y brotes' },
-                      { key: 'ENMIENDA_SUELO', label: 'Enmienda de Suelo', subLabel: 'Para mejorar la tierra' },
-                      { key: 'REGULADOR_CRECIMIENTO', label: 'Regulador', subLabel: 'Para cuajado de fruta' },
-                    ]}
-                    selectedKey={insumoType}
-                    onSelect={(k) => setInsumoType(k as any)}
-                  />
+                <FieldChipGroup
+                  label="¿Lavado y desinfectado?"
+                  options={[
+                    { key: 'SI', label: 'Sí, lavado técnico', subLabel: 'Agua clorada', semanticIcon: 'check' },
+                    { key: 'NO', label: 'Sin lavado previo', subLabel: 'Directo a jaba', semanticIcon: 'alert' },
+                  ]}
+                  selectedKey={washDisinfectionKey}
+                  onSelect={setWashDisinfectionKey}
+                />
+              </View>
+            )}
 
-                  <FieldChipGroup
-                    label="Insumo aplicado"
-                    options={[
-                      { key: 'Extracto de Algas', label: 'Extracto de Algas', subLabel: 'Nutrición natural' },
-                      { key: 'Aminoácidos', label: 'Aminoácidos', subLabel: 'Recuperación de estrés' },
-                      { key: 'Ácidos Húmicos', label: 'Ácidos Húmicos', subLabel: 'Salud de raíz' },
-                    ]}
-                    selectedKey={insumoName}
-                    onSelect={setInsumoName}
-                  />
-                </View>
-              )}
+            {/* DETALLES DE INSUMOS */}
+            {activityType === 'APLICACION_INSUMOS' && (
+              <View style={styles.detailsGap}>
+                <FieldChipGroup
+                  label="Tipo de insumo"
+                  options={[
+                    { key: 'BIOESTIMULANTE', label: 'Bioestimulante', subLabel: 'Fuerza y brotes' },
+                    { key: 'ENMIENDA_SUELO', label: 'Enmienda de Suelo', subLabel: 'Mejora del suelo' },
+                    { key: 'REGULADOR_CRECIMIENTO', label: 'Regulador', subLabel: 'Cuajado de fruto' },
+                  ]}
+                  selectedKey={insumoType}
+                  onSelect={(k) => setInsumoType(k as any)}
+                />
+
+                <FieldChipGroup
+                  label="Insumo aplicado"
+                  options={[
+                    { key: 'Extracto de Algas', label: 'Extracto de Algas', subLabel: 'Nutrición natural' },
+                    { key: 'Aminoácidos', label: 'Aminoácidos', subLabel: 'Antiestrés' },
+                    { key: 'Ácidos Húmicos', label: 'Ácidos Húmicos', subLabel: 'Salud de raíz' },
+                  ]}
+                  selectedKey={insumoName}
+                  onSelect={setInsumoName}
+                />
+              </View>
+            )}
+          </Card>
+
+          {/* SECCIÓN 4: EVIDENCIA FOTOGRÁFICA (Preview con expo-image y Transición Suave) */}
+          <Card style={styles.sectionCard} variant="outlined">
+            <View style={styles.sectionHeaderRow}>
+              <View style={[styles.stepBadge, { backgroundColor: colors.primary }]}>
+                <Text style={styles.stepBadgeText}>4</Text>
+              </View>
+              <View style={styles.sectionHeaderCol}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  Foto de Evidencia (Opcional)
+                </Text>
+                <Text style={[styles.sectionHelper, { color: colors.textMuted }]}>
+                  Las fotos garantizan la trazabilidad y confianza para la exportación
+                </Text>
+              </View>
             </View>
 
-            {/* SECCIÓN 4: FOTO DEL TRABAJO (OPCIONAL) */}
-            <View style={styles.sectionCard}>
-              <View style={styles.sectionHeaderRow}>
-                <View style={styles.stepBadge}>
-                  <Text style={styles.stepBadgeText}>4</Text>
-                </View>
-                <Text style={styles.sectionTitle}>Foto del trabajo (Opcional)</Text>
-              </View>
-              <Text style={styles.sectionHelper}>
-                Tomar una foto ayuda a comprobar tu labor y da confianza al comprador de tu palta.
-              </Text>
+            {photos.length > 0 ? (
+              <View style={styles.photosList}>
+                {photos.map((item, idx) => (
+                  <View
+                    key={item.id}
+                    style={[
+                      styles.photoBox,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.borderStrong,
+                      },
+                    ]}
+                  >
+                    {/* Renderizado con expo-image: transición suave y ajuste cover */}
+                    <Image
+                      source={{ uri: item.localUri }}
+                      style={styles.photoImg}
+                      contentFit="cover"
+                      transition={250}
+                    />
 
-              {photos.length > 0 ? (
-                <View style={{ gap: Spacing.sm }}>
-                  {photos.map((item, idx) => (
-                    <View key={item.id} style={styles.photoBox}>
-                      <Image
-                        source={{ uri: item.localUri }}
-                        style={styles.photoImg}
-                        resizeMode="cover"
-                        onError={() => setPhotoError(true)}
-                      />
-                      <View style={styles.photoActions}>
+                    {/* Barra de Acciones y Zoom/Eliminar */}
+                    <View
+                      style={[
+                        styles.photoActions,
+                        {
+                          backgroundColor: colors.surface,
+                          borderTopColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <View style={styles.photoIndexBadge}>
+                        <Icon name="camera" size={14} color={colors.textMuted} />
+                        <Text style={[styles.photoIndexText, { color: colors.textMuted }]}>
+                          Evidencia {idx + 1} de {photos.length}
+                        </Text>
+                      </View>
+
+                      <View style={styles.photoButtonsRow}>
                         <TouchableOpacity
-                          style={styles.photoViewBtn}
+                          style={[styles.photoViewBtn, { backgroundColor: colors.primary }]}
                           onPress={() => {
+                            triggerLightHaptic();
                             setInspectIndex(idx);
                             setInspectModalVisible(true);
                           }}
@@ -851,79 +1107,131 @@ export default function RegisterActivityScreen() {
                           accessibilityRole="button"
                           accessibilityLabel={`Ver foto ${idx + 1}`}
                         >
-                          <MaterialIcons name="zoom-in" size={20} color="#FFFFFF" style={{ marginRight: 4 }} />
-                          <Text style={styles.photoBtnText}>Ver Foto {idx + 1}</Text>
+                          <Icon name="eye" size={16} color="#FFFFFF" />
+                          <Text style={styles.photoBtnText}>Ver Foto</Text>
                         </TouchableOpacity>
+
                         <TouchableOpacity
-                          style={styles.photoDeleteBtn}
+                          style={[styles.photoDeleteBtn, { backgroundColor: colors.dangerSoft }]}
                           onPress={() => removePhoto(item.id)}
                           activeOpacity={0.8}
                           accessibilityRole="button"
                           accessibilityLabel={`Quitar foto ${idx + 1}`}
                         >
-                          <MaterialIcons name="delete" size={20} color={Colors.error} style={{ marginRight: 4 }} />
-                          <Text style={styles.photoDeleteBtnText}>Quitar</Text>
+                          <Icon name="trash" size={16} color={colors.danger} />
+                          <Text style={[styles.photoDeleteBtnText, { color: colors.danger }]}>
+                            Quitar
+                          </Text>
                         </TouchableOpacity>
                       </View>
                     </View>
-                  ))}
-
-                  {photos.length < MAX_EVIDENCE_PHOTOS && (
-                    <TouchableOpacity
-                      style={styles.addMorePhotoBtn}
-                      onPress={handleLaunchCamera}
-                      activeOpacity={0.85}
-                      accessibilityRole="button"
-                      accessibilityLabel="Tomar otra foto de evidencia"
-                    >
-                      <MaterialIcons name="add-a-photo" size={22} color={Colors.primary} style={{ marginRight: 8 }} />
-                      <Text style={styles.addMorePhotoBtnText}>
-                        Agregar otra foto ({photos.length}/{MAX_EVIDENCE_PHOTOS})
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              ) : (
-                <TouchableOpacity
-                  style={styles.cameraBigBtn}
-                  onPress={handleLaunchCamera}
-                  activeOpacity={0.85}
-                  accessibilityRole="button"
-                  accessibilityLabel="Tomar foto con la cámara"
-                >
-                  <View style={styles.cameraIconCircle}>
-                    <MaterialIcons name="photo-camera" size={32} color={Colors.primary} />
                   </View>
-                  <Text style={styles.cameraBigBtnTitle}>Tomar Foto con la Cámara</Text>
-                  <Text style={styles.cameraBigBtnSub}>Toca aquí para abrir la cámara de tu celular</Text>
-                </TouchableOpacity>
-              )}
-            </View>
+                ))}
 
-            {/* SECCIÓN 5: BOTÓN PRINCIPAL DE GUARDADO */}
-            <View style={styles.saveSection}>
+                {photos.length < MAX_EVIDENCE_PHOTOS && (
+                  <TouchableOpacity
+                    style={[
+                      styles.addMorePhotoBtn,
+                      {
+                        borderColor: colors.primary,
+                        backgroundColor: colors.primarySoft,
+                      },
+                    ]}
+                    onPress={handleLaunchCamera}
+                    activeOpacity={0.85}
+                    accessibilityRole="button"
+                    accessibilityLabel="Tomar otra foto de evidencia"
+                  >
+                    <Icon name="camera" size={20} color={colors.primary} />
+                    <Text style={[styles.addMorePhotoBtnText, { color: colors.primaryDark }]}>
+                      Agregar otra foto ({photos.length}/{MAX_EVIDENCE_PHOTOS})
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ) : (
               <TouchableOpacity
-                style={styles.saveHeroBtn}
-                onPress={() => handleSubmit(false)}
+                style={[
+                  styles.cameraBigBtn,
+                  {
+                    borderColor: colors.primaryBorder,
+                    backgroundColor: colors.surfaceSubtle,
+                  },
+                ]}
+                onPress={handleLaunchCamera}
                 activeOpacity={0.85}
                 accessibilityRole="button"
-                accessibilityLabel="Guardar este trabajo"
+                accessibilityLabel="Tomar foto con la cámara"
               >
-                <MaterialIcons name="check" size={28} color="#FFFFFF" style={{ marginRight: 8 }} />
-                <Text style={styles.saveHeroBtnText}>GUARDAR ESTE TRABAJO</Text>
+                <View
+                  style={[
+                    styles.cameraIconCircle,
+                    { backgroundColor: colors.primarySoft },
+                  ]}
+                >
+                  <Icon name="camera" size={32} color={colors.primary} />
+                </View>
+                <Text style={[styles.cameraBigBtnTitle, { color: colors.text }]}>
+                  Tomar Foto con la Cámara
+                </Text>
+                <Text style={[styles.cameraBigBtnSub, { color: colors.textMuted }]}>
+                  Toca aquí para capturar evidencia en campo (máximo {MAX_EVIDENCE_PHOTOS} fotos)
+                </Text>
               </TouchableOpacity>
+            )}
+          </Card>
 
-              <TouchableOpacity
-                style={styles.saveSecondaryBtn}
-                onPress={() => handleSubmit(true)}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                accessibilityLabel="Guardar y anotar otro trabajo"
+          {/* SECCIÓN 5: BOTONES DE GUARDADO Y CONFIRMACIÓN */}
+          <View style={styles.saveSection}>
+            <TouchableOpacity
+              style={[
+                styles.saveHeroBtn,
+                {
+                  backgroundColor: isCurrentDateValid ? colors.primary : colors.surfaceSubtle,
+                  borderColor: isCurrentDateValid ? colors.primaryDark : colors.border,
+                },
+                isCurrentDateValid && Shadows.tactile2,
+              ]}
+              onPress={() => handleSubmit(false)}
+              disabled={!isCurrentDateValid}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Guardar este trabajo"
+            >
+              <Icon
+                name="check"
+                size={26}
+                color={isCurrentDateValid ? '#FFFFFF' : colors.textMuted}
+              />
+              <Text
+                style={[
+                  styles.saveHeroBtnText,
+                  { color: isCurrentDateValid ? '#FFFFFF' : colors.textMuted },
+                ]}
               >
-                <MaterialIcons name="add" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
-                <Text style={styles.saveSecondaryBtnText}>Guardar y anotar otro trabajo</Text>
-              </TouchableOpacity>
-            </View>
+                GUARDAR ESTE TRABAJO
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.saveSecondaryBtn,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.borderStrong,
+                },
+              ]}
+              onPress={() => handleSubmit(true)}
+              disabled={!isCurrentDateValid}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Guardar y anotar otro trabajo"
+            >
+              <Icon name="plus" size={18} color={colors.primary} />
+              <Text style={[styles.saveSecondaryBtnText, { color: colors.primary }]}>
+                Guardar y anotar otro trabajo
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
@@ -958,53 +1266,92 @@ export default function RegisterActivityScreen() {
         }}
       >
         <View style={styles.successModalBackdrop}>
-          <View style={styles.successModalCard}>
+          <View
+            style={[
+              styles.successModalCard,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.borderStrong,
+              },
+            ]}
+          >
             <View style={styles.successBadgeWrap}>
               <LaborSuccessBadge width={110} height={110} />
             </View>
 
-            <Text style={styles.successModalTitle}>Labor Registrada</Text>
-            <Text style={styles.successModalSubtitle}>
+            <Text style={[styles.successModalTitle, { color: colors.primary }]}>
+              Labor Registrada
+            </Text>
+            <Text style={[styles.successModalSubtitle, { color: colors.textSecondary }]}>
               El registro se guardó correctamente en el cuaderno del lote.
             </Text>
 
             {/* Resumen del Trabajo */}
-            <View style={styles.successSummaryBox}>
+            <View
+              style={[
+                styles.successSummaryBox,
+                {
+                  backgroundColor: colors.surfaceSubtle,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
               <View style={styles.successSummaryRow}>
-                <MaterialIcons name="grass" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
-                <Text style={styles.successSummaryLot}>{activeLot?.code || 'LOTE-AND-001'} • {activeParcel?.name || 'Sector Huaycco'}</Text>
+                <Icon name="lot" size={16} color={colors.primary} />
+                <Text style={[styles.successSummaryLot, { color: colors.primary }]}>
+                  {activeLot?.code || 'LOTE-AND-001'} • {activeParcel?.name || 'Sector Huaycco'}
+                </Text>
               </View>
-              <Text style={styles.successSummaryText}>{savedSuccessSummary}</Text>
+              <Text style={[styles.successSummaryText, { color: colors.text }]}>
+                {savedSuccessSummary}
+              </Text>
             </View>
 
             {/* Botones Grandes de Acción de Campo */}
             <View style={styles.successModalActions}>
               <TouchableOpacity
-                style={styles.successPrimaryBtn}
+                style={[
+                  styles.successPrimaryBtn,
+                  {
+                    backgroundColor: colors.primary,
+                    borderColor: colors.primaryDark,
+                  },
+                  Shadows.tactile2,
+                ]}
                 activeOpacity={0.88}
                 onPress={() => {
+                  triggerLightHaptic();
                   setIsSuccessModalVisible(false);
                   router.replace('/(productor)');
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="Ver mi cuaderno de campo"
               >
-                <MaterialIcons name="menu-book" size={24} color="#FFFFFF" style={{ marginRight: 8 }} />
+                <Icon name="book_open" size={22} color="#FFFFFF" />
                 <Text style={styles.successPrimaryBtnText}>VER MI CUADERNO</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.successSecondaryBtn}
+                style={[
+                  styles.successSecondaryBtn,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.borderStrong,
+                  },
+                ]}
                 activeOpacity={0.85}
                 onPress={() => {
+                  triggerLightHaptic();
                   setIsSuccessModalVisible(false);
                   resetForm();
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="Anotar otro trabajo en este lote"
               >
-                <MaterialIcons name="add" size={20} color={Colors.primary} style={{ marginRight: 6 }} />
-                <Text style={styles.successSecondaryBtnText}>Anotar Otro Trabajo</Text>
+                <Icon name="plus" size={18} color={colors.primary} />
+                <Text style={[styles.successSecondaryBtnText, { color: colors.primary }]}>
+                  Anotar Otro Trabajo
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1017,7 +1364,6 @@ export default function RegisterActivityScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.background,
   },
   container: {
     flex: 1,
@@ -1025,7 +1371,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
-    paddingBottom: 48,
+    paddingBottom: 64,
     alignItems: 'center',
   },
   contentDesktop: {
@@ -1034,114 +1380,172 @@ const styles = StyleSheet.create({
   },
   canvas: {
     width: '100%',
-    maxWidth: 640,
+    maxWidth: 680,
     gap: Spacing.md,
   },
   canvasDesktop: {
-    maxWidth: 720,
-  },
-  columnWrapper: {
-    width: '100%',
-    gap: Spacing.md,
+    maxWidth: 760,
   },
   alertCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.tertiarySoft,
     borderWidth: 1.5,
-    borderColor: Colors.tertiary,
     borderRadius: Radius.md,
     padding: Spacing.md,
+  },
+  alertHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   alertText: {
     flex: 1,
     fontFamily: Fonts.body,
     fontSize: 14,
     fontWeight: '600',
-    color: Colors.onTertiaryFixed,
   },
   sectionCard: {
-    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
     padding: Spacing.md,
-    ...Shadows.card,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: Spacing.sm,
+    alignItems: 'flex-start',
+    gap: 12,
+    marginBottom: Spacing.md,
   },
   stepBadge: {
-    width: 28,
-    height: 28,
+    width: 30,
+    height: 30,
     borderRadius: Radius.pill,
-    backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: 2,
   },
   stepBadgeText: {
     fontFamily: Fonts.heading,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  sectionHeaderCol: {
+    flex: 1,
   },
   sectionTitle: {
     fontFamily: Fonts.heading,
     fontSize: 17,
     fontWeight: '700',
-    color: Colors.ink,
   },
   sectionHelper: {
     fontFamily: Fonts.body,
-    fontSize: 13,
-    color: Colors.inkMuted,
-    marginBottom: Spacing.md,
+    fontSize: 12,
+    marginTop: 2,
   },
   lotBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: Colors.surfaceContainerLow,
     borderRadius: Radius.md,
     padding: Spacing.sm + 4,
     borderWidth: 1,
-    borderColor: Colors.border,
   },
   lotLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  lotIconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lotMetaCol: {
+    flex: 1,
+  },
+  lotCodeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   lotCode: {
     fontFamily: Fonts.heading,
     fontSize: 16,
     fontWeight: '800',
-    color: Colors.primaryDark,
   },
   lotSub: {
     fontFamily: Fonts.body,
     fontSize: 12,
-    fontWeight: '600',
-    color: Colors.inkMuted,
+    marginTop: 2,
   },
   changeLotBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surface,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.primaryLine,
-    gap: 4,
+    gap: 6,
   },
   changeLotBtnText: {
     fontFamily: Fonts.heading,
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.primary,
+  },
+  dateSelectorContainer: {
+    marginTop: Spacing.md,
+    gap: Spacing.xs,
+  },
+  customDateBox: {
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    padding: Spacing.sm,
+    gap: 6,
+    marginBottom: Spacing.xs,
+  },
+  customDateLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  customDateLabel: {
+    fontFamily: Fonts.heading,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  customDateInput: {
+    fontFamily: Fonts.mono,
+    fontSize: 15,
+    fontWeight: '700',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+  },
+  dateValidationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  validationBadgeOk: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  validationTextOk: {
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  validationBadgeErr: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  validationTextErr: {
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    fontWeight: '700',
   },
   laborsGrid: {
     gap: 8,
@@ -1149,69 +1553,149 @@ const styles = StyleSheet.create({
   laborBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surface,
     borderWidth: 1.5,
-    borderColor: Colors.borderStrong,
     borderRadius: Radius.md,
     padding: 12,
     gap: 12,
-  },
-  laborBtnSelected: {
-    backgroundColor: Colors.primaryFixed,
-    borderColor: Colors.primary,
+    minHeight: 58, // Glove-friendly touch target
   },
   laborIconWrap: {
     width: 44,
     height: 44,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.surfaceContainerLow,
+    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  laborIconWrapSelected: {
-    backgroundColor: Colors.primary,
   },
   laborTextCol: {
     flex: 1,
   },
   laborTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
-    color: Colors.ink,
-  },
-  laborTitleSelected: {
-    color: Colors.primaryDark,
   },
   laborSub: {
     fontFamily: Fonts.body,
     fontSize: 12,
-    fontWeight: '500',
-    color: Colors.inkMuted,
+    marginTop: 1,
   },
-  laborSubSelected: {
-    color: Colors.onPrimaryFixedVariant,
-    fontWeight: '600',
+  checkIconWrap: {
+    marginRight: 4,
   },
   detailsGap: {
+    gap: Spacing.md,
+  },
+  dryMatterSection: {
+    gap: 8,
+  },
+  dryMatterFeedback: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+  },
+  dryMatterFeedbackText: {
+    flex: 1,
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  photosList: {
     gap: Spacing.sm,
+  },
+  photoBox: {
+    borderRadius: Radius.md,
+    overflow: 'hidden',
+    borderWidth: 1,
+  },
+  photoImg: {
+    width: '100%',
+    height: 220,
+  },
+  photoActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: Spacing.sm,
+    borderTopWidth: 1,
+  },
+  photoIndexBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  photoIndexText: {
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  photoButtonsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  photoViewBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Radius.sm,
+    gap: 6,
+    minHeight: 44,
+  },
+  photoBtnText: {
+    fontFamily: Fonts.heading,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  photoDeleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Radius.sm,
+    gap: 6,
+    minHeight: 44,
+  },
+  photoDeleteBtnText: {
+    fontFamily: Fonts.heading,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  addMorePhotoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.md,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    gap: 8,
+    minHeight: 52,
+  },
+  addMorePhotoBtnText: {
+    fontFamily: Fonts.heading,
+    fontSize: 14,
+    fontWeight: '700',
   },
   cameraBigBtn: {
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderColor: Colors.primaryLine,
     borderRadius: Radius.md,
-    backgroundColor: Colors.surfaceContainerLow,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: Spacing.lg,
+    paddingVertical: Spacing.xl,
     paddingHorizontal: Spacing.md,
+    minHeight: 140,
   },
   cameraIconCircle: {
-    width: 60,
-    height: 60,
+    width: 64,
+    height: 64,
     borderRadius: Radius.pill,
-    backgroundColor: Colors.primaryFixed,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.sm,
@@ -1220,75 +1704,12 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.heading,
     fontSize: 16,
     fontWeight: '700',
-    color: Colors.primaryDark,
   },
   cameraBigBtnSub: {
     fontFamily: Fonts.body,
     fontSize: 12,
-    color: Colors.inkMuted,
-    marginTop: 2,
-  },
-  photoBox: {
-    borderRadius: Radius.md,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  photoImg: {
-    width: '100%',
-    height: 200,
-  },
-  photoActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    padding: Spacing.sm,
-    backgroundColor: Colors.surface,
-  },
-  photoViewBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: Radius.sm,
-  },
-  photoBtnText: {
-    fontFamily: Fonts.heading,
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  photoDeleteBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.dangerSoft,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: Radius.sm,
-  },
-  photoDeleteBtnText: {
-    fontFamily: Fonts.heading,
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.error,
-  },
-  addMorePhotoBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: Colors.primary,
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-  addMorePhotoBtnText: {
-    fontFamily: Fonts.heading,
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.primaryDark,
+    marginTop: 4,
+    textAlign: 'center',
   },
   saveSection: {
     gap: 12,
@@ -1298,55 +1719,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    minHeight: 64, // Botón gigante y cómodo
+    minHeight: 64, // Botón gigante y cómodo para guantes de campo
     borderRadius: Radius.lg,
     borderWidth: 1.5,
-    borderColor: Colors.primaryDark,
-    ...Shadows.tactile2,
+    gap: 10,
   },
   saveHeroBtnText: {
     fontFamily: Fonts.heading,
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
-    color: '#FFFFFF',
     letterSpacing: 0.3,
   },
   saveSecondaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.surface,
-    minHeight: 50,
+    minHeight: 52,
     borderRadius: Radius.md,
     borderWidth: 1.5,
-    borderColor: Colors.primaryLine,
+    gap: 8,
   },
   saveSecondaryBtnText: {
     fontFamily: Fonts.heading,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
-    color: Colors.primaryDark,
   },
-  offlineReassurance: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
-  },
-  offlineReassuranceText: {
-    fontFamily: Fonts.body,
-    fontSize: 12,
-    fontWeight: '500',
-    color: Colors.inkMuted,
-    textAlign: 'center',
-  },
-
-  // Modal Oficial de Éxito con Emblema de OpenDesign
   successModalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(27, 46, 33, 0.72)',
+    backgroundColor: 'rgba(12, 16, 13, 0.72)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.md,
@@ -1354,12 +1754,10 @@ const styles = StyleSheet.create({
   successModalCard: {
     width: '100%',
     maxWidth: 440,
-    backgroundColor: '#FFFFFF',
     borderRadius: Radius.xl,
     padding: Spacing.lg,
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: Colors.border,
     ...Shadows.dialog,
   },
   successBadgeWrap: {
@@ -1369,24 +1767,20 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.heading,
     fontSize: 22,
     fontWeight: '900',
-    color: Colors.primaryDark,
     textAlign: 'center',
     letterSpacing: -0.3,
   },
   successModalSubtitle: {
     fontFamily: Fonts.body,
     fontSize: 13,
-    color: Colors.ink,
     textAlign: 'center',
     marginTop: 6,
     lineHeight: 18,
   },
   successSummaryBox: {
     width: '100%',
-    backgroundColor: Colors.surfaceContainerLow,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.primaryLine,
     padding: Spacing.md,
     marginVertical: Spacing.md,
     gap: 4,
@@ -1394,19 +1788,18 @@ const styles = StyleSheet.create({
   successSummaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
   },
   successSummaryLot: {
     fontFamily: Fonts.heading,
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.primary,
     letterSpacing: 0.3,
   },
   successSummaryText: {
     fontFamily: Fonts.body,
     fontSize: 14,
     fontWeight: '600',
-    color: Colors.ink,
     marginTop: 2,
   },
   successModalActions: {
@@ -1417,16 +1810,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    minHeight: 58,
+    minHeight: 56,
     borderRadius: Radius.lg,
     borderWidth: 1.5,
-    borderColor: Colors.primaryDark,
-    ...Shadows.tactile2,
+    gap: 8,
   },
   successPrimaryBtnText: {
     fontFamily: Fonts.heading,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 0.3,
@@ -1435,16 +1826,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.surface,
     minHeight: 48,
     borderRadius: Radius.md,
     borderWidth: 1.5,
-    borderColor: Colors.primaryLine,
+    gap: 6,
   },
   successSecondaryBtnText: {
     fontFamily: Fonts.heading,
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.primaryDark,
   },
 });

@@ -1,19 +1,39 @@
 // expo/src/components/FieldChipGroup.tsx
-// Selector Visual de Opciones de Campo - AGRONEX OS
+// Selector Visual de Opciones de Campo - AGRONEX OS (Andean Botanical Precision)
 // Diseñado para agricultores: botones de un solo toque con iconos claros y texto comprensible.
-// REGLA: Cero emojis. Iconografía vectorial con MaterialIcons.
+// Adaptado dinámicamente al tema activo (Light/Dark) • Altura táctil mínima de 48px • Cero emojis.
 
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, type ViewStyle } from 'react-native';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Platform,
+  type ViewStyle,
+} from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { Colors } from '../theme/colors';
-import { Radius, Spacing, Typography, Fonts, Shadows } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeProvider';
+import { Radius, Spacing, Fonts, Shadows } from '../theme/tokens';
+import { Icon, type SemanticIconName } from '../theme/icons';
+
+function triggerLightHaptic() {
+  if (Platform.OS !== 'web') {
+    try {
+      const Haptics = require('expo-haptics');
+      Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle?.Light);
+    } catch {
+      // Entorno sin soporte de hápticos
+    }
+  }
+}
 
 export interface FieldChipOption {
   key: string;
   label: string;
   subLabel?: string;
   iconName?: keyof typeof MaterialIcons.glyphMap;
+  semanticIcon?: SemanticIconName;
 }
 
 export interface FieldChipGroupProps {
@@ -35,16 +55,28 @@ export function FieldChipGroup({
   columns = 2,
   style,
 }: FieldChipGroupProps) {
+  const { colors } = useTheme();
+
   return (
     <View style={[styles.container, style]}>
       {label ? (
         <View style={styles.labelRow}>
-          <Text style={styles.label}>{label}</Text>
-          {helperText ? <Text style={styles.helperText}>{helperText}</Text> : null}
+          <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+          {helperText ? (
+            <Text style={[styles.helperText, { color: colors.textMuted }]}>
+              {helperText}
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
-      <View style={[styles.grid, columns === 1 && styles.gridCol1, columns === 3 && styles.gridCol3]}>
+      <View
+        style={[
+          styles.grid,
+          columns === 1 && styles.gridCol1,
+          columns === 3 && styles.gridCol3,
+        ]}
+      >
         {options.map((opt) => {
           const isSelected = opt.key === selectedKey;
           return (
@@ -52,34 +84,74 @@ export function FieldChipGroup({
               key={opt.key}
               style={[
                 styles.chip,
-                isSelected ? styles.chipSelected : styles.chipUnselected,
+                {
+                  backgroundColor: isSelected ? colors.primary : colors.surface,
+                  borderColor: isSelected ? colors.primaryDark : colors.borderStrong,
+                },
+                isSelected && Shadows.tactile1,
                 columns === 1 && styles.chipFull,
               ]}
-              onPress={() => onSelect(opt.key)}
+              onPress={() => {
+                triggerLightHaptic();
+                onSelect(opt.key);
+              }}
               activeOpacity={0.8}
               accessibilityRole="radio"
               accessibilityState={{ selected: isSelected }}
               accessibilityLabel={`${opt.label}${opt.subLabel ? `, ${opt.subLabel}` : ''}`}
             >
-              {opt.iconName ? (
-                <View style={[styles.iconWrap, isSelected ? styles.iconWrapSelected : styles.iconWrapUnselected]}>
+              {opt.semanticIcon ? (
+                <View
+                  style={[
+                    styles.iconWrap,
+                    {
+                      backgroundColor: isSelected
+                        ? colors.primaryDark
+                        : colors.surfaceSubtle,
+                    },
+                  ]}
+                >
+                  <Icon
+                    name={opt.semanticIcon}
+                    size={20}
+                    color={isSelected ? '#FFFFFF' : colors.primary}
+                  />
+                </View>
+              ) : opt.iconName ? (
+                <View
+                  style={[
+                    styles.iconWrap,
+                    {
+                      backgroundColor: isSelected
+                        ? colors.primaryDark
+                        : colors.surfaceSubtle,
+                    },
+                  ]}
+                >
                   <MaterialIcons
                     name={opt.iconName}
                     size={22}
-                    color={isSelected ? '#FFFFFF' : Colors.primaryDark}
+                    color={isSelected ? '#FFFFFF' : colors.primary}
                   />
                 </View>
               ) : null}
 
               <View style={styles.textCol}>
-                <Text style={[styles.chipText, isSelected ? styles.chipTextSelected : styles.chipTextUnselected]}>
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: isSelected ? '#FFFFFF' : colors.text },
+                  ]}
+                >
                   {opt.label}
                 </Text>
                 {opt.subLabel ? (
                   <Text
                     style={[
                       styles.chipSubText,
-                      isSelected ? styles.chipSubTextSelected : styles.chipSubTextUnselected,
+                      {
+                        color: isSelected ? '#E6F1EA' : colors.textMuted,
+                      },
                     ]}
                   >
                     {opt.subLabel}
@@ -88,7 +160,12 @@ export function FieldChipGroup({
               </View>
 
               {isSelected ? (
-                <MaterialIcons name="check-circle" size={20} color="#FFFFFF" style={styles.checkIcon} />
+                <MaterialIcons
+                  name="check-circle"
+                  size={20}
+                  color="#FFFFFF"
+                  style={styles.checkIcon}
+                />
               ) : null}
             </TouchableOpacity>
           );
@@ -107,18 +184,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'baseline',
     marginBottom: Spacing.xs + 2,
+    flexWrap: 'wrap',
+    gap: 4,
   },
   label: {
     fontFamily: Fonts.heading,
     fontSize: 15,
     fontWeight: '700',
-    color: Colors.ink,
   },
   helperText: {
     fontFamily: Fonts.body,
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.inkMuted,
   },
   grid: {
     flexDirection: 'row',
@@ -134,27 +211,17 @@ const styles = StyleSheet.create({
   chip: {
     flex: 1,
     minWidth: '47%',
-    minHeight: 52, // Altura táctil para campo
+    minHeight: 52, // Altura táctil para campo (min 48px)
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: Radius.md,
+    borderWidth: 1.5,
     gap: 10,
   },
   chipFull: {
     minWidth: '100%',
-  },
-  chipSelected: {
-    backgroundColor: Colors.primary,
-    borderWidth: 1.5,
-    borderColor: Colors.primaryDark,
-    ...Shadows.tactile1,
-  },
-  chipUnselected: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1.5,
-    borderColor: Colors.borderStrong,
   },
   iconWrap: {
     width: 34,
@@ -162,12 +229,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  iconWrapSelected: {
-    backgroundColor: Colors.primaryDark,
-  },
-  iconWrapUnselected: {
-    backgroundColor: Colors.surfaceContainerLow,
   },
   textCol: {
     flex: 1,
@@ -177,23 +238,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-  chipTextSelected: {
-    color: '#FFFFFF',
-  },
-  chipTextUnselected: {
-    color: Colors.ink,
-  },
   chipSubText: {
     fontFamily: Fonts.body,
     fontSize: 11,
     fontWeight: '500',
     marginTop: 1,
-  },
-  chipSubTextSelected: {
-    color: Colors.onPrimaryContainer,
-  },
-  chipSubTextUnselected: {
-    color: Colors.inkMuted,
   },
   checkIcon: {
     marginLeft: 2,

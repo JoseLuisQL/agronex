@@ -9,10 +9,10 @@ import {
   Modal,
   StyleSheet,
   TouchableOpacity,
-  Image,
   ScrollView,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { Image } from 'expo-image';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../../theme/colors';
 import { Radius, Spacing, Typography, Shadows, Fonts } from '../../theme/tokens';
@@ -81,7 +81,8 @@ export function EvidenceInspectModal({
                     <Image
                       source={{ uri: imageUrl }}
                       style={styles.photoImg}
-                      resizeMode="cover"
+                      contentFit="cover"
+                      transition={200}
                       onError={() => setImageError(true)}
                     />
                   ) : (

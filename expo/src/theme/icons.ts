@@ -37,6 +37,7 @@ import {
   CircleAlert,
   Info,
   Plus,
+  Minus,
   Trash,
   Pencil,
   Eye,
@@ -165,6 +166,8 @@ export type UiIconName =
   | 'info'
   | 'plus'
   | 'add'
+  | 'minus'
+  | 'remove'
   | 'trash'
   | 'delete'
   | 'edit'
@@ -320,6 +323,8 @@ export const SEMANTIC_ICON_MAP: Record<string, LucideIcon> = {
   info: Info,
   plus: Plus,
   add: Plus,
+  minus: Minus,
+  remove: Minus,
   trash: Trash,
   delete: Trash,
   edit: Pencil,
