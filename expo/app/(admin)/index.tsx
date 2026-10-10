@@ -31,6 +31,7 @@ import {
   SkeletonCircle,
   Header,
 } from '../../src/components/ui';
+import { WeatherCard } from '../../src/components/WeatherCard';
 import { UserAvatar } from '../../src/components/UserAvatar';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
 import { useToast } from '../../src/context/ToastContext';
@@ -558,6 +559,11 @@ export default function AdminDashboard() {
                 label={isOnline ? 'En línea (VPS Central)' : 'Modo local protegido'}
               />
             </View>
+          </View>
+
+          {/* Telemetría Meteorológica en Tiempo Real y Caché Offline (VAL-WEATHER-001 / VAL-WEATHER-002) */}
+          <View style={styles.weatherCardWrapper}>
+            <WeatherCard />
           </View>
 
           {/* 3. Bento Grid: 4 KPIs Esenciales Consolidados (VAL-ADMIN-001) */}
@@ -1290,6 +1296,12 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: Fonts.body,
     fontWeight: '600',
+  },
+
+  // Tarjeta de Clima en Tiempo Real
+  weatherCardWrapper: {
+    marginBottom: Spacing.md,
+    width: '100%',
   },
 
   // Bento Grid de 4 KPIs

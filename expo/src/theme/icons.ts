@@ -67,6 +67,14 @@ import {
   Mountain,
   Sun,
   Moon,
+  Cloud,
+  CloudRain,
+  CloudSun,
+  CloudDrizzle,
+  CloudFog,
+  CloudLightning,
+  CloudSnow,
+  Wind,
   Thermometer,
   ArrowLeftRight,
   Share2,
@@ -239,6 +247,25 @@ export type UiIconName =
   | 'luna'
   | 'dark_mode'
   | 'light_mode'
+  | 'cloud'
+  | 'cloud_rain'
+  | 'cloud-rain'
+  | 'cloud_sun'
+  | 'cloud-sun'
+  | 'cloud_drizzle'
+  | 'cloud-drizzle'
+  | 'cloud_fog'
+  | 'cloud-fog'
+  | 'cloud_lightning'
+  | 'cloud-lightning'
+  | 'cloud_snow'
+  | 'cloud-snow'
+  | 'wind'
+  | 'viento'
+  | 'clima'
+  | 'weather'
+  | 'thermometer'
+  | 'temperatura'
   | 'menu'
   | 'more'
   | 'ellipsis'
@@ -324,6 +351,21 @@ export const SEMANTIC_ICON_MAP: Record<string, LucideIcon> = {
   luna: Moon,
   dark_mode: Moon,
   light_mode: Sun,
+  cloud: Cloud,
+  cloud_rain: CloudRain,
+  'cloud-rain': CloudRain,
+  cloud_sun: CloudSun,
+  'cloud-sun': CloudSun,
+  cloud_drizzle: CloudDrizzle,
+  'cloud-drizzle': CloudDrizzle,
+  cloud_fog: CloudFog,
+  'cloud-fog': CloudFog,
+  cloud_lightning: CloudLightning,
+  'cloud-lightning': CloudLightning,
+  cloud_snow: CloudSnow,
+  'cloud-snow': CloudSnow,
+  wind: Wind,
+  viento: Wind,
   clima: Sun,
   weather: Sun,
   thermometer: Thermometer,

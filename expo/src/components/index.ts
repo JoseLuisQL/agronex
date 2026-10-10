@@ -4,6 +4,7 @@ export * from './Card';
 export * from './Badge';
 export * from './Skeleton';
 export * from './StatCard';
+export * from './WeatherCard';
 export * from './OfflineBanner';
 export * from './Header';
 export * from './DesktopSidebar';

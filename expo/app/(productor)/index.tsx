@@ -36,6 +36,8 @@ import {
 } from '../../src/components/ui';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
+import { WeatherCard } from '../../src/components/WeatherCard';
+import { useWeather } from '../../src/hooks/useWeather';
 import { SelectLotModal } from '../../src/components/modals/SelectLotModal';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
 import type { ThemeColors } from '../../src/theme/colors';
@@ -262,6 +264,28 @@ function DashboardGeometricSkeleton({ isDesktop }: { isDesktop: boolean }) {
             {/* Botón CTA Gigante (68px) */}
             <Skeleton height={68} borderRadius="lg" />
 
+            {/* Tarjeta Meteorológica Skeleton (150px) */}
+            <SkeletonCard height={150} borderRadius="lg" padding={Spacing.md}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Skeleton width={140} height={14} borderRadius="xs" />
+                <Skeleton width={88} height={24} borderRadius="full" />
+              </View>
+              <View style={{ height: 1, backgroundColor: colors.border, marginVertical: Spacing.sm }} />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <SkeletonCircle size={44} />
+                  <View style={{ gap: 6 }}>
+                    <Skeleton width={60} height={24} borderRadius="xs" />
+                    <Skeleton width={100} height={14} borderRadius="xs" />
+                  </View>
+                </View>
+                <View style={{ gap: 8, alignItems: 'flex-end' }}>
+                  <Skeleton width={75} height={14} borderRadius="xs" />
+                  <Skeleton width={75} height={14} borderRadius="xs" />
+                </View>
+              </View>
+            </SkeletonCard>
+
             {/* Resumen Métricas (170px) */}
             <SkeletonCard height={170} borderRadius="lg" padding={Spacing.md}>
               <Skeleton width={170} height={16} borderRadius="xs" style={{ marginBottom: 16 }} />
@@ -411,6 +435,9 @@ export default function ProductorDashboard() {
   const [selectedLotId, setSelectedLotId] = useState<string>(lots[0]?.id || '1');
   const [isLotModalVisible, setIsLotModalVisible] = useState(false);
 
+  // Telemetría Meteorológica en Tiempo Real (Open-Meteo & Offline-First)
+  const { weather, isRefreshing: isWeatherRefreshing, refetch: refetchWeather } = useWeather();
+
   // Modal de Inspección de Evidencia Fotográfica
   const [inspectModalVisible, setInspectModalVisible] = useState(false);
   const [inspectEvidence, setInspectEvidence] = useState<Evidence | null>(null);
@@ -525,7 +552,7 @@ export default function ProductorDashboard() {
             </Text>
           </View>
 
-          {/* Chip de Telemetría de Clima */}
+          {/* Chip de Telemetría de Clima (VAL-WEATHER-001) */}
           <View
             style={[
               styles.telemetryChip,
@@ -535,11 +562,11 @@ export default function ProductorDashboard() {
               },
             ]}
             accessibilityRole="text"
-            accessibilityLabel="Condición meteorológica: 19 grados celsius, soleado"
+            accessibilityLabel={`Condición meteorológica: ${weather ? `${Math.round(weather.temperature)} grados celsius, ${weather.conditionText}` : '19 grados celsius, soleado'}`}
           >
-            <Icon name="sun" size={13} color={colors.weatherChipText} />
+            <Icon name={weather?.iconName || 'sun'} size={13} color={colors.weatherChipText} />
             <Text style={[styles.telemetryChipText, { color: colors.weatherChipText }]}>
-              19°C • Soleado
+              {weather ? `${Math.round(weather.temperature)}°C • ${weather.conditionText}` : '19°C • Soleado'}
             </Text>
           </View>
 
@@ -657,6 +684,13 @@ export default function ProductorDashboard() {
                   params: { lotId: activeLot?.id || selectedLotId },
                 } as any)
               }
+            />
+
+            {/* Tarjeta de Telemetría Meteorológica en Tiempo Real y Caché Offline (VAL-WEATHER-001 / VAL-WEATHER-002) */}
+            <WeatherCard
+              weather={weather}
+              isRefreshing={isWeatherRefreshing}
+              onRefresh={refetchWeather}
             />
 
             {/* Resumen de Producción del Lote Activo */}

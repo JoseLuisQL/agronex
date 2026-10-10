@@ -18,4 +18,5 @@ export * from './Header';
 export * from './Switch';
 export * from './AdminBottomNav';
 export * from './GpsAccuracyChip';
+export * from '../WeatherCard';
 
