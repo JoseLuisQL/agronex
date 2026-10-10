@@ -9,14 +9,12 @@ import {
   Text,
   Pressable,
   StyleSheet,
-  ActivityIndicator,
   Platform,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useApp } from '../../context/AppProvider';
-import { useToast } from '../../context/ToastContext';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useResponsive } from '../../theme/useResponsive';
 import { Radius, Spacing, Fonts } from '../../theme/tokens';
@@ -78,31 +76,11 @@ export function Header({
   const router = useRouter();
   const { colors, isDark, toggleTheme } = useTheme();
   const { isDesktop } = useResponsive();
-  const { user, isOnline, pendingSyncCount, logout, syncNow, isSyncing } = useApp();
-  const toast = useToast();
+  const { user, isOnline } = useApp();
 
   const [backHovered, setBackHovered] = useState(false);
-  const [syncHovered, setSyncHovered] = useState(false);
-  const [logoutHovered, setLogoutHovered] = useState(false);
   const [themeHovered, setThemeHovered] = useState(false);
   const [helpHovered, setHelpHovered] = useState(false);
-
-  const handleLogout = () => {
-    toast.confirm({
-      title: 'Cerrar Sesión',
-      message:
-        '¿Está seguro de que desea cerrar su sesión? Los registros pendientes permanecen guardados en este dispositivo.',
-      confirmText: 'Cerrar Sesión',
-      cancelText: 'Cancelar',
-      variant: 'danger',
-      iconName: 'logout',
-      onConfirm: async () => {
-        await logout();
-        toast.success('Sesión Finalizada', 'Ha cerrado sesión correctamente.');
-        router.replace('/(auth)/login');
-      },
-    });
-  };
 
   const handleBack = () => {
     if (onBackPress) {
@@ -115,26 +93,6 @@ export function Header({
       router.replace('/(admin)');
     } else {
       router.replace('/(productor)');
-    }
-  };
-
-  const handleSyncPress = async () => {
-    if (user?.role === 'productor') {
-      router.push('/(productor)/offline-queue');
-      const res = await syncNow();
-      if (res.ok) {
-        toast.success('Sincronización Exitosa', 'Datos actualizados con el servidor.');
-      } else if (res.status !== 401) {
-        toast.warning('Modo Local Activo', res.error || 'No se pudo conectar con el servidor.');
-      }
-    } else if (user?.role === 'admin') {
-      toast.info('Sincronizando', 'Consultando datos actualizados con el servidor central...');
-      const res = await syncNow();
-      if (res.ok) {
-        toast.success('Sincronizado', 'Datos actualizados con el servidor.');
-      } else {
-        toast.warning('Modo Local Activo', res.error || 'No se pudo conectar con el servidor.');
-      }
     }
   };
 
@@ -282,71 +240,7 @@ export function Header({
             </Pressable>
           )}
 
-          {rightAction ? (
-            rightAction
-          ) : !isDesktop ? (
-            <>
-              {/* Botón de Sincronización Móvil */}
-              <Pressable
-                onPress={handleSyncPress}
-                onHoverIn={() => setSyncHovered(true)}
-                onHoverOut={() => setSyncHovered(false)}
-                disabled={isSyncing}
-                style={[
-                  styles.iconButton,
-                  {
-                    backgroundColor: syncHovered ? colors.primarySoft : colors.surfaceSubtle,
-                    borderColor: colors.border,
-                  },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Estado de sincronización"
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                {isSyncing ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
-                  <Icon
-                    name={pendingSyncCount > 0 ? 'refresh' : isOnline ? 'check_circle' : 'cloud_off'}
-                    size={18}
-                    color={
-                      pendingSyncCount > 0
-                        ? colors.tertiary
-                        : isOnline
-                        ? colors.primary
-                        : colors.textMuted
-                    }
-                  />
-                )}
-                {pendingSyncCount > 0 && !isSyncing && (
-                  <View style={[styles.syncBadgeCount, { backgroundColor: colors.tertiary }]}>
-                    <Text style={styles.syncBadgeText}>{pendingSyncCount}</Text>
-                  </View>
-                )}
-              </Pressable>
-
-              {/* Botón de Cerrar Sesión Móvil */}
-              {user ? (
-                <Pressable
-                  onPress={handleLogout}
-                  onHoverIn={() => setLogoutHovered(true)}
-                  onHoverOut={() => setLogoutHovered(false)}
-                  style={[
-                    styles.iconButton,
-                    {
-                      backgroundColor: logoutHovered ? '#FBECEA' : colors.surfaceSubtle,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cerrar sesión"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Icon name="log_out" size={16} color={colors.textSecondary} />
-                </Pressable>
-              ) : null}
-            </>
-          ) : null}
+          {rightAction ? rightAction : null}
         </View>
       </View>
     </View>
@@ -414,24 +308,6 @@ const styles = StyleSheet.create({
     borderWidth: 1, // 1px hairline border
     position: 'relative',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
-  },
-  syncBadgeCount: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    borderRadius: Radius.full,
-    minWidth: 16,
-    height: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-  },
-  syncBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    lineHeight: 11,
   },
 });
 

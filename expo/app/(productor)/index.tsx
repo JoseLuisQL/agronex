@@ -36,7 +36,6 @@ import {
 } from '../../src/components/ui';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
-import { WeatherCard } from '../../src/components/WeatherCard';
 import { useWeather } from '../../src/hooks/useWeather';
 import { SelectLotModal } from '../../src/components/modals/SelectLotModal';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
@@ -245,49 +244,22 @@ function DashboardGeometricSkeleton({ isDesktop }: { isDesktop: boolean }) {
         <View style={[styles.canvas, isDesktop && styles.canvasDesktop]}>
           {/* Columna Izquierda Skeleton */}
           <View style={[styles.columnWrapper, isDesktop && styles.columnLeftDesktop]}>
-            {/* Tarjeta de Lote Activo (165px) */}
-            <SkeletonCard height={165} borderRadius="lg" padding={Spacing.md}>
+            {/* Tarjeta de Lote Activo Skeleton */}
+            <SkeletonCard height={88} borderRadius="lg" padding={Spacing.md}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <SkeletonCircle size={44} />
+                  <SkeletonCircle size={40} />
                   <View style={{ gap: 6 }}>
                     <Skeleton width={80} height={12} borderRadius="xs" />
-                    <Skeleton width={150} height={20} borderRadius="xs" />
+                    <Skeleton width={140} height={18} borderRadius="xs" />
                   </View>
                 </View>
-                <Skeleton width={120} height={36} borderRadius="md" />
-              </View>
-              <View style={{ height: 1, backgroundColor: colors.border, marginVertical: Spacing.md }} />
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Skeleton width={190} height={14} borderRadius="xs" />
-                <Skeleton width={110} height={30} borderRadius="sm" />
+                <Skeleton width={85} height={32} borderRadius="sm" />
               </View>
             </SkeletonCard>
 
             {/* Botón CTA Gigante (68px) */}
             <Skeleton height={68} borderRadius="lg" />
-
-            {/* Tarjeta Meteorológica Skeleton (150px) */}
-            <SkeletonCard height={150} borderRadius="lg" padding={Spacing.md}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Skeleton width={140} height={14} borderRadius="xs" />
-                <Skeleton width={88} height={24} borderRadius="full" />
-              </View>
-              <View style={{ height: 1, backgroundColor: colors.border, marginVertical: Spacing.sm }} />
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <SkeletonCircle size={44} />
-                  <View style={{ gap: 6 }}>
-                    <Skeleton width={60} height={24} borderRadius="xs" />
-                    <Skeleton width={100} height={14} borderRadius="xs" />
-                  </View>
-                </View>
-                <View style={{ gap: 8, alignItems: 'flex-end' }}>
-                  <Skeleton width={75} height={14} borderRadius="xs" />
-                  <Skeleton width={75} height={14} borderRadius="xs" />
-                </View>
-              </View>
-            </SkeletonCard>
 
             {/* Resumen Métricas (170px) */}
             <SkeletonCard height={170} borderRadius="lg" padding={Spacing.md}>
@@ -439,7 +411,7 @@ export default function ProductorDashboard() {
   const [isLotModalVisible, setIsLotModalVisible] = useState(false);
 
   // Telemetría Meteorológica en Tiempo Real (Open-Meteo & Offline-First)
-  const { weather, isRefreshing: isWeatherRefreshing, refetch: refetchWeather } = useWeather();
+  const { weather } = useWeather();
 
   // Modal de Inspección de Evidencia Fotográfica
   const [inspectModalVisible, setInspectModalVisible] = useState(false);
@@ -536,8 +508,6 @@ export default function ProductorDashboard() {
         greeting={greeting}
         location={locationTitle}
         showAvatar={true}
-        showHelpTour={true}
-        onHelpTourPress={() => setIsOnboardingVisible(true)}
         onAvatarPress={() => setIsProfileVisible(true)}
       />
 
@@ -557,58 +527,76 @@ export default function ProductorDashboard() {
           contentContainerStyle={[styles.telemetryScrollContent, isDesktop && styles.telemetryScrollContentDesktop]}
         >
           {/* Chip de Telemetría de Altitud (RN-04 / VAL-PROD-001) */}
-          <View
+          <Badge
+            variant="brand"
+            size="sm"
+            iconName="mountain"
+            label="2,850 m s.n.m."
+            accessibilityLabel="Altitud de Andarapa: 2,850 metros sobre el nivel del mar"
             style={[
-              styles.telemetryChip,
+              styles.telemetryBadge,
               {
                 backgroundColor: colors.altitudeChipBg,
                 borderColor: colors.primaryBorder,
+                ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
               },
             ]}
-            accessibilityRole="text"
-            accessibilityLabel="Altitud de Andarapa: 2,850 metros sobre el nivel del mar"
-          >
-            <Icon name="mountain" size={13} color={colors.altitudeChipText} />
-            <Text style={[styles.telemetryChipText, { color: colors.altitudeChipText }]}>
-              2,850 m s.n.m.
-            </Text>
-          </View>
+            textStyle={[
+              styles.telemetryBadgeText,
+              {
+                color: colors.altitudeChipText,
+                ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
+              },
+            ]}
+          />
 
           {/* Chip de Telemetría de Clima (VAL-WEATHER-001) */}
-          <View
+          <Badge
+            variant="neutral"
+            size="sm"
+            iconName={weather?.iconName || 'sun'}
+            label={weather ? `${Math.round(weather.temperature)}°C • ${weather.conditionText}` : '19°C • Soleado'}
+            accessibilityLabel={`Condición meteorológica: ${weather ? `${Math.round(weather.temperature)} grados celsius, ${weather.conditionText}` : '19 grados celsius, soleado'}`}
             style={[
-              styles.telemetryChip,
+              styles.telemetryBadge,
               {
                 backgroundColor: colors.weatherChipBg,
                 borderColor: colors.border,
+                ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
               },
             ]}
-            accessibilityRole="text"
-            accessibilityLabel={`Condición meteorológica: ${weather ? `${Math.round(weather.temperature)} grados celsius, ${weather.conditionText}` : '19 grados celsius, soleado'}`}
-          >
-            <Icon name={weather?.iconName || 'sun'} size={13} color={colors.weatherChipText} />
-            <Text style={[styles.telemetryChipText, { color: colors.weatherChipText }]}>
-              {weather ? `${Math.round(weather.temperature)}°C • ${weather.conditionText}` : '19°C • Soleado'}
-            </Text>
-          </View>
+            textStyle={[
+              styles.telemetryBadgeText,
+              {
+                color: colors.weatherChipText,
+                ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
+              },
+            ]}
+          />
 
           {/* Chip de Ubicación Territorial */}
-          <View
+          <Badge
+            variant="neutral"
+            size="sm"
+            iconName="parcela"
+            label="Valle Andarapa"
+            accessibilityLabel="Sector territorial: Valle Andarapa"
             style={[
-              styles.telemetryChip,
+              styles.telemetryBadge,
               {
                 backgroundColor: colors.surfaceSubtle,
                 borderColor: colors.border,
+                ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
               },
             ]}
-            accessibilityRole="text"
-            accessibilityLabel="Sector territorial: Valle Andarapa"
-          >
-            <Icon name="parcela" size={13} color={colors.primary} />
-            <Text style={[styles.telemetryChipText, { color: colors.textSecondary }]}>
-              Valle Andarapa
-            </Text>
-          </View>
+            textStyle={[
+              styles.telemetryBadgeText,
+              {
+                color: colors.textSecondary,
+                ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
+              },
+            ]}
+          />
 
           {/* Chip de Estado de Conectividad Offline / Online */}
           <Badge
@@ -616,6 +604,7 @@ export default function ProductorDashboard() {
             size="sm"
             label={isOnline ? 'En línea' : pendingSyncCount > 0 ? `Modo local (${pendingSyncCount})` : 'Sin red'}
             iconName={isOnline ? 'wifi' : 'wifi_off'}
+            style={Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : undefined}
           />
         </ScrollView>
       </View>
@@ -633,14 +622,14 @@ export default function ProductorDashboard() {
           {/* COLUMNA IZQUIERDA: Lote Activo, CTA de Registro y Métricas */}
           {/* ========================================================= */}
           <View style={[styles.columnWrapper, isDesktop && styles.columnLeftDesktop]}>
-            {/* Tarjeta Ergonómica del Lote Activo de Trabajo */}
+            {/* Tarjeta Simplificada del Lote Activo (Acción Única y Clara) */}
             <Card
               variant="default"
               padding={Spacing.md}
               radius="lg"
               style={styles.lotHeroCard}
             >
-              <View style={styles.lotHeroTop}>
+              <View style={styles.lotHeroRow}>
                 <View style={styles.lotBadgeGroup}>
                   <View
                     style={[
@@ -651,9 +640,9 @@ export default function ProductorDashboard() {
                       },
                     ]}
                   >
-                    <Icon name="arbol" size={22} color={colors.primary} />
+                    <Icon name="arbol" size={20} color={colors.primary} />
                   </View>
-                  <View>
+                  <View style={styles.lotInfoCol}>
                     <View style={styles.lotHeaderLabelRow}>
                       <Text style={[styles.lotLabelSmall, { color: colors.textMuted }]}>
                         LOTE ACTIVO
@@ -662,6 +651,9 @@ export default function ProductorDashboard() {
                     </View>
                     <Text style={[styles.lotHeroCode, { color: colors.text }]}>
                       {activeLot?.code || 'LOTE-AND-001'}
+                    </Text>
+                    <Text style={[styles.lotDetailText, { color: colors.textSecondary }]}>
+                      {activeParcel?.name || 'Parcela'} • {activeLot?.treeCount || 0} plantas
                     </Text>
                   </View>
                 </View>
@@ -673,32 +665,12 @@ export default function ProductorDashboard() {
                   icon={<Icon name="swap" size={14} color={colors.primary} />}
                   accessibilityLabel="Cambiar de lote de trabajo"
                 >
-                  Cambiar Lote
-                </Button>
-              </View>
-
-              <View style={[styles.lotInfoDivider, { backgroundColor: colors.border }]} />
-
-              <View style={styles.lotDetailsRow}>
-                <View style={styles.lotSpecsGroup}>
-                  <Text style={[styles.lotDetailText, { color: colors.textSecondary }]}>
-                    {activeParcel?.name || 'Parcela'} • {activeLot?.treeCount || 0} plantas • {activeLot?.areaM2 ? (activeLot.areaM2 / 10000).toFixed(1) + ' ha' : '0.8 ha'}
-                  </Text>
-                </View>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onPress={() => router.push(`/(productor)/lot/${activeLot?.id || '1'}` as Href)}
-                  icon={<Icon name="qr" size={14} color={colors.primary} />}
-                  accessibilityLabel="Ver Pasaporte QR del lote"
-                >
-                  Pasaporte QR
+                  Cambiar
                 </Button>
               </View>
             </Card>
 
-            {/* BOTÓN PRINCIPAL GIGANTE: ANOTAR TRABAJO DE HOY (68px) */}
+            {/* BOTÓN PRINCIPAL HERO: REGISTRAR LABOR (68px) */}
             <HeroRecordLaborButton
               onPress={() =>
                 router.push({
@@ -706,13 +678,6 @@ export default function ProductorDashboard() {
                   params: { lotId: activeLot?.id || selectedLotId },
                 } as any)
               }
-            />
-
-            {/* Tarjeta de Telemetría Meteorológica en Tiempo Real y Caché Offline (VAL-WEATHER-001 / VAL-WEATHER-002) */}
-            <WeatherCard
-              weather={weather}
-              isRefreshing={isWeatherRefreshing}
-              onRefresh={refetchWeather}
             />
 
             {/* Resumen de Producción del Lote Activo */}
@@ -1050,6 +1015,16 @@ const styles = StyleSheet.create({
   telemetryScrollContentDesktop: {
     justifyContent: 'center',
   },
+  telemetryBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  telemetryBadgeText: {
+    fontFamily: Fonts.mono,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
   telemetryChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1070,6 +1045,17 @@ const styles = StyleSheet.create({
   lotHeroCard: {
     width: '100%',
   },
+  lotHeroRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  lotInfoCol: {
+    justifyContent: 'center',
+    gap: 2,
+    flex: 1,
+  },
   lotHeroTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1079,6 +1065,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    flex: 1,
   },
   treeIconWrap: {
     width: 44,

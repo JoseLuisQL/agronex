@@ -7,6 +7,7 @@ import {
   View,
   Text,
   StyleSheet,
+  Platform,
   type StyleProp,
   type ViewStyle,
   type TextStyle,
@@ -44,6 +45,8 @@ export interface BadgeProps {
   iconName?: SemanticIconName | keyof typeof MaterialIcons.glyphMap | string;
   /** Elemento React personalizado para el icono */
   icon?: React.ReactNode;
+  /** Color explícito para el icono */
+  iconColor?: string;
   /** Tamaño del chip */
   size?: BadgeSize;
   /** Radio de curvatura (por defecto 'pill' / 9999) */
@@ -142,6 +145,7 @@ export function Badge({
   variant = 'neutral',
   iconName,
   icon,
+  iconColor,
   size = 'md',
   radius = 'pill',
   style,
@@ -184,11 +188,17 @@ export function Badge({
     }
     if (!effectiveIconName) return null;
 
+    const extractedTextColor =
+      textStyle && typeof textStyle === 'object' && !Array.isArray(textStyle)
+        ? (textStyle as any).color
+        : undefined;
+    const effectiveColor = iconColor || extractedTextColor || themeColors.text;
+
     // Si es un icono semántico de Lucide
     if (isSemanticIconName(effectiveIconName)) {
       return (
         <View style={styles.iconMargin}>
-          <Icon name={effectiveIconName as SemanticIconName} size={sizeMetrics.iconSize} color={themeColors.text} />
+          <Icon name={effectiveIconName as SemanticIconName} size={sizeMetrics.iconSize} color={effectiveColor} />
         </View>
       );
     }
@@ -199,7 +209,7 @@ export function Badge({
         <MaterialIcons
           name={effectiveIconName as keyof typeof MaterialIcons.glyphMap}
           size={sizeMetrics.iconSize}
-          color={themeColors.text}
+          color={effectiveColor}
         />
       </View>
     );
@@ -246,6 +256,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
+    ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
   },
   iconMargin: {
     marginRight: 4,
@@ -254,6 +265,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.body,
     fontWeight: '600',
     letterSpacing: 0.15,
+    ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
   },
 });
 
