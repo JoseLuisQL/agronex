@@ -90,6 +90,9 @@ import {
   Compass,
   Crosshair,
   Navigation,
+  Volume2,
+  VolumeX,
+  Bell,
   type LucideIcon,
   type LucideProps,
 } from 'lucide-react-native';
@@ -281,7 +284,15 @@ export type UiIconName =
   | 'compass'
   | 'navigation'
   | 'map_pin'
-  | 'map-pin';
+  | 'map-pin'
+  | 'volume'
+  | 'volume-2'
+  | 'volume_2'
+  | 'volume-x'
+  | 'volume_x'
+  | 'sound'
+  | 'audio'
+  | 'bell';
 
 export type SemanticIconName = PrimarySemanticIconName | AgronomicIconName | UiIconName;
 
@@ -474,6 +485,14 @@ export const SEMANTIC_ICON_MAP: Record<string, LucideIcon> = {
   crosshair: Crosshair,
   compass: Compass,
   navigation: Navigation,
+  volume: Volume2,
+  'volume-2': Volume2,
+  volume_2: Volume2,
+  'volume-x': VolumeX,
+  volume_x: VolumeX,
+  sound: Volume2,
+  audio: Volume2,
+  bell: Bell,
 };
 
 /**

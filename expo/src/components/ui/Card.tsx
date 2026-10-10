@@ -19,6 +19,7 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Radius, Spacing, Shadows, type RadiusKey, type SpacingKey } from '../../theme/tokens';
@@ -171,23 +172,37 @@ export const Card = forwardRef<View, CardProps>(function Card(
 
   // Micro-interacción de pulsación Reanimated
   const scale = useSharedValue<number>(ScalePresets.normal);
+  const opacity = useSharedValue<number>(1);
 
   const animatedStyle = useAnimatedStyle(() => {
+    'worklet';
     return {
       transform: [{ scale: scale.value }],
+      opacity: opacity.value,
     };
   });
 
   const handlePressIn = useCallback(() => {
     if (!isClickable) return;
-    const targetScale = reducedMotion ? 1 : 0.985;
-    scale.value = withSpring(targetScale, getSpringConfig('press', reducedMotion));
-  }, [isClickable, reducedMotion, scale]);
+    if (reducedMotion) {
+      scale.value = ScalePresets.normal;
+      opacity.value = withTiming(0.92, { duration: 0 });
+    } else {
+      opacity.value = 1;
+      scale.value = withSpring(ScalePresets.cardPressed, getSpringConfig('press', false));
+    }
+  }, [isClickable, reducedMotion, scale, opacity]);
 
   const handlePressOut = useCallback(() => {
     if (!isClickable) return;
-    scale.value = withSpring(ScalePresets.normal, getSpringConfig('press', reducedMotion));
-  }, [isClickable, reducedMotion, scale]);
+    if (reducedMotion) {
+      scale.value = ScalePresets.normal;
+      opacity.value = withTiming(1, { duration: 0 });
+    } else {
+      opacity.value = 1;
+      scale.value = withSpring(ScalePresets.normal, getSpringConfig('press', false));
+    }
+  }, [isClickable, reducedMotion, scale, opacity]);
 
   const containerBaseStyle: ViewStyle = {
     backgroundColor: variantStyle.backgroundColor,

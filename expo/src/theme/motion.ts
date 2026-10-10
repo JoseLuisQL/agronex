@@ -55,6 +55,7 @@ export type SpringPresetKey = keyof typeof SpringPresets;
 export const ScalePresets = {
   pressed: 0.97,
   active: 0.98,
+  cardPressed: 0.985,
   normal: 1.0,
 } as const;
 
@@ -88,10 +89,69 @@ export function getSpringConfig(
   return SpringPresets[preset];
 }
 
+/**
+ * Retorna la configuración de temporización para withTiming.
+ * Si reducedMotion es true, colapsa la duración a 0 ms para accesibilidad.
+ */
+export function getTimingConfig(
+  duration: DurationKey | number = 'base',
+  reducedMotion = false
+) {
+  'worklet';
+  if (reducedMotion) {
+    return { duration: 0 };
+  }
+  return {
+    duration: typeof duration === 'number' ? duration : Durations[duration],
+  };
+}
+
+/**
+ * Retorna la duración en ms respetando la preferencia de reducción de movimiento.
+ * Si reducedMotion es true, retorna 0 ms.
+ */
+export function getMotionDuration(
+  duration: DurationKey | number = 'base',
+  reducedMotion = false
+): number {
+  if (reducedMotion) return 0;
+  return typeof duration === 'number' ? duration : Durations[duration];
+}
+
+/**
+ * Retorna la configuración de transición de opacidad respetando reducción de movimiento.
+ * Si reducedMotion es true, retorna duración 0 ms (cambio instantáneo de opacidad).
+ */
+export function getOpacityTransition(
+  duration: DurationKey | number = 'fast',
+  reducedMotion = false
+) {
+  'worklet';
+  return {
+    duration: reducedMotion ? 0 : typeof duration === 'number' ? duration : Durations[duration],
+  };
+}
+
+/**
+ * Retorna la duración en ms respetando la preferencia de reducción de movimiento.
+ * Si reducedMotion es true, retorna 0 ms.
+ */
+export function getTransitionDuration(
+  duration: DurationKey | number = 'base',
+  reducedMotion = false
+): number {
+  if (reducedMotion) return 0;
+  return typeof duration === 'number' ? duration : Durations[duration];
+}
+
 export const Motion = {
   durations: Durations,
   springs: SpringPresets,
   scales: ScalePresets,
   getSpringConfig,
+  getTimingConfig,
+  getMotionDuration,
+  getTransitionDuration,
+  getOpacityTransition,
   useReducedMotion,
 };

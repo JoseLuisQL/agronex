@@ -27,6 +27,7 @@ import {
 } from '../sync/engine';
 import { useToast } from './ToastContext';
 import { getInitialSeedSnapshot } from '../sync/initialSeed';
+import { playSoundFeedback } from '../utils/soundFeedback';
 import type {
   User,
   Snapshot,
@@ -159,6 +160,8 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
             setRejectedActions(result.rejected);
           }
           setLastSyncTime(new Date().toLocaleTimeString('es-PE'));
+          // VAL-MOTION-001: Retroalimentación acústica opcional en sincronización exitosa
+          playSoundFeedback('sync_success').catch(() => {});
         } else if (result.status === 401) {
           // Sesion iniciada offline o token invalido/expirado: el outbox se
           // conserva intacto hasta que el usuario vuelva a iniciar sesion
@@ -186,6 +189,9 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
 
       // 5.2 Persistir en AsyncStorage particionado
       await enqueueAction(user.dni, action);
+
+      // VAL-MOTION-001: Retroalimentación acústica opcional en guardado offline exitoso
+      playSoundFeedback('outbox_save').catch(() => {});
 
       // Encolar evidencias locales en la cola particionada de subidas
       if (

@@ -18,6 +18,7 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Radius, Spacing } from '../../theme/tokens';
@@ -191,10 +192,13 @@ export const IconButton = forwardRef<any, IconButtonProps>(function IconButton(
 
   // Reanimated Spring Scale Physics (0.97)
   const scale = useSharedValue(1);
+  const opacity = useSharedValue(1);
 
   const animatedStyle = useAnimatedStyle(() => {
+    'worklet';
     return {
       transform: [{ scale: scale.value }],
+      opacity: opacity.value,
     };
   });
 
@@ -205,28 +209,40 @@ export const IconButton = forwardRef<any, IconButtonProps>(function IconButton(
   const handlePressIn = useCallback(
     (e: GestureResponderEvent) => {
       if (!isDisabled) {
-        scale.value = withSpring(
-          ScalePresets.pressed,
-          getSpringConfig('press', reducedMotion)
-        );
+        if (reducedMotion) {
+          scale.value = ScalePresets.normal;
+          opacity.value = withTiming(0.82, { duration: 0 });
+        } else {
+          scale.value = withSpring(
+            ScalePresets.pressed,
+            getSpringConfig('press', false)
+          );
+          opacity.value = 1;
+        }
         if (haptic) {
           triggerLightHaptic();
         }
       }
       onPressIn?.(e);
     },
-    [isDisabled, reducedMotion, haptic, scale, onPressIn]
+    [isDisabled, reducedMotion, haptic, scale, opacity, onPressIn]
   );
 
   const handlePressOut = useCallback(
     (e: GestureResponderEvent) => {
-      scale.value = withSpring(
-        ScalePresets.normal,
-        getSpringConfig('press', reducedMotion)
-      );
+      if (reducedMotion) {
+        scale.value = ScalePresets.normal;
+        opacity.value = withTiming(1, { duration: 0 });
+      } else {
+        scale.value = withSpring(
+          ScalePresets.normal,
+          getSpringConfig('press', false)
+        );
+        opacity.value = 1;
+      }
       onPressOut?.(e);
     },
-    [reducedMotion, scale, onPressOut]
+    [reducedMotion, scale, opacity, onPressOut]
   );
 
   const handleHoverIn = useCallback(

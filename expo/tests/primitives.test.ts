@@ -34,6 +34,7 @@ mock.module('react-native', () => ({
   TouchableOpacity: (props: any) => React.createElement('rn-touchable-opacity', props, props.children),
   ScrollView: (props: any) => React.createElement('rn-scroll-view', props, props.children),
   ActivityIndicator: (props: any) => React.createElement('rn-activity-indicator', props),
+  Modal: (props: any) => (props.visible ? React.createElement('rn-modal', props, props.children) : null),
   NativeEventEmitter: class NativeEventEmitter {
     addListener() {
       return { remove: () => {} };
@@ -73,6 +74,7 @@ mock.module('react-native-reanimated', () => {
       ease: 'ease',
     },
     interpolate: (val: any, input: any[], output: any[]) => output[1] ?? output[0],
+    interpolateColor: (val: any, input: any[], output: any[]) => output[1] ?? output[0],
     useReducedMotion: () => mockReducedMotion,
   };
 });

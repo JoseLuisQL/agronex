@@ -40,7 +40,10 @@ import {
   Info,
   Layers,
   BookOpen,
+  Volume2,
+  VolumeX,
 } from 'lucide-react-native';
+import { useSoundFeedback } from '../../src/utils/soundFeedback';
 import { useApp } from '../../src/context/AppProvider';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useResponsive } from '../../src/theme/useResponsive';
@@ -111,6 +114,25 @@ export default function AdminSettingsScreen() {
   // Estados locales para Guía Interactiva de Primer Uso (VAL-ONBOARD-001)
   const [showOnboardingModal, setShowOnboardingModal] = useState<boolean>(false);
   const [onboardingModalRole, setOnboardingModalRole] = useState<'admin' | 'productor'>('admin');
+
+  // Retroalimentación Acústica Opcional (VAL-MOTION-001)
+  const { isSoundEnabled, setSoundEnabled, playPreviewSound } = useSoundFeedback();
+
+  const handleToggleSound = async (newValue: boolean) => {
+    await setSoundEnabled(newValue);
+    if (newValue) {
+      toast.success(
+        'Efectos de Sonido Activados',
+        'Se reproducirán tonos acústicos discretos al guardar labores y sincronizar.'
+      );
+      playPreviewSound('sync_success');
+    } else {
+      toast.info(
+        'Efectos de Sonido Desactivados',
+        'La aplicación operará en modo silencioso sin tonos auditivos.'
+      );
+    }
+  };
 
   const handleOpenOnboarding = (roleToOpen: 'admin' | 'productor') => {
     setOnboardingModalRole(roleToOpen);
@@ -785,7 +807,121 @@ export default function AdminSettingsScreen() {
                 </View>
               </Card>
 
-              {/* TARJETA 4: GUÍA INTERACTIVA DE PRIMER USO (VAL-ONBOARD-001) */}
+              {/* TARJETA 4: RETROALIMENTACIÓN ACÚSTICA Y SENSORIAL (VAL-MOTION-001) */}
+              <Card
+                style={[
+                  styles.sectionCard,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: isSoundEnabled ? colors.primaryBorder : colors.border,
+                  },
+                ]}
+              >
+                <View style={styles.cardHeaderRow}>
+                  <View style={styles.cardHeaderLeft}>
+                    <View
+                      style={[
+                        styles.iconBadgeBox,
+                        {
+                          backgroundColor: isSoundEnabled ? colors.primarySoft : colors.surfaceSubtle,
+                          borderColor: isSoundEnabled ? colors.primaryBorder : colors.border,
+                        },
+                      ]}
+                    >
+                      {isSoundEnabled ? (
+                        <Volume2 size={18} color={colors.primary} strokeWidth={1.5} />
+                      ) : (
+                        <VolumeX size={18} color={colors.textSecondary} strokeWidth={1.5} />
+                      )}
+                    </View>
+                    <View style={styles.cardHeaderText}>
+                      <Text variant="h3" weight="bold" style={{ color: colors.text }}>
+                        Retroalimentación Acústica
+                      </Text>
+                      <Text variant="bodySm" style={{ color: colors.textSecondary }}>
+                        Tonos sensoriales discretos para operaciones de campo
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Badge
+                    size="sm"
+                    variant={isSoundEnabled ? 'success' : 'neutral'}
+                    label={isSoundEnabled ? 'Activo' : 'Desactivado'}
+                  />
+                </View>
+
+                {/* Switch accesible para activar / desactivar sonido */}
+                <View
+                  style={[
+                    styles.soundSwitchRow,
+                    {
+                      backgroundColor: colors.surfaceSubtle,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Switch
+                    value={isSoundEnabled}
+                    onValueChange={handleToggleSound}
+                    label="Efectos de Sonido"
+                    description="Reproducir tonos acústicos discretos al guardar labores en la cola offline y completar la sincronización."
+                    accessibilityLabel="Activar o desactivar efectos de sonido"
+                    accessibilityHint="Desactivado por defecto. Proporciona confirmación acústica en campo."
+                    testID="sound-effects-switch"
+                  />
+                </View>
+
+                {/* Botones de prueba interactiva */}
+                <View style={styles.soundActionsRow}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<Volume2 size={15} color={colors.primary} strokeWidth={1.5} />}
+                    onPress={() => playPreviewSound('outbox_save')}
+                    accessibilityLabel="Probar tono de guardado en cola offline"
+                    testID="test-sound-outbox-btn"
+                  >
+                    Probar Guardado Offline
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<Volume2 size={15} color={colors.primary} strokeWidth={1.5} />}
+                    onPress={() => playPreviewSound('sync_success')}
+                    accessibilityLabel="Probar tono de sincronización exitosa"
+                    testID="test-sound-sync-btn"
+                  >
+                    Probar Sincronización
+                  </Button>
+                </View>
+
+                {/* Nota técnica y accesibilidad */}
+                <View
+                  style={[
+                    styles.soundInfoBanner,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Info size={16} color={colors.primary} strokeWidth={1.5} />
+                  <Text
+                    variant="caption"
+                    style={{
+                      color: colors.textSecondary,
+                      marginLeft: Spacing.sm,
+                      flex: 1,
+                    }}
+                  >
+                    Desactivado por defecto. Diseñado con frecuencias puras y suaves (D5 / A5). Las transiciones táctiles respetan la preferencia useReducedMotion().
+                  </Text>
+                </View>
+              </Card>
+
+              {/* TARJETA 5: GUÍA INTERACTIVA DE PRIMER USO (VAL-ONBOARD-001) */}
               <Card
                 style={[
                   styles.sectionCard,
@@ -1456,6 +1592,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  soundSwitchRow: {
+    padding: Spacing.md,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    marginTop: Spacing.md,
+  },
+  soundActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+  },
+  soundInfoBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: Spacing.md,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    marginTop: Spacing.md,
   },
   telemetryGrid: {
     flexDirection: 'row',
