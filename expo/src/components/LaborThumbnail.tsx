@@ -26,6 +26,7 @@ import {
   AvocadoFruitIcon,
 } from './icons';
 import { AgroIcon } from './AgroIcon';
+import { resolveMediaUrl } from '../utils/mediaUrl';
 
 export interface LaborVisualConfig {
   icon: keyof typeof MaterialIcons.glyphMap;
@@ -142,7 +143,8 @@ export function LaborThumbnail({
 
   const numericHeight = typeof finalHeight === 'number' ? finalHeight : typeof size === 'number' ? size : 46;
   const calculatedIconSize = iconSize || Math.max(20, Math.round(numericHeight * 0.72));
-  const hasValidPhoto = Boolean(photoUri && !imageError);
+  const resolvedPhotoUri = resolveMediaUrl(photoUri);
+  const hasValidPhoto = Boolean(resolvedPhotoUri && !imageError);
 
   const renderVectorIcon = () => {
     const upper = String(type).toUpperCase();
@@ -186,7 +188,7 @@ export function LaborThumbnail({
     >
       {hasValidPhoto ? (
         <Image
-          source={{ uri: photoUri! }}
+          source={{ uri: resolvedPhotoUri }}
           style={[
             styles.image,
             {

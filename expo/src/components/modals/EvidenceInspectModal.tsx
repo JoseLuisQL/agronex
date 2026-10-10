@@ -33,6 +33,7 @@ import {
 import { useTheme } from '../../theme/ThemeProvider';
 import { Radius, Spacing, Shadows, Fonts } from '../../theme/tokens';
 import type { Evidence } from '../../../../packages/contracts/src';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 export interface EvidenceInspectModalProps {
   visible: boolean;
@@ -54,7 +55,8 @@ export function EvidenceInspectModal({
   canAudit = false,
 }: EvidenceInspectModalProps) {
   const { colors, isDark } = useTheme();
-  const imageUrl = evidence?.remoteUrl || evidence?.localUri || '';
+  const rawUrl = evidence?.remoteUrl || evidence?.localUri || '';
+  const imageUrl = resolveMediaUrl(rawUrl);
 
   const [imageError, setImageError] = useState(false);
 

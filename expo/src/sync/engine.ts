@@ -5,6 +5,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { apiRequest } from '../api/client';
 import {
   loadOutbox,
+  loadCachedSnapshot,
   saveCachedSnapshot,
   reconcileResults,
   loadRejected,
@@ -261,6 +262,45 @@ export async function processUploadQueue(
       if (res.ok) {
         await dequeueUpload(user.dni, item.evidenceId);
         uploaded.push(item.evidenceId);
+
+        // Reconciliar estado de la evidencia en el snapshot local (cachedSnapshot)
+        const remoteUrl = res.data?.remoteUrl;
+        if (remoteUrl) {
+          const cachedSnap = await loadCachedSnapshot(user.dni);
+          if (cachedSnap && Array.isArray(cachedSnap.evidences)) {
+            let found = false;
+            const updatedEvidences = cachedSnap.evidences.map((ev) => {
+              if (ev.id === item.evidenceId) {
+                found = true;
+                return {
+                  ...ev,
+                  uploadStatus: 'UPLOADED' as const,
+                  remoteUrl,
+                };
+              }
+              return ev;
+            });
+
+            const newSnapshot: Snapshot = {
+              ...cachedSnap,
+              evidences: found
+                ? updatedEvidences
+                : [
+                    ...cachedSnap.evidences,
+                    {
+                      id: item.evidenceId,
+                      activityId: '',
+                      lotId: item.lotId,
+                      remoteUrl,
+                      uploadStatus: 'UPLOADED' as const,
+                      capturedAt: new Date().toISOString(),
+                    },
+                  ],
+            };
+            await saveCachedSnapshot(user.dni, newSnapshot);
+            queryClient.setQueryData(['snapshot', user.dni], newSnapshot);
+          }
+        }
       } else {
         await updateUploadAttempt(user.dni, item.evidenceId, res.error);
         failed.push(item.evidenceId);

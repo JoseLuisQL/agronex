@@ -41,7 +41,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "AGRONEX utiliza la camara para capturar evidencias fotograficas de las labores agricolas de campo."
+          "cameraPermission": "AGRONEX utiliza la camara para capturar evidencias fotograficas de las labores agricolas de campo.",
+          "photosPermission": "AGRONEX accede a la galeria para adjuntar evidencias fotograficas de las labores agricolas."
         }
       ],
       "expo-font"

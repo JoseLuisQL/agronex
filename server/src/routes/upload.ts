@@ -2,6 +2,7 @@
 // Carga Segura e Idempotente de Evidencias Fotográficas de Campo vía /api/upload/:evidenceId
 
 import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import path from 'path';
 import fs from 'fs';
 import fsPromises from 'fs/promises';
@@ -10,6 +11,18 @@ import { withTx } from '../db';
 import { errorMessage } from '../../../packages/contracts/src';
 
 export const uploadRouter = new Hono();
+
+// CORS permisivo para subidas multipart de evidencias fotográficas
+uploadRouter.use(
+  '*',
+  cors({
+    origin: '*',
+    allowMethods: ['GET', 'POST', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization', 'X-AGRO-Token'],
+    exposeHeaders: ['Content-Disposition'],
+    maxAge: 600,
+  })
+);
 
 export const UPLOADS_BASE_DIR =
   process.env.UPLOADS_DIR || path.resolve(process.cwd(), 'uploads');
@@ -121,16 +134,22 @@ uploadRouter.post('/:evidenceId', async (c) => {
       let size = 0;
 
       fileBuffer = await file.arrayBuffer();
-      mimeType = file.type || '';
+      mimeType = (file.type || '').split(';')[0].trim().toLowerCase();
       size = file.size || 0;
       if (!size) size = fileBuffer.byteLength;
 
-      const allowedMimes = ['image/jpeg', 'image/png'];
+      const allowedMimes = [
+        'image/jpeg',
+        'image/png',
+        'image/jpg',
+        'image/pjpeg',
+      ];
       if (!allowedMimes.includes(mimeType)) {
         return c.json(
           {
             ok: false,
-            error: 'Tipo de archivo no permitido. Solo se acepta image/jpeg o image/png',
+            error:
+              'Tipo de archivo no permitido. Solo se acepta image/jpeg o image/png (formatos permitidos: image/jpeg, image/png, image/jpg, image/pjpeg)',
           },
           400
         );

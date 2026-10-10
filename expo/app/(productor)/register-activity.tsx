@@ -267,6 +267,31 @@ export default function RegisterActivityScreen() {
     }
   };
 
+  const handleLaunchGallery = async () => {
+    triggerLightHaptic();
+    if (Platform.OS === 'web') {
+      openWebFilePicker(false);
+      return;
+    }
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      toast.warning('Permiso Requerido', 'Necesitamos acceso a la galería para seleccionar evidencias fotográficas.');
+      return;
+    }
+    const remainingSlots = MAX_EVIDENCE_PHOTOS - photos.length;
+    if (remainingSlots <= 0) return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.8,
+      allowsEditing: false,
+      allowsMultipleSelection: true,
+      selectionLimit: remainingSlots,
+    });
+    if (!result.canceled && result.assets && result.assets.length > 0) {
+      appendPhotos(mapPickerAssetsToEvidences(result.assets));
+    }
+  };
+
   const removePhoto = (id: string) => {
     triggerLightHaptic();
     setPhotos((prev) => prev.filter((p) => p.id !== id));
@@ -1129,55 +1154,99 @@ export default function RegisterActivityScreen() {
                 ))}
 
                 {photos.length < MAX_EVIDENCE_PHOTOS && (
-                  <TouchableOpacity
-                    style={[
-                      styles.addMorePhotoBtn,
-                      {
-                        borderColor: colors.primary,
-                        backgroundColor: colors.primarySoft,
-                      },
-                    ]}
-                    onPress={handleLaunchCamera}
-                    activeOpacity={0.85}
-                    accessibilityRole="button"
-                    accessibilityLabel="Tomar otra foto de evidencia"
-                  >
-                    <Icon name="camera" size={20} color={colors.primary} />
-                    <Text style={[styles.addMorePhotoBtnText, { color: colors.primaryDark }]}>
-                      Agregar otra foto ({photos.length}/{MAX_EVIDENCE_PHOTOS})
-                    </Text>
-                  </TouchableOpacity>
+                  <View style={styles.addMoreButtonsRow}>
+                    <TouchableOpacity
+                      style={[
+                        styles.addMorePhotoBtn,
+                        {
+                          borderColor: colors.primary,
+                          backgroundColor: colors.primarySoft,
+                          flex: 1,
+                        },
+                      ]}
+                      onPress={handleLaunchCamera}
+                      activeOpacity={0.85}
+                      accessibilityRole="button"
+                      accessibilityLabel="Tomar otra foto de evidencia"
+                    >
+                      <Icon name="camera" size={20} color={colors.primary} />
+                      <Text style={[styles.addMorePhotoBtnText, { color: colors.primaryDark }]}>
+                        Tomar foto ({photos.length}/{MAX_EVIDENCE_PHOTOS})
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.addMorePhotoBtn,
+                        {
+                          borderColor: colors.border,
+                          backgroundColor: colors.surfaceSubtle,
+                          flex: 1,
+                        },
+                      ]}
+                      onPress={handleLaunchGallery}
+                      activeOpacity={0.85}
+                      accessibilityRole="button"
+                      accessibilityLabel="Seleccionar fotos de la galería"
+                    >
+                      <Icon name="image" size={20} color={colors.text} />
+                      <Text style={[styles.addMorePhotoBtnText, { color: colors.text }]}>
+                        Galería
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 )}
               </View>
             ) : (
-              <TouchableOpacity
-                style={[
-                  styles.cameraBigBtn,
-                  {
-                    borderColor: colors.primaryBorder,
-                    backgroundColor: colors.surfaceSubtle,
-                  },
-                ]}
-                onPress={handleLaunchCamera}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                accessibilityLabel="Tomar foto con la cámara"
-              >
-                <View
+              <View style={styles.photoEmptyPickerContainer}>
+                <TouchableOpacity
                   style={[
-                    styles.cameraIconCircle,
-                    { backgroundColor: colors.primarySoft },
+                    styles.cameraBigBtn,
+                    {
+                      borderColor: colors.primaryBorder,
+                      backgroundColor: colors.surfaceSubtle,
+                    },
                   ]}
+                  onPress={handleLaunchCamera}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel="Tomar foto con la cámara"
                 >
-                  <Icon name="camera" size={32} color={colors.primary} />
-                </View>
-                <Text style={[styles.cameraBigBtnTitle, { color: colors.text }]}>
-                  Tomar Foto con la Cámara
-                </Text>
-                <Text style={[styles.cameraBigBtnSub, { color: colors.textMuted }]}>
-                  Toca aquí para capturar evidencia en campo (máximo {MAX_EVIDENCE_PHOTOS} fotos)
-                </Text>
-              </TouchableOpacity>
+                  <View
+                    style={[
+                      styles.cameraIconCircle,
+                      { backgroundColor: colors.primarySoft },
+                    ]}
+                  >
+                    <Icon name="camera" size={32} color={colors.primary} />
+                  </View>
+                  <Text style={[styles.cameraBigBtnTitle, { color: colors.text }]}>
+                    Tomar Foto con la Cámara
+                  </Text>
+                  <Text style={[styles.cameraBigBtnSub, { color: colors.textMuted }]}>
+                    Toca aquí para capturar evidencia en campo (máximo {MAX_EVIDENCE_PHOTOS} fotos)
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.gallerySecondaryBtn,
+                    {
+                      borderColor: colors.border,
+                      backgroundColor: colors.surface,
+                    },
+                  ]}
+                  onPress={handleLaunchGallery}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel="Seleccionar fotos de la galería"
+                >
+                  <Icon name="image" size={18} color={colors.primary} />
+                  <Text style={[styles.gallerySecondaryBtnText, { color: colors.text }]}>
+                    Seleccionar fotos de la galería
+                  </Text>
+                </TouchableOpacity>
+              </View>
             )}
           </Card>
 
@@ -1665,6 +1734,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  addMoreButtonsRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
+  },
   addMorePhotoBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1681,6 +1755,24 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.heading,
     fontSize: 14,
     fontWeight: '700',
+  },
+  photoEmptyPickerContainer: {
+    gap: Spacing.sm,
+  },
+  gallerySecondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    gap: 8,
+    paddingHorizontal: Spacing.md,
+  },
+  gallerySecondaryBtnText: {
+    fontFamily: Fonts.heading,
+    fontSize: 14,
+    fontWeight: '600',
   },
   cameraBigBtn: {
     borderWidth: 2,

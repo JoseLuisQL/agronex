@@ -36,6 +36,16 @@ app.use(
   })
 );
 
+// CORS permisivo para evidencias fotográficas y archivos estáticos
+app.use(
+  '/uploads/*',
+  cors({
+    origin: '*',
+    allowMethods: ['GET', 'HEAD', 'OPTIONS'],
+    maxAge: 86400,
+  })
+);
+
 // CORS restringido por lista blanca para el resto de la API
 const getAllowedOrigins = () =>
   (process.env.CORS_ORIGINS ?? 'http://localhost:8080,http://localhost:8081')
@@ -47,7 +57,7 @@ app.use(
   '*',
   cors({
     origin: (origin, c) => {
-      if (c.req.path.startsWith('/api/trace')) {
+      if (c.req.path.startsWith('/api/trace') || c.req.path.startsWith('/uploads')) {
         return null;
       }
       const allowed = getAllowedOrigins();
@@ -80,7 +90,7 @@ app.route('/api/export', exportRouter);
 app.route('/api/presence', presenceRouter);
 app.route('/api/system', systemRouter);
 
-// Servir evidencias fotográficas de campo con protección anti directory-traversal
+// Servir evidencias fotográficas de campo con protección anti directory-traversal y CORS
 app.get('/uploads/:lotId/:file', async (c) => {
   const lotId = c.req.param('lotId');
   const file = c.req.param('file');
@@ -112,6 +122,40 @@ app.get('/uploads/:lotId/:file', async (c) => {
       'Content-Type': contentType,
       'Cache-Control': 'public, max-age=86400',
       'X-Content-Type-Options': 'nosniff',
+      'Access-Control-Allow-Origin': '*',
+    },
+  });
+});
+
+// Servir evidencias de un solo segmento (/uploads/:file) con protección anti directory-traversal y CORS
+app.get('/uploads/:file', async (c) => {
+  const file = c.req.param('file');
+
+  if (!/^[0-9a-zA-Z._-]+\.(jpg|jpeg|png)$/i.test(file)) {
+    return c.text('Ruta de archivo no válida', 400);
+  }
+
+  const resolvedBase = path.resolve(UPLOADS_BASE_DIR);
+  const resolvedPath = path.resolve(resolvedBase, file);
+
+  if (!resolvedPath.startsWith(resolvedBase)) {
+    return c.text('Acceso no permitido', 403);
+  }
+
+  if (!fs.existsSync(resolvedPath)) {
+    return c.text('Evidencia no encontrada', 404);
+  }
+
+  const ext = path.extname(file).toLowerCase();
+  const contentType = ext === '.png' ? 'image/png' : 'image/jpeg';
+  const fileBytes = await Bun.file(resolvedPath).arrayBuffer();
+
+  return new Response(fileBytes, {
+    headers: {
+      'Content-Type': contentType,
+      'Cache-Control': 'public, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+      'Access-Control-Allow-Origin': '*',
     },
   });
 });

@@ -50,6 +50,7 @@ import { useResponsive } from '../../src/theme/useResponsive';
 import { Radius, Spacing, Shadows, Fonts } from '../../src/theme/tokens';
 import { Icon, type SemanticIconName } from '../../src/theme/icons';
 import { apiRequest, getBaseApiUrl } from '../../src/api/client';
+import { resolveMediaUrl } from '../../src/utils/mediaUrl';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
 import {
   UserAvatar,
@@ -1246,7 +1247,7 @@ export default function PublicTraceScreen() {
                         <View style={styles.evidencePhotoFrame}>
                           {ev.remoteUrl ? (
                             <Image
-                              source={{ uri: ev.remoteUrl }}
+                              source={{ uri: resolveMediaUrl(ev.remoteUrl) }}
                               style={styles.evidenceExpoImage}
                               contentFit="cover"
                               transition={200}

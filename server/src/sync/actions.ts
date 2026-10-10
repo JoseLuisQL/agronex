@@ -10,6 +10,7 @@ import type {
 } from '../../../packages/contracts/src';
 import {
   validateNonFutureDate,
+  getTodayLimaKey,
   CosechaDataSchema,
   ParcelUpdateChangesSchema,
   LotUpdateChangesSchema,
@@ -172,7 +173,18 @@ export async function processClientAction(
           for (const ev of action.localEvidence) {
             let capturedAtISO = new Date().toISOString();
             if (ev.capturedAt) {
-              const capturedDateKey = ev.capturedAt.slice(0, 10);
+              const parsedDate = new Date(ev.capturedAt);
+              const isValidDate = !isNaN(parsedDate.getTime());
+              if (isValidDate) {
+                capturedAtISO = parsedDate.toISOString();
+              }
+              // Normalizar fecha de captura a America/Lima para validar RN-02 (elimina rechazos falsos positivos nocturnos)
+              const capturedDateKey = /^\d{4}-\d{2}-\d{2}$/.test(ev.capturedAt)
+                ? ev.capturedAt
+                : isValidDate
+                ? getTodayLimaKey(parsedDate)
+                : ev.capturedAt.slice(0, 10);
+
               if (!validateNonFutureDate(capturedDateKey)) {
                 return {
                   id: action.id,
@@ -181,10 +193,6 @@ export async function processClientAction(
                   errorKind: 'REJECTED',
                   errorCode: 'RN-02',
                 };
-              }
-              const parsedDate = new Date(ev.capturedAt);
-              if (!isNaN(parsedDate.getTime())) {
-                capturedAtISO = parsedDate.toISOString();
               }
             }
 
