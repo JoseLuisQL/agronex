@@ -77,6 +77,11 @@ import {
   Menu,
   Ellipsis,
   LayoutDashboard,
+  Map,
+  LocateFixed,
+  Compass,
+  Crosshair,
+  Navigation,
   type LucideIcon,
   type LucideProps,
 } from 'lucide-react-native';
@@ -242,6 +247,12 @@ export type UiIconName =
   | 'layout_dashboard'
   | 'layout-dashboard'
   | 'dashboard'
+  | 'map'
+  | 'gps'
+  | 'locate'
+  | 'crosshair'
+  | 'compass'
+  | 'navigation'
   | 'map_pin'
   | 'map-pin';
 
@@ -415,6 +426,12 @@ export const SEMANTIC_ICON_MAP: Record<string, LucideIcon> = {
   layout_dashboard: LayoutDashboard,
   'layout-dashboard': LayoutDashboard,
   dashboard: LayoutDashboard,
+  map: Map,
+  gps: LocateFixed,
+  locate: LocateFixed,
+  crosshair: Crosshair,
+  compass: Compass,
+  navigation: Navigation,
 };
 
 /**

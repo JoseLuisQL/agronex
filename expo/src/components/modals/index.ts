@@ -7,3 +7,5 @@ export * from './ProducerFormModal';
 export * from './UserFormModal';
 export * from './PasswordResetModal';
 export * from './DeleteActivityModal';
+export * from './LocationPickerModal';
+export * from './GpsPermissionModal';

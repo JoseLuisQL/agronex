@@ -16,7 +16,8 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSCameraUsageDescription": "AGRONEX utiliza la camara para capturar evidencias fotograficas de las labores agricolas de campo.",
-        "NSPhotoLibraryUsageDescription": "AGRONEX accede a la galeria para adjuntar evidencias fotograficas de las labores agricolas."
+        "NSPhotoLibraryUsageDescription": "AGRONEX accede a la galeria para adjuntar evidencias fotograficas de las labores agricolas.",
+        "NSLocationWhenInUseUsageDescription": "AGRONEX requiere acceso a la ubicacion satelital GPS para georreferenciar parcelas y registrar coordenadas de campo en Andarapa."
       }
     },
     "android": {
@@ -28,7 +29,9 @@
       "permissions": [
         "CAMERA",
         "READ_MEDIA_IMAGES",
-        "READ_EXTERNAL_STORAGE"
+        "READ_EXTERNAL_STORAGE",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
       ]
     },
     "web": {

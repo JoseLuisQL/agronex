@@ -18,8 +18,10 @@ import {
 import { useTheme } from '../../theme/ThemeProvider';
 import { Radius, Spacing, Typography, Shadows, Fonts } from '../../theme/tokens';
 import { Icon } from '../../theme/icons';
-import { Badge, Button } from '../ui';
+import { Badge, Button, GpsAccuracyChip } from '../ui';
 import { UserAvatar } from '../UserAvatar';
+import { GpsPermissionModal } from './GpsPermissionModal';
+import { LocationPickerModal } from './LocationPickerModal';
 import { useApp } from '../../context/AppProvider';
 import { useToast } from '../../context/ToastContext';
 import type { ClientAction, Producer, Parcel } from '../../../../packages/contracts/src';
@@ -56,6 +58,11 @@ export function ParcelLotModal({
   const [totalAreaM2, setTotalAreaM2] = useState('5000');
   const [irrigationType, setIrrigationType] = useState<'GOTEO' | 'GRAVEDAD' | 'ASPERSION'>('GOTEO');
 
+  // Estados de Geolocalización GPS y Selector de Mapa
+  const [gpsModalVisible, setGpsModalVisible] = useState(false);
+  const [locationPickerVisible, setLocationPickerVisible] = useState(false);
+  const [accuracyMeters, setAccuracyMeters] = useState<number | null>(null);
+
   // Formulario Lote
   const [lotCode, setLotCode] = useState(generateSuggestedLotCode(snapshot?.lots?.length || 0));
   const [selectedParcelId, setSelectedParcelId] = useState(initialParcelId || parcels[0]?.id || '');
@@ -76,6 +83,9 @@ export function ParcelLotModal({
       setTotalAreaM2('5000');
       setIrrigationType('GOTEO');
       setSelectedProducerId(producers[0]?.id || '');
+      setAccuracyMeters(null);
+      setGpsModalVisible(false);
+      setLocationPickerVisible(false);
       setLotCode(generateSuggestedLotCode(snapshot?.lots?.length || 0));
       setSelectedParcelId(initialParcelId || parcels[0]?.id || '');
       setVariety('HASS');
@@ -442,50 +452,82 @@ export function ParcelLotModal({
                       </Text>
                     </View>
 
-                    {/* Coordenadas GPS */}
-                    <View style={styles.twoColRow}>
-                      <View style={[styles.fieldGroup, styles.flex1]}>
+                    {/* Coordenadas GPS con Selector Interactivo y Telemetría */}
+                    <View style={styles.fieldGroup}>
+                      <View style={styles.labelRow}>
                         <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                          UBICACIÓN GPS (LATITUD)
+                          UBICACIÓN GPS Y MAPA SATELITAL (WGS84)
                         </Text>
-                        <TextInput
-                          style={[
-                            styles.input,
-                            {
-                              backgroundColor: colors.surfaceSubtle,
-                              borderColor: colors.border,
-                              color: colors.text,
-                            },
-                          ]}
-                          value={latitude}
-                          onChangeText={setLatitude}
-                          placeholder="-13.582300"
-                          placeholderTextColor={colors.textMuted}
+                        {accuracyMeters !== null && (
+                          <GpsAccuracyChip
+                            accuracyMeters={accuracyMeters}
+                            onRefresh={() => setGpsModalVisible(true)}
+                          />
+                        )}
+                      </View>
+
+                      {/* Botonera de Acción Satelital y Mapa */}
+                      <View style={styles.gpsActionsRow}>
+                        <Button
+                          title="Obtener mi ubicación GPS"
+                          variant="outline"
+                          size="sm"
+                          iconName="gps"
+                          onPress={() => setGpsModalVisible(true)}
+                        />
+                        <Button
+                          title="Seleccionar en el Mapa"
+                          variant="secondary"
+                          size="sm"
+                          iconName="map"
+                          onPress={() => setLocationPickerVisible(true)}
                         />
                       </View>
-                      <View style={[styles.fieldGroup, styles.flex1]}>
-                        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                          UBICACIÓN GPS (LONGITUD)
-                        </Text>
-                        <TextInput
-                          style={[
-                            styles.input,
-                            {
-                              backgroundColor: colors.surfaceSubtle,
-                              borderColor: colors.border,
-                              color: colors.text,
-                            },
-                          ]}
-                          value={longitude}
-                          onChangeText={setLongitude}
-                          placeholder="-73.354100"
-                          placeholderTextColor={colors.textMuted}
-                        />
+
+                      <View style={styles.twoColRow}>
+                        <View style={[styles.fieldGroup, styles.flex1]}>
+                          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                            UBICACIÓN GPS (LATITUD)
+                          </Text>
+                          <TextInput
+                            style={[
+                              styles.input,
+                              {
+                                backgroundColor: colors.surfaceSubtle,
+                                borderColor: colors.border,
+                                color: colors.text,
+                              },
+                            ]}
+                            value={latitude}
+                            onChangeText={setLatitude}
+                            placeholder="-13.582300"
+                            placeholderTextColor={colors.textMuted}
+                          />
+                        </View>
+                        <View style={[styles.fieldGroup, styles.flex1]}>
+                          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                            UBICACIÓN GPS (LONGITUD)
+                          </Text>
+                          <TextInput
+                            style={[
+                              styles.input,
+                              {
+                                backgroundColor: colors.surfaceSubtle,
+                                borderColor: colors.border,
+                                color: colors.text,
+                              },
+                            ]}
+                            value={longitude}
+                            onChangeText={setLongitude}
+                            placeholder="-73.354100"
+                            placeholderTextColor={colors.textMuted}
+                          />
+                        </View>
                       </View>
+                      <Text style={[styles.helperText, { color: colors.textMuted, marginTop: -4 }]}>
+                        Presiona "Obtener mi ubicación GPS" para capturar la señal satelital o "Seleccionar en el Mapa" para arrastrar el marcador sobre el terreno de Andarapa.
+                      </Text>
                     </View>
-                    <Text style={[styles.helperText, { color: colors.textMuted, marginTop: -4 }]}>
-                      Puntos de referencia GPS para ubicar tu chacra en el mapa con exactitud.
-                    </Text>
 
                     {/* Superficie Total y Riego */}
                     <View style={styles.twoColRow}>
@@ -873,6 +915,43 @@ export function ParcelLotModal({
           </TouchableWithoutFeedback>
         </View>
       </TouchableWithoutFeedback>
+
+      {/* Modal de Permisos y Adquisición GPS */}
+      <GpsPermissionModal
+        visible={gpsModalVisible}
+        onClose={() => setGpsModalVisible(false)}
+        onLocationAcquired={(coords) => {
+          setLatitude(coords.latitude.toFixed(6));
+          setLongitude(coords.longitude.toFixed(6));
+          setAltitudeMsnm(String(coords.altitudeMsnm));
+          setAccuracyMeters(coords.accuracyMeters);
+          toast.success(
+            'Ubicación GPS Capturada',
+            `Coordenadas WGS84 actualizadas. Margen de precisión: ±${coords.accuracyMeters} m.`
+          );
+        }}
+      />
+
+      {/* Modal de Selector Interactivo en Mapa */}
+      <LocationPickerModal
+        visible={locationPickerVisible}
+        onClose={() => setLocationPickerVisible(false)}
+        initialLatitude={Number(latitude) || -13.5823}
+        initialLongitude={Number(longitude) || -73.3541}
+        initialAltitude={Number(altitudeMsnm) || 2850}
+        onConfirm={(coords) => {
+          setLatitude(coords.latitude.toFixed(6));
+          setLongitude(coords.longitude.toFixed(6));
+          setAltitudeMsnm(String(coords.altitudeMsnm));
+          if (coords.accuracyMeters !== undefined) {
+            setAccuracyMeters(coords.accuracyMeters);
+          }
+          toast.success(
+            'Ubicación Fijada en Mapa',
+            `Coordenadas WGS84 sincronizadas (${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)}).`
+          );
+        }}
+      />
     </Modal>
   );
 }
@@ -1133,6 +1212,12 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '800',
     fontSize: 9,
+  },
+  gpsActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
   footerRow: {
     flexDirection: 'row',

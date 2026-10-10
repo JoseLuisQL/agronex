@@ -27,11 +27,16 @@ import {
   Button,
   Header,
   EmptyState,
+  GpsAccuracyChip,
 } from '../../src/components/ui';
 import { UserAvatar } from '../../src/components/UserAvatar';
 import { QrCodeRenderer } from '../../src/components/QrCodeRenderer';
 import { useToast } from '../../src/context/ToastContext';
-import { ParcelLotModal } from '../../src/components/modals/ParcelLotModal';
+import {
+  ParcelLotModal,
+  GpsPermissionModal,
+  LocationPickerModal,
+} from '../../src/components/modals';
 import { isValidAltitude } from '../../src/utils/formValidation';
 import type { ClientAction, Parcel, Lot, Producer } from '../../../packages/contracts/src';
 
@@ -65,6 +70,9 @@ export default function ParcelsScreen() {
   const [irrigation, setIrrigation] = useState<'GOTEO' | 'GRAVEDAD' | 'ASPERSION'>('GOTEO');
   const [selectedProducerId, setSelectedProducerId] = useState(producers[0]?.id || '');
   const [formError, setFormError] = useState<string | null>(null);
+  const [inlineGpsModalVisible, setInlineGpsModalVisible] = useState(false);
+  const [inlineMapModalVisible, setInlineMapModalVisible] = useState(false);
+  const [inlineAccuracyMeters, setInlineAccuracyMeters] = useState<number | null>(null);
 
   // Filtros y Búsqueda
   const [searchQuery, setSearchQuery] = useState('');
@@ -704,9 +712,35 @@ export default function ParcelsScreen() {
                   </View>
 
                   <View style={styles.inputField}>
-                    <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
-                      UBICACIÓN GPS (LATITUD, LONGITUD)
-                    </Text>
+                    <View style={styles.labelWithBadgeRow}>
+                      <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
+                        UBICACIÓN GPS (LATITUD, LONGITUD)
+                      </Text>
+                      {inlineAccuracyMeters !== null && (
+                        <GpsAccuracyChip
+                          accuracyMeters={inlineAccuracyMeters}
+                          onRefresh={() => setInlineGpsModalVisible(true)}
+                        />
+                      )}
+                    </View>
+
+                    <View style={styles.inlineGpsActionsRow}>
+                      <Button
+                        title="Obtener mi ubicación GPS"
+                        variant="outline"
+                        size="sm"
+                        iconName="gps"
+                        onPress={() => setInlineGpsModalVisible(true)}
+                      />
+                      <Button
+                        title="Seleccionar en el Mapa"
+                        variant="secondary"
+                        size="sm"
+                        iconName="map"
+                        onPress={() => setInlineMapModalVisible(true)}
+                      />
+                    </View>
+
                     <View style={styles.coordsRow}>
                       <TextInput
                         style={[
@@ -1178,6 +1212,42 @@ export default function ParcelsScreen() {
         defaultTab={parcelLotModalTab}
         initialParcelId={modalInitialParcelId}
       />
+
+      {/* Modales para Formulario Rápido Inline */}
+      <GpsPermissionModal
+        visible={inlineGpsModalVisible}
+        onClose={() => setInlineGpsModalVisible(false)}
+        onLocationAcquired={(coords) => {
+          setLatitude(coords.latitude.toFixed(6));
+          setLongitude(coords.longitude.toFixed(6));
+          setAltitude(String(coords.altitudeMsnm));
+          setInlineAccuracyMeters(coords.accuracyMeters);
+          toast.success(
+            'Ubicación GPS Capturada',
+            `Coordenadas WGS84 actualizadas. Margen: ±${coords.accuracyMeters} m.`
+          );
+        }}
+      />
+
+      <LocationPickerModal
+        visible={inlineMapModalVisible}
+        onClose={() => setInlineMapModalVisible(false)}
+        initialLatitude={Number(latitude) || -13.5823}
+        initialLongitude={Number(longitude) || -73.3541}
+        initialAltitude={Number(altitude) || 2850}
+        onConfirm={(coords) => {
+          setLatitude(coords.latitude.toFixed(6));
+          setLongitude(coords.longitude.toFixed(6));
+          setAltitude(String(coords.altitudeMsnm));
+          if (coords.accuracyMeters !== undefined) {
+            setInlineAccuracyMeters(coords.accuracyMeters);
+          }
+          toast.success(
+            'Ubicación Fijada en Mapa',
+            `Coordenadas WGS84 sincronizadas (${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)}).`
+          );
+        }}
+      />
     </View>
   );
 }
@@ -1436,6 +1506,18 @@ const styles = StyleSheet.create({
   irrigationPillText: {
     fontSize: 11,
     fontFamily: Fonts.body,
+  },
+  labelWithBadgeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  inlineGpsActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
   coordsRow: {
     flexDirection: 'row',

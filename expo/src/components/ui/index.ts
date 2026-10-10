@@ -17,4 +17,5 @@ export * from './DesktopSidebar';
 export * from './Header';
 export * from './Switch';
 export * from './AdminBottomNav';
+export * from './GpsAccuracyChip';
 
