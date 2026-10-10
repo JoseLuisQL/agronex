@@ -19,55 +19,55 @@ class SimpleMockDb implements IDbClient {
   users: any[] = [];
   sessions: any[] = [];
 
-  async query<T = any>(sql: string, params: any[] = []): Promise<{ rows: T[]; rowCount: number }> {
+  async query<R extends any = any, I extends any[] = any[]>(sql: string, params: I = [] as any): Promise<any> {
     const s = sql.trim();
 
     if (s.startsWith('SELECT 1 FROM applied_actions WHERE id = $1')) {
       const exists = this.appliedActions.has(params[0]);
-      return { rows: (exists ? [{ '1': 1 }] : []) as T[], rowCount: exists ? 1 : 0 };
+      return { rows: (exists ? [{ '1': 1 }] : []) as any[], rowCount: exists ? 1 : 0, command: 'SELECT', oid: 0, fields: [] };
     }
 
     if (s.startsWith('INSERT INTO applied_actions')) {
       this.appliedActions.add(params[0]);
-      return { rows: [] as T[], rowCount: 1 };
+      return { rows: [] as any[], rowCount: 1, command: 'INSERT', oid: 0, fields: [] };
     }
 
     if (s.startsWith('SELECT 1 FROM users WHERE id::text = $1')) {
       const exists = this.users.some((u) => u.id === params[0]);
-      return { rows: (exists ? [{ '1': 1 }] : []) as T[], rowCount: exists ? 1 : 0 };
+      return { rows: (exists ? [{ '1': 1 }] : []) as any[], rowCount: exists ? 1 : 0, command: 'SELECT', oid: 0, fields: [] };
     }
 
     if (s.startsWith('SELECT 1 FROM parcels WHERE id::text = $1')) {
       const exists = this.parcels.some((p) => p.id === params[0]);
-      return { rows: (exists ? [{ '1': 1 }] : []) as T[], rowCount: exists ? 1 : 0 };
+      return { rows: (exists ? [{ '1': 1 }] : []) as any[], rowCount: exists ? 1 : 0, command: 'SELECT', oid: 0, fields: [] };
     }
 
     if (s.startsWith('SELECT 1 FROM lots WHERE id::text = $1')) {
       const exists = this.lots.some((l) => l.id === params[0]);
-      return { rows: (exists ? [{ '1': 1 }] : []) as T[], rowCount: exists ? 1 : 0 };
+      return { rows: (exists ? [{ '1': 1 }] : []) as any[], rowCount: exists ? 1 : 0, command: 'SELECT', oid: 0, fields: [] };
     }
 
     if (s.includes('FROM lots WHERE id = $1')) {
       const lot = this.lots.find((l) => l.id === params[0]);
-      return { rows: (lot ? [lot] : []) as T[], rowCount: lot ? 1 : 0 };
+      return { rows: (lot ? [lot] : []) as any[], rowCount: lot ? 1 : 0, command: 'SELECT', oid: 0, fields: [] };
     }
 
     if (s.includes('FROM parcels WHERE id = $1')) {
       const parcel = this.parcels.find((p) => p.id === params[0]);
-      return { rows: (parcel ? [parcel] : []) as T[], rowCount: parcel ? 1 : 0 };
+      return { rows: (parcel ? [parcel] : []) as any[], rowCount: parcel ? 1 : 0, command: 'SELECT', oid: 0, fields: [] };
     }
 
     if (s.includes('FROM producers WHERE user_id = $1')) {
       const prod = this.producers.find((p) => p.user_id === params[0]);
-      return { rows: (prod ? [prod] : []) as T[], rowCount: prod ? 1 : 0 };
+      return { rows: (prod ? [prod] : []) as any[], rowCount: prod ? 1 : 0, command: 'SELECT', oid: 0, fields: [] };
     }
 
     if (s.includes('FROM sessions s') && s.includes('JOIN users u')) {
       const token = params[0];
       const session = this.sessions.find((sess) => sess.token === token);
-      if (!session) return { rows: [], rowCount: 0 };
+      if (!session) return { rows: [], rowCount: 0, command: 'SELECT', oid: 0, fields: [] };
       const user = this.users.find((u) => u.id === session.user_id);
-      if (!user) return { rows: [], rowCount: 0 };
+      if (!user) return { rows: [], rowCount: 0, command: 'SELECT', oid: 0, fields: [] };
       return {
         rows: [{
           id: user.id,
@@ -77,8 +77,11 @@ class SimpleMockDb implements IDbClient {
           role: user.role,
           isActive: user.is_active,
           createdAt: user.created_at,
-        }] as T[],
+        }] as any[],
         rowCount: 1,
+        command: 'SELECT',
+        oid: 0,
+        fields: [],
       };
     }
 
@@ -92,7 +95,7 @@ class SimpleMockDb implements IDbClient {
         description: params[5],
         specific_data: JSON.parse(params[6]),
       });
-      return { rows: [] as T[], rowCount: 1 };
+      return { rows: [] as any[], rowCount: 1, command: 'INSERT', oid: 0, fields: [] };
     }
 
     if (s.includes('INSERT INTO evidences')) {
@@ -105,12 +108,12 @@ class SimpleMockDb implements IDbClient {
         caption: params[4] || null,
         captured_at: params[5],
       });
-      return { rows: [] as T[], rowCount: 1 };
+      return { rows: [] as any[], rowCount: 1, command: 'INSERT', oid: 0, fields: [] };
     }
 
     if (s.includes('FROM evidences e') && s.includes('JOIN activities a')) {
       const ev = this.evidences.find((e) => e.id === params[0]);
-      if (!ev) return { rows: [], rowCount: 0 };
+      if (!ev) return { rows: [], rowCount: 0, command: 'SELECT', oid: 0, fields: [] };
       const act = this.activities.find((a) => a.id === ev.activity_id);
       const lot = this.lots.find((l) => l.id === ev.lot_id);
       return {
@@ -122,8 +125,11 @@ class SimpleMockDb implements IDbClient {
           upload_status: ev.upload_status,
           activityProducerId: act?.producer_id,
           lotProducerId: lot?.producer_id,
-        }] as T[],
+        }] as any[],
         rowCount: 1,
+        command: 'SELECT',
+        oid: 0,
+        fields: [],
       };
     }
 
@@ -135,10 +141,10 @@ class SimpleMockDb implements IDbClient {
         ev.remote_url = remoteUrl;
         ev.upload_status = 'UPLOADED';
       }
-      return { rows: [] as T[], rowCount: 1 };
+      return { rows: [] as any[], rowCount: 1, command: 'UPDATE', oid: 0, fields: [] };
     }
 
-    return { rows: [], rowCount: 0 };
+    return { rows: [], rowCount: 0, command: 'SELECT', oid: 0, fields: [] };
   }
 }
 
@@ -224,6 +230,7 @@ describe('Pipeline Backend de Evidencias Fotograficas (VAL-EVID-001, VAL-EVID-00
         type: 'ACTIVITY_CREATE',
         payload: {
           lotId: testLotId,
+          producerId: testProducerId,
           type: 'RIEGO',
           date: todayLima,
           description: 'Riego nocturno tecnificado por goteo',
@@ -266,6 +273,7 @@ describe('Pipeline Backend de Evidencias Fotograficas (VAL-EVID-001, VAL-EVID-00
         type: 'ACTIVITY_CREATE',
         payload: {
           lotId: testLotId,
+          producerId: testProducerId,
           type: 'RIEGO',
           date: todayLima,
           description: 'Labor con evidencia futura',

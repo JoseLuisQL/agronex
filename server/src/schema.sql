@@ -189,3 +189,17 @@ INSERT INTO system_settings (id, maintenance_mode, maintenance_message)
 VALUES ('default', FALSE, '')
 ON CONFLICT (id) DO NOTHING;
 
+-- 11. Auditoría del sistema (Cambios de modo, mantenimiento y restablecimiento de datos)
+CREATE TABLE IF NOT EXISTS system_audit_logs (
+    id VARCHAR(64) PRIMARY KEY,
+    action VARCHAR(64) NOT NULL,
+    previous_mode VARCHAR(32),
+    new_mode VARCHAR(32) NOT NULL,
+    executed_by VARCHAR(128) NOT NULL,
+    reason TEXT,
+    details TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_system_audit_logs_created_at ON system_audit_logs (created_at DESC);
+
+

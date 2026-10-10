@@ -18,6 +18,22 @@ import type {
 
 export const systemRouter = new Hono();
 
+// Helper para asegurar la existencia de la tabla system_audit_logs
+export async function ensureAuditLogsTable(client: any) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS system_audit_logs (
+      id VARCHAR(64) PRIMARY KEY,
+      action VARCHAR(64) NOT NULL,
+      previous_mode VARCHAR(32),
+      new_mode VARCHAR(32) NOT NULL,
+      executed_by VARCHAR(128) NOT NULL,
+      reason TEXT,
+      details TEXT,
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+}
+
 // Helper para extraer y validar usuario admin
 async function requireAdminUser(c: any) {
   const token =
@@ -40,18 +56,7 @@ systemRouter.get('/config', async (c) => {
 
   return withTx(async (client) => {
     // Asegurar tabla de auditoría
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS system_audit_logs (
-        id VARCHAR(64) PRIMARY KEY,
-        action VARCHAR(64) NOT NULL,
-        previous_mode VARCHAR(32),
-        new_mode VARCHAR(32) NOT NULL,
-        executed_by VARCHAR(128) NOT NULL,
-        reason TEXT,
-        details TEXT,
-        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
-      );
-    `);
+    await ensureAuditLogsTable(client);
 
     // Consultar historial
     const logsRes = await client.query(
@@ -119,18 +124,28 @@ systemRouter.post('/mode', async (c) => {
   }
 
   return withTx(async (client) => {
+    await ensureAuditLogsTable(client);
+
     // Determinar modo previo
     const lastLogRes = await client.query(
       `SELECT new_mode FROM system_audit_logs ORDER BY created_at DESC LIMIT 1`
     );
-    const previousMode: SystemMode =
-      lastLogRes.rows[0]?.new_mode === 'PRODUCCION' ? 'PRODUCCION' : 'PRUEBAS';
+    let previousMode: SystemMode;
+    if (lastLogRes.rows.length > 0) {
+      previousMode =
+        lastLogRes.rows[0]?.new_mode === 'PRODUCCION' ? 'PRODUCCION' : 'PRUEBAS';
+    } else {
+      const prodCountRes = await client.query('SELECT COUNT(*) as count FROM producers');
+      const count = Number(prodCountRes.rows[0]?.count || 0);
+      previousMode = count > 0 ? 'PRUEBAS' : 'PRODUCCION';
+    }
 
     if (targetMode === 'PRODUCCION') {
       await seedProductionDatabase({
         customClient: client,
         adminDni: user.dni,
         adminName: user.name,
+        adminPassword: body?.adminPassword,
       });
 
       const auditId = crypto.randomUUID();
@@ -197,11 +212,20 @@ systemRouter.post('/reset', async (c) => {
   const reason = body?.reason?.trim() || 'Restablecimiento de datos ejecutado por el administrador';
 
   return withTx(async (client) => {
+    await ensureAuditLogsTable(client);
+
     const lastLogRes = await client.query(
       `SELECT new_mode FROM system_audit_logs ORDER BY created_at DESC LIMIT 1`
     );
-    const currentMode: SystemMode =
-      lastLogRes.rows[0]?.new_mode === 'PRODUCCION' ? 'PRODUCCION' : 'PRUEBAS';
+    let currentMode: SystemMode;
+    if (lastLogRes.rows.length > 0) {
+      currentMode =
+        lastLogRes.rows[0]?.new_mode === 'PRODUCCION' ? 'PRODUCCION' : 'PRUEBAS';
+    } else {
+      const prodCountRes = await client.query('SELECT COUNT(*) as count FROM producers');
+      const count = Number(prodCountRes.rows[0]?.count || 0);
+      currentMode = count > 0 ? 'PRUEBAS' : 'PRODUCCION';
+    }
 
     if (currentMode === 'PRODUCCION') {
       await seedProductionDatabase({
@@ -278,6 +302,8 @@ systemRouter.post('/maintenance', async (c) => {
       : 'Modo de mantenimiento desactivado por administrador');
 
   return withTx(async (client) => {
+    await ensureAuditLogsTable(client);
+
     const updatedSettings = await updateSystemSettings(
       {
         maintenance_mode: isMaintenanceMode,
@@ -291,7 +317,14 @@ systemRouter.post('/maintenance', async (c) => {
     const lastLogRes = await client.query(
       `SELECT new_mode FROM system_audit_logs ORDER BY created_at DESC LIMIT 1`
     );
-    const currentMode = (lastLogRes.rows[0]?.new_mode as SystemMode) || 'PRUEBAS';
+    let currentMode: SystemMode;
+    if (lastLogRes.rows.length > 0) {
+      currentMode = (lastLogRes.rows[0]?.new_mode as SystemMode) || 'PRUEBAS';
+    } else {
+      const prodCountRes = await client.query('SELECT COUNT(*) as count FROM producers');
+      const count = Number(prodCountRes.rows[0]?.count || 0);
+      currentMode = count > 0 ? 'PRUEBAS' : 'PRODUCCION';
+    }
 
     const auditId = crypto.randomUUID();
     await client.query(
@@ -328,4 +361,3 @@ systemRouter.get('/maintenance', async (c) => {
     maintenanceMessage: settings.maintenance_message,
   });
 });
-

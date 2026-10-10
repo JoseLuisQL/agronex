@@ -1,0 +1,218 @@
+// server/tests/productionMode.test.ts
+// Pruebas automatizadas para Conmutacion de Modo Produccion y Despliegue Docker Compose
+// Fulfills: VAL-PRODMODE-001 y VAL-PRODMODE-002
+
+import { describe, expect, it, beforeEach } from 'bun:test';
+import fs from 'fs';
+import path from 'path';
+import { app } from '../src/index';
+import { pool, withTx, setCustomWithTx } from '../src/db';
+import { seedProductionDatabase } from '../src/seedProduction';
+import { seedDatabase } from '../src/seedAll';
+import { ensureAuditLogsTable } from '../src/routes/system';
+
+describe('VAL-PRODMODE-001: Conmutacion a Produccion Limpia sin fallos SQL ni colisiones de claves primarias', () => {
+  beforeEach(() => {
+    setCustomWithTx(null);
+  });
+
+  it('1.1. seedProduction.ts no referencia tabla inexistente evidence_uploads y elimina de evidences antes de activities', () => {
+    const seedProdPath = path.resolve(__dirname, '../src/seedProduction.ts');
+    const content = fs.readFileSync(seedProdPath, 'utf-8');
+
+    // Debe eliminar de evidences
+    expect(content).toContain('DELETE FROM evidences;');
+    // No debe contener evidence_uploads
+    expect(content).not.toContain('evidence_uploads');
+
+    // Debe eliminar evidences antes de activities para respetar la FK ON DELETE RESTRICT
+    const evidencesIndex = content.indexOf('DELETE FROM evidences;');
+    const activitiesIndex = content.indexOf('DELETE FROM activities;');
+    expect(evidencesIndex).toBeGreaterThan(-1);
+    expect(activitiesIndex).toBeGreaterThan(-1);
+    expect(evidencesIndex).toBeLessThan(activitiesIndex);
+  });
+
+  it('1.2. seedProductionDatabase inicializa correctamente el modo produccion limpia en la base de datos real', async () => {
+    const result = await seedProductionDatabase({
+      adminDni: '10000001',
+      adminName: 'Ing. Administrador Andarapa',
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.mode).toBe('PRODUCCION');
+    expect(result.admin.dni).toBe('10000001');
+
+    // Verificar en la BD que productores fueron limpiados pero el admin permanece
+    const prodRes = await pool.query('SELECT COUNT(*) as count FROM producers');
+    expect(Number(prodRes.rows[0].count)).toBe(0);
+
+    const userRes = await pool.query("SELECT dni, role FROM users WHERE role = 'admin'");
+    expect(userRes.rows.length).toBeGreaterThan(0);
+    expect(userRes.rows.some((u: any) => u.dni === '10000001')).toBe(true);
+  });
+
+  it('1.3. seedProductionDatabase es idempotente y no genera colisiones de clave primaria users_pkey al ejecutarse repetidas veces', async () => {
+    // Primera ejecucion
+    const res1 = await seedProductionDatabase({
+      adminDni: '10000001',
+      adminName: 'Ing. Administrador Andarapa',
+    });
+    expect(res1.ok).toBe(true);
+
+    // Segunda ejecucion consecutiva (mismo DNI)
+    const res2 = await seedProductionDatabase({
+      adminDni: '10000001',
+      adminName: 'Ing. Administrador Andarapa',
+    });
+    expect(res2.ok).toBe(true);
+
+    // Tercera ejecucion con DNI secundario cuando el admin previo existe
+    const res3 = await seedProductionDatabase({
+      adminDni: '99887766',
+      adminName: 'Admin Secundario',
+    });
+    expect(res3.ok).toBe(true);
+    expect(res3.admin.dni).toBe('99887766');
+
+    // Verificar que no hubo error users_pkey y ambos usuarios tienen IDs unicos
+    const adminsRes = await pool.query("SELECT id, dni FROM users WHERE role = 'admin'");
+    const ids = adminsRes.rows.map((u: any) => u.id);
+    const uniqueIds = new Set(ids);
+    expect(uniqueIds.size).toBe(ids.length);
+  });
+
+  it('1.4. ensureAuditLogsTable es idempotente y garantiza la existencia de system_audit_logs', async () => {
+    await withTx(async (client) => {
+      await ensureAuditLogsTable(client);
+
+      const checkRes = await client.query(`
+        SELECT column_name, data_type
+        FROM information_schema.columns
+        WHERE table_name = 'system_audit_logs'
+      `);
+      expect(checkRes.rows.length).toBeGreaterThan(0);
+      const cols = checkRes.rows.map((r: any) => r.column_name);
+      expect(cols).toContain('id');
+      expect(cols).toContain('action');
+      expect(cols).toContain('new_mode');
+      expect(cols).toContain('executed_by');
+      expect(cols).toContain('created_at');
+    });
+  });
+
+  it('1.5. POST /api/system/mode conmuta a PRODUCCION y registra auditoria en system_audit_logs', async () => {
+    // Autenticar primero como admin para obtener sesion
+    const loginRes = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        dni: '10000001',
+        password: process.env.ADMIN_PASSWORD || 'Admin1234!',
+      }),
+    });
+    expect(loginRes.status).toBe(200);
+    const loginJson = await loginRes.json();
+    const adminToken = loginJson.token;
+    expect(adminToken).toBeDefined();
+
+    // Conmutar a PRODUCCION
+    const modeRes = await app.request('/api/system/mode', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-AGRO-Token': adminToken,
+      },
+      body: JSON.stringify({
+        mode: 'PRODUCCION',
+        reason: 'Pase a produccion limpia verificado por test automatizado',
+      }),
+    });
+
+    expect(modeRes.status).toBe(200);
+    const modeJson = await modeRes.json();
+    expect(modeJson.ok).toBe(true);
+    expect(modeJson.mode).toBe('PRODUCCION');
+
+    // Verificar registro de auditoria
+    const auditRes = await pool.query(
+      `SELECT * FROM system_audit_logs WHERE action = 'SWITCH_MODE' AND new_mode = 'PRODUCCION' ORDER BY created_at DESC LIMIT 1`
+    );
+    expect(auditRes.rows.length).toBe(1);
+    const log = auditRes.rows[0];
+    expect(log.action).toBe('SWITCH_MODE');
+    expect(log.new_mode).toBe('PRODUCCION');
+    expect(log.reason).toBe('Pase a produccion limpia verificado por test automatizado');
+  });
+
+  it('1.6. POST /api/system/mode permite volver a PRUEBAS restaurando los N=14 productores', async () => {
+    const loginRes = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        dni: '10000001',
+        password: process.env.ADMIN_PASSWORD || 'Admin1234!',
+      }),
+    });
+    expect(loginRes.status).toBe(200);
+    const loginJson = await loginRes.json();
+    const adminToken = loginJson.token;
+
+    const modeRes = await app.request('/api/system/mode', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-AGRO-Token': adminToken,
+      },
+      body: JSON.stringify({
+        mode: 'PRUEBAS',
+        reason: 'Restablecimiento de entorno de pruebas N=14',
+      }),
+    });
+
+    expect(modeRes.status).toBe(200);
+    const modeJson = await modeRes.json();
+    expect(modeJson.ok).toBe(true);
+    expect(modeJson.mode).toBe('PRUEBAS');
+
+    // Verificar que los 14 productores fueron restablecidos
+    const prodRes = await pool.query('SELECT COUNT(*) as count FROM producers');
+    expect(Number(prodRes.rows[0].count)).toBe(14);
+  });
+});
+
+describe('VAL-PRODMODE-002: Despliegue de produccion con variables de entorno normalizadas y CORS configurado', () => {
+  const prodComposePath = path.resolve(__dirname, '../../docker-compose.prod.yml');
+  const prodComposeContent = fs.readFileSync(prodComposePath, 'utf-8');
+
+  it('2.1. docker-compose.prod.yml define POSTGRES_PASSWORD y POSTGRES_USER sin usar DB_USER ni DB_PASSWORD', () => {
+    // Debe usar POSTGRES_USER
+    expect(prodComposeContent).toContain('POSTGRES_USER: ${POSTGRES_USER:-agronex}');
+    // Debe usar POSTGRES_PASSWORD
+    expect(prodComposeContent).toContain('POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}');
+    // Debe usar POSTGRES_DB
+    expect(prodComposeContent).toContain('POSTGRES_DB: ${POSTGRES_DB:-agronex_db}');
+
+    // No debe usar DB_USER ni DB_PASSWORD ni DB_NAME
+    expect(prodComposeContent).not.toContain('${DB_USER');
+    expect(prodComposeContent).not.toContain('${DB_PASSWORD');
+    expect(prodComposeContent).not.toContain('${DB_NAME');
+  });
+
+  it('2.2. docker-compose.prod.yml define CORS_ORIGINS y PUBLIC_TRACE_URL en agronex-api', () => {
+    expect(prodComposeContent).toContain('CORS_ORIGINS:');
+    expect(prodComposeContent).toContain('PUBLIC_TRACE_URL:');
+    expect(prodComposeContent).toContain('${CORS_ORIGINS');
+    expect(prodComposeContent).toContain('${PUBLIC_TRACE_URL');
+  });
+
+  it('2.3. docker-compose.prod.yml alinea la cadena DATABASE_URL con POSTGRES_USER y POSTGRES_PASSWORD', () => {
+    expect(prodComposeContent).toContain(
+      'DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-agronex}:${POSTGRES_PASSWORD}@agronex-db:5432/${POSTGRES_DB:-agronex_db}}'
+    );
+  });
+
+  it('2.4. healthcheck de agronex-db en docker-compose.prod.yml utiliza variables POSTGRES_USER y POSTGRES_DB', () => {
+    expect(prodComposeContent).toContain('pg_isready -U ${POSTGRES_USER:-agronex} -d ${POSTGRES_DB:-agronex_db}');
+  });
+});

@@ -50,11 +50,11 @@ export async function seedProductionDatabase(options: SeedProductionOptions = {}
       );
     `);
 
-    // 1. Limpiar datos de prueba
+    // 1. Limpiar datos de prueba (evidences antes de activities por restriccion FK ON DELETE RESTRICT)
     await client.query(`
       DELETE FROM research_assessments;
       DELETE FROM applied_actions;
-      DELETE FROM evidence_uploads;
+      DELETE FROM evidences;
       DELETE FROM activities;
       DELETE FROM lots;
       DELETE FROM parcels;
@@ -62,20 +62,50 @@ export async function seedProductionDatabase(options: SeedProductionOptions = {}
       DELETE FROM users WHERE role = 'productor';
     `);
 
-    // 2. Insertar o actualizar el Administrador maestro
-    await client.query(
-      `
-      INSERT INTO users (id, dni, password_hash, name, phone, role, is_active)
-      VALUES ('aaaa0000-0000-4000-8000-000000000001', $1, $2, $3, $4, 'admin', TRUE)
-      ON CONFLICT (dni) DO UPDATE SET
-        password_hash = EXCLUDED.password_hash,
-        name = EXCLUDED.name,
-        phone = EXCLUDED.phone,
-        role = 'admin',
-        is_active = TRUE;
-    `,
-      [dni, passwordHash, name, phone]
+    // 2. Insertar o actualizar el Administrador maestro sin colision de clave primaria (users_pkey)
+    const existingAdminByDni = await client.query(
+      `SELECT id, password_hash FROM users WHERE dni = $1`,
+      [dni]
     );
+
+    if (existingAdminByDni.rows.length > 0) {
+      // Si el usuario ya existe por DNI, actualizamos sus datos preservando su clave primaria existente
+      const existingUser = existingAdminByDni.rows[0];
+      const finalHash = options.adminPassword ? passwordHash : (existingUser.password_hash || passwordHash);
+      await client.query(
+        `UPDATE users
+         SET password_hash = $1,
+             name = $2,
+             phone = COALESCE($3, phone),
+             role = 'admin',
+             is_active = TRUE
+         WHERE dni = $4`,
+        [finalHash, name, phone, dni]
+      );
+    } else {
+      // Si el usuario no existe por DNI, verificar si el UUID maestro por defecto ya esta ocupado
+      const defaultAdminUuid = 'aaaa0000-0000-4000-8000-000000000001';
+      const existingById = await client.query(
+        `SELECT id FROM users WHERE id = $1`,
+        [defaultAdminUuid]
+      );
+
+      const targetId = existingById.rows.length === 0
+        ? defaultAdminUuid
+        : crypto.randomUUID();
+
+      await client.query(
+        `INSERT INTO users (id, dni, password_hash, name, phone, role, is_active)
+         VALUES ($1, $2, $3, $4, $5, 'admin', TRUE)
+         ON CONFLICT (dni) DO UPDATE SET
+           password_hash = EXCLUDED.password_hash,
+           name = EXCLUDED.name,
+           phone = EXCLUDED.phone,
+           role = 'admin',
+           is_active = TRUE`,
+        [targetId, dni, passwordHash, name, phone]
+      );
+    }
 
     // 3. Registrar auditoria del sembrado
     await client.query(

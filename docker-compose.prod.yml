@@ -7,16 +7,16 @@ services:
     container_name: agronex-db-prod
     restart: always
     environment:
-      POSTGRES_USER: ${DB_USER:-agronex}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME:-agronex_db}
+      POSTGRES_USER: ${POSTGRES_USER:-agronex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-agronex_db}
     volumes:
       - pgdata_prod:/var/lib/postgresql/data
       - ./server/src/schema.sql:/docker-entrypoint-initdb.d/init.sql
     networks:
       - internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-agronex} -d ${DB_NAME:-agronex_db}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agronex} -d ${POSTGRES_DB:-agronex_db}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -29,9 +29,11 @@ services:
     restart: always
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://${DB_USER:-agronex}:${DB_PASSWORD}@agronex-db:5432/${DB_NAME:-agronex_db}
-      PORT: 3000
-      UPLOADS_DIR: /app/uploads
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-agronex}:${POSTGRES_PASSWORD}@agronex-db:5432/${POSTGRES_DB:-agronex_db}}
+      PORT: ${PORT:-3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:8081}
+      UPLOADS_DIR: ${UPLOADS_DIR:-/app/uploads}
+      PUBLIC_TRACE_URL: ${PUBLIC_TRACE_URL:-http://localhost:8080/trace/}
     volumes:
       - uploads_prod:/app/uploads
     depends_on:

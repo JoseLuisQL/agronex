@@ -1,7 +1,7 @@
 // server/tests/maintenance.test.ts
 // Pruebas unitarias e integración para contratos de sistema, persistencia y modo de mantenimiento
 
-import { describe, expect, it, beforeEach } from 'bun:test';
+import { describe, expect, it, beforeEach, afterAll } from 'bun:test';
 import { app } from '../src/index';
 import {
   setCustomWithTx,
@@ -524,4 +524,9 @@ describe('Contratos de Sistema y Modo de Mantenimiento', () => {
       expect(json.snapshot.config.isMaintenanceMode).toBe(false);
     });
   });
+
+  afterAll(() => {
+    setCustomWithTx(null);
+  });
 });
+
