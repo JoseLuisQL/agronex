@@ -13,23 +13,49 @@ export function getAuthToken(): string | null {
   return activeAuthToken;
 }
 
+export function isLanHostname(hostname: string): boolean {
+  if (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '::1' ||
+    hostname.endsWith('.local')
+  ) {
+    return true;
+  }
+  return (
+    /^192\.168\.\d{1,3}\.\d{1,3}$/.test(hostname) ||
+    /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname) ||
+    /^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(hostname)
+  );
+}
+
 export function getBaseApiUrl(): string {
-  // 1. Variable de entorno explícita en Expo
+  // 1. Si se ejecuta en navegador Web SPA
+  const win =
+    typeof window !== 'undefined'
+      ? window
+      : (globalThis as unknown as { window?: Window }).window;
+
+  if (win && win.location) {
+    const { hostname, port, protocol, origin } = win.location;
+    // Si estamos en localhost, IP de red local (LAN) o puerto de Expo (8081/8082), conectar al backend VPS en puerto 3000
+    if (isLanHostname(hostname) || port === '8081' || port === '8082') {
+      const scheme = protocol === 'https:' ? 'https:' : 'http:';
+      return `${scheme}//${hostname}:3000`;
+    }
+    // Si hay variable de entorno explicita no local en produccion
+    if (process.env.EXPO_PUBLIC_API_URL && !process.env.EXPO_PUBLIC_API_URL.includes('localhost')) {
+      return process.env.EXPO_PUBLIC_API_URL;
+    }
+    return origin || `${protocol}//${hostname}${port ? `:${port}` : ''}`;
+  }
+
+  // 2. Variable de entorno explicita para entornos nativos (Android / iOS)
   if (process.env.EXPO_PUBLIC_API_URL) {
     return process.env.EXPO_PUBLIC_API_URL;
   }
-  // 2. Si se ejecuta en navegador Web SPA
-  if (typeof window !== 'undefined' && window.location) {
-    // Si estamos en localhost en puerto de Expo (ej. 8081), conectar al backend VPS local (puerto 3000)
-    if (
-      window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1'
-    ) {
-      return 'http://localhost:3000';
-    }
-    return window.location.origin;
-  }
-  // 3. Fallback estándar para emuladores Android / localhost
+
+  // 3. Fallback estandar para emuladores Android / localhost
   return 'http://localhost:3000';
 }
 

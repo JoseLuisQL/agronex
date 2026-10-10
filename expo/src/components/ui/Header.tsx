@@ -121,16 +121,19 @@ export function Header({
   const handleSyncPress = async () => {
     if (user?.role === 'productor') {
       router.push('/(productor)/offline-queue');
-    } else if (user?.role === 'admin') {
-      if (!isOnline) {
-        toast.warning('Sin Conexión', 'No hay red disponible para sincronizar.');
-        return;
+      const res = await syncNow();
+      if (res.ok) {
+        toast.success('Sincronización Exitosa', 'Datos actualizados con el servidor.');
+      } else if (res.status !== 401) {
+        toast.warning('Modo Local Activo', res.error || 'No se pudo conectar con el servidor.');
       }
-      try {
-        await syncNow();
+    } else if (user?.role === 'admin') {
+      toast.info('Sincronizando', 'Consultando datos actualizados con el servidor central...');
+      const res = await syncNow();
+      if (res.ok) {
         toast.success('Sincronizado', 'Datos actualizados con el servidor.');
-      } catch {
-        toast.error('Error', 'No se pudo sincronizar con el servidor.');
+      } else {
+        toast.warning('Modo Local Activo', res.error || 'No se pudo conectar con el servidor.');
       }
     }
   };

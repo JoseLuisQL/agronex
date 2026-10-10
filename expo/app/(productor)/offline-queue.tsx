@@ -102,17 +102,18 @@ export default function OfflineQueueScreen() {
 
   // Sincronización manual de la cola Outbox
   const handleManualSync = async () => {
-    if (!isOnline) {
-      toast.warning(
-        'Modo Sin Cobertura',
-        'El dispositivo opera sin red. Las acciones se enviarán automáticamente al recuperar señal.'
-      );
-      return;
-    }
-    toast.info('Sincronizando', 'Enviando acciones pendientes al servidor central...');
+    if (isSyncing) return;
+    toast.info('Sincronizando', 'Probando conexión con el servidor central...');
     try {
-      await syncNow();
-      toast.success('Sincronización Exitosa', 'Cola de acciones procesada y datos actualizados.');
+      const res = await syncNow();
+      if (res.ok) {
+        toast.success('Sincronización Exitosa', 'Cola de acciones procesada y datos actualizados.');
+      } else {
+        toast.warning(
+          'Modo Sin Cobertura',
+          res.error || 'El dispositivo opera sin red. Las acciones se enviarán automáticamente al recuperar señal.'
+        );
+      }
     } catch {
       toast.error('Error de Sincronización', 'No se pudo completar el ciclo con el servidor.');
     }
@@ -539,7 +540,7 @@ export default function OfflineQueueScreen() {
                 }
                 iconName="sync"
                 loading={isSyncing}
-                disabled={isSyncing || pendingCount === 0 || !isOnline}
+                disabled={isSyncing || pendingCount === 0}
                 onPress={handleManualSync}
                 fullWidth
                 accessibilityLabel="Sincronizar acciones pendientes con el servidor"
@@ -773,8 +774,8 @@ export default function OfflineQueueScreen() {
                     icon="check-circle"
                     title="Bandeja de Salida Limpia"
                     description="Todas las labores, parcelas y lotes han sido recibidos y reconciliados con el servidor central."
-                    actionLabel={isOnline ? 'Comprobar Servidor' : undefined}
-                    onAction={isOnline ? handleManualSync : undefined}
+                    actionLabel="Comprobar Servidor"
+                    onAction={handleManualSync}
                     actionIconName="sync"
                     actionVariant="outline"
                   />

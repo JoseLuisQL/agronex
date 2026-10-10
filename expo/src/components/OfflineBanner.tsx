@@ -9,10 +9,12 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Colors } from '../theme/colors';
 import { Radius, Spacing, Typography, Fonts } from '../theme/tokens';
 import { useApp } from '../context/AppProvider';
+import { useToast } from '../context/ToastContext';
 
 export function OfflineBanner() {
   const router = useRouter();
   const { isOnline, pendingSyncCount, rejectedCount, syncNow, isSyncing, user } = useApp();
+  const toast = useToast();
 
   if (!user) return null;
 
@@ -71,7 +73,20 @@ export function OfflineBanner() {
         </View>
         <TouchableOpacity
           disabled={isSyncing}
-          onPress={() => syncNow()}
+          onPress={async () => {
+            const res = await syncNow();
+            if (res.ok) {
+              toast.success(
+                'Sincronización Exitosa',
+                'Cola de acciones procesada y datos actualizados.'
+              );
+            } else if (res.status !== 401) {
+              toast.warning(
+                'Modo Local Activo',
+                res.error || 'No se pudo conectar con el servidor. Las labores permanecen seguras en este teléfono.'
+              );
+            }
+          }}
           style={styles.syncButton}
         >
           <Text style={styles.syncButtonText}>{isSyncing ? 'Sincronizando...' : 'Enviar Ahora'}</Text>

@@ -471,7 +471,14 @@ export function DesktopSidebar({
             </Text>
           </View>
           <Pressable
-            onPress={syncNow}
+            onPress={async () => {
+              const res = await syncNow();
+              if (res.ok) {
+                toast.success('Sincronizado', 'Datos actualizados con el servidor.');
+              } else if (res.status !== 401) {
+                toast.warning('Modo Local Activo', res.error || 'No se pudo conectar con el servidor.');
+              }
+            }}
             disabled={isSyncing}
             onHoverIn={() => setSyncHovered(true)}
             onHoverOut={() => setSyncHovered(false)}

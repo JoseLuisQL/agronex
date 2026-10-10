@@ -1,7 +1,7 @@
 // expo/src/context/AppProvider.tsx
 // Contexto Global Modular con @nkzw/create-context-hook y Reductor Optimista Offline-First
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import createContextHook from '@nkzw/create-context-hook';
 import { apiRequest, setAuthToken } from '../api/client';
 import {
@@ -37,6 +37,12 @@ import type {
 } from '../../../packages/contracts/src';
 import { errorMessage } from '../../../packages/contracts/src';
 
+export interface SyncResult {
+  ok: boolean;
+  error?: string;
+  status?: number;
+}
+
 export interface AppContextValue {
   user: User | null;
   token: string | null;
@@ -52,7 +58,7 @@ export interface AppContextValue {
   dispatch: (action: ClientAction) => Promise<void>;
   discardRejectedAction: (actionId: string) => Promise<void>;
   retryRejectedAction: (rejected: RejectedAction, modifiedPayload?: unknown) => Promise<void>;
-  syncNow: () => Promise<void>;
+  syncNow: () => Promise<SyncResult>;
   login: (dni: string, password?: string) => Promise<{ ok: boolean; error?: string; user?: User }>;
   logout: () => Promise<void>;
 }
@@ -68,6 +74,23 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
   const toast = useToast();
+
+  // Referencias mutables para evitar stale closures en listeners de red y callbacks asincronos
+  const isOnlineRef = useRef<boolean>(isOnline);
+  const isSyncingRef = useRef<boolean>(false);
+  const userRef = useRef<User | null>(user);
+
+  useEffect(() => {
+    isOnlineRef.current = isOnline;
+  }, [isOnline]);
+
+  useEffect(() => {
+    isSyncingRef.current = isSyncing;
+  }, [isSyncing]);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   // 0a. Activar deteccion real de conectividad (NetInfo en nativo,
   // eventos online/offline en web) para poder resincronizar al reconectar
@@ -99,18 +122,6 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
       isMounted = false;
     };
   }, []);
-
-  // 1. Escuchar cambios de conectividad de red
-  useEffect(() => {
-    const unsubscribe = addNetworkListener((online) => {
-      setIsOnline(online);
-      if (online && user) {
-        // Disparar sincronización automática al recuperar conexión
-        triggerSync(user);
-      }
-    });
-    return unsubscribe;
-  }, [user]);
 
   // 2. Cargar snapshot, outbox y rechazados desde caché local particionada al establecer usuario
   useEffect(() => {
@@ -148,12 +159,25 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
 
   // 4. Sincronización con el Servidor
   const triggerSync = useCallback(
-    async (currentUser: User) => {
-      if (isSyncing || !isOnline) return;
+    async (
+      currentUser: User,
+      options?: { force?: boolean }
+    ): Promise<SyncResult> => {
+      if (isSyncingRef.current) {
+        return { ok: false, error: 'Sincronización en curso' };
+      }
+      if (!options?.force && !isOnlineRef.current) {
+        return { ok: false, error: 'Dispositivo sin conexión' };
+      }
+      isSyncingRef.current = true;
       setIsSyncing(true);
       try {
-        const result = await runEngineSync(currentUser);
+        const result = await runEngineSync(currentUser, undefined, {
+          force: options?.force ?? false,
+        });
         if (result.ok && result.snapshot) {
+          isOnlineRef.current = true;
+          setIsOnline(true);
           setCachedSnapshot(result.snapshot);
           setOutbox(result.remainingOutbox || []);
           if (result.rejected) {
@@ -162,6 +186,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
           setLastSyncTime(new Date().toLocaleTimeString('es-PE'));
           // VAL-MOTION-001: Retroalimentación acústica opcional en sincronización exitosa
           playSoundFeedback('sync_success').catch(() => {});
+          return { ok: true, status: 200 };
         } else if (result.status === 401) {
           // Sesion iniciada offline o token invalido/expirado: el outbox se
           // conserva intacto hasta que el usuario vuelva a iniciar sesion
@@ -169,15 +194,43 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
             'Sesión no autenticada',
             'Su sesión expiró o se inició sin conexión. Inicie sesión nuevamente para sincronizar sus labores.'
           );
+          return { ok: false, error: result.error || 'Sesión no autenticada', status: 401 };
+        } else {
+          if (result.status === 0) {
+            isOnlineRef.current = false;
+            setIsOnline(false);
+          }
+          return {
+            ok: false,
+            error: result.error || 'No se pudo conectar con el servidor',
+            status: result.status,
+          };
         }
       } catch (err) {
+        const msg = errorMessage(err);
         console.warn('Error en ciclo de sincronización:', err);
+        return { ok: false, error: msg };
       } finally {
+        isSyncingRef.current = false;
         setIsSyncing(false);
       }
     },
-    [isSyncing, isOnline, toast]
+    [toast]
   );
+
+  // 1. Escuchar cambios de conectividad de red con referencia mutable para evitar stale closure
+  useEffect(() => {
+    const unsubscribe = addNetworkListener((online) => {
+      isOnlineRef.current = online;
+      setIsOnline(online);
+      const currentUser = userRef.current;
+      if (online && currentUser) {
+        // Disparar sincronización automática al recuperar conexión
+        void triggerSync(currentUser, { force: true });
+      }
+    });
+    return unsubscribe;
+  }, [triggerSync]);
 
   // 5. Despacho Inmediato de Acciones (Patrón Offline-First Radical)
   const dispatch = useCallback(
@@ -222,11 +275,11 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
       }
 
       // 5.3 Si hay red, sincronizar en segundo plano sin bloquear la UI
-      if (isOnline) {
-        triggerSync(user);
+      if (isOnlineRef.current) {
+        void triggerSync(user);
       }
     },
-    [user, isOnline, triggerSync]
+    [user, triggerSync]
   );
 
   const discardRejectedAction = useCallback(
@@ -354,11 +407,15 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
     setRejectedActions([]);
   }, []);
 
-  const manualSync = useCallback(async () => {
-    if (user) {
-      await triggerSync(user);
+  const manualSync = useCallback(async (): Promise<SyncResult> => {
+    const currentUser = userRef.current;
+    if (!currentUser) {
+      toast.warning('Sin Sesión', 'Debe iniciar sesión para sincronizar sus datos.');
+      return { ok: false, error: 'Usuario no autenticado' };
     }
-  }, [user, triggerSync]);
+    // Intento manual con prueba de conexión real (force: true)
+    return triggerSync(currentUser, { force: true });
+  }, [triggerSync, toast]);
 
   return {
     user,

@@ -347,21 +347,21 @@ export default function AdminDashboard() {
   const handleManualSync = async () => {
     if (isSyncing) return;
 
-    if (!isOnline) {
-      toast.warning(
-        'Modo Sin Cobertura',
-        'No hay conexión de red disponible. Los datos se mantienen resguardados localmente.'
-      );
-      return;
-    }
-
+    if (isSyncing) return;
     toast.info('Sincronizando Consola', 'Consultando datos actualizados al servidor central...');
     try {
-      await syncNow();
-      toast.success(
-        'Consola Actualizada',
-        'Padrón, parcelas, lotes y auditoría de campo sincronizados correctamente.'
-      );
+      const res = await syncNow();
+      if (res.ok) {
+        toast.success(
+          'Consola Actualizada',
+          'Padrón, parcelas, lotes y auditoría de campo sincronizados correctamente.'
+        );
+      } else {
+        toast.warning(
+          'Modo Sin Cobertura',
+          res.error || 'No se pudo conectar con el servidor central. Datos resguardados localmente.'
+        );
+      }
     } catch {
       toast.error(
         'Error de Conexión',

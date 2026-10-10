@@ -47,6 +47,23 @@ app.use(
 );
 
 // CORS restringido por lista blanca para el resto de la API
+export const isLanOrigin = (origin: string): boolean => {
+  try {
+    const url = new URL(origin);
+    const host = url.hostname;
+    if (host.endsWith('.local')) {
+      return true;
+    }
+    return (
+      /^192\.168\.\d{1,3}\.\d{1,3}$/.test(host) ||
+      /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(host)
+    );
+  } catch {
+    return false;
+  }
+};
+
 const getAllowedOrigins = () =>
   (process.env.CORS_ORIGINS ?? 'http://localhost:8080,http://localhost:8081')
     .split(',')
@@ -57,11 +74,20 @@ app.use(
   '*',
   cors({
     origin: (origin, c) => {
+      if (!origin) return null;
       if (c.req.path.startsWith('/api/trace') || c.req.path.startsWith('/uploads')) {
         return null;
       }
       const allowed = getAllowedOrigins();
-      return origin && allowed.includes(origin) ? origin : null;
+      if (allowed.includes(origin)) {
+        return origin;
+      }
+      // Permitir origenes LAN en desarrollo (VAL-OFFLINE-SYNC-001)
+      const isDev = process.env.NODE_ENV !== 'production';
+      if (isDev && isLanOrigin(origin)) {
+        return origin;
+      }
+      return null;
     },
     allowHeaders: ['Content-Type', 'Authorization', 'X-AGRO-Token'],
     allowMethods: ['GET', 'POST', 'OPTIONS'],

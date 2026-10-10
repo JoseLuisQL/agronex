@@ -18,7 +18,7 @@ import { OnboardingGuideModal } from '../../src/components/modals/OnboardingGuid
 export default function ProductorLayout() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, isLoadingSession, outbox, snapshot, logout } = useApp();
+  const { user, isLoadingSession, outbox, snapshot, logout, syncNow } = useApp();
   const { colors, isDark } = useTheme();
   const toast = useToast();
   const { width } = useWindowDimensions();
@@ -159,7 +159,21 @@ export default function ProductorLayout() {
         <TouchableOpacity
           activeOpacity={0.7}
           style={[styles.tabButton, isAlertas && { backgroundColor: colors.primarySoft }]}
-          onPress={() => router.push('/(productor)/offline-queue')}
+          onPress={async () => {
+            router.push('/(productor)/offline-queue');
+            const res = await syncNow();
+            if (res.ok) {
+              toast.success(
+                'Sincronización Exitosa',
+                'Cola de acciones procesada y datos actualizados.'
+              );
+            } else if (!res.ok && res.status !== 401) {
+              toast.warning(
+                'Modo Local Activo',
+                res.error || 'No se pudo conectar con el servidor. Datos resguardados localmente.'
+              );
+            }
+          }}
           accessibilityLabel="Sincronización de Campo"
         >
           <View style={styles.alertIconWrapper}>

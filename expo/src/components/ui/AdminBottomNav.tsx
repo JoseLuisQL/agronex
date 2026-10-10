@@ -138,13 +138,17 @@ export function AdminBottomNav({ style }: AdminBottomNavProps) {
   };
 
   const handleSyncFromSheet = async () => {
-    if (!isOnline) {
-      toast.warning('Sin Conexión', 'No hay conexión a internet disponible.');
-      return;
-    }
+    toast.info('Sincronizando', 'Consultando datos actualizados al servidor central...');
     try {
-      await syncNow();
-      toast.success('Sincronizado', 'Datos actualizados con el servidor central.');
+      const res = await syncNow();
+      if (res.ok) {
+        toast.success('Sincronizado', 'Datos actualizados con el servidor central.');
+      } else {
+        toast.warning(
+          'Modo Sin Cobertura',
+          res.error || 'No se pudo conectar con el servidor. Datos resguardados localmente.'
+        );
+      }
     } catch {
       toast.error('Error', 'Fallo al sincronizar con el servidor.');
     }

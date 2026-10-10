@@ -128,12 +128,15 @@ export function initNetworkMonitoring(): () => void {
 }
 
 /**
- * Ejecuta el ciclo de sincronización enviando la outbox a POST /api/sync
+ * Ejecuta el ciclo de sincronizacion enviando la outbox a POST /api/sync
  * y reconciliando el snapshot consolidado.
+ * Admite options.force para permitir intentos manuales con prueba de conexion real
+ * aun cuando la bandera offline se encuentre activa (VAL-OFFLINE-SYNC-001).
  */
 export async function syncNow(
   user: User,
-  presenceLotId?: string
+  presenceLotId?: string,
+  options?: { force?: boolean }
 ): Promise<{
   ok: boolean;
   snapshot?: Snapshot;
@@ -142,13 +145,13 @@ export async function syncNow(
   error?: string;
   status?: number;
 }> {
-  if (!isDeviceOnline()) {
+  if (!options?.force && !isDeviceOnline()) {
     return { ok: false, error: 'Dispositivo sin conexión' };
   }
 
   const outbox = await loadOutbox(user.dni);
 
-  // Aunque la outbox esté vacía, se puede sincronizar para obtener el último snapshot del servidor
+  // Aunque la outbox este vacia, se puede sincronizar para obtener el ultimo snapshot del servidor
   const syncPayload = {
     actions: outbox,
     presence: presenceLotId ? { currentLotId: presenceLotId } : undefined,
@@ -160,6 +163,9 @@ export async function syncNow(
   });
 
   if (!response.ok || !response.data) {
+    if (response.status === 0) {
+      notifyNetworkChange(false);
+    }
     return {
       ok: false,
       error: response.error || 'Fallo en la respuesta de sincronización',
@@ -167,12 +173,15 @@ export async function syncNow(
     };
   }
 
+  // Notificar estado de red online tras conexion exitosa con el servidor
+  notifyNetworkChange(true);
+
   const { results, snapshot } = response.data;
 
   // 1. Reconciliar resultados: purgar confirmadas, aislar rechazadas definitivas y retener reintentables
   const { remaining: remainingOutbox, rejected } = await reconcileResults(user.dni, results);
 
-  // 2. Guardar en almacenamiento particionado el nuevo snapshot canónico
+  // 2. Guardar en almacenamiento particionado el nuevo snapshot canonico
   await saveCachedSnapshot(user.dni, snapshot);
 
   // 3. Notificar a TanStack Query para invalidar y refrescar
@@ -180,7 +189,7 @@ export async function syncNow(
   queryClient.setQueryData(['outbox', user.dni], remainingOutbox);
   queryClient.setQueryData(['rejected', user.dni], rejected);
 
-  // 4. Tras sincronización exitosa de acciones estructuradas, procesar en segundo plano la cola de subidas
+  // 4. Tras sincronizacion exitosa de acciones estructuradas, procesar en segundo plano la cola de subidas
   processUploadQueue(user).catch((err) => {
     console.warn('[AGRONEX] Error en subida de evidencias en segundo plano:', err);
   });
@@ -190,6 +199,7 @@ export async function syncNow(
     snapshot,
     remainingOutbox,
     rejected,
+    status: response.status,
   };
 }
 
