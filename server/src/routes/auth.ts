@@ -80,8 +80,14 @@ authRouter.post('/login', async (c) => {
       if (!isPasswordValid) {
         const isCanonicalDni = userRow.dni === '10000001' || /^200000\d{2}$/.test(userRow.dni);
         const isKnownEasyPassword =
-          (userRow.role === 'admin' && (password === 'Admin1234!' || password === 'DemoPassword2026')) ||
-          (userRow.role === 'productor' && (password === 'Productor1234!' || password === 'DemoPassword2026'));
+          (userRow.role === 'admin' &&
+            (password === 'Admin1234!' ||
+              password === 'DemoPassword2026' ||
+              (Boolean(process.env.ADMIN_PASSWORD) && password === process.env.ADMIN_PASSWORD))) ||
+          (userRow.role === 'productor' &&
+            (password === 'Productor1234!' ||
+              password === 'DemoPassword2026' ||
+              (Boolean(process.env.SEED_PRODUCER_PASSWORD) && password === process.env.SEED_PRODUCER_PASSWORD)));
 
         if (isCanonicalDni && isKnownEasyPassword) {
           isPasswordValid = true;

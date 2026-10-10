@@ -51,10 +51,35 @@ Para garantizar 0 ms de latencia visual y permitir el trabajo continuo en zonas 
   - **Conmutacion de Entorno**: Alternancia segura entre Modo Pruebas / Demostracion ($N=14$ productores para tesis) y Modo Produccion Limpia con registro en `system_audit_logs`.
   - **Modo de Mantenimiento**: Activacion de mantenimiento programado con mensaje a productores (`POST /api/system/maintenance`); el backend pausa las mutaciones en campo de forma segura sin perdida de datos en outbox.
   - **Selector de Tema**: Claro, Oscuro o Automatico del Sistema.
+  - **Retroalimentacion Acustica**: Conmutador accesible para activar/desactivar tonos de guardado y sincronizacion.
   - **Telemetria en Tiempo Real**: Estado de conexion PostgreSQL 17, runtime Bun 1.3.6 y latencia de API (`GET /api/health`).
 - **`publico`**: Acceso de solo lectura sin autenticacion a la ruta `/trace/[token]` para consultar la ficha de trazabilidad y certificacion de origen del lote.
 
-### 7. Reglas de Negocio Agronomicas (Palto Hass Andarapa)
+### 7. Nuevas Capacidades y Mejoras de Usabilidad (Andean Botanical Precision v2)
+- **Pipeline Integral de Evidencias Fotograficas**:
+  - Normalizacion automatica de zona horaria UTC a `America/Lima` en `server/src/sync/actions.ts`, erradicando el rechazo falso positivo por horario nocturno (RN-02).
+  - Flexibilizacion de tipos MIME (`image/jpeg`, `image/png`, `image/jpg`, `image/pjpeg`) y cabeceras CORS (`Access-Control-Allow-Origin: *`) en `/api/upload/:id` y `/uploads/:lotId/:file`.
+  - Resolucion canonica de URLs absolutas con `resolveMediaUrl(url)` en `expo/src/utils/mediaUrl.ts` para despliegue simultaneo en Expo Web y React Native.
+  - Reconciliacion automatica en `cachedSnapshot.evidences` tras subida exitosa (`UPLOADED` y `remoteUrl`).
+  - Selector de fotos desde galeria (`launchImageLibraryAsync`) y camara en cuaderno de campo (`register-activity.tsx`).
+- **Navegacion Movil de Administrador (Bottom Navigation Bar)**:
+  - Barra inferior fija de 64px con 5 destinos para pantallas estrechas (<1024px) en `app/(admin)/_layout.tsx`: Inicio, Productores, Parcelas, Lotes y panel deslizable Mas (con accesos a Usuarios, Investigacion y Configuracion).
+- **Geolocalizacion GPS y Catastro Interactivo con Mapas**:
+  - Integracion con `expo-location` para solicitud de permisos con explicacion contextual en Andarapa.
+  - Chip de telemetria de precision satelital (`GpsAccuracyChip`) que muestra el margen de error en metros.
+  - Selector interactivo con mapa (`LocationPickerModal`) basado en Leaflet / OpenStreetMap en Web y selector georreferenciado en movil.
+- **Clima en Tiempo Real y Resiliencia Offline**:
+  - Consulta a la API abierta de Open-Meteo sin llaves privadas para coordenadas de Andarapa (`-13.5823`, `-73.3541`).
+  - Tarjeta meteorologica (`WeatherCard`) con temperatura, estado del cielo, humedad, velocidad de viento y marca temporal.
+  - Persistencia automatica en `AsyncStorage` (`@agronex_weather_cache`) y visualizacion clara con insignia de datos en cache sin conexion.
+- **Guia Interactiva de Primer Uso (Onboarding Adaptativo)**:
+  - Recorrido paso a paso adaptado por rol (`OnboardingGuideModal`) con explicaciones de cuaderno de campo, fotos y modo offline (Productor) o consola ejecutiva, padron, parcelas y pasaportes QR (Administrador).
+  - Persistencia del estado en `AsyncStorage` con boton de omision y reinicio desde el perfil de usuario.
+- **Micro-interacciones y Retroalimentacion Acustica Opcional**:
+  - Sintesis de tonos discretos (Web Audio API / haptics) para confirmacion de guardado offline y sincronizacion exitosa, desactivados por defecto.
+  - Presets de resorte Reanimated de pulsacion (escala 0.97) que colapsan a escala fija 1.0 si `useReducedMotion()` esta activo.
+
+### 8. Reglas de Negocio Agronomicas (Palto Hass Andarapa)
 - **RN-01**: El codigo de lote (ej: `LOTE-AND-001`) y el identificador `qrToken` (UUID v4) son estrictamente inmutables.
 - **RN-02**: Ninguna labor del cuaderno de campo (`activities`) puede registrarse con fecha futura (`date > todayKey` en zona horaria `America/Lima`).
 - **RN-03**: En la labor de `COSECHA`, el porcentaje de materia seca (`dryMatterPercentage`) debe ser mayor o igual al 21.5% para autorizar lote de exportacion.
