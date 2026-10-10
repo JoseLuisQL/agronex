@@ -4,7 +4,7 @@
 // REGLAS: Cero emojis. Cero em-dashes ni en-dashes. Iconografía vectorial unificada (Lucide).
 // Datos 100% reales conectados al Snapshot y Contratos de AGRONEX.
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -38,6 +38,9 @@ import { useToast } from '../../src/context/ToastContext';
 import { ParcelLotModal } from '../../src/components/modals/ParcelLotModal';
 import { AssessmentModal } from '../../src/components/modals/AssessmentModal';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
+import { OnboardingGuideModal } from '../../src/components/modals/OnboardingGuideModal';
+import { UserProfileModal } from '../../src/components/modals/UserProfileModal';
+import { hasCompletedOnboarding } from '../../src/services/onboardingService';
 import type { ThemeColors } from '../../src/theme/colors';
 import type {
   Evidence,
@@ -313,7 +316,7 @@ export default function AdminDashboard() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const { isDesktop, isTablet } = useResponsive();
-  const { snapshot, isOnline, syncNow, isSyncing, dispatch, isLoadingSession } = useApp();
+  const { user, snapshot, isOnline, syncNow, isSyncing, dispatch, isLoadingSession, logout } = useApp();
   const toast = useToast();
 
   // Estados de Modales
@@ -323,6 +326,22 @@ export default function AdminDashboard() {
   const [selectedProducerForAssessment, setSelectedProducerForAssessment] = useState<string | undefined>(undefined);
   const [inspectModalVisible, setInspectModalVisible] = useState(false);
   const [inspectEvidence, setInspectEvidence] = useState<Evidence | null>(null);
+
+  // Modales de Guía de Primer Uso y Perfil de Usuario (VAL-ONBOARD-001)
+  const [isOnboardingVisible, setIsOnboardingVisible] = useState(false);
+  const [isProfileVisible, setIsProfileVisible] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    hasCompletedOnboarding('admin').then((completed) => {
+      if (isMounted && !completed) {
+        setIsOnboardingVisible(true);
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Sincronización Manual con Estados Claros de Carga y Feedback (VAL-ADMIN-001)
   const handleManualSync = async () => {
@@ -462,8 +481,38 @@ export default function AdminDashboard() {
       <Header
         title="Consola Ejecutiva Territorial"
         subtitle="Supervisión agronómica, trazabilidad y control de calidad"
+        showHelpTour={true}
+        onHelpTourPress={() => setIsOnboardingVisible(true)}
+        onAvatarPress={() => setIsProfileVisible(true)}
         rightAction={
           <View style={styles.headerRightActions}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.syncActionButton,
+                {
+                  backgroundColor: pressed ? colors.primarySoft : colors.surfaceSubtle,
+                  borderColor: colors.borderStrong,
+                  ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+                },
+              ]}
+              onPress={() => setIsOnboardingVisible(true)}
+              accessibilityLabel="Guía interactiva de primer uso"
+              accessibilityRole="button"
+              testID="admin-header-help-tour-btn"
+            >
+              <Icon name="book_open" size={16} color={colors.primary} />
+              {isDesktop && (
+                <Text
+                  style={[
+                    styles.syncActionButtonText,
+                    { color: colors.primary },
+                  ]}
+                >
+                  Guía
+                </Text>
+              )}
+            </Pressable>
+
             <Pressable
               style={({ pressed }) => [
                 styles.syncActionButton,
@@ -1194,6 +1243,25 @@ export default function AdminDashboard() {
             'Auditoría Registrada',
             'Evidencia marcada como RECHAZADA: no se publicará en el portal público de trazabilidad.'
           );
+        }}
+      />
+
+      {/* MODAL 4: GUÍA INTERACTIVA DE PRIMER USO (VAL-ONBOARD-001) */}
+      <OnboardingGuideModal
+        visible={isOnboardingVisible}
+        onClose={() => setIsOnboardingVisible(false)}
+        role="admin"
+      />
+
+      {/* MODAL 5: PERFIL DE USUARIO CON ACCESO A GUÍA */}
+      <UserProfileModal
+        visible={isProfileVisible}
+        onClose={() => setIsProfileVisible(false)}
+        user={user}
+        onStartOnboarding={() => setIsOnboardingVisible(true)}
+        onLogout={async () => {
+          await logout();
+          router.replace('/(auth)/login');
         }}
       />
     </View>

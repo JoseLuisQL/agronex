@@ -41,6 +41,12 @@ export interface HeaderProps {
   showLogo?: boolean;
   /** Mostrar botón accesible conmutador de tema (Light/Dark) */
   showThemeToggle?: boolean;
+  /** Mostrar botón de acceso a la guía de bienvenida */
+  showHelpTour?: boolean;
+  /** Callback al presionar el botón de la guía */
+  onHelpTourPress?: () => void;
+  /** Callback al presionar el avatar del usuario */
+  onAvatarPress?: () => void;
   /** Acción o componente personalizado a la derecha */
   rightAction?: React.ReactNode;
   /** Saludo opcional que reemplaza el título principal */
@@ -61,6 +67,9 @@ export function Header({
   showAvatar = true,
   showLogo = false,
   showThemeToggle = true,
+  showHelpTour = false,
+  onHelpTourPress,
+  onAvatarPress,
   rightAction,
   greeting,
   location,
@@ -76,6 +85,7 @@ export function Header({
   const [syncHovered, setSyncHovered] = useState(false);
   const [logoutHovered, setLogoutHovered] = useState(false);
   const [themeHovered, setThemeHovered] = useState(false);
+  const [helpHovered, setHelpHovered] = useState(false);
 
   const handleLogout = () => {
     toast.confirm({
@@ -163,15 +173,34 @@ export function Header({
           ) : showLogo ? (
             <AgronexLogo variant="symbol" height={32} width={32} style={{ marginRight: Spacing.xs }} />
           ) : showAvatar && !isDesktop ? (
-            <UserAvatar
-              uri={(user as { avatar?: string } | null)?.avatar || null}
-              size={36}
-              role={user?.role || 'productor'}
-              name={user?.name || 'Operador'}
-              showOnlinePip={true}
-              isOnline={isOnline}
-              style={{ marginRight: Spacing.xs }}
-            />
+            onAvatarPress ? (
+              <Pressable
+                onPress={onAvatarPress}
+                accessibilityRole="button"
+                accessibilityLabel="Abrir perfil de usuario"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={{ marginRight: Spacing.xs, ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}) }}
+              >
+                <UserAvatar
+                  uri={(user as { avatar?: string } | null)?.avatar || null}
+                  size={36}
+                  role={user?.role || 'productor'}
+                  name={user?.name || 'Operador'}
+                  showOnlinePip={true}
+                  isOnline={isOnline}
+                />
+              </Pressable>
+            ) : (
+              <UserAvatar
+                uri={(user as { avatar?: string } | null)?.avatar || null}
+                size={36}
+                role={user?.role || 'productor'}
+                name={user?.name || 'Operador'}
+                showOnlinePip={true}
+                isOnline={isOnline}
+                style={{ marginRight: Spacing.xs }}
+              />
+            )
           ) : null}
 
           {/* Título y Subtítulo de la Cabecera */}
@@ -226,6 +255,27 @@ export function Header({
                 size={18}
                 color={isDark ? colors.warning : colors.textSecondary}
               />
+            </Pressable>
+          )}
+
+          {(showHelpTour || Boolean(onHelpTourPress)) && (
+            <Pressable
+              onPress={onHelpTourPress}
+              onHoverIn={() => setHelpHovered(true)}
+              onHoverOut={() => setHelpHovered(false)}
+              style={[
+                styles.iconButton,
+                {
+                  backgroundColor: helpHovered ? colors.primarySoft : colors.surfaceSubtle,
+                  borderColor: colors.border,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Guía interactiva de primer uso"
+              testID="header-help-tour-btn"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Icon name="book_open" size={17} color={colors.primary} />
             </Pressable>
           )}
 

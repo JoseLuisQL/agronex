@@ -26,6 +26,7 @@ import { Icon, isSemanticIconName, type SemanticIconName } from '../../theme/ico
 import { UserAvatar } from '../UserAvatar';
 import { AgronexLogo } from '../AgronexLogo';
 import { AgroIcon, type AgroIconName } from '../AgroIcon';
+import { OnboardingGuideModal } from '../modals/OnboardingGuideModal';
 import type { UserRole } from '../../../../packages/contracts/src';
 
 export interface DesktopSidebarProps {
@@ -37,6 +38,8 @@ export interface DesktopSidebarProps {
   onNewParcelLotPress?: () => void;
   /** Acción rápida para nueva evaluación */
   onNewAssessmentPress?: () => void;
+  /** Acción para abrir la guía interactiva */
+  onHelpGuidePress?: () => void;
   /** Estilos personalizados para el contenedor */
   style?: StyleProp<ViewStyle>;
 }
@@ -179,6 +182,7 @@ export function DesktopSidebar({
   forceRender = false,
   onNewParcelLotPress,
   onNewAssessmentPress,
+  onHelpGuidePress,
   style,
 }: DesktopSidebarProps) {
   const { isDesktop } = useResponsive();
@@ -191,6 +195,8 @@ export function DesktopSidebar({
   const [logoutHovered, setLogoutHovered] = useState(false);
   const [syncHovered, setSyncHovered] = useState(false);
   const [themeHovered, setThemeHovered] = useState(false);
+  const [guideHovered, setGuideHovered] = useState(false);
+  const [isGuideModalVisible, setIsGuideModalVisible] = useState(false);
 
   // Activación estricta en pantallas >= 1024px (VAL-CROSS-001)
   if (!isDesktop && !forceRender) {
@@ -529,6 +535,51 @@ export function DesktopSidebar({
           </View>
         </Pressable>
 
+        {/* Acceso a Guía Interactiva de Primer Uso (VAL-ONBOARD-001) */}
+        <Pressable
+          onPress={() => {
+            if (onHelpGuidePress) {
+              onHelpGuidePress();
+            } else {
+              setIsGuideModalVisible(true);
+            }
+          }}
+          onHoverIn={() => setGuideHovered(true)}
+          onHoverOut={() => setGuideHovered(false)}
+          style={[
+            styles.themeControlCard,
+            {
+              backgroundColor: guideHovered ? colors.primarySoft : colors.surfaceSubtle,
+              borderColor: colors.border,
+              ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+            },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir guía interactiva del sistema"
+          testID="sidebar-onboarding-tour-btn"
+          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+        >
+          <View style={styles.themeControlLeft}>
+            <Icon name="book_open" size={15} color={colors.primary} />
+            <Text style={[styles.themeControlText, { color: colors.text }]}>
+              Guía del Sistema
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.themeModePill,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text style={[styles.themeModePillText, { color: colors.primaryDark }]}>
+              Tour
+            </Text>
+          </View>
+        </Pressable>
+
         <Pressable
           onPress={handleLogout}
           onHoverIn={() => setLogoutHovered(true)}
@@ -550,6 +601,13 @@ export function DesktopSidebar({
           </Text>
         </Pressable>
       </View>
+
+      {/* Modal de Guía de Primer Uso */}
+      <OnboardingGuideModal
+        visible={isGuideModalVisible}
+        onClose={() => setIsGuideModalVisible(false)}
+        role={role}
+      />
     </View>
   );
 }

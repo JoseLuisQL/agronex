@@ -39,6 +39,7 @@ import {
   Zap,
   Info,
   Layers,
+  BookOpen,
 } from 'lucide-react-native';
 import { useApp } from '../../src/context/AppProvider';
 import { useTheme } from '../../src/theme/ThemeProvider';
@@ -57,6 +58,8 @@ import {
   EmptyState,
   Skeleton,
 } from '../../src/components/ui';
+import { OnboardingGuideModal } from '../../src/components/modals/OnboardingGuideModal';
+import { resetAllOnboarding } from '../../src/services/onboardingService';
 import { useToast } from '../../src/context/ToastContext';
 import { apiRequest } from '../../src/api/client';
 import type {
@@ -104,6 +107,27 @@ export default function AdminSettingsScreen() {
   const [resetConfirmInput, setResetConfirmInput] = useState<string>('');
   const [resetReason, setResetReason] = useState<string>('');
   const [isSubmittingReset, setIsSubmittingReset] = useState<boolean>(false);
+
+  // Estados locales para Guía Interactiva de Primer Uso (VAL-ONBOARD-001)
+  const [showOnboardingModal, setShowOnboardingModal] = useState<boolean>(false);
+  const [onboardingModalRole, setOnboardingModalRole] = useState<'admin' | 'productor'>('admin');
+
+  const handleOpenOnboarding = (roleToOpen: 'admin' | 'productor') => {
+    setOnboardingModalRole(roleToOpen);
+    setShowOnboardingModal(true);
+  };
+
+  const handleResetAllOnboarding = async () => {
+    try {
+      await resetAllOnboarding();
+      toast.success(
+        'Recorridos Reiniciados',
+        'La guía de primer uso se mostrará en el próximo inicio de sesión de cada rol.'
+      );
+    } catch {
+      toast.error('Error', 'No se pudieron reiniciar los recorridos de bienvenida.');
+    }
+  };
 
   // 1. Cargar Configuración y Telemetría del Sistema
   const fetchSystemData = useCallback(async () => {
@@ -761,7 +785,94 @@ export default function AdminSettingsScreen() {
                 </View>
               </Card>
 
-              {/* TARJETA 4: TELEMETRÍA Y ESTADO DEL SISTEMA */}
+              {/* TARJETA 4: GUÍA INTERACTIVA DE PRIMER USO (VAL-ONBOARD-001) */}
+              <Card
+                style={[
+                  styles.sectionCard,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View style={styles.cardHeaderRow}>
+                  <View style={styles.cardHeaderLeft}>
+                    <View
+                      style={[
+                        styles.iconBadgeBox,
+                        {
+                          backgroundColor: colors.primarySoft,
+                          borderColor: colors.primaryBorder,
+                        },
+                      ]}
+                    >
+                      <BookOpen size={18} color={colors.primary} strokeWidth={1.5} />
+                    </View>
+                    <View style={styles.cardHeaderText}>
+                      <Text variant="h3" weight="bold" style={{ color: colors.text }}>
+                        Guía Interactiva de Primer Uso
+                      </Text>
+                      <Text variant="bodySm" style={{ color: colors.textSecondary }}>
+                        Recorridos guiados por rol y persistencia de bienvenida
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Badge
+                    size="sm"
+                    variant="neutral"
+                    label="VAL-ONBOARD-001"
+                  />
+                </View>
+
+                <Text
+                  variant="body"
+                  style={{
+                    color: colors.text,
+                    lineHeight: 20,
+                    marginTop: Spacing.sm,
+                    marginBottom: Spacing.md,
+                  }}
+                >
+                  Proporciona un recorrido paso a paso no técnico de las funciones esenciales
+                  para productores (cuaderno digital, fotos en campo, modo offline) y administradores
+                  (consola ejecutiva, padrón, catastro satelital y configuración).
+                </Text>
+
+                <View style={[styles.onboardingActionsRow, isMobile && styles.onboardingActionsRowMobile]}>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    onPress={() => handleOpenOnboarding('admin')}
+                    accessibilityLabel="Iniciar guía de administrador"
+                    testID="settings-admin-tour-btn"
+                  >
+                    Ver Guía de Administrador
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    size="md"
+                    onPress={() => handleOpenOnboarding('productor')}
+                    accessibilityLabel="Iniciar guía de productor"
+                    testID="settings-producer-tour-btn"
+                  >
+                    Ver Guía de Productor
+                  </Button>
+
+                  <Button
+                    variant="ghost"
+                    size="md"
+                    onPress={handleResetAllOnboarding}
+                    accessibilityLabel="Reiniciar guías para todos los roles"
+                    testID="settings-reset-tour-btn"
+                  >
+                    Reiniciar Recorridos
+                  </Button>
+                </View>
+              </Card>
+
+              {/* TARJETA 5: TELEMETRÍA Y ESTADO DEL SISTEMA */}
               <Card
                 style={[
                   styles.sectionCard,
@@ -1217,6 +1328,13 @@ export default function AdminSettingsScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* MODAL: GUÍA INTERACTIVA DE PRIMER USO */}
+      <OnboardingGuideModal
+        visible={showOnboardingModal}
+        onClose={() => setShowOnboardingModal(false)}
+        role={onboardingModalRole}
+      />
     </View>
   );
 }
@@ -1224,6 +1342,16 @@ export default function AdminSettingsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  onboardingActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  onboardingActionsRowMobile: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
   },
   scrollContent: {
     paddingHorizontal: Spacing.md,

@@ -21,6 +21,7 @@ import { Radius, Spacing, Fonts, Shadows } from '../../theme/tokens';
 import { Icon, type SemanticIconName } from '../../theme/icons';
 import { useApp } from '../../context/AppProvider';
 import { useToast } from '../../context/ToastContext';
+import { OnboardingGuideModal } from '../modals/OnboardingGuideModal';
 
 export interface AdminBottomNavProps {
   style?: StyleProp<ViewStyle>;
@@ -42,6 +43,7 @@ export function AdminBottomNav({ style }: AdminBottomNavProps) {
   const toast = useToast();
 
   const [isMoreSheetOpen, setIsMoreSheetOpen] = useState(false);
+  const [isGuideModalVisible, setIsGuideModalVisible] = useState(false);
 
   // 5 Destinos ergonómicos oficiales (VAL-ADMIN-NAV-001)
   const navItems: BottomNavItem[] = [
@@ -472,6 +474,57 @@ export function AdminBottomNav({ style }: AdminBottomNavProps) {
                     />
                   </Pressable>
 
+                  {/* Destino 4: Guía del Sistema (VAL-ONBOARD-001) */}
+                  <Pressable
+                    onPress={() => {
+                      setIsMoreSheetOpen(false);
+                      setIsGuideModalVisible(true);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Guía del Sistema"
+                    testID="admin-bottom-nav-guide-btn"
+                    style={({ pressed }) => [
+                      styles.menuItemCard,
+                      {
+                        backgroundColor: colors.surfaceSubtle,
+                        borderColor: colors.border,
+                      },
+                      pressed && styles.menuItemPressed,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.menuItemIconBox,
+                        {
+                          backgroundColor: colors.surface,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <Icon name="book_open" size={20} color={colors.primary} />
+                    </View>
+                    <View style={styles.menuItemContent}>
+                      <Text
+                        style={[styles.menuItemTitle, { color: colors.text }]}
+                      >
+                        Guía del Sistema
+                      </Text>
+                      <Text
+                        style={[
+                          styles.menuItemDesc,
+                          { color: colors.textSecondary },
+                        ]}
+                      >
+                        Recorrido interactivo de funciones clave para administración
+                      </Text>
+                    </View>
+                    <Icon
+                      name="chevron_right"
+                      size={18}
+                      color={colors.textSecondary}
+                    />
+                  </Pressable>
+
                   {/* Acciones Rápidas del Sistema */}
                   <View style={styles.quickActionsSection}>
                     <Text
@@ -568,6 +621,13 @@ export function AdminBottomNav({ style }: AdminBottomNavProps) {
               </Pressable>
             </Pressable>
           </Modal>
+
+      {/* Modal de Guía de Primer Uso */}
+      <OnboardingGuideModal
+        visible={isGuideModalVisible}
+        onClose={() => setIsGuideModalVisible(false)}
+        role="admin"
+      />
     </>
   );
 }

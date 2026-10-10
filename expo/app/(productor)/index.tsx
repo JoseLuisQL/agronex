@@ -4,7 +4,7 @@
 // cero emojis, cero colores hardcodeados, cero layout shifts con skeletons geométricos.
 // Conexión reactiva instantánea (0 ms de latencia visual) con el Snapshot y Outbox offline-first.
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -40,6 +40,9 @@ import { WeatherCard } from '../../src/components/WeatherCard';
 import { useWeather } from '../../src/hooks/useWeather';
 import { SelectLotModal } from '../../src/components/modals/SelectLotModal';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
+import { OnboardingGuideModal } from '../../src/components/modals/OnboardingGuideModal';
+import { UserProfileModal } from '../../src/components/modals/UserProfileModal';
+import { hasCompletedOnboarding } from '../../src/services/onboardingService';
 import type { ThemeColors } from '../../src/theme/colors';
 import type {
   Evidence,
@@ -423,7 +426,7 @@ export default function ProductorDashboard() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const { isDesktop } = useResponsive();
-  const { user, snapshot, isOnline, pendingSyncCount, isLoadingSession } = useApp();
+  const { user, snapshot, isOnline, pendingSyncCount, isLoadingSession, logout } = useApp();
 
   const producer = snapshot?.producers.find((p) => p.dni === user?.dni) || snapshot?.producers[0];
   const parcels = snapshot?.parcels || [];
@@ -441,6 +444,22 @@ export default function ProductorDashboard() {
   // Modal de Inspección de Evidencia Fotográfica
   const [inspectModalVisible, setInspectModalVisible] = useState(false);
   const [inspectEvidence, setInspectEvidence] = useState<Evidence | null>(null);
+
+  // Modales de Guía de Primer Uso y Perfil de Usuario (VAL-ONBOARD-001)
+  const [isOnboardingVisible, setIsOnboardingVisible] = useState(false);
+  const [isProfileVisible, setIsProfileVisible] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    hasCompletedOnboarding('productor').then((completed) => {
+      if (isMounted && !completed) {
+        setIsOnboardingVisible(true);
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const activeLot = lots.find((l) => l.id === selectedLotId) || lots[0];
   const activeParcel = parcels.find((p) => p.id === activeLot?.parcelId) || parcels[0];
@@ -517,6 +536,9 @@ export default function ProductorDashboard() {
         greeting={greeting}
         location={locationTitle}
         showAvatar={true}
+        showHelpTour={true}
+        onHelpTourPress={() => setIsOnboardingVisible(true)}
+        onAvatarPress={() => setIsProfileVisible(true)}
       />
 
       {/* 2. Barra de Telemetría Altitudinal y Clima (Andean Botanical Precision) */}
@@ -948,6 +970,25 @@ export default function ProductorDashboard() {
         onClose={() => setInspectModalVisible(false)}
         evidence={inspectEvidence}
         lotCode={activeLot?.code || 'LOTE-AND-001'}
+      />
+
+      {/* MODAL 3: GUÍA INTERACTIVA DE PRIMER USO (VAL-ONBOARD-001) */}
+      <OnboardingGuideModal
+        visible={isOnboardingVisible}
+        onClose={() => setIsOnboardingVisible(false)}
+        role="productor"
+      />
+
+      {/* MODAL 4: PERFIL DE USUARIO CON ACCESO A GUÍA */}
+      <UserProfileModal
+        visible={isProfileVisible}
+        onClose={() => setIsProfileVisible(false)}
+        user={user}
+        onStartOnboarding={() => setIsOnboardingVisible(true)}
+        onLogout={async () => {
+          await logout();
+          router.replace('/(auth)/login');
+        }}
       />
     </View>
   );

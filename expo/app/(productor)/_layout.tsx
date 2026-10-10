@@ -2,7 +2,7 @@
 // Layout Oficial del Productor Agrícola - Andean Agritech Field OS (Stitch MCP)
 // Incluye barra de navegación inferior de 5 pestañas de 64px con soporte ergonómico para guantes de campo
 
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions, ActivityIndicator } from 'react-native';
 import { Slot, useRouter, usePathname, Redirect, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -12,6 +12,8 @@ import { useTheme } from '../../src/theme';
 import { Radius, Spacing, Typography, Fonts } from '../../src/theme/tokens';
 import { DesktopSidebar } from '../../src/components/DesktopSidebar';
 import { AgroIcon } from '../../src/components/AgroIcon';
+import { UserProfileModal } from '../../src/components/modals/UserProfileModal';
+import { OnboardingGuideModal } from '../../src/components/modals/OnboardingGuideModal';
 
 export default function ProductorLayout() {
   const router = useRouter();
@@ -30,7 +32,10 @@ export default function ProductorLayout() {
   const isCuaderno = pathname.includes('register-activity');
   const isAlertas = pathname.includes('offline-queue');
 
-  const handleProfilePress = () => {
+  const [isProfileModalVisible, setIsProfileModalVisible] = useState(false);
+  const [isOnboardingVisible, setIsOnboardingVisible] = useState(false);
+
+  const handleLogoutConfirm = () => {
     toast.confirm({
       title: 'Cerrar Sesión',
       message:
@@ -48,6 +53,10 @@ export default function ProductorLayout() {
         router.replace('/(auth)/login');
       },
     });
+  };
+
+  const handleProfilePress = () => {
+    setIsProfileModalVisible(true);
   };
 
   // 1. Guardián de Carga de Sesión
@@ -183,6 +192,22 @@ export default function ProductorLayout() {
           <Text style={[styles.tabLabel, { color: colors.textSecondary }]}>Salir</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Modal de Perfil de Usuario con Acceso a Guía */}
+      <UserProfileModal
+        visible={isProfileModalVisible}
+        onClose={() => setIsProfileModalVisible(false)}
+        user={user}
+        onStartOnboarding={() => setIsOnboardingVisible(true)}
+        onLogout={handleLogoutConfirm}
+      />
+
+      {/* Modal de Guía de Primer Uso */}
+      <OnboardingGuideModal
+        visible={isOnboardingVisible}
+        onClose={() => setIsOnboardingVisible(false)}
+        role="productor"
+      />
     </View>
   );
 }
