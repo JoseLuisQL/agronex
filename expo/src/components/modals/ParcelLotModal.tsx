@@ -207,10 +207,10 @@ export function ParcelLotModal({
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.headerTitle, { color: colors.text }]}>
-                      Gestión Catastral: Parcelas y Lotes
+                      Registro de Terrenos y Lotes de Palto
                     </Text>
                     <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>
-                      Validación Altitudinal RN-04 (2,000 a 3,800 msnm) • Andarapa OS
+                      Pasos guiados para registrar tu chacra y lote con código QR (Andarapa)
                     </Text>
                   </View>
                 </View>
@@ -230,7 +230,7 @@ export function ParcelLotModal({
                 </Pressable>
               </View>
 
-              {/* Segmented Tab Selector */}
+              {/* Segmented Tab Selector con Indicadores de Paso Explícitos */}
               <View
                 style={[
                   styles.tabSelectorContainer,
@@ -271,7 +271,7 @@ export function ParcelLotModal({
                       },
                     ]}
                   >
-                    1. Datos de Parcela
+                    Paso 1: Datos de Parcela
                   </Text>
                 </Pressable>
 
@@ -306,7 +306,7 @@ export function ParcelLotModal({
                       },
                     ]}
                   >
-                    2. Emisión de Lote & QR
+                    Paso 2: Lote de Paltos & QR
                   </Text>
                 </Pressable>
               </View>
@@ -315,10 +315,28 @@ export function ParcelLotModal({
                 {activeTab === 'parcel' ? (
                   /* TAB 1: PARCELA */
                   <View style={styles.formSection}>
+                    {/* Guía de Paso 1 */}
+                    <View
+                      style={[
+                        styles.stepGuidanceBox,
+                        {
+                          backgroundColor: colors.primarySoft,
+                          borderColor: colors.primaryBorder,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.stepGuidanceTitle, { color: colors.primaryDark }]}>
+                        Paso 1 de 2: Registra la información básica de tu chacra o terreno
+                      </Text>
+                      <Text style={[styles.stepGuidanceText, { color: colors.textSecondary }]}>
+                        Ingresa el nombre de tu terreno, el productor dueño y su altura en Andarapa.
+                      </Text>
+                    </View>
+
                     {/* Nombre Parcela */}
                     <View style={styles.fieldGroup}>
                       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        NOMBRE DE LA PARCELA *
+                        NOMBRE DE LA PARCELA O CHACRA *
                       </Text>
                       <TextInput
                         style={[
@@ -331,15 +349,18 @@ export function ParcelLotModal({
                         ]}
                         value={parcelName}
                         onChangeText={setParcelName}
-                        placeholder="Ej: Parcela Chuspi Alta"
+                        placeholder="Ej: Parcela Los Sauces Huaycco"
                         placeholderTextColor={colors.textMuted}
                       />
+                      <Text style={[styles.helperText, { color: colors.textMuted }]}>
+                        Escribe el nombre con el que todos conocen tu terreno o chacra.
+                      </Text>
                     </View>
 
                     {/* Productor Asignado */}
                     <View style={styles.fieldGroup}>
                       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        PRODUCTOR TITULAR EMPADRONADO *
+                        DUEÑO DEL TERRENO (PRODUCTOR EMPADRONADO) *
                       </Text>
                       <View style={styles.producerSelector}>
                         {producers.map((prod) => {
@@ -379,13 +400,16 @@ export function ParcelLotModal({
                           );
                         })}
                       </View>
+                      <Text style={[styles.helperText, { color: colors.textMuted }]}>
+                        Selecciona el productor registrado titular de esta parcela.
+                      </Text>
                     </View>
 
                     {/* Altitud con Validador RN-04 */}
                     <View style={styles.fieldGroup}>
                       <View style={styles.labelRow}>
                         <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                          ALTITUD CATASTRAL (MSNM) *
+                          ALTURA DEL TERRENO (ALTITUD EN M S.N.M.) *
                         </Text>
                         <Badge
                           size="sm"
@@ -414,8 +438,7 @@ export function ParcelLotModal({
                         placeholderTextColor={colors.textMuted}
                       />
                       <Text style={[styles.helperText, { color: colors.textMuted }]}>
-                        De acuerdo a la norma agronómica RN-04, las parcelas de palto Hass en Andarapa
-                        deben ubicarse entre 2,000 y 3,800 metros sobre el nivel del mar.
+                        Regla RN-04: En Andarapa el palto Hass produce adecuadamente entre 2,000 y 3,800 metros de altura.
                       </Text>
                     </View>
 
@@ -423,7 +446,7 @@ export function ParcelLotModal({
                     <View style={styles.twoColRow}>
                       <View style={[styles.fieldGroup, styles.flex1]}>
                         <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                          LATITUD (WGS84)
+                          UBICACIÓN GPS (LATITUD)
                         </Text>
                         <TextInput
                           style={[
@@ -442,7 +465,7 @@ export function ParcelLotModal({
                       </View>
                       <View style={[styles.fieldGroup, styles.flex1]}>
                         <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                          LONGITUD (WGS84)
+                          UBICACIÓN GPS (LONGITUD)
                         </Text>
                         <TextInput
                           style={[
@@ -460,12 +483,15 @@ export function ParcelLotModal({
                         />
                       </View>
                     </View>
+                    <Text style={[styles.helperText, { color: colors.textMuted, marginTop: -4 }]}>
+                      Puntos de referencia GPS para ubicar tu chacra en el mapa con exactitud.
+                    </Text>
 
                     {/* Superficie Total y Riego */}
                     <View style={styles.twoColRow}>
                       <View style={[styles.fieldGroup, styles.flex1]}>
                         <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                          SUPERFICIE TOTAL (M²) *
+                          TAMAÑO TOTAL DEL TERRENO (M²) *
                         </Text>
                         <TextInput
                           style={[
@@ -482,10 +508,13 @@ export function ParcelLotModal({
                           placeholder="5000"
                           placeholderTextColor={colors.textMuted}
                         />
+                        <Text style={[styles.helperText, { color: colors.textMuted }]}>
+                          Superficie en metros cuadrados (1 hectárea = 10,000 m²).
+                        </Text>
                       </View>
                       <View style={[styles.fieldGroup, styles.flex1]}>
                         <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                          SISTEMA DE RIEGO
+                          FORMA O SISTEMA DE RIEGO
                         </Text>
                         <View style={styles.irrigationSelector}>
                           {(['GOTEO', 'GRAVEDAD', 'ASPERSION'] as const).map((type) => {
@@ -517,17 +546,38 @@ export function ParcelLotModal({
                             );
                           })}
                         </View>
+                        <Text style={[styles.helperText, { color: colors.textMuted }]}>
+                          Cómo riegas: por goteo, acequia (gravedad) o aspersión.
+                        </Text>
                       </View>
                     </View>
                   </View>
                 ) : (
                   /* TAB 2: LOTE & QR */
                   <View style={styles.formSection}>
+                    {/* Guía de Paso 2 */}
+                    <View
+                      style={[
+                        styles.stepGuidanceBox,
+                        {
+                          backgroundColor: colors.primarySoft,
+                          borderColor: colors.primaryBorder,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.stepGuidanceTitle, { color: colors.primaryDark }]}>
+                        Paso 2 de 2: Registra los árboles de palto y emite su pasaporte QR
+                      </Text>
+                      <Text style={[styles.stepGuidanceText, { color: colors.textSecondary }]}>
+                        Asocia tus plantas a la parcela para generar su código único de trazabilidad.
+                      </Text>
+                    </View>
+
                     {/* Código Lote Inmutable */}
                     <View style={styles.fieldGroup}>
                       <View style={styles.labelRow}>
                         <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                          CÓDIGO DE LOTE INMUTABLE (RN-01) *
+                          CÓDIGO DE IDENTIFICACIÓN DEL LOTE (RN-01) *
                         </Text>
                         <Badge
                           size="sm"
@@ -551,15 +601,14 @@ export function ParcelLotModal({
                         placeholderTextColor={colors.textMuted}
                       />
                       <Text style={[styles.helperText, { color: colors.textMuted }]}>
-                        El identificador de lote correlativo no podrá modificarse una vez emitido en el
-                        catastro (RN-01).
+                        Código único correlativo para identificar la fruta de este lote. No se puede modificar una vez creado.
                       </Text>
                     </View>
 
                     {/* Parcela Asociada */}
                     <View style={styles.fieldGroup}>
                       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        PARCELA ASOCIADA *
+                        CHACRA O PARCELA ASOCIADA *
                       </Text>
                       <View style={styles.parcelSelector}>
                         {parcels.map((p) => {
@@ -598,13 +647,16 @@ export function ParcelLotModal({
                           );
                         })}
                       </View>
+                      <Text style={[styles.helperText, { color: colors.textMuted }]}>
+                        Elige la parcela o terreno donde están sembradas estas plantas de palto.
+                      </Text>
                     </View>
 
                     {/* Variedad y Portainjerto */}
                     <View style={styles.twoColRow}>
                       <View style={[styles.fieldGroup, styles.flex1]}>
                         <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                          VARIEDAD BOTÁNICA
+                          VARIEDAD DE PALTA
                         </Text>
                         <View style={styles.segmentedRow}>
                           {(['HASS', 'FUERTE'] as const).map((v) => {
@@ -636,11 +688,14 @@ export function ParcelLotModal({
                             );
                           })}
                         </View>
+                        <Text style={[styles.helperText, { color: colors.textMuted }]}>
+                          Hass (para exportación) o Fuerte (mercado local).
+                        </Text>
                       </View>
 
                       <View style={[styles.fieldGroup, styles.flex1]}>
                         <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                          PORTAINJERTO
+                          PATRÓN O PIE DE PLANTA (PORTAINJERTO)
                         </Text>
                         <TextInput
                           style={[
@@ -656,6 +711,9 @@ export function ParcelLotModal({
                           placeholder="Zutano / Topa Topa"
                           placeholderTextColor={colors.textMuted}
                         />
+                        <Text style={[styles.helperText, { color: colors.textMuted }]}>
+                          Tipo de raíz donde se injertó la planta.
+                        </Text>
                       </View>
                     </View>
 
@@ -663,7 +721,7 @@ export function ParcelLotModal({
                     <View style={styles.twoColRow}>
                       <View style={[styles.fieldGroup, styles.flex1]}>
                         <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                          CANTIDAD DE ÁRBOLES
+                          CANTIDAD TOTAL DE ÁRBOLES
                         </Text>
                         <TextInput
                           style={[
@@ -680,10 +738,13 @@ export function ParcelLotModal({
                           placeholder="180"
                           placeholderTextColor={colors.textMuted}
                         />
+                        <Text style={[styles.helperText, { color: colors.textMuted }]}>
+                          Número de plantas vivas en este lote.
+                        </Text>
                       </View>
                       <View style={[styles.fieldGroup, styles.flex1]}>
                         <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                          AÑO DE PLANTACIÓN
+                          AÑO EN QUE SE SEMBRÓ EL LOTE
                         </Text>
                         <TextInput
                           style={[
@@ -700,13 +761,16 @@ export function ParcelLotModal({
                           placeholder="2022"
                           placeholderTextColor={colors.textMuted}
                         />
+                        <Text style={[styles.helperText, { color: colors.textMuted }]}>
+                          Año de instalación en campo definitivo.
+                        </Text>
                       </View>
                     </View>
 
                     {/* Superficie Lote en m² */}
                     <View style={styles.fieldGroup}>
                       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        SUPERFICIE DEL LOTE (M²)
+                        ÁREA DE ESTE LOTE (M²)
                       </Text>
                       <TextInput
                         style={[
@@ -723,6 +787,9 @@ export function ParcelLotModal({
                         placeholder="4500"
                         placeholderTextColor={colors.textMuted}
                       />
+                      <Text style={[styles.helperText, { color: colors.textMuted }]}>
+                        Superficie en metros cuadrados que ocupan estos árboles.
+                      </Text>
                     </View>
 
                     {/* Previsualización Pasaporte QR */}
@@ -749,10 +816,10 @@ export function ParcelLotModal({
                         </View>
                         <View style={styles.qrPreviewMeta}>
                           <Text style={[styles.qrPreviewTitle, { color: colors.text }]}>
-                            Pasaporte QR Digital • SENASA
+                            Pasaporte QR Digital • Trazabilidad SENASA
                           </Text>
                           <Text style={[styles.qrPreviewSub, { color: colors.textSecondary }]}>
-                            Token inmutable UUID v4 generado automáticamente al emitir el lote.
+                            Al guardar se emitirá un código QR único que los compradores pueden escanear para verificar el origen andino de tu fruta.
                           </Text>
                         </View>
                       </View>
@@ -900,6 +967,23 @@ const styles = StyleSheet.create({
   formSection: {
     gap: Spacing.sm,
     paddingVertical: Spacing.sm,
+  },
+  stepGuidanceBox: {
+    padding: Spacing.sm,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    gap: 3,
+    marginBottom: Spacing.xs,
+  },
+  stepGuidanceTitle: {
+    fontFamily: Fonts.heading,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  stepGuidanceText: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    lineHeight: 15,
   },
   fieldGroup: {
     gap: 4,

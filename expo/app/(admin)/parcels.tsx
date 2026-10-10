@@ -541,7 +541,7 @@ export default function ParcelsScreen() {
                 <View style={styles.formSubCol}>
                   <View style={styles.inputField}>
                     <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
-                      NOMBRE DE LA PARCELA *
+                      NOMBRE DE LA PARCELA O CHACRA *
                     </Text>
                     <TextInput
                       style={[
@@ -561,7 +561,7 @@ export default function ParcelsScreen() {
 
                   <View style={styles.inputField}>
                     <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
-                      PRODUCTOR TITULAR EMPADRONADO *
+                      DUEÑO DEL TERRENO (PRODUCTOR EMPADRONADO) *
                     </Text>
                     <View style={styles.producerSelectRow}>
                       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -610,7 +610,7 @@ export default function ParcelsScreen() {
                   <View style={styles.inputField}>
                     <View style={styles.labelWithValidation}>
                       <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
-                        ALTITUD (MSNM) *
+                        ALTURA DEL TERRENO (ALTITUD EN M S.N.M.) *
                       </Text>
                       <Badge
                         size="sm"
@@ -641,7 +641,7 @@ export default function ParcelsScreen() {
                 <View style={styles.formSubCol}>
                   <View style={styles.inputField}>
                     <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
-                      SUPERFICIE TOTAL (M²) *
+                      TAMAÑO TOTAL DEL TERRENO (M²) *
                     </Text>
                     <TextInput
                       style={[
@@ -662,7 +662,7 @@ export default function ParcelsScreen() {
 
                   <View style={styles.inputField}>
                     <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
-                      SISTEMA DE RIEGO
+                      FORMA O SISTEMA DE RIEGO
                     </Text>
                     <View style={styles.irrigationOptionRow}>
                       {(['GOTEO', 'GRAVEDAD', 'ASPERSION'] as const).map((type) => {
@@ -705,7 +705,7 @@ export default function ParcelsScreen() {
 
                   <View style={styles.inputField}>
                     <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
-                      COORDENADAS WGS84 (LATITUD, LONGITUD)
+                      UBICACIÓN GPS (LATITUD, LONGITUD)
                     </Text>
                     <View style={styles.coordsRow}>
                       <TextInput

@@ -1,9 +1,18 @@
 // expo/app/(admin)/_layout.tsx
 // Layout para el Módulo de Administrador Agrícola e Investigación (Andean Agritech Field OS)
-// REGLA: Cero emojis. Iconografía vectorial estricta con MaterialIcons.
+// Andean Botanical Precision • Cero emojis • Iconografía vectorial estricta
+// Cumple con VAL-ADMIN-NAV-001 (barra inferior 64px, 5 destinos y panel Más) y simetría Desktop max-w-7xl
 
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform, useWindowDimensions, ActivityIndicator } from 'react-native';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Platform,
+  useWindowDimensions,
+  ActivityIndicator,
+} from 'react-native';
 import { Slot, useRouter, usePathname, Redirect } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
@@ -13,13 +22,13 @@ import { Radius, Spacing, Typography, Fonts } from '../../src/theme/tokens';
 import { Badge } from '../../src/components/Badge';
 import { DesktopSidebar } from '../../src/components/DesktopSidebar';
 import { AgronexLogo } from '../../src/components/AgronexLogo';
-import { AgroIcon } from '../../src/components/AgroIcon';
+import { AdminBottomNav } from '../../src/components/ui/AdminBottomNav';
 
 export default function AdminLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const { user, isLoadingSession, isOnline, syncNow, logout } = useApp();
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, toggleTheme } = useTheme();
   const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -63,17 +72,21 @@ export default function AdminLayout() {
     return <Redirect href="/(productor)" />;
   }
 
+  // 4. Modo Escritorio (>=1024px): DesktopSidebar con contenedor max-w-7xl (1280px)
   if (isDesktop) {
     return (
       <View style={[styles.desktopLayoutContainer, { backgroundColor: colors.background }]}>
         <DesktopSidebar forcedRole="admin" />
-        <View style={[styles.desktopMainContent, { backgroundColor: colors.background }]}>
-          <Slot />
+        <View style={styles.desktopMainContentWrapper}>
+          <View style={[styles.desktopMainContent, { backgroundColor: colors.background }]}>
+            <Slot />
+          </View>
         </View>
       </View>
     );
   }
 
+  // 5. Modo Móvil (<1024px): Cabecera compacta y barra fija de 64px con 5 destinos (VAL-ADMIN-NAV-001)
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Barra Superior Móvil */}
@@ -98,196 +111,68 @@ export default function AdminLayout() {
             iconName={isOnline ? 'cloud-done' : 'cloud-off'}
             label={isOnline ? 'Online' : 'Offline'}
           />
+
+          {/* Conmutador Accesible de Tema */}
           <TouchableOpacity
             activeOpacity={0.7}
-            style={[styles.syncBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+            style={[styles.topActionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+            onPress={toggleTheme}
+            accessibilityLabel={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          >
+            <MaterialIcons
+              name={isDark ? 'light-mode' : 'dark-mode'}
+              size={16}
+              color={isDark ? colors.warning : colors.textSecondary}
+            />
+          </TouchableOpacity>
+
+          {/* Enlace Directo a Configuración del Sistema (VAL-ADMIN-SETTINGS-001) */}
+          <TouchableOpacity
+            activeOpacity={0.7}
+            style={[styles.topActionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+            onPress={() => router.push('/(admin)/settings')}
+            accessibilityLabel="Configuración"
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          >
+            <MaterialIcons name="settings" size={16} color={colors.textSecondary} />
+          </TouchableOpacity>
+
+          {/* Botón de Sincronización Manual */}
+          <TouchableOpacity
+            activeOpacity={0.7}
+            style={[styles.topActionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
             onPress={syncNow}
             accessibilityLabel="Sincronizar"
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
           >
             <MaterialIcons name="sync" size={16} color={colors.textSecondary} />
           </TouchableOpacity>
+
+          {/* Botón de Cierre de Sesión */}
           <TouchableOpacity
             activeOpacity={0.7}
             style={[styles.logoutBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
             onPress={handleLogout}
             accessibilityLabel="Salir"
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
           >
-            <MaterialIcons name="logout" size={12} color={colors.textSecondary} style={{ marginRight: 2 }} />
+            <MaterialIcons name="logout" size={13} color={colors.textSecondary} style={{ marginRight: 2 }} />
             <Text style={[styles.logoutBtnText, { color: colors.textSecondary }]}>Salir</Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Navegación Horizontal Móvil de Módulos */}
-      <View style={[styles.navBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.navScroll}>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={[
-              styles.navBtn,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-              pathname === '/(admin)' && { backgroundColor: colors.primary, borderColor: colors.primaryDark },
-            ]}
-            onPress={() => router.push('/(admin)')}
-          >
-            <AgroIcon name="palta_fruto" size={15} style={{ marginRight: 4 }} />
-            <Text
-              style={[
-                styles.navBtnText,
-                { color: colors.textSecondary },
-                pathname === '/(admin)' && styles.navBtnTextActive,
-              ]}
-            >
-              Panel General
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={[
-              styles.navBtn,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-              pathname.includes('producers') && { backgroundColor: colors.primary, borderColor: colors.primaryDark },
-            ]}
-            onPress={() => router.push('/(admin)/producers')}
-          >
-            <AgroIcon name="productor" size={15} style={{ marginRight: 4 }} />
-            <Text
-              style={[
-                styles.navBtnText,
-                { color: colors.textSecondary },
-                pathname.includes('producers') && styles.navBtnTextActive,
-              ]}
-            >
-              Padrón (N=14)
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={[
-              styles.navBtn,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-              pathname.includes('users') && { backgroundColor: colors.primary, borderColor: colors.primaryDark },
-            ]}
-            onPress={() => router.push('/(admin)/users')}
-          >
-            <MaterialIcons
-              name="manage-accounts"
-              size={15}
-              color={pathname.includes('users') ? '#FFFFFF' : colors.textSecondary}
-              style={{ marginRight: 4 }}
-            />
-            <Text
-              style={[
-                styles.navBtnText,
-                { color: colors.textSecondary },
-                pathname.includes('users') && styles.navBtnTextActive,
-              ]}
-            >
-              Usuarios
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={[
-              styles.navBtn,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-              pathname.includes('parcels') && { backgroundColor: colors.primary, borderColor: colors.primaryDark },
-            ]}
-            onPress={() => router.push('/(admin)/parcels')}
-          >
-            <AgroIcon name="parcela" size={15} style={{ marginRight: 4 }} />
-            <Text
-              style={[
-                styles.navBtnText,
-                { color: colors.textSecondary },
-                pathname.includes('parcels') && styles.navBtnTextActive,
-              ]}
-            >
-              Parcelas
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={[
-              styles.navBtn,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-              pathname.includes('lots') && { backgroundColor: colors.primary, borderColor: colors.primaryDark },
-            ]}
-            onPress={() => router.push('/(admin)/lots')}
-          >
-            <AgroIcon name="lote_qr" size={15} style={{ marginRight: 4 }} />
-            <Text
-              style={[
-                styles.navBtnText,
-                { color: colors.textSecondary },
-                pathname.includes('lots') && styles.navBtnTextActive,
-              ]}
-            >
-              Lotes & QR
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={[
-              styles.navBtn,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-              pathname.includes('research') && { backgroundColor: colors.primary, borderColor: colors.primaryDark },
-            ]}
-            onPress={() => router.push('/(admin)/research')}
-          >
-            <AgroIcon name="investigacion" size={15} style={{ marginRight: 4 }} />
-            <Text
-              style={[
-                styles.navBtnText,
-                { color: colors.textSecondary },
-                pathname.includes('research') && styles.navBtnTextActive,
-              ]}
-            >
-              Tesis SPSS
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={[
-              styles.navBtn,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-              pathname.includes('settings') && { backgroundColor: colors.primary, borderColor: colors.primaryDark },
-            ]}
-            onPress={() => router.push('/(admin)/settings')}
-          >
-            <MaterialIcons
-              name="settings"
-              size={15}
-              color={pathname.includes('settings') ? '#FFFFFF' : colors.textSecondary}
-              style={{ marginRight: 4 }}
-            />
-            <Text
-              style={[
-                styles.navBtnText,
-                { color: colors.textSecondary },
-                pathname.includes('settings') && styles.navBtnTextActive,
-              ]}
-            >
-              Configuración
-            </Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
-
-      {/* Contenido Principal Móvil */}
+      {/* Contenido Principal Móvil (con margen inferior para no ocluir con la barra de 64px) */}
       <View style={styles.content}>
         <Slot />
       </View>
+
+      {/* Barra de Navegación Inferior Ergonómica de 64px con 5 Destinos y Panel Más (VAL-ADMIN-NAV-001) */}
+      <AdminBottomNav />
     </View>
   );
 }
-
 
 const styles = StyleSheet.create({
   loadingContainer: {
@@ -308,9 +193,22 @@ const styles = StyleSheet.create({
       },
     }),
   },
+  desktopMainContentWrapper: {
+    flex: 1,
+    height: '100%',
+    alignItems: 'center',
+    ...Platform.select({
+      web: {
+        overflow: 'auto',
+      } as any,
+      default: {},
+    }),
+  },
   desktopMainContent: {
     flex: 1,
     height: '100%',
+    width: '100%',
+    maxWidth: 1280, // max-w-7xl oficial de Andean Botanical Precision
   },
   container: {
     flex: 1,
@@ -322,7 +220,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: 1,
+    borderBottomWidth: 1, // 1px hairline border
   },
   topBarLeft: {
     flex: 1,
@@ -358,11 +256,11 @@ const styles = StyleSheet.create({
   topBarRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs + 2,
+    gap: Spacing.xs,
   },
-  syncBtn: {
-    width: 32,
-    height: 32,
+  topActionBtn: {
+    width: 36, // >= 44x44px con hitSlop
+    height: 36,
     borderRadius: Radius.sm,
     borderWidth: 1,
     alignItems: 'center',
@@ -372,7 +270,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing.sm,
-    paddingVertical: 5,
+    height: 36,
     borderRadius: Radius.sm,
     borderWidth: 1,
   },
@@ -381,31 +279,8 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.body,
     fontWeight: '700',
   },
-  navBar: {
-    borderBottomWidth: 1,
-  },
-  navScroll: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs + 2,
-    gap: Spacing.xs,
-  },
-  navBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-  },
-  navBtnText: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-    fontWeight: '700',
-  },
-  navBtnTextActive: {
-    color: '#FFFFFF',
-  },
   content: {
     flex: 1,
+    paddingBottom: Platform.OS === 'web' ? 64 : 0, // Evita oclusión visual con la barra fija de 64px
   },
 });

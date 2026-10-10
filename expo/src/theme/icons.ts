@@ -74,6 +74,9 @@ import {
   ExternalLink,
   Lock,
   BookOpen,
+  Menu,
+  Ellipsis,
+  LayoutDashboard,
   type LucideIcon,
   type LucideProps,
 } from 'lucide-react-native';
@@ -230,7 +233,17 @@ export type UiIconName =
   | 'moon'
   | 'luna'
   | 'dark_mode'
-  | 'light_mode';
+  | 'light_mode'
+  | 'menu'
+  | 'more'
+  | 'ellipsis'
+  | 'more_horizontal'
+  | 'more-horizontal'
+  | 'layout_dashboard'
+  | 'layout-dashboard'
+  | 'dashboard'
+  | 'map_pin'
+  | 'map-pin';
 
 export type SemanticIconName = PrimarySemanticIconName | AgronomicIconName | UiIconName;
 
@@ -281,6 +294,8 @@ export const SEMANTIC_ICON_MAP: Record<string, LucideIcon> = {
   fruit: Apple,
   parcela: MapPin,
   parcel: MapPin,
+  map_pin: MapPin,
+  'map-pin': MapPin,
   productor: User,
   producer: User,
   investigacion: FlaskConical,
@@ -392,6 +407,14 @@ export const SEMANTIC_ICON_MAP: Record<string, LucideIcon> = {
   notebook: BookOpen,
   book_open: BookOpen,
   'book-open': BookOpen,
+  menu: Menu,
+  more: Ellipsis,
+  ellipsis: Ellipsis,
+  more_horizontal: Ellipsis,
+  'more-horizontal': Ellipsis,
+  layout_dashboard: LayoutDashboard,
+  'layout-dashboard': LayoutDashboard,
+  dashboard: LayoutDashboard,
 };
 
 /**

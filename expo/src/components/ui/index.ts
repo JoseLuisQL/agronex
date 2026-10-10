@@ -16,4 +16,5 @@ export * from './EmptyState';
 export * from './DesktopSidebar';
 export * from './Header';
 export * from './Switch';
+export * from './AdminBottomNav';
 

@@ -519,10 +519,10 @@ export default function RegisterActivityScreen() {
               </View>
               <View style={styles.sectionHeaderCol}>
                 <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  Lote y Fecha de Labor
+                  Paso 1 de 4: ¿Dónde y cuándo trabajaste?
                 </Text>
                 <Text style={[styles.sectionHelper, { color: colors.textMuted }]}>
-                  Selecciona la ubicación y fecha del trabajo realizado
+                  Selecciona el lote de palto y la fecha en que realizaste el trabajo
                 </Text>
               </View>
             </View>
@@ -652,10 +652,10 @@ export default function RegisterActivityScreen() {
               </View>
               <View style={styles.sectionHeaderCol}>
                 <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  ¿Qué trabajo hiciste hoy?
+                  Paso 2 de 4: ¿Qué trabajo hiciste hoy?
                 </Text>
                 <Text style={[styles.sectionHelper, { color: colors.textMuted }]}>
-                  Selecciona la labor técnica ejecutada en el lote
+                  Selecciona la labor realizada hoy en tu huerto de palto
                 </Text>
               </View>
             </View>
@@ -737,10 +737,10 @@ export default function RegisterActivityScreen() {
               </View>
               <View style={styles.sectionHeaderCol}>
                 <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  Detalles y Cantidades de Labor
+                  Paso 3 de 4: ¿Cuánto y cómo lo hiciste?
                 </Text>
                 <Text style={[styles.sectionHelper, { color: colors.textMuted }]}>
-                  Controles de gran formato con objetivos táctiles para guantes de campo
+                  Ingresa las cantidades y detalles de tu labor con los botones grandes
                 </Text>
               </View>
             </View>
@@ -1074,10 +1074,10 @@ export default function RegisterActivityScreen() {
               </View>
               <View style={styles.sectionHeaderCol}>
                 <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  Foto de Evidencia (Opcional)
+                  Paso 4 de 4: Fotos del trabajo (opcional)
                 </Text>
                 <Text style={[styles.sectionHelper, { color: colors.textMuted }]}>
-                  Las fotos garantizan la trazabilidad y confianza para la exportación
+                  Toma o sube fotos para respaldar tu labor ante la cooperativa y SENASA
                 </Text>
               </View>
             </View>
