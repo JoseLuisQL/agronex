@@ -1,47 +1,81 @@
 // expo/src/components/StatCard.tsx
-// Tarjeta de Métrica Agronómica con Valores Tabulares de Alto Contraste - Enterprise Agritech OS
-// Cero emojis • Iconografía vectorial con MaterialIcons • Números tabulares nítidos
+// Tarjeta Compacta de Métrica Agronómica con Valores Tabulares - AGRONEX OS
+// Cero emojis - Iconografía vectorial unificada con Lucide - Números tabulares nítidos
 
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { View, Text, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Card } from './Card';
-import { Colors } from '../theme/colors';
-import { Spacing, Typography, Fonts } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeProvider';
+import { Fonts } from '../theme/tokens';
+import { Icon, type SemanticIconName } from '../theme/icons';
+import { CalligraphInline } from './ui/CalligraphText';
 
 interface StatCardProps {
   label: string;
   value: string | number;
   subtext?: string;
-  iconName?: keyof typeof MaterialIcons.glyphMap;
+  iconName?: SemanticIconName | string;
   icon?: React.ReactNode;
   variant?: 'default' | 'highlight' | 'warning' | 'flat' | 'sensor' | 'interactive';
+  style?: StyleProp<ViewStyle>;
 }
 
-export function StatCard({ label, value, subtext, iconName, icon, variant = 'default' }: StatCardProps) {
+export function StatCard({
+  label,
+  value,
+  subtext,
+  iconName,
+  icon,
+  variant = 'default',
+  style,
+}: StatCardProps) {
+  const { colors } = useTheme();
+
   const iconColor =
     variant === 'highlight'
-      ? Colors.primary
+      ? colors.primary
       : variant === 'warning'
-      ? Colors.tertiary
-      : Colors.textMuted;
+      ? colors.warning
+      : colors.textMuted;
 
   return (
-    <Card variant={variant} style={styles.container}>
+    <Card variant={variant} style={[styles.container, style]}>
       <View style={styles.header}>
-        <Text style={styles.label} numberOfLines={1}>
-          {label}
+        <Text
+          style={[styles.label, { color: colors.textMuted }]}
+          numberOfLines={1}
+        >
+          <CalligraphInline variant="text" animation="smooth">
+            {label}
+          </CalligraphInline>
         </Text>
         {iconName ? (
-          <MaterialIcons name={iconName} size={18} color={iconColor} />
+          <Icon
+            name={iconName as SemanticIconName}
+            size={15}
+            color={iconColor}
+          />
         ) : (
           icon
         )}
       </View>
-      <Text style={styles.value}>{value}</Text>
+      <Text
+        style={[styles.value, { color: colors.text }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
+        <CalligraphInline variant="number" animation="snappy">
+          {value}
+        </CalligraphInline>
+      </Text>
       {subtext ? (
-        <Text style={styles.subtext} numberOfLines={1}>
-          {subtext}
+        <Text
+          style={[styles.subtext, { color: colors.primary }]}
+          numberOfLines={1}
+        >
+          <CalligraphInline variant="text" animation="smooth">
+            {subtext}
+          </CalligraphInline>
         </Text>
       ) : null}
     </Card>
@@ -51,37 +85,35 @@ export function StatCard({ label, value, subtext, iconName, icon, variant = 'def
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    minWidth: 140,
-    padding: Spacing.md,
+    minWidth: 160,
+    padding: 14,
+    gap: 4,
     justifyContent: 'space-between',
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing.xs,
   },
   label: {
-    fontFamily: Fonts.body,
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textMuted,
+    fontFamily: Fonts.mono,
+    fontSize: 10,
+    fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: 0.4,
+    flex: 1,
+    marginRight: 4,
   },
   value: {
     fontFamily: Fonts.mono,
-    fontSize: 26,
-    fontWeight: '700',
-    color: Colors.ink,
-    letterSpacing: -0.5,
-    marginVertical: 4,
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    marginTop: 2,
   },
   subtext: {
     fontFamily: Fonts.body,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
-    color: Colors.primaryDark,
-    letterSpacing: -0.1,
   },
 });

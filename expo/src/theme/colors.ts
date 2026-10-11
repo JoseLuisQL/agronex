@@ -142,6 +142,15 @@ export const lightColors = {
   altitudeChipText: '#E6F1EA',
   weatherChipBg: '#E6F1EA',
   weatherChipText: '#0C3B24',
+
+  // Modales, Formularios y Anillos de Enfoque Accesibles (WCAG AA/AAA)
+  overlay: 'rgba(12, 16, 13, 0.56)',
+  focusRing: 'rgba(31, 107, 67, 0.22)',
+  focusRingDanger: 'rgba(180, 35, 24, 0.22)',
+  dangerBorder: '#F3B8B2',
+  warningBorder: '#E8CF9C',
+  successBorder: '#B7D9C6',
+  dangerHover: '#911B12',
 };
 
 /**
@@ -253,6 +262,15 @@ export const darkColors: typeof lightColors = {
   altitudeChipText: '#BCE8D0',
   weatherChipBg: '#1A3D28',
   weatherChipText: '#BCE8D0',
+
+  // Modales, Formularios y Anillos de Enfoque Accesibles (Dark Mode)
+  overlay: 'rgba(6, 10, 8, 0.74)',
+  focusRing: 'rgba(56, 161, 105, 0.28)',
+  focusRingDanger: 'rgba(239, 68, 68, 0.28)',
+  dangerBorder: '#5C2323',
+  warningBorder: '#5C3B0C',
+  successBorder: '#1E4E33',
+  dangerHover: '#DC2626',
 };
 
 export type ThemeColors = typeof lightColors;

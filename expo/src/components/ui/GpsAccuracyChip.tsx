@@ -8,6 +8,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Icon } from '../../theme/icons';
 import { Radius, Spacing, Typography } from '../../theme/tokens';
+import { CalligraphInline } from './CalligraphText';
 
 export interface GpsAccuracyChipProps {
   /**
@@ -118,7 +119,9 @@ export function GpsAccuracyChip({
         <Icon name="gps" size={13} color={iconColor} />
       </View>
       <Text style={[styles.chipText, { color: badgeColor }]}>
-        {labelTier}: ±{accuracyMeters.toFixed(1)} m
+        <CalligraphInline variant="number" animation="snappy">
+          {`${labelTier}: ±${accuracyMeters.toFixed(1)} m`}
+        </CalligraphInline>
       </Text>
       {onRefresh && (
         <Pressable

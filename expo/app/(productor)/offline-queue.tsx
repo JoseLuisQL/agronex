@@ -1,8 +1,8 @@
 // expo/app/(productor)/offline-queue.tsx
-// Bandeja de Sincronización Offline y Cola Outbox - AGRONEX OS (Andean Botanical Precision)
-// Diseñado para agricultores en Andarapa: ergonomía táctil de campo, indicador en vivo de red,
-// pestañas unificadas (Pendientes, Rechazados, Evidencias), reintento y descarte de mutaciones,
-// cero emojis, cero colores hardcodeados, componentes UI accesibles y tokens institucionales.
+// Centro de Sincronización Offline y Cola Outbox - AGRONEX OS (Andean Botanical Precision)
+// Diseñado para agricultores en Andarapa: estética minimalista con divisores de 1px,
+// simetría estricta móvil/escritorio, pestañas proporcionadas (Pendientes, Rechazados, Evidencias),
+// reintento y descarte de registros, cero emojis, cero em-dashes, cero colores hardcodeados.
 // Cumple con VAL-PROD-005, VAL-CROSS-002, VAL-CROSS-003.
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -11,25 +11,26 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  Modal,
-  Platform,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useResponsive } from '../../src/theme/useResponsive';
-import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
+import { Radius, Spacing, Fonts } from '../../src/theme/tokens';
 import { Icon, type SemanticIconName } from '../../src/theme/icons';
 import {
   Header,
   Card,
   Badge,
   Button,
-  IconButton,
   Input,
+  NumberInput,
+  TextArea,
+  FormModal,
   EmptyState,
   Text,
+  TourTarget,
 } from '../../src/components/ui';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
@@ -64,7 +65,7 @@ export default function OfflineQueueScreen() {
     lastSyncTime,
   } = useApp();
   const toast = useToast();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { isDesktop } = useResponsive();
 
   const [activeTab, setActiveTab] = useState<TabKey>(
@@ -103,19 +104,25 @@ export default function OfflineQueueScreen() {
   // Sincronización manual de la cola Outbox
   const handleManualSync = async () => {
     if (isSyncing) return;
-    toast.info('Sincronizando', 'Probando conexión con el servidor central...');
     try {
       const res = await syncNow();
       if (res.ok) {
-        toast.success('Sincronización Exitosa', 'Cola de acciones procesada y datos actualizados.');
-      } else {
+        toast.success('Sincronizado', 'Cola actualizada con el servidor central.');
+      } else if (res.status === 503) {
+        toast.info(
+          'Mantenimiento activo',
+          'Servidor en actualización. Tus datos siguen seguros en este equipo.'
+        );
+      } else if (res.status !== 401) {
+        const rawErr = (res.error || '').trim();
+        const isCleanMsg = rawErr.length >= 12 && !/^(.)\1{2,}$/i.test(rawErr);
         toast.warning(
-          'Modo Sin Cobertura',
-          res.error || 'El dispositivo opera sin red. Las acciones se enviarán automáticamente al recuperar señal.'
+          'Modo local activo',
+          isCleanMsg ? rawErr : 'Sin señal de red. Tus registros quedan resguardados.'
         );
       }
     } catch {
-      toast.error('Error de Sincronización', 'No se pudo completar el ciclo con el servidor.');
+      toast.error('Sin conexión', 'No se pudo conectar con el servidor.');
     }
   };
 
@@ -140,7 +147,7 @@ export default function OfflineQueueScreen() {
           `${res.uploaded.length} evidencia(s) transmitida(s) correctamente.`
         );
       } else if (res.uploaded.length === 0 && res.failed.length === 0) {
-        toast.info('Nada por Subir', 'La cola de evidencias ya se encuentra al día.');
+        toast.info('Evidencias sincronizadas', 'La cola de evidencias ya se encuentra al día.');
       } else {
         toast.warning(
           'Subida Parcial',
@@ -240,7 +247,7 @@ export default function OfflineQueueScreen() {
     try {
       await resetUploadAttempt(user.dni, evidenceId);
       fetchUploadQueue(user.dni);
-      toast.info('Reintento Programado', 'La evidencia fue reiniciada para un nuevo intento de subida.');
+      toast.info('Reintentar Subida', 'La evidencia fue reiniciada para un nuevo intento de subida.');
       if (isOnline) {
         handleRetryUploads();
       }
@@ -338,6 +345,14 @@ export default function OfflineQueueScreen() {
     return (action as ClientAction).type;
   };
 
+  const getActionCategoryLabel = (action: ClientAction): string => {
+    if (action.type.startsWith('ACTIVITY_')) return 'Labor de Campo';
+    if (action.type.startsWith('PARCEL_')) return 'Parcela';
+    if (action.type.startsWith('LOT_')) return 'Lote QR';
+    if (action.type.startsWith('PRODUCER_')) return 'Productor';
+    return 'Sincronización';
+  };
+
   const getActionSubtitle = (action: ClientAction): string => {
     if (action.type === 'ACTIVITY_CREATE') {
       const act = action.payload;
@@ -346,44 +361,71 @@ export default function OfflineQueueScreen() {
       return `${dateStr} • ${desc}`;
     }
     if (action.type === 'PARCEL_CREATE') {
-      return `ID: ${action.id.substring(0, 8)}... • ${action.payload.name}`;
+      return `${action.payload.name} • Parcela registrada`;
     }
     if (action.type === 'LOT_CREATE') {
-      return `ID: ${action.id.substring(0, 8)}... • ${action.payload.code || 'Lote nuevo'}`;
+      return `${action.payload.code || 'Lote nuevo'} • Pasaporte QR`;
     }
     if (action.type === 'PRODUCER_CREATE') {
-      return `ID: ${action.id.substring(0, 8)}... • ${action.payload.fullName}`;
+      return `${action.payload.fullName} • Padrón`;
     }
     if (action.type === 'USER_CREATE') {
-      return `ID: ${action.id.substring(0, 8)}... • ${action.payload.name}`;
+      return `${action.payload.name} • Usuario`;
     }
-    return `ID: ${action.id.substring(0, 8)}... • Acción pendiente`;
+    return `Ref. #${action.id.substring(0, 6).toUpperCase()} • Pendiente de envío`;
   };
 
   // Formateo de fecha y hora para última sincronización
   const formattedLastSync = useMemo(() => {
-    if (!lastSyncTime) return 'Pendiente de inicio';
+    if (!lastSyncTime) return 'Al día';
     try {
       const d = new Date(lastSyncTime);
-      return d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      return d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
     } catch {
-      return 'Fecha no disponible';
+      return 'Al día';
     }
   }, [lastSyncTime]);
+
+  const tabsMeta: Array<{
+    key: TabKey;
+    label: string;
+    count: number;
+    icon: SemanticIconName;
+    alert?: boolean;
+  }> = [
+    {
+      key: 'pending',
+      label: 'Pendientes',
+      count: pendingCount,
+      icon: 'clock',
+    },
+    {
+      key: 'rejected',
+      label: 'Rechazados',
+      count: rejectedCount,
+      icon: 'alert-circle',
+      alert: rejectedCount > 0,
+    },
+    {
+      key: 'uploads',
+      label: 'Evidencias',
+      count: uploadQueue.length,
+      icon: 'camera',
+    },
+  ];
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {/* 1. Cabecera Unificada */}
       <Header
-        title="Sincronización Offline"
+        title="Sincronización"
         subtitle={
-          lastSyncTime
-            ? `Última sincronización: ${formattedLastSync}`
-            : pendingCount === 0
-            ? 'Al día con el servidor central'
-            : `${pendingCount} acción(es) pendiente(s)`
+          pendingCount === 0
+            ? `Cola al día • ${isOnline ? 'En línea' : 'Sin señal'}`
+            : `${pendingCount} registro(s) por enviar`
         }
         showBack
+        showHelpTour={true}
       />
 
       <ScrollView
@@ -392,163 +434,124 @@ export default function OfflineQueueScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.canvas, isDesktop && styles.canvasDesktop]}>
-
-          {/* 2. Tarjeta de Estado de Red y Telemetría de Outbox */}
-          <Card
-            variant={isOnline ? 'default' : 'warning'}
-            style={styles.telemetryCard}
-            padding="lg"
-          >
-            <View style={styles.telemetryHeaderRow}>
-              <View style={styles.telemetryTitleCol}>
-                <View style={styles.telemetryTitleRow}>
+          {/* 2. Tarjeta Simétrica de Estado de Red y Sincronización Manual */}
+          <TourTarget id="prod-offline-status" padding={4} radius={16}>
+            <Card variant="outlined" style={styles.telemetryCard} padding="md">
+              {/* Fila Superior: Icono + Título/Subtítulo a la izquierda, Estado a la derecha */}
+              <View style={styles.telemetryTopRow}>
+                <View style={styles.telemetryIdentityRow}>
                   <View
                     style={[
                       styles.iconCircle,
                       {
-                        backgroundColor: isOnline ? colors.onlineSoft || colors.primarySoft : colors.warningSoft,
+                        backgroundColor: isOnline
+                          ? colors.onlineSoft || colors.primarySoft
+                          : colors.warningSoft,
                         borderColor: isOnline ? colors.primaryBorder : colors.warning,
                       },
                     ]}
                   >
                     <Icon
                       name={isOnline ? 'wifi' : 'wifi-off'}
-                      size={20}
+                      size={17}
                       color={isOnline ? colors.primary : colors.warning}
                     />
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text variant="h3" style={{ color: colors.text }}>
+
+                  <View style={styles.telemetryTextCol}>
+                    <Text
+                      variant="body"
+                      style={[styles.telemetryTitleText, { color: colors.text }]}
+                      numberOfLines={1}
+                    >
                       {isOnline ? 'Dispositivo Conectado a la Red' : 'Modo Sin Cobertura (Offline)'}
                     </Text>
-                    <Text variant="caption" style={{ color: colors.textSecondary, marginTop: 2 }}>
+                    <Text
+                      variant="caption"
+                      style={[styles.telemetrySubText, { color: colors.textSecondary }]}
+                      numberOfLines={1}
+                    >
                       {isOnline
-                        ? 'Enlace activo con el servidor central de Andarapa.'
-                        : 'Almacenamiento local activo. Transmisión diferida al recuperar señal.'}
+                        ? 'Enlace activo con el servidor central.'
+                        : 'Tus registros se guardan en el celular y se envían al volver la señal.'}
                     </Text>
                   </View>
                 </View>
+
+                {isDesktop ? (
+                  <View style={styles.desktopRightActions}>
+                    <Badge
+                      variant={isOnline ? 'online' : 'offline'}
+                      label={isOnline ? 'En Línea' : 'Sin Conexión'}
+                      size="sm"
+                    />
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      title={isSyncing ? 'Sincronizando...' : 'Sincronizar Ahora'}
+                      iconName="sync"
+                      loading={isSyncing}
+                      disabled={isSyncing}
+                      onPress={handleManualSync}
+                      accessibilityLabel="Sincronizar acciones pendientes con el servidor"
+                    />
+                  </View>
+                ) : (
+                  <Badge
+                    variant={isOnline ? 'online' : 'offline'}
+                    label={isOnline ? 'En Línea' : 'Sin Señal'}
+                    size="sm"
+                  />
+                )}
               </View>
 
-              <Badge
-                variant={isOnline ? 'online' : 'offline'}
-                label={isOnline ? 'En Línea' : 'Sin Conexión'}
-                iconName={isOnline ? 'wifi' : 'wifi-off'}
-                size="md"
-              />
-            </View>
-
-            {/* Cuadrícula de Métricas de Sincronización */}
-            <View style={styles.metricGrid}>
-              <View
-                style={[
-                  styles.metricTile,
-                  {
-                    backgroundColor: colors.surfaceSubtle,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <Text variant="caption" style={[styles.metricLabel, { color: colors.textMuted }]}>
-                  ACCIONES OUTBOX
-                </Text>
-                <Text variant="h2" style={{ color: colors.text, marginTop: 2 }}>
-                  {pendingCount}
-                </Text>
-                <Text variant="caption" style={{ color: colors.textSecondary, marginTop: 2 }}>
-                  {pendingCount === 1 ? '1 acción en espera' : `${pendingCount} acciones en espera`}
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  styles.metricTile,
-                  {
-                    backgroundColor: colors.surfaceSubtle,
-                    borderColor: rejectedCount > 0 ? colors.danger : colors.border,
-                  },
-                ]}
-              >
-                <Text variant="caption" style={[styles.metricLabel, { color: colors.textMuted }]}>
-                  RECHAZADOS
-                </Text>
-                <Text
-                  variant="h2"
-                  style={{
-                    color: rejectedCount > 0 ? colors.danger : colors.text,
-                    marginTop: 2,
-                  }}
+              {/* Fila Inferior Móvil: Resumen de cola a la izquierda y botón simétrico a la derecha */}
+              {!isDesktop && (
+                <View
+                  style={[
+                    styles.telemetryBottomBar,
+                    { borderTopColor: colors.border },
+                  ]}
                 >
-                  {rejectedCount}
-                </Text>
-                <Text variant="caption" style={{ color: colors.textSecondary, marginTop: 2 }}>
-                  {rejectedCount === 0 ? 'Sin observaciones' : 'Requiere corrección'}
-                </Text>
-              </View>
+                  <View style={styles.syncMetaLeft}>
+                    <View
+                      style={[
+                        styles.statusDot,
+                        {
+                          backgroundColor: isOnline ? colors.primary : colors.warning,
+                        },
+                      ]}
+                    />
+                    <Text
+                      variant="caption"
+                      style={[styles.syncMetaText, { color: colors.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {lastSyncTime
+                        ? `Último envío: ${formattedLastSync}`
+                        : pendingCount === 0
+                        ? 'Respaldo al día'
+                        : `${pendingCount} en espera`}
+                    </Text>
+                  </View>
 
-              <View
-                style={[
-                  styles.metricTile,
-                  {
-                    backgroundColor: colors.surfaceSubtle,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <Text variant="caption" style={[styles.metricLabel, { color: colors.textMuted }]}>
-                  EVIDENCIAS FOTO
-                </Text>
-                <Text variant="h2" style={{ color: colors.text, marginTop: 2 }}>
-                  {uploadQueue.length}
-                </Text>
-                <Text variant="caption" style={{ color: colors.textSecondary, marginTop: 2 }}>
-                  {uploadQueue.length === 0 ? 'Archivos al día' : 'Pendientes de envío'}
-                </Text>
-              </View>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    title={isSyncing ? 'Sincronizando...' : 'Sincronizar Ahora'}
+                    iconName="sync"
+                    loading={isSyncing}
+                    disabled={isSyncing}
+                    onPress={handleManualSync}
+                    style={styles.mobileSyncBtn}
+                    accessibilityLabel="Sincronizar acciones pendientes con el servidor"
+                  />
+                </View>
+              )}
+            </Card>
+          </TourTarget>
 
-              <View
-                style={[
-                  styles.metricTile,
-                  {
-                    backgroundColor: colors.surfaceSubtle,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <Text variant="caption" style={[styles.metricLabel, { color: colors.textMuted }]}>
-                  ÚLTIMA TRANSMISIÓN
-                </Text>
-                <Text variant="h3" style={{ color: colors.text, marginTop: 4 }}>
-                  {formattedLastSync}
-                </Text>
-                <Text variant="caption" style={{ color: colors.textSecondary, marginTop: 2 }}>
-                  {isOnline ? 'Canal sincronizado' : 'En cola local'}
-                </Text>
-              </View>
-            </View>
-
-            {/* Botón de Sincronización Manual Inmediata */}
-            <View style={styles.telemetryActionRow}>
-              <Button
-                variant="primary"
-                title={
-                  isSyncing
-                    ? 'Sincronizando con Servidor...'
-                    : pendingCount === 0
-                    ? 'Cola de Salida al Día'
-                    : 'Sincronizar Cola Ahora'
-                }
-                iconName="sync"
-                loading={isSyncing}
-                disabled={isSyncing || pendingCount === 0}
-                onPress={handleManualSync}
-                fullWidth
-                accessibilityLabel="Sincronizar acciones pendientes con el servidor"
-              />
-            </View>
-          </Card>
-
-          {/* 3. Pestañas Unificadas: Pendientes, Rechazados, Evidencias */}
+          {/* 3. Selector Simétrico de 3 Pestañas (3 columnas iguales) */}
           <View
             style={[
               styles.tabsContainer,
@@ -558,226 +561,118 @@ export default function OfflineQueueScreen() {
               },
             ]}
           >
-            <TouchableOpacity
-              style={[
-                styles.tabButton,
-                activeTab === 'pending' && [
-                  styles.tabButtonActive,
-                  { backgroundColor: colors.surface, borderColor: colors.primary },
-                ],
-              ]}
-              activeOpacity={0.8}
-              onPress={() => setActiveTab('pending')}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: activeTab === 'pending' }}
-            >
-              <Icon
-                name="clock"
-                size={16}
-                color={activeTab === 'pending' ? colors.primary : colors.textSecondary}
-              />
-              <Text
-                variant="bodySm"
-                style={[
-                  styles.tabButtonText,
-                  {
-                    color: activeTab === 'pending' ? colors.primary : colors.textSecondary,
-                    fontWeight: activeTab === 'pending' ? '700' : '500',
-                  },
-                ]}
-              >
-                Pendientes
-              </Text>
-              <View
-                style={[
-                  styles.tabCountPill,
-                  {
-                    backgroundColor: activeTab === 'pending' ? colors.primarySoft : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  variant="caption"
+            {tabsMeta.map((t) => {
+              const isSelected = activeTab === t.key;
+              const isDanger = Boolean(t.alert);
+              return (
+                <TouchableOpacity
+                  key={t.key}
                   style={[
-                    styles.tabCountText,
-                    {
-                      color: activeTab === 'pending' ? colors.primary : colors.textSecondary,
+                    styles.tabButton,
+                    isSelected && {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
                     },
                   ]}
+                  activeOpacity={0.8}
+                  onPress={() => setActiveTab(t.key)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: isSelected }}
                 >
-                  {pendingCount}
-                </Text>
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.tabButton,
-                activeTab === 'rejected' && [
-                  styles.tabButtonActive,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: rejectedCount > 0 ? colors.danger : colors.primary,
-                  },
-                ],
-                rejectedCount > 0 && activeTab !== 'rejected' && {
-                  borderColor: colors.danger,
-                },
-              ]}
-              activeOpacity={0.8}
-              onPress={() => setActiveTab('rejected')}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: activeTab === 'rejected' }}
-            >
-              <Icon
-                name="alert-circle"
-                size={16}
-                color={
-                  rejectedCount > 0
-                    ? colors.danger
-                    : activeTab === 'rejected'
-                    ? colors.primary
-                    : colors.textSecondary
-                }
-              />
-              <Text
-                variant="bodySm"
-                style={[
-                  styles.tabButtonText,
-                  {
-                    color:
-                      rejectedCount > 0
-                        ? colors.danger
-                        : activeTab === 'rejected'
-                        ? colors.primary
-                        : colors.textSecondary,
-                    fontWeight: activeTab === 'rejected' ? '700' : '500',
-                  },
-                ]}
-              >
-                Rechazados
-              </Text>
-              <View
-                style={[
-                  styles.tabCountPill,
-                  {
-                    backgroundColor:
-                      rejectedCount > 0
-                        ? colors.dangerSoft
-                        : activeTab === 'rejected'
-                        ? colors.primarySoft
-                        : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  variant="caption"
-                  style={[
-                    styles.tabCountText,
-                    {
-                      color:
-                        rejectedCount > 0
+                  {isDesktop && (
+                    <Icon
+                      name={t.icon}
+                      size={14}
+                      color={
+                        isDanger
                           ? colors.danger
-                          : activeTab === 'rejected'
+                          : isSelected
                           ? colors.primary
-                          : colors.textSecondary,
-                      fontWeight: rejectedCount > 0 ? '700' : '600',
-                    },
-                  ]}
-                >
-                  {rejectedCount}
-                </Text>
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.tabButton,
-                activeTab === 'uploads' && [
-                  styles.tabButtonActive,
-                  { backgroundColor: colors.surface, borderColor: colors.primary },
-                ],
-              ]}
-              activeOpacity={0.8}
-              onPress={() => setActiveTab('uploads')}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: activeTab === 'uploads' }}
-            >
-              <Icon
-                name="camera"
-                size={16}
-                color={activeTab === 'uploads' ? colors.primary : colors.textSecondary}
-              />
-              <Text
-                variant="bodySm"
-                style={[
-                  styles.tabButtonText,
-                  {
-                    color: activeTab === 'uploads' ? colors.primary : colors.textSecondary,
-                    fontWeight: activeTab === 'uploads' ? '700' : '500',
-                  },
-                ]}
-              >
-                Evidencias
-              </Text>
-              <View
-                style={[
-                  styles.tabCountPill,
-                  {
-                    backgroundColor: activeTab === 'uploads' ? colors.primarySoft : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  variant="caption"
-                  style={[
-                    styles.tabCountText,
-                    {
-                      color: activeTab === 'uploads' ? colors.primary : colors.textSecondary,
-                    },
-                  ]}
-                >
-                  {uploadQueue.length}
-                </Text>
-              </View>
-            </TouchableOpacity>
+                          : colors.textSecondary
+                      }
+                    />
+                  )}
+                  <Text
+                    variant="bodySm"
+                    style={[
+                      styles.tabButtonText,
+                      {
+                        color: isSelected ? colors.text : colors.textSecondary,
+                        fontWeight: isSelected ? '700' : '500',
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {t.label}
+                  </Text>
+                  <View
+                    style={[
+                      styles.tabCountPill,
+                      {
+                        backgroundColor: isDanger
+                          ? colors.dangerSoft
+                          : isSelected
+                          ? colors.primarySoft
+                          : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      variant="caption"
+                      style={[
+                        styles.tabCountText,
+                        {
+                          color: isDanger
+                            ? colors.danger
+                            : isSelected
+                            ? colors.primary
+                            : colors.textSecondary,
+                          fontWeight: isDanger || isSelected ? '700' : '600',
+                        },
+                      ]}
+                    >
+                      {t.count}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
           </View>
 
           {/* 4. Contenido de la Pestaña Activa */}
           {activeTab === 'pending' ? (
             /* TAB: PENDIENTES */
             <View style={styles.tabContentColumn}>
-              <Card variant="default" padding="lg">
-                <View style={styles.cardHeaderRow}>
-                  <View style={styles.flexRow}>
-                    <Icon name="clock" size={20} color={colors.primary} />
-                    <Text variant="h3" style={[styles.cardSectionTitle, { color: colors.text }]}>
-                      Labores y Mutaciones en Cola Local (FIFO)
+              <Card variant="outlined" padding="md">
+                <View
+                  style={[
+                    styles.cardHeaderRow,
+                    { borderBottomColor: colors.border },
+                  ]}
+                >
+                  <View style={styles.cardHeaderTitleGroup}>
+                    <Icon name="clock" size={16} color={colors.primary} />
+                    <Text
+                      variant="body"
+                      style={[styles.cardSectionTitle, { color: colors.text }]}
+                      numberOfLines={1}
+                    >
+                      Trabajos en Cola de Envío
                     </Text>
                   </View>
                   <Badge
-                    variant="syncing"
-                    label={`${pendingCount} en cola`}
-                    iconName="clock"
+                    variant={pendingCount === 0 ? 'online' : 'syncing'}
+                    label={pendingCount === 0 ? 'Cola al día' : `${pendingCount} en cola`}
                     size="sm"
                   />
                 </View>
 
-                <Text variant="bodySm" style={[styles.cardDescription, { color: colors.textSecondary }]}>
-                  {pendingCount === 0
-                    ? 'No hay registros pendientes. Todos los datos están consolidados con el servidor central.'
-                    : `Hay ${pendingCount} registro(s) capturado(s) localmente en este dispositivo esperando ser procesados.`}
-                </Text>
-
                 {pendingCount === 0 ? (
                   <EmptyState
+                    compact={!isDesktop}
                     icon="check-circle"
                     title="Bandeja de Salida Limpia"
-                    description="Todas las labores, parcelas y lotes han sido recibidos y reconciliados con el servidor central."
-                    actionLabel="Comprobar Servidor"
-                    onAction={handleManualSync}
-                    actionIconName="sync"
-                    actionVariant="outline"
+                    description="Todas las labores, parcelas y lotes han sido recibidos y respaldados en el servidor central."
                   />
                 ) : (
                   <View style={styles.queueList}>
@@ -796,19 +691,18 @@ export default function OfflineQueueScreen() {
                           ]}
                         >
                           <View style={styles.queueItemTop}>
-                            <View style={styles.flexRow}>
+                            <View style={styles.queueItemIdentity}>
                               <View
                                 style={[
                                   styles.queueIconBox,
                                   {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
+                                    backgroundColor: colors.primarySoft,
                                   },
                                 ]}
                               >
                                 <Icon
                                   name={getActionSemanticIcon(item)}
-                                  size={18}
+                                  size={16}
                                   color={colors.primary}
                                 />
                               </View>
@@ -823,7 +717,7 @@ export default function OfflineQueueScreen() {
                                 <Text
                                   variant="caption"
                                   style={[styles.queueItemSub, { color: colors.textSecondary }]}
-                                  numberOfLines={2}
+                                  numberOfLines={1}
                                 >
                                   {getActionSubtitle(item)}
                                 </Text>
@@ -833,7 +727,6 @@ export default function OfflineQueueScreen() {
                             <Badge
                               variant="syncing"
                               label="Pendiente"
-                              iconName="clock"
                               size="sm"
                             />
                           </View>
@@ -852,15 +745,15 @@ export default function OfflineQueueScreen() {
                               <LaborThumbnail
                                 photoUri={localEvidence?.[0]?.base64OrUri || null}
                                 type={item.type === 'ACTIVITY_CREATE' ? item.payload.type : 'COSECHA'}
-                                size={44}
+                                size={36}
                                 borderRadius={Radius.xs}
                               />
-                              <View style={{ flex: 1, marginLeft: 8 }}>
+                              <View style={styles.evidenceTextCol}>
                                 <Text variant="caption" style={{ color: colors.text, fontWeight: '700' }}>
-                                  Evidencia Fotográfica de Campo
+                                  Foto de Campo Adjunta
                                 </Text>
                                 <Text variant="caption" style={{ color: colors.textMuted, fontSize: 11 }}>
-                                  Almacenada en memoria local del dispositivo
+                                  Guardada en memoria local
                                 </Text>
                               </View>
                               <Button
@@ -884,11 +777,11 @@ export default function OfflineQueueScreen() {
                               variant="caption"
                               style={[styles.queueUuidText, { color: colors.textMuted }]}
                             >
-                              ID: {item.id ? item.id.substring(0, 16) : '---'}...
+                              Ref. #{item.id ? item.id.substring(0, 8).toUpperCase() : 'LOCAL'}
                             </Text>
                             <Badge
                               variant="plain"
-                              label={item.type}
+                              label={getActionCategoryLabel(item)}
                               size="sm"
                             />
                           </View>
@@ -902,41 +795,40 @@ export default function OfflineQueueScreen() {
           ) : activeTab === 'rejected' ? (
             /* TAB: RECHAZADOS */
             <View style={styles.tabContentColumn}>
-              <Card
-                variant={rejectedCount > 0 ? 'warning' : 'default'}
-                padding="lg"
-                style={rejectedCount > 0 && { borderColor: colors.danger }}
-              >
-                <View style={styles.cardHeaderRow}>
-                  <View style={styles.flexRow}>
+              <Card variant="outlined" padding="md">
+                <View
+                  style={[
+                    styles.cardHeaderRow,
+                    { borderBottomColor: colors.border },
+                  ]}
+                >
+                  <View style={styles.cardHeaderTitleGroup}>
                     <Icon
                       name="alert-circle"
-                      size={20}
+                      size={16}
                       color={rejectedCount > 0 ? colors.danger : colors.primary}
                     />
-                    <Text variant="h3" style={[styles.cardSectionTitle, { color: colors.text }]}>
+                    <Text
+                      variant="body"
+                      style={[styles.cardSectionTitle, { color: colors.text }]}
+                      numberOfLines={1}
+                    >
                       Registros Observados por el Servidor
                     </Text>
                   </View>
                   <Badge
                     variant={rejectedCount > 0 ? 'danger' : 'success'}
-                    label={rejectedCount === 0 ? '0 Rechazados' : `${rejectedCount} Observado(s)`}
-                    iconName={rejectedCount > 0 ? 'alert-circle' : 'check'}
+                    label={rejectedCount === 0 ? 'Sin observaciones' : `${rejectedCount} observado(s)`}
                     size="sm"
                   />
                 </View>
 
-                <Text variant="bodySm" style={[styles.cardDescription, { color: colors.textSecondary }]}>
-                  {rejectedCount === 0
-                    ? 'No hay registros rechazados. Todas las labores enviadas cumplieron estrictamente con las reglas agronómicas y de validación.'
-                    : 'Estas acciones fueron observadas por el servidor debido a infracciones de negocio (RN-02 fecha futura, RN-03 materia seca inferior a 21.5%, RN-04 altitud fuera de rango) o validación de campos. Requieren corrección manual o descarte.'}
-                </Text>
-
                 {rejectedCount === 0 ? (
                   <EmptyState
+                    compact={!isDesktop}
                     icon="check-circle"
                     title="Sin Registros Rechazados"
-                    description="No hay observaciones pendientes en este dispositivo. Todos los envíos han sido aprobados e integrados al historial de trazabilidad."
+                    description="No hay observaciones pendientes en este dispositivo. Todos tus envíos cumplen las reglas agronómicas."
                   />
                 ) : (
                   <View style={styles.queueList}>
@@ -948,26 +840,24 @@ export default function OfflineQueueScreen() {
                           style={[
                             styles.queueItemCard,
                             {
-                              backgroundColor: isDark ? colors.surfaceSubtle : '#FFFBFB',
-                              borderColor: colors.danger,
-                              borderWidth: 1,
+                              backgroundColor: colors.surfaceSubtle,
+                              borderColor: colors.border,
                             },
                           ]}
                         >
                           <View style={styles.queueItemTop}>
-                            <View style={styles.flexRow}>
+                            <View style={styles.queueItemIdentity}>
                               <View
                                 style={[
                                   styles.queueIconBox,
                                   {
                                     backgroundColor: colors.dangerSoft,
-                                    borderColor: colors.danger,
                                   },
                                 ]}
                               >
                                 <Icon
                                   name="alert-circle"
-                                  size={18}
+                                  size={16}
                                   color={colors.danger}
                                 />
                               </View>
@@ -982,7 +872,7 @@ export default function OfflineQueueScreen() {
                                 <Text
                                   variant="caption"
                                   style={[styles.queueItemSub, { color: colors.textSecondary }]}
-                                  numberOfLines={2}
+                                  numberOfLines={1}
                                 >
                                   {getActionSubtitle(item)}
                                 </Text>
@@ -991,8 +881,7 @@ export default function OfflineQueueScreen() {
 
                             <Badge
                               variant="danger"
-                              label={rej.code || 'RECHAZADO'}
-                              iconName="alert-circle"
+                              label={rej.code || 'OBSERVADO'}
                               size="sm"
                             />
                           </View>
@@ -1002,22 +891,22 @@ export default function OfflineQueueScreen() {
                             style={[
                               styles.rejectedReasonBox,
                               {
-                                backgroundColor: colors.surface,
+                                backgroundColor: colors.dangerSoft,
                                 borderColor: colors.danger,
                               },
                             ]}
                           >
                             <Icon
                               name="alert-triangle"
-                              size={16}
+                              size={15}
                               color={colors.danger}
                             />
-                            <View style={{ flex: 1, marginLeft: 8 }}>
+                            <View style={styles.reasonTextCol}>
                               <Text
                                 variant="caption"
                                 style={[styles.rejectedReasonLabel, { color: colors.danger }]}
                               >
-                                MOTIVO DE OBSERVACIÓN AGRONÓMICA:
+                                Observación agronómica
                               </Text>
                               <Text
                                 variant="bodySm"
@@ -1038,7 +927,7 @@ export default function OfflineQueueScreen() {
                               variant="caption"
                               style={[styles.queueUuidText, { color: colors.textMuted }]}
                             >
-                              Observado a las {new Date(rej.at).toLocaleTimeString('es-PE')}
+                              Observado a las {new Date(rej.at).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}
                             </Text>
 
                             <View style={styles.actionButtonGroup}>
@@ -1053,7 +942,7 @@ export default function OfflineQueueScreen() {
                               <Button
                                 variant="primary"
                                 size="sm"
-                                title="Corregir y Reintentar"
+                                title="Corregir"
                                 iconName="edit"
                                 onPress={() => handleOpenCorrectModal(rej)}
                                 accessibilityLabel="Corregir datos de la labor y reintentar envío"
@@ -1070,36 +959,39 @@ export default function OfflineQueueScreen() {
           ) : (
             /* TAB: EVIDENCIAS (UPLOADS) */
             <View style={styles.tabContentColumn}>
-              <Card variant="default" padding="lg">
-                <View style={styles.cardHeaderRow}>
-                  <View style={styles.flexRow}>
-                    <Icon name="camera" size={20} color={colors.primary} />
-                    <Text variant="h3" style={[styles.cardSectionTitle, { color: colors.text }]}>
+              <Card variant="outlined" padding="md">
+                <View
+                  style={[
+                    styles.cardHeaderRow,
+                    { borderBottomColor: colors.border },
+                  ]}
+                >
+                  <View style={styles.cardHeaderTitleGroup}>
+                    <Icon name="camera" size={16} color={colors.primary} />
+                    <Text
+                      variant="body"
+                      style={[styles.cardSectionTitle, { color: colors.text }]}
+                      numberOfLines={1}
+                    >
                       Subida de Evidencias Fotográficas
                     </Text>
                   </View>
                   <Badge
                     variant="neutral"
-                    label={`${uploadQueue.length} en cola`}
-                    iconName="camera"
+                    label={uploadQueue.length === 0 ? 'Sincronizadas' : `${uploadQueue.length} en cola`}
                     size="sm"
                   />
                 </View>
 
-                <Text variant="bodySm" style={[styles.cardDescription, { color: colors.textSecondary }]}>
-                  {uploadQueue.length === 0
-                    ? 'No hay evidencias fotográficas pendientes. Todas las capturas fueron enviadas al servidor central.'
-                    : 'Las imágenes se transmiten de forma segura cuando hay cobertura de red o WiFi. Cada fotografía permite hasta 5 intentos de transmisión.'}
-                </Text>
-
                 {uploadQueue.length > 0 && (
-                  <View style={{ marginBottom: Spacing.md }}>
+                  <View style={styles.uploadAllActionWrap}>
                     <Button
                       variant="primary"
+                      size="sm"
                       title={
                         isUploading
                           ? 'Transmitiendo Evidencias...'
-                          : 'Transmitir Todas las Fotos Ahora'
+                          : 'Reintentar Subida'
                       }
                       iconName="upload"
                       loading={isUploading}
@@ -1112,6 +1004,7 @@ export default function OfflineQueueScreen() {
 
                 {uploadQueue.length === 0 ? (
                   <EmptyState
+                    compact={!isDesktop}
                     icon="camera"
                     title="Sin Fotografías Pendientes"
                     description="Todas las evidencias fotográficas de campo han sido transferidas al servidor central de AGRONEX."
@@ -1128,24 +1021,23 @@ export default function OfflineQueueScreen() {
                             styles.queueItemCard,
                             {
                               backgroundColor: colors.surfaceSubtle,
-                              borderColor: exhausted ? colors.danger : colors.border,
+                              borderColor: colors.border,
                             },
                           ]}
                         >
                           <View style={styles.queueItemTop}>
-                            <View style={styles.flexRow}>
+                            <View style={styles.queueItemIdentity}>
                               <View
                                 style={[
                                   styles.queueIconBox,
                                   {
-                                    backgroundColor: exhausted ? colors.dangerSoft : colors.surface,
-                                    borderColor: exhausted ? colors.danger : colors.border,
+                                    backgroundColor: exhausted ? colors.dangerSoft : colors.primarySoft,
                                   },
                                 ]}
                               >
                                 <Icon
                                   name="image"
-                                  size={18}
+                                  size={16}
                                   color={exhausted ? colors.danger : colors.primary}
                                 />
                               </View>
@@ -1155,14 +1047,14 @@ export default function OfflineQueueScreen() {
                                   style={[styles.queueItemTitle, { color: colors.text }]}
                                   numberOfLines={1}
                                 >
-                                  Evidencia {up.evidenceId.substring(0, 14)}...
+                                  Fotografía #{up.evidenceId.substring(0, 8).toUpperCase()}
                                 </Text>
                                 <Text
                                   variant="caption"
                                   style={[styles.queueItemSub, { color: colors.textSecondary }]}
                                   numberOfLines={1}
                                 >
-                                  Lote {up.lotId || 'Sin Lote'} • {up.mimeType === 'image/png' ? 'PNG' : 'JPEG'}
+                                  Lote {up.lotId || 'Activo'} • {up.mimeType === 'image/png' ? 'PNG' : 'JPEG'}
                                   {up.sizeBytes ? ` • ${(up.sizeBytes / 1024).toFixed(0)} KB` : ''}
                                 </Text>
                               </View>
@@ -1171,7 +1063,6 @@ export default function OfflineQueueScreen() {
                             <Badge
                               variant={exhausted ? 'danger' : 'warning'}
                               label={exhausted ? 'Límite (5/5)' : `Intento ${up.attemptCount}/5`}
-                              iconName={exhausted ? 'alert-circle' : 'clock'}
                               size="sm"
                             />
                           </View>
@@ -1180,7 +1071,7 @@ export default function OfflineQueueScreen() {
                           <View style={styles.uploadProgressSection}>
                             <View style={styles.uploadProgressRow}>
                               <Text variant="caption" style={{ color: colors.textSecondary, fontSize: 11 }}>
-                                Reintentos de subida: {up.attemptCount} de 5
+                                Reintentos: {up.attemptCount} de 5
                               </Text>
                               <Text variant="caption" style={{ color: colors.textMuted, fontSize: 11 }}>
                                 {Math.round(progressRatio * 100)}%
@@ -1210,17 +1101,17 @@ export default function OfflineQueueScreen() {
                               style={[
                                 styles.rejectedReasonBox,
                                 {
-                                  backgroundColor: colors.surface,
+                                  backgroundColor: exhausted ? colors.dangerSoft : colors.surface,
                                   borderColor: exhausted ? colors.danger : colors.border,
                                 },
                               ]}
                             >
                               <Icon
                                 name="alert-circle"
-                                size={16}
+                                size={15}
                                 color={exhausted ? colors.danger : colors.warning}
                               />
-                              <View style={{ flex: 1, marginLeft: 8 }}>
+                              <View style={styles.reasonTextCol}>
                                 <Text
                                   variant="caption"
                                   style={[
@@ -1228,7 +1119,7 @@ export default function OfflineQueueScreen() {
                                     { color: exhausted ? colors.danger : colors.warning },
                                   ]}
                                 >
-                                  ÚLTIMO ERROR DE TRANSMISIÓN:
+                                  Último error de transmisión
                                 </Text>
                                 <Text
                                   variant="bodySm"
@@ -1251,7 +1142,7 @@ export default function OfflineQueueScreen() {
                               style={[styles.queueUuidText, { color: colors.textMuted }]}
                             >
                               {up.lastAttemptAt
-                                ? `Último intento: ${new Date(up.lastAttemptAt).toLocaleTimeString('es-PE')}`
+                                ? `Último intento: ${new Date(up.lastAttemptAt).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}`
                                 : 'Pendiente de inicio'}
                             </Text>
 
@@ -1283,177 +1174,111 @@ export default function OfflineQueueScreen() {
               </Card>
             </View>
           )}
-
         </View>
       </ScrollView>
 
       {/* 5. MODAL DE CORRECCIÓN DE ACCIÓN RECHAZADA */}
-      <Modal
+      <FormModal
         visible={Boolean(correctingItem)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setCorrectingItem(null)}
+        onClose={() => setCorrectingItem(null)}
+        title="Corregir Datos"
+        subtitle={
+          correctingItem
+            ? `Labor: ${getActionTitle(correctingItem.action)}`
+            : 'Corrección de registro observado'
+        }
+        iconName="edit"
+        size="sm"
+        loading={isSavingCorrection}
+        submitLabel={isSavingCorrection ? 'Guardando...' : 'Reintentar Envío'}
+        submitIconName="check"
+        onSubmit={handleSaveCorrection}
       >
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[
-              styles.modalCard,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-              },
-              isDesktop && styles.modalCardDesktop,
-            ]}
-          >
+        {correctingItem && (
+          <View style={styles.correctionFormBody}>
+            {/* Caja con el motivo exacto de la observación */}
             <View
               style={[
-                styles.modalHeaderRow,
-                { borderBottomColor: colors.border },
-              ]}
-            >
-              <View style={styles.flexRow}>
-                <Icon name="edit" size={20} color={colors.primary} />
-                <Text variant="h3" style={[styles.modalTitle, { color: colors.text }]}>
-                  Corregir Registro Observado
-                </Text>
-              </View>
-              <IconButton
-                name="close"
-                variant="ghost"
-                accessibilityLabel="Cerrar ventana de corrección"
-                onPress={() => setCorrectingItem(null)}
-              />
-            </View>
-
-            {correctingItem && (
-              <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
-                {/* Caja con el motivo exacto de la observación */}
-                <View
-                  style={[
-                    styles.rejectedReasonBox,
-                    {
-                      backgroundColor: colors.surfaceSubtle,
-                      borderColor: colors.danger,
-                    },
-                  ]}
-                >
-                  <Icon name="alert-triangle" size={18} color={colors.danger} />
-                  <View style={{ flex: 1, marginLeft: 8 }}>
-                    <Text
-                      variant="caption"
-                      style={[styles.rejectedReasonLabel, { color: colors.danger }]}
-                    >
-                      OBSERVACIÓN [{correctingItem.code || 'VALIDACIÓN'}]:
-                    </Text>
-                    <Text
-                      variant="bodySm"
-                      style={[styles.rejectedReasonText, { color: colors.text }]}
-                    >
-                      {correctingItem.error || 'Infracción de reglas de negocio agronómico'}
-                    </Text>
-                  </View>
-                </View>
-
-                <Text
-                  variant="body"
-                  style={[styles.modalSectionLabel, { color: colors.text }]}
-                >
-                  Labor: {getActionTitle(correctingItem.action)}
-                </Text>
-
-                {/* Campo Fecha (con botón rápido para asignar fecha actual de Andarapa) */}
-                <View style={styles.inputGroup}>
-                  <View style={styles.inputLabelRow}>
-                    <Text variant="bodySm" style={{ color: colors.text, fontWeight: '700' }}>
-                      Fecha de Labor (YYYY-MM-DD)
-                    </Text>
-                    <TouchableOpacity
-                      onPress={() => setCorrectedDate(getTodayLimaKey())}
-                      style={[
-                        styles.todayButton,
-                        {
-                          backgroundColor: colors.primarySoft,
-                          borderColor: colors.primaryBorder,
-                        },
-                      ]}
-                      activeOpacity={0.8}
-                    >
-                      <Icon name="calendar" size={12} color={colors.primary} />
-                      <Text
-                        variant="caption"
-                        style={{ color: colors.primary, fontWeight: '700', marginLeft: 4 }}
-                      >
-                        Fecha de Hoy
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                  <Input
-                    value={correctedDate}
-                    onChangeText={setCorrectedDate}
-                    placeholder="YYYY-MM-DD"
-                    helperText="Regla RN-02: Ninguna labor puede registrarse con fecha futura."
-                  />
-                </View>
-
-                {/* Campo Materia Seca si la labor es COSECHA */}
-                {correctingItem.action.type === 'ACTIVITY_CREATE' &&
-                  correctingItem.action.payload.type === 'COSECHA' && (
-                    <View style={styles.inputGroup}>
-                      <Input
-                        label="Porcentaje de Materia Seca (% MS)"
-                        value={correctedDryMatter}
-                        onChangeText={setCorrectedDryMatter}
-                        placeholder="Ejemplo: 22.5"
-                        keyboardType="numeric"
-                        helperText="Regla RN-03: Para exportación de palta Hass se exige un mínimo de 21.5% MS."
-                      />
-                    </View>
-                  )}
-
-                {/* Campo Descripción o Justificación */}
-                <View style={styles.inputGroup}>
-                  <Input
-                    label="Observaciones o Justificación de la Labor"
-                    value={correctedDescription}
-                    onChangeText={setCorrectedDescription}
-                    multiline
-                    numberOfLines={3}
-                    placeholder="Detalles corregidos de la labor realizada en campo..."
-                  />
-                </View>
-              </ScrollView>
-            )}
-
-            <View
-              style={[
-                styles.modalFooter,
+                styles.rejectedReasonBox,
                 {
-                  borderTopColor: colors.border,
-                  backgroundColor: colors.surfaceSubtle,
+                  backgroundColor: colors.dangerSoft,
+                  borderColor: colors.danger,
                 },
               ]}
             >
-              <Button
-                variant="outline"
-                title="Cancelar"
-                onPress={() => setCorrectingItem(null)}
-                disabled={isSavingCorrection}
-                accessibilityLabel="Cancelar corrección"
-              />
-
-              <Button
-                variant="primary"
-                title={isSavingCorrection ? 'Guardando...' : 'Guardar y Reenviar'}
-                iconName="check"
-                loading={isSavingCorrection}
-                onPress={handleSaveCorrection}
-                disabled={isSavingCorrection}
-                accessibilityLabel="Guardar cambios y reenviar labor a la cola"
-              />
+              <Icon name="alert-triangle" size={16} color={colors.danger} />
+              <View style={styles.reasonTextCol}>
+                <Text
+                  variant="caption"
+                  style={[styles.rejectedReasonLabel, { color: colors.danger }]}
+                >
+                  OBSERVACIÓN [{correctingItem.code || 'VALIDACIÓN'}]:
+                </Text>
+                <Text
+                  variant="bodySm"
+                  style={[styles.rejectedReasonText, { color: colors.text }]}
+                >
+                  {correctingItem.error || 'Infracción de reglas de negocio agronómico'}
+                </Text>
+              </View>
             </View>
+
+            {/* Campo Fecha (con botón rápido para asignar fecha actual de Andarapa) */}
+            <Input
+              label="Fecha de Labor (YYYY-MM-DD)"
+              value={correctedDate}
+              onChangeText={setCorrectedDate}
+              placeholder="YYYY-MM-DD"
+              helperText="Regla RN-02: Ninguna labor puede registrarse con fecha futura."
+              required
+              labelAccessory={
+                <TouchableOpacity
+                  onPress={() => setCorrectedDate(getTodayLimaKey())}
+                  style={[
+                    styles.todayButton,
+                    {
+                      backgroundColor: colors.primarySoft,
+                      borderColor: colors.primaryBorder,
+                    },
+                  ]}
+                  activeOpacity={0.8}
+                >
+                  <Icon name="calendar" size={12} color={colors.primary} />
+                  <Text
+                    variant="caption"
+                    style={{ color: colors.primary, fontWeight: '700', marginLeft: 4 }}
+                  >
+                    Fecha de Hoy
+                  </Text>
+                </TouchableOpacity>
+              }
+            />
+
+            {/* Campo Materia Seca si la labor es COSECHA */}
+            {correctingItem.action.type === 'ACTIVITY_CREATE' &&
+              correctingItem.action.payload.type === 'COSECHA' && (
+                <NumberInput
+                  label="Porcentaje de Materia Seca (% MS)"
+                  value={correctedDryMatter}
+                  onChangeText={setCorrectedDryMatter}
+                  placeholder="Ejemplo: 22.5"
+                  unit="% MS"
+                  allowDecimals
+                  helperText="Regla RN-03: Para exportación de palta Hass se exige un mínimo de 21.5% MS."
+                />
+              )}
+
+            {/* Campo Descripción o Justificación */}
+            <TextArea
+              label="Observaciones o Justificación de la Labor"
+              value={correctedDescription}
+              onChangeText={setCorrectedDescription}
+              rows={3}
+              placeholder="Detalles corregidos de la labor realizada en campo..."
+            />
           </View>
-        </View>
-      </Modal>
+        )}
+      </FormModal>
 
       {/* 6. MODAL DE INSPECCIÓN DE EVIDENCIA FOTOGRÁFICA */}
       <EvidenceInspectModal
@@ -1475,8 +1300,8 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.md,
-    paddingBottom: 48,
+    paddingTop: Spacing.sm,
+    paddingBottom: 40,
     alignItems: 'center',
   },
   contentDesktop: {
@@ -1485,96 +1310,121 @@ const styles = StyleSheet.create({
   },
   canvas: {
     width: '100%',
-    maxWidth: 780,
-    gap: Spacing.md,
+    maxWidth: 760,
+    gap: Spacing.sm + 2,
   },
   canvasDesktop: {
-    maxWidth: 880,
-  },
-
-  // Tarjeta de telemetría y red
-  telemetryCard: {
+    maxWidth: 860,
     gap: Spacing.md,
   },
-  telemetryHeaderRow: {
+
+  // Tarjeta Simétrica de Estado de Red y Sincronización
+  telemetryCard: {
+    gap: Spacing.sm,
+  },
+  telemetryTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: Spacing.sm,
-    flexWrap: 'wrap',
   },
-  telemetryTitleCol: {
-    flex: 1,
-    minWidth: 260,
-  },
-  telemetryTitleRow: {
+  telemetryIdentityRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: Spacing.sm,
+    flex: 1,
   },
   iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 34,
+    height: 34,
+    borderRadius: Radius.sm,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  metricGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.xs,
-  },
-  metricTile: {
+  telemetryTextCol: {
     flex: 1,
-    minWidth: 150,
-    padding: Spacing.sm,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
+    gap: 1,
   },
-  metricLabel: {
-    fontFamily: Fonts.mono,
+  telemetryTitleText: {
     fontWeight: '700',
-    letterSpacing: 0.5,
+    fontSize: 14,
+    lineHeight: 18,
   },
-  telemetryActionRow: {
-    marginTop: Spacing.xs,
+  telemetrySubText: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  desktopRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  telemetryBottomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 10,
+    borderTopWidth: 1,
+    gap: Spacing.sm,
+  },
+  syncMetaLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  syncMetaText: {
+    fontSize: 11.5,
+    fontFamily: Fonts.mono,
+  },
+  mobileSyncBtn: {
+    minHeight: 36,
+    paddingVertical: 6,
+    paddingHorizontal: Spacing.md,
   },
 
-  // Selector de Pestañas Unificadas
+  // Selector Simétrico de 3 Pestañas
   tabsContainer: {
     flexDirection: 'row',
     borderRadius: Radius.md,
     borderWidth: 1,
     padding: 4,
-    gap: 6,
+    gap: 4,
   },
   tabButton: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     borderRadius: Radius.sm,
-    gap: 6,
+    gap: 5,
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  tabButtonActive: {
-    ...Shadows.tactile1,
-  },
   tabButtonText: {
-    fontSize: 13,
+    fontSize: 12.5,
   },
   tabCountPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    minWidth: 20,
+    height: 18,
+    paddingHorizontal: 5,
     borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabCountText: {
-    fontSize: 11,
+    fontSize: 10.5,
+    lineHeight: 13,
     fontFamily: Fonts.mono,
+    fontVariant: ['tabular-nums'],
   },
 
   // Columna de Contenido de Pestaña
@@ -1585,16 +1435,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing.xs,
+    paddingBottom: 10,
+    marginBottom: Spacing.sm,
+    borderBottomWidth: 1,
     gap: Spacing.sm,
-    flexWrap: 'wrap',
+  },
+  cardHeaderTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
   },
   cardSectionTitle: {
-    marginLeft: 8,
-  },
-  cardDescription: {
+    fontWeight: '700',
+    fontSize: 14,
     lineHeight: 18,
-    marginBottom: Spacing.md,
+    flex: 1,
+  },
+  uploadAllActionWrap: {
+    marginBottom: Spacing.sm,
   },
 
   // Lista de Ítems en Cola
@@ -1602,41 +1461,53 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   queueItemCard: {
-    borderRadius: Radius.sm,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    padding: Spacing.sm,
+    padding: Spacing.sm + 2,
     gap: Spacing.sm,
   },
   queueItemTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: Spacing.sm,
   },
+  queueItemIdentity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
   queueIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.xs,
-    borderWidth: 1,
+    width: 34,
+    height: 34,
+    borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   queueTitleBox: {
-    marginLeft: 8,
     flex: 1,
+    gap: 1,
   },
   queueItemTitle: {
     fontWeight: '700',
+    fontSize: 13.5,
+    lineHeight: 18,
   },
   queueItemSub: {
-    marginTop: 2,
+    fontSize: 11.5,
+    lineHeight: 15,
   },
   evidenceAttachmentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 8,
-    borderRadius: Radius.xs,
+    borderRadius: Radius.sm,
     borderWidth: 1,
+    gap: 8,
+  },
+  evidenceTextCol: {
+    flex: 1,
   },
   queueItemFooter: {
     flexDirection: 'row',
@@ -1644,8 +1515,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 8,
     borderTopWidth: 1,
-    flexWrap: 'wrap',
-    gap: 6,
+    gap: 8,
   },
   queueUuidText: {
     fontFamily: Fonts.mono,
@@ -1656,15 +1526,18 @@ const styles = StyleSheet.create({
   rejectedReasonBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    borderRadius: Radius.xs,
+    borderRadius: Radius.sm,
     borderWidth: 1,
     padding: 10,
   },
+  reasonTextCol: {
+    flex: 1,
+    marginLeft: 8,
+  },
   rejectedReasonLabel: {
-    fontFamily: Fonts.mono,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
-    fontSize: 10,
-    letterSpacing: 0.5,
+    fontSize: 12,
     marginBottom: 2,
   },
   rejectedReasonText: {
@@ -1674,7 +1547,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    flexWrap: 'wrap',
   },
 
   // Barra de progreso de subida
@@ -1688,84 +1560,24 @@ const styles = StyleSheet.create({
   },
   progressBarTrack: {
     height: 6,
-    borderRadius: 3,
+    borderRadius: Radius.pill,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: Radius.pill,
   },
 
   // Modal de Corrección
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: Spacing.md,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 540,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    maxHeight: '90%',
-    overflow: 'hidden',
-    ...Shadows.tactile2,
-  },
-  modalCardDesktop: {
-    maxWidth: 620,
-  },
-  modalHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 4,
-    borderBottomWidth: 1,
-  },
-  modalTitle: {
-    marginLeft: 8,
-  },
-  modalBody: {
-    padding: Spacing.md,
-  },
-  modalSectionLabel: {
-    fontWeight: '700',
-    marginTop: Spacing.sm,
-    marginBottom: Spacing.xs,
-  },
-  inputGroup: {
-    marginVertical: Spacing.xs,
-    gap: 4,
-  },
-  inputLabelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
+  correctionFormBody: {
+    gap: 12,
   },
   todayButton: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: Radius.xs,
     borderWidth: 1,
-  },
-  modalFooter: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 4,
-    borderTopWidth: 1,
-  },
-
-  // Utilidades de Flexbox
-  flexRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
   },
 });

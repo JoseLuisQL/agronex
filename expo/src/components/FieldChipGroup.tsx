@@ -1,21 +1,20 @@
 // expo/src/components/FieldChipGroup.tsx
 // Selector Visual de Opciones de Campo - AGRONEX OS (Andean Botanical Precision)
 // Diseñado para agricultores: botones de un solo toque con iconos claros y texto comprensible.
-// Adaptado dinámicamente al tema activo (Light/Dark) • Altura táctil mínima de 48px • Cero emojis.
+// Adaptado dinámicamente al tema activo (Light/Dark) - Altura táctil mínima de 48px - Cero emojis.
 
 import React from 'react';
 import {
   View,
-  Text,
   TouchableOpacity,
   StyleSheet,
   Platform,
   type ViewStyle,
 } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTheme } from '../theme/ThemeProvider';
-import { Radius, Spacing, Fonts, Shadows } from '../theme/tokens';
+import { Radius, Spacing, Fonts } from '../theme/tokens';
 import { Icon, type SemanticIconName } from '../theme/icons';
+import { CalligraphRNText as Text } from './ui/CalligraphText';
 
 function triggerLightHaptic() {
   if (Platform.OS !== 'web') {
@@ -32,7 +31,7 @@ export interface FieldChipOption {
   key: string;
   label: string;
   subLabel?: string;
-  iconName?: keyof typeof MaterialIcons.glyphMap;
+  iconName?: SemanticIconName | string;
   semanticIcon?: SemanticIconName;
 }
 
@@ -79,16 +78,17 @@ export function FieldChipGroup({
       >
         {options.map((opt) => {
           const isSelected = opt.key === selectedKey;
+          const resolvedIcon = (opt.semanticIcon || opt.iconName) as SemanticIconName | undefined;
+
           return (
             <TouchableOpacity
               key={opt.key}
               style={[
                 styles.chip,
                 {
-                  backgroundColor: isSelected ? colors.primary : colors.surface,
-                  borderColor: isSelected ? colors.primaryDark : colors.borderStrong,
+                  backgroundColor: isSelected ? colors.primarySoft : colors.surface,
+                  borderColor: isSelected ? colors.primary : colors.border,
                 },
-                isSelected && Shadows.tactile1,
                 columns === 1 && styles.chipFull,
               ]}
               onPress={() => {
@@ -100,48 +100,21 @@ export function FieldChipGroup({
               accessibilityState={{ selected: isSelected }}
               accessibilityLabel={`${opt.label}${opt.subLabel ? `, ${opt.subLabel}` : ''}`}
             >
-              {opt.semanticIcon ? (
-                <View
-                  style={[
-                    styles.iconWrap,
-                    {
-                      backgroundColor: isSelected
-                        ? colors.primaryDark
-                        : colors.surfaceSubtle,
-                    },
-                  ]}
-                >
-                  <Icon
-                    name={opt.semanticIcon}
-                    size={20}
-                    color={isSelected ? '#FFFFFF' : colors.primary}
-                  />
-                </View>
-              ) : opt.iconName ? (
-                <View
-                  style={[
-                    styles.iconWrap,
-                    {
-                      backgroundColor: isSelected
-                        ? colors.primaryDark
-                        : colors.surfaceSubtle,
-                    },
-                  ]}
-                >
-                  <MaterialIcons
-                    name={opt.iconName}
-                    size={22}
-                    color={isSelected ? '#FFFFFF' : colors.primary}
-                  />
-                </View>
+              {resolvedIcon ? (
+                <Icon
+                  name={resolvedIcon}
+                  size={15}
+                  color={isSelected ? colors.primary : colors.textSecondary}
+                />
               ) : null}
 
               <View style={styles.textCol}>
                 <Text
                   style={[
                     styles.chipText,
-                    { color: isSelected ? '#FFFFFF' : colors.text },
+                    { color: isSelected ? colors.primary : colors.text },
                   ]}
+                  numberOfLines={1}
                 >
                   {opt.label}
                 </Text>
@@ -149,10 +122,9 @@ export function FieldChipGroup({
                   <Text
                     style={[
                       styles.chipSubText,
-                      {
-                        color: isSelected ? '#E6F1EA' : colors.textMuted,
-                      },
+                      { color: colors.textMuted },
                     ]}
+                    numberOfLines={1}
                   >
                     {opt.subLabel}
                   </Text>
@@ -160,12 +132,7 @@ export function FieldChipGroup({
               </View>
 
               {isSelected ? (
-                <MaterialIcons
-                  name="check-circle"
-                  size={20}
-                  color="#FFFFFF"
-                  style={styles.checkIcon}
-                />
+                <Icon name="check" size={14} color={colors.primary} />
               ) : null}
             </TouchableOpacity>
           );
@@ -177,30 +144,30 @@ export function FieldChipGroup({
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.xs,
   },
   labelRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
-    marginBottom: Spacing.xs + 2,
+    marginBottom: 6,
     flexWrap: 'wrap',
     gap: 4,
   },
   label: {
     fontFamily: Fonts.heading,
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '700',
   },
   helperText: {
     fontFamily: Fonts.body,
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '500',
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
   },
   gridCol1: {
     flexDirection: 'column',
@@ -211,40 +178,29 @@ const styles = StyleSheet.create({
   chip: {
     flex: 1,
     minWidth: '47%',
-    minHeight: 52, // Altura táctil para campo (min 48px)
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderRadius: Radius.md,
-    borderWidth: 1.5,
-    gap: 10,
+    borderWidth: 1,
+    gap: 8,
   },
   chipFull: {
     minWidth: '100%',
-  },
-  iconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: Radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   textCol: {
     flex: 1,
   },
   chipText: {
     fontFamily: Fonts.heading,
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
   },
   chipSubText: {
     fontFamily: Fonts.body,
     fontSize: 11,
-    fontWeight: '500',
     marginTop: 1,
-  },
-  checkIcon: {
-    marginLeft: 2,
   },
 });

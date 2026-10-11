@@ -57,6 +57,9 @@ const {
   isAltitudeWithinRn04,
   estimateAndarapaAltitude,
   acquireCurrentGpsPosition,
+  calculateGeodesicDistanceMeters,
+  formatGeodesicDistance,
+  resolveNearestAndarapaSector,
 } = locationService;
 
 describe('VAL-GPS-001: Solicitud interactiva de permisos y captura de coordenadas GPS con indicador de precisión', () => {
@@ -181,6 +184,69 @@ describe('VAL-GPS-002: Selector interactivo de ubicación con mapa para parcelas
   });
 });
 
+describe('VAL-GPS-003: Visor Cartográfico GPS del Lote para el Productor (Online + Offline)', () => {
+  it('1. Calcula distancia geodésica Haversine y resuelve sector más cercano 100% offline', () => {
+    expect(
+      calculateGeodesicDistanceMeters(
+        ANDARAPA_CENTER.latitude,
+        ANDARAPA_CENTER.longitude,
+        ANDARAPA_CENTER.latitude,
+        ANDARAPA_CENTER.longitude
+      )
+    ).toBe(0);
+
+    const distToHuancas = calculateGeodesicDistanceMeters(
+      ANDARAPA_CENTER.latitude,
+      ANDARAPA_CENTER.longitude,
+      ANDARAPA_SECTORS[1].latitude,
+      ANDARAPA_SECTORS[1].longitude
+    );
+    expect(distToHuancas).toBeGreaterThan(1500);
+    expect(distToHuancas).toBeLessThan(3500);
+
+    expect(formatGeodesicDistance(45)).toBe('45 m');
+    expect(formatGeodesicDistance(1850)).toBe('1.85 km');
+
+    const nearest = resolveNearestAndarapaSector(
+      ANDARAPA_SECTORS[3].latitude,
+      ANDARAPA_SECTORS[3].longitude
+    );
+    expect(nearest.name).toBe('Tohuaycco');
+    expect(nearest.altitudeMsnm).toBe(3120);
+  });
+
+  it('2. LotGpsMapCard.tsx implementa motor dual (Capa Satelital Agronómica Online + Plano Catastral Offline) y telemetría RN-04', () => {
+    const cardPath = resolve(__dirname, '../src/components/LotGpsMapCard.tsx');
+    expect(existsSync(cardPath)).toBe(true);
+
+    const code = readFileSync(cardPath, 'utf8');
+    expect(code).toContain('Ubicación GPS');
+    expect(code).toContain('World_Imagery');
+    expect(code).toContain('lot-gps-offline-radar');
+    expect(code).toContain('lot-gps-coordinates-grid');
+    expect(code).toContain('Latitud WGS84');
+    expect(code).toContain('Longitud WGS84');
+    expect(code).toContain('Altitud RN-04');
+    expect(code).toContain('Mi Ubicación GPS');
+    expect(code).toContain('Ampliar Mapa');
+    expect(code).toContain('LocationPickerModal');
+    expect(code).toContain('GpsPermissionModal');
+  });
+
+  it('3. El visor GPS del productor se carga exclusivamente en la vista de detalle del lote (lot/[id].tsx) sin sobrecargar el inicio', () => {
+    const lotDetailPath = resolve(__dirname, '../app/(productor)/lot/[id].tsx');
+    const prodHomePath = resolve(__dirname, '../app/(productor)/index.tsx');
+
+    const lotDetailCode = readFileSync(lotDetailPath, 'utf8');
+    const prodHomeCode = readFileSync(prodHomePath, 'utf8');
+
+    expect(lotDetailCode).toContain('LotGpsMapCard');
+    expect(lotDetailCode).toContain('renderGpsMapCard');
+
+    expect(prodHomeCode).not.toContain('LotGpsMapCard');
+  });
+});
+
 describe('VAL-CROSS-002: Prohibición Estricta de Emojis y Em-Dashes', () => {
   it('1. Cero caracteres emoji en los nuevos componentes de GPS y Mapa', () => {
     const files = [
@@ -188,6 +254,7 @@ describe('VAL-CROSS-002: Prohibición Estricta de Emojis y Em-Dashes', () => {
       '../src/components/ui/GpsAccuracyChip.tsx',
       '../src/components/modals/GpsPermissionModal.tsx',
       '../src/components/modals/LocationPickerModal.tsx',
+      '../src/components/LotGpsMapCard.tsx',
     ];
 
     const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
@@ -205,6 +272,7 @@ describe('VAL-CROSS-002: Prohibición Estricta de Emojis y Em-Dashes', () => {
       '../src/components/ui/GpsAccuracyChip.tsx',
       '../src/components/modals/GpsPermissionModal.tsx',
       '../src/components/modals/LocationPickerModal.tsx',
+      '../src/components/LotGpsMapCard.tsx',
     ];
 
     for (const rel of files) {

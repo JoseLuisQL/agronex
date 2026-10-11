@@ -1,6 +1,6 @@
 // expo/src/components/OfflineBanner.tsx
 // Banner Persistente de Conectividad y Cola Outbox (Offline-First Radical) - Andean Botanical Precision
-// Cero emojis • Iconografía vectorial con Lucide • Indicador sereno y calmado (VAL-MINIMAL-UI-002)
+// Cero emojis - Iconografía vectorial con Lucide - Indicador sereno y calmado (VAL-MINIMAL-UI-002)
 
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
@@ -10,6 +10,7 @@ import { Radius, Spacing, Fonts } from '../theme/tokens';
 import { Icon } from '../theme/icons';
 import { useApp } from '../context/AppProvider';
 import { useToast } from '../context/ToastContext';
+import { CalligraphInline } from './ui/CalligraphText';
 
 export function OfflineBanner() {
   const router = useRouter();
@@ -49,7 +50,7 @@ export function OfflineBanner() {
               Atención: {rejectedCount} registro{rejectedCount > 1 ? 's' : ''} pendiente{rejectedCount > 1 ? 's' : ''} de revisión
             </Text>
             <Text style={[styles.subtext, { color: colors.textSecondary }]}>
-              Toca para revisar el motivo en la cola y corregir los datos.
+              Toca para revisar el motivo en la cola y corregir los datos (Ver cola).
             </Text>
           </View>
         </View>
@@ -59,6 +60,7 @@ export function OfflineBanner() {
               router.push('/(productor)/offline-queue' as Href);
             }
           }}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           style={[
             styles.ghostButton,
             {
@@ -97,14 +99,18 @@ export function OfflineBanner() {
           },
         ]}
         accessibilityRole="summary"
-        accessibilityLabel={`${statusTitle}. Se sincronizarán al recuperar señal.`}
+        accessibilityLabel={`${statusTitle}. Se sincronizarán al recuperar señal. Ver cola.`}
       >
         <View style={styles.content}>
           <View style={styles.iconWrap}>
             <Icon name="sync" size={17} color={colors.primary} />
           </View>
           <View style={styles.textContainer}>
-            <Text style={[styles.title, { color: colors.text }]}>{statusTitle}</Text>
+            <Text style={[styles.title, { color: colors.text }]}>
+              <CalligraphInline variant="number" animation="snappy">
+                {statusTitle}
+              </CalligraphInline>
+            </Text>
             <Text style={[styles.subtext, { color: colors.textSecondary }]}>
               Se sincronizarán al recuperar señal. Toca para ver la cola.
             </Text>
@@ -115,18 +121,23 @@ export function OfflineBanner() {
           disabled={isSyncing}
           onHoverIn={() => setBtnHovered(true)}
           onHoverOut={() => setBtnHovered(false)}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           onPress={async (e) => {
             e?.stopPropagation?.();
             const res = await syncNow();
             if (res.ok) {
               toast.success(
-                'Sincronización Exitosa',
-                'Cola de acciones procesada y datos actualizados.'
+                'Sincronizado',
+                'Cola procesada y datos actualizados.'
               );
             } else if (res.status !== 401) {
+              const rawErr = (res.error || '').trim();
+              const isCleanMsg = rawErr.length >= 12 && !/^(.)\1{2,}$/i.test(rawErr);
               toast.warning(
-                'Modo Local Activo',
-                res.error || 'No se pudo conectar con el servidor. Las labores permanecen seguras en este teléfono.'
+                res.status === 503 ? 'Mantenimiento activo' : 'Modo local activo',
+                isCleanMsg
+                  ? rawErr
+                  : 'Sin señal con el servidor. Tus labores siguen seguras en este teléfono.'
               );
             }
           }}
@@ -138,10 +149,12 @@ export function OfflineBanner() {
             },
           ]}
           accessibilityRole="button"
-          accessibilityLabel={isSyncing ? 'Sincronizando labores' : 'Enviar labores ahora'}
+          accessibilityLabel={isSyncing ? 'Sincronizando labores' : 'Sincronizar ahora'}
         >
           <Text style={[styles.ghostButtonText, { color: colors.primary }]}>
-            {isSyncing ? 'Enviando...' : 'Enviar ahora'}
+            <CalligraphInline variant="text" animation="smooth">
+              {isSyncing ? 'Enviando...' : 'Sincronizar ahora'}
+            </CalligraphInline>
           </Text>
         </Pressable>
       </Pressable>
@@ -164,7 +177,7 @@ export function OfflineBanner() {
       >
         <View style={styles.content}>
           <View style={styles.iconWrap}>
-            <Icon name="cloud_off" size={17} color={colors.textSecondary} />
+            <Icon name="wifi_off" size={17} color={colors.textSecondary} />
           </View>
           <View style={styles.textContainer}>
             <Text style={[styles.title, { color: colors.text }]}>Sin conexión a internet</Text>
@@ -222,7 +235,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm + 4,
     paddingVertical: Spacing.xs + 2,
     borderRadius: Radius.sm,
-    minHeight: 32,
+    minHeight: 36,
+    minWidth: 44,
     justifyContent: 'center',
     alignItems: 'center',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),

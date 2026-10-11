@@ -74,6 +74,8 @@ Inspirado en la sobriedad, utilidad y precisión de sistemas de clase mundial co
 - `full`: 9999px (pills de estado y avatares circulares)
 
 ### 2.4 Tipografía Modular (`Typography`)
+- **Familia Primaria (`fontDisplay` / `fontBody`)**: `"Plus Jakarta Sans"` (sans-serif geométrica humanista de alta legibilidad para interfaces operativas de campo).
+- **Familia Monoespaciada (`fontMono`)**: `"JetBrains Mono"` con `tabular-nums` (para códigos catastrales, UUIDs, materia seca, coordenadas GPS y altitudes).
 - `display`: 32px / lineHeight 38px / tracking -0.5
 - `h1`: 24px / lineHeight 30px / tracking -0.3
 - `h2`: 20px / lineHeight 26px / tracking -0.2

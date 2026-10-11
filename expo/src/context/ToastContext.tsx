@@ -1,6 +1,6 @@
 // expo/src/context/ToastContext.tsx
-// Sistema Profesional de Notificaciones Toast y Diálogos de Confirmación
-// Andean Agritech Field OS - Cumplimiento Estricto de Cero Emojis y Accesibilidad WCAG AA
+// Sistema Minimalista de Notificaciones Toast y Diálogos de Confirmación (Impeccable Distill)
+// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Simetría Móvil y Escritorio
 
 import React, {
   createContext,
@@ -9,28 +9,28 @@ import React, {
   useCallback,
   useRef,
   useEffect,
-  ReactNode,
+  type ReactNode,
 } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
+  Pressable,
   StyleSheet,
   Animated,
   useWindowDimensions,
   Platform,
   Modal,
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
-import { Colors } from '../theme/colors';
-import { Spacing, Radius } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeProvider';
+import { Spacing, Radius, Fonts, Shadows } from '../theme/tokens';
+import { Icon, type SemanticIconName } from '../theme/icons';
+import { CalligraphInline } from '../components/ui/CalligraphText';
 import {
-  ToastType,
-  ToastAction,
-  ToastOptions,
-  ToastItem,
-  ConfirmDialogOptions,
-  ToastContextValue,
+  type ToastType,
+  type ToastOptions,
+  type ToastItem,
+  type ConfirmDialogOptions,
+  type ToastContextValue,
   toast,
   __setMockToastHandler,
   __getGlobalToastHandler,
@@ -50,62 +50,28 @@ export function useToast(): ToastContextValue {
   return context;
 }
 
-// Configuración de estilo e iconografía profesional por tipo semántico
-interface TypeConfig {
-  icon: keyof typeof MaterialIcons.glyphMap;
-  color: string;
-  borderColor: string;
-  backgroundColor: string;
-  iconBg: string;
-  iconBorder: string;
-  badgeLabel: string;
-  progressTrackBg: string;
-}
-
-const TYPE_CONFIGS: Record<ToastType, TypeConfig> = {
-  success: {
-    icon: 'check-circle',
-    color: Colors.primary,
-    borderColor: '#C6E7CE',
-    backgroundColor: '#FFFFFF',
-    iconBg: '#EBF9EF',
-    iconBorder: '#BCEBC6',
-    badgeLabel: 'Éxito',
-    progressTrackBg: '#EAF7EE',
-  },
-  error: {
-    icon: 'error-outline',
-    color: Colors.error,
-    borderColor: '#F8B4B4',
-    backgroundColor: '#FFFFFF',
-    iconBg: '#FEF2F2',
-    iconBorder: '#FECACA',
-    badgeLabel: 'Atención',
-    progressTrackBg: '#FEE2E2',
-  },
-  warning: {
-    icon: 'warning-amber',
-    color: Colors.warning,
-    borderColor: '#FDE68A',
-    backgroundColor: '#FFFFFF',
-    iconBg: '#FFFBEB',
-    iconBorder: '#FDE68A',
-    badgeLabel: 'Aviso',
-    progressTrackBg: '#FEF3C7',
-  },
-  info: {
-    icon: 'info-outline',
-    color: Colors.info,
-    borderColor: '#BAE6FD',
-    backgroundColor: '#FFFFFF',
-    iconBg: '#F0F9FF',
-    iconBorder: '#BAE6FD',
-    badgeLabel: 'Sistema',
-    progressTrackBg: '#E0F2FE',
-  },
+const TOAST_ICON_MAP: Record<ToastType, SemanticIconName> = {
+  success: 'check_circle',
+  error: 'alert_circle',
+  warning: 'warning',
+  info: 'info',
 };
 
-// Componente de Ítem Individual de Toast con Micro-Progreso y Animación Fluida
+function resolveConfirmIconName(rawIcon?: string, isDanger?: boolean): SemanticIconName {
+  if (!rawIcon) {
+    return isDanger ? 'warning' : 'info';
+  }
+  const normalized = rawIcon.replace(/-/g, '_').toLowerCase();
+  if (normalized === 'logout' || normalized === 'log_out') return 'logout';
+  if (normalized === 'delete' || normalized === 'delete_outline' || normalized === 'trash') return 'trash';
+  if (normalized === 'warning' || normalized === 'warning_amber') return 'warning';
+  if (normalized === 'error' || normalized === 'error_outline' || normalized === 'alert_circle') return 'alert_circle';
+  if (normalized === 'check_circle' || normalized === 'check') return 'check_circle';
+  return normalized as SemanticIconName;
+}
+
+// Cápsula Flotante de Precisión (Toast Minimalista - Andean Botanical Precision)
+// Sin franja lateral genérica, ancho autoajustado al contenido, jerarquía tipográfica limpia
 function ToastCard({
   item,
   onDismiss,
@@ -115,52 +81,79 @@ function ToastCard({
   onDismiss: (id: string) => void;
   isDesktop: boolean;
 }) {
-  const config = TYPE_CONFIGS[item.type];
+  const { colors } = useTheme();
   const opacityAnim = useRef(new Animated.Value(0)).current;
-  const translateYAnim = useRef(new Animated.Value(isDesktop ? -16 : -20)).current;
-  const progressAnim = useRef(new Animated.Value(1)).current;
+  const translateYAnim = useRef(new Animated.Value(-8)).current;
+  const scaleAnim = useRef(new Animated.Value(0.97)).current;
+
+  const semanticIcon = TOAST_ICON_MAP[item.type] || 'info';
+  const accentColor =
+    item.type === 'success'
+      ? colors.primary
+      : item.type === 'error'
+      ? colors.danger
+      : item.type === 'warning'
+      ? colors.warning
+      : colors.info;
+
+  const badgeBg =
+    item.type === 'success'
+      ? colors.primarySoft
+      : item.type === 'error'
+      ? colors.dangerSoft
+      : item.type === 'warning'
+      ? colors.warningSoft
+      : colors.infoSoft;
+
+  const badgeBorder =
+    item.type === 'success'
+      ? colors.primaryBorder
+      : colors.border;
 
   useEffect(() => {
-    // Animación de entrada suave
     Animated.parallel([
       Animated.timing(opacityAnim, {
         toValue: 1,
-        duration: 220,
+        duration: 160,
         useNativeDriver: Platform.OS !== 'web',
       }),
       Animated.spring(translateYAnim, {
         toValue: 0,
-        tension: 80,
-        friction: 10,
+        tension: 110,
+        friction: 14,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        tension: 110,
+        friction: 14,
         useNativeDriver: Platform.OS !== 'web',
       }),
     ]).start();
 
-    // Barra de cuenta regresiva y auto-dismiss
     if (item.duration > 0) {
-      Animated.timing(progressAnim, {
-        toValue: 0,
-        duration: item.duration,
-        useNativeDriver: false,
-      }).start();
-
       const timer = setTimeout(() => {
         handleDismiss();
       }, item.duration);
       return () => clearTimeout(timer);
     }
-  }, []);
+  }, [item.id]);
 
   const handleDismiss = () => {
     Animated.parallel([
       Animated.timing(opacityAnim, {
         toValue: 0,
-        duration: 180,
+        duration: 130,
         useNativeDriver: Platform.OS !== 'web',
       }),
       Animated.timing(translateYAnim, {
-        toValue: isDesktop ? -10 : -14,
-        duration: 180,
+        toValue: -6,
+        duration: 130,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(scaleAnim, {
+        toValue: 0.97,
+        duration: 130,
         useNativeDriver: Platform.OS !== 'web',
       }),
     ]).start(() => {
@@ -169,91 +162,112 @@ function ToastCard({
     });
   };
 
+  const hasBothTitleAndMessage = Boolean(item.title && item.message);
+
   return (
     <Animated.View
+      testID="agronex-toast-capsule"
       style={[
         styles.toastCard,
         isDesktop ? styles.toastCardDesktop : styles.toastCardMobile,
         {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
           opacity: opacityAnim,
-          transform: [{ translateY: translateYAnim }],
+          transform: [{ translateY: translateYAnim }, { scale: scaleAnim }],
         },
       ]}
     >
-      <View style={styles.toastInnerContent}>
-        {/* Contenedor Squircle con Micro-Borde */}
-        <View style={[styles.iconWrapper, { backgroundColor: config.iconBg, borderColor: config.iconBorder }]}>
-          <MaterialIcons name={config.icon} size={18} color={config.color} />
-        </View>
-
-        {/* Textos y Badges del Toast */}
-        <View style={styles.textContainer}>
-          <View style={styles.toastHeaderRow}>
-            <View style={[styles.categoryBadge, { backgroundColor: config.iconBg, borderColor: config.iconBorder }]}>
-              <Text style={[styles.categoryBadgeText, { color: config.color }]}>
-                {config.badgeLabel}
-              </Text>
-            </View>
-            {item.title ? (
-              <Text style={styles.toastTitle} numberOfLines={1}>
-                {item.title}
-              </Text>
-            ) : null}
-          </View>
-          <Text style={styles.toastMessage}>{item.message}</Text>
-
-          {/* Botón de Acción Opcional */}
-          {item.action ? (
-            <TouchableOpacity
-              onPress={() => {
-                item.action?.onPress();
-                handleDismiss();
-              }}
-              style={styles.actionButton}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.actionButtonText, { color: config.color }]}>
-                {item.action.label}
-              </Text>
-              <MaterialIcons name="arrow-forward" size={12} color={config.color} />
-            </TouchableOpacity>
-          ) : null}
-        </View>
-
-        {/* Botón de Cierre Minimalista */}
-        <TouchableOpacity
-          onPress={handleDismiss}
-          style={styles.closeButton}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          accessibilityLabel="Cerrar notificación"
-          activeOpacity={0.6}
-        >
-          <MaterialIcons name="close" size={14} color="#6F7A6F" />
-        </TouchableOpacity>
+      {/* Insignia Técnica de Estado (Squircle 22x22 con borde hairline) */}
+      <View
+        style={[
+          styles.statusBadge,
+          {
+            backgroundColor: badgeBg,
+            borderColor: badgeBorder,
+          },
+        ]}
+      >
+        <Icon name={semanticIcon} size={13} color={accentColor} />
       </View>
 
-      {/* Indicador de Progreso Visual */}
-      {item.duration > 0 && (
-        <View style={[styles.progressBarTrack, { backgroundColor: config.progressTrackBg }]}>
-          <Animated.View
+      {/* Bloque Tipográfico Compacto y Limpio */}
+      <View style={styles.textContainer}>
+        {item.title ? (
+          <Text
+            style={[styles.toastTitle, { color: colors.text }]}
+            numberOfLines={1}
+          >
+            <CalligraphInline variant="text" animation="smooth">
+              {item.title}
+            </CalligraphInline>
+          </Text>
+        ) : null}
+        {item.message ? (
+          <Text
             style={[
-              styles.progressBarFill,
+              styles.toastMessage,
               {
-                backgroundColor: config.color,
-                width: progressAnim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: ['0%', '100%'],
-                }),
+                color: hasBothTitleAndMessage ? colors.textSecondary : colors.text,
+                fontWeight: hasBothTitleAndMessage ? '400' : '600',
               },
             ]}
-          />
-        </View>
-      )}
+            numberOfLines={1}
+          >
+            <CalligraphInline variant="text" animation="smooth">
+              {item.message}
+            </CalligraphInline>
+          </Text>
+        ) : null}
+      </View>
+
+      {/* Acción Opcional en Línea */}
+      {item.action ? (
+        <Pressable
+          onPress={() => {
+            item.action?.onPress();
+            handleDismiss();
+          }}
+          hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel={item.action.label}
+          style={({ pressed }) => [
+            styles.actionButton,
+            {
+              backgroundColor: colors.surfaceSubtle,
+              borderColor: colors.border,
+            },
+            pressed && { opacity: 0.75 },
+          ]}
+        >
+          <Text style={[styles.actionButtonText, { color: accentColor }]}>
+            {item.action.label}
+          </Text>
+        </Pressable>
+      ) : null}
+
+      {/* Divisor vertical sutil + Botón de cierre */}
+      <View style={[styles.closeDivider, { backgroundColor: colors.border }]} />
+
+      <Pressable
+        onPress={handleDismiss}
+        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        accessibilityRole="button"
+        accessibilityLabel="Cerrar notificación"
+        style={({ pressed }) => [
+          styles.closeButton,
+          {
+            backgroundColor: pressed ? colors.surfaceSubtle : 'transparent',
+          },
+        ]}
+      >
+        <Icon name="close" size={12} color={colors.textMuted} />
+      </Pressable>
     </Animated.View>
   );
 }
 
-// Diálogo de Confirmación Profesional Institucional
+// Diálogo de Confirmación Simétrico (2 columnas iguales en el pie)
 function ConfirmModal({
   options,
   onClose,
@@ -261,14 +275,19 @@ function ConfirmModal({
   options: ConfirmDialogOptions | null;
   onClose: () => void;
 }) {
+  const { colors } = useTheme() as ReturnType<typeof useTheme> & {
+    colors: ReturnType<typeof useTheme>['colors'] & {
+      overlay?: string;
+    };
+  };
+
   if (!options) return null;
 
   const isDanger = options.variant === 'danger';
-  const icon = (options.iconName as keyof typeof MaterialIcons.glyphMap) || (isDanger ? 'warning' : 'help-outline');
-  const iconColor = isDanger ? Colors.error : Colors.primary;
-  const iconBg = isDanger ? '#FEF2F2' : '#EBF9EF';
-  const iconBorder = isDanger ? '#FECACA' : '#BCEBC6';
-  const confirmBtnBg = isDanger ? Colors.error : Colors.primary;
+  const iconName = resolveConfirmIconName(options.iconName, isDanger);
+  const iconColor = isDanger ? colors.danger : colors.primary;
+  const iconBg = isDanger ? colors.dangerSoft : colors.primarySoft;
+  const confirmBtnBg = isDanger ? colors.danger : colors.primary;
 
   const handleConfirm = async () => {
     onClose();
@@ -286,41 +305,95 @@ function ConfirmModal({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={handleCancel}>
-      <View style={styles.modalBackdrop}>
-        <View style={styles.confirmBox}>
-          {/* Encabezado con Anillo Iconográfico */}
+      <View
+        style={[
+          styles.modalBackdrop,
+          { backgroundColor: colors.overlay || colors.surfaceDim },
+        ]}
+      >
+        <View
+          style={[
+            styles.confirmBox,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          {/* Encabezado Compacto */}
           <View style={styles.confirmHeader}>
-            <View style={[styles.confirmIconRing, { backgroundColor: iconBg, borderColor: iconBorder }]}>
-              <MaterialIcons name={icon} size={22} color={iconColor} />
+            <View
+              style={[
+                styles.confirmIconRing,
+                {
+                  backgroundColor: iconBg,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Icon name={iconName} size={17} color={iconColor} />
             </View>
             <View style={styles.confirmHeaderTexts}>
-              <Text style={styles.confirmSubtitle}>
-                {isDanger ? 'ACCIÓN CRÍTICA' : 'CONFIRMACIÓN INSTITUCIONAL'}
+              <Text style={[styles.confirmTitle, { color: colors.text }]}>
+                {options.title}
               </Text>
-              <Text style={styles.confirmTitle}>{options.title}</Text>
             </View>
           </View>
 
           {/* Mensaje Descriptivo */}
-          <Text style={styles.confirmMessage}>{options.message}</Text>
+          <Text style={[styles.confirmMessage, { color: colors.textSecondary }]}>
+            {options.message}
+          </Text>
 
-          {/* Botones de Decisión */}
+          {/* Botones Simétricos 50% / 50% */}
           <View style={styles.confirmActionsRow}>
-            <TouchableOpacity
+            <Pressable
               onPress={handleCancel}
-              style={styles.cancelBtn}
-              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={options.cancelText || 'Cancelar'}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              style={({ pressed }) => [
+                styles.cancelBtn,
+                {
+                  borderColor: colors.border,
+                  backgroundColor: pressed
+                    ? colors.surfaceSubtle
+                    : colors.surface,
+                },
+              ]}
             >
-              <Text style={styles.cancelBtnText}>{options.cancelText || 'Cancelar'}</Text>
-            </TouchableOpacity>
+              <Text
+                style={[
+                  styles.cancelBtnText,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                {options.cancelText || 'Cancelar'}
+              </Text>
+            </Pressable>
 
-            <TouchableOpacity
+            <Pressable
               onPress={handleConfirm}
-              style={[styles.confirmBtn, { backgroundColor: confirmBtnBg }]}
-              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={options.confirmText || 'Confirmar'}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              style={({ pressed }) => [
+                styles.confirmBtn,
+                {
+                  backgroundColor: confirmBtnBg,
+                  opacity: pressed ? 0.88 : 1,
+                },
+              ]}
             >
-              <Text style={styles.confirmBtnText}>{options.confirmText || 'Confirmar'}</Text>
-            </TouchableOpacity>
+              <Text
+                style={[
+                  styles.confirmBtnText,
+                  { color: colors.onPrimary },
+                ]}
+              >
+                {options.confirmText || 'Confirmar'}
+              </Text>
+            </Pressable>
           </View>
         </View>
       </View>
@@ -344,14 +417,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const show = useCallback((options: ToastOptions | string): string => {
-    const id = (typeof options === 'object' && options.id) || `toast-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const id =
+      (typeof options === 'object' && options.id) ||
+      `toast-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
     const normalized: ToastItem =
       typeof options === 'string'
         ? {
             id,
             type: 'info',
             message: options,
-            duration: 3500,
+            duration: 2500,
             createdAt: Date.now(),
           }
         : {
@@ -359,17 +434,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             type: options.type || 'info',
             title: options.title,
             message: options.message,
-            duration: options.duration !== undefined ? options.duration : options.type === 'error' ? 5000 : 3500,
+            duration:
+              options.duration !== undefined
+                ? options.duration
+                : options.type === 'error'
+                ? 3800
+                : 2500,
             action: options.action,
             onDismiss: options.onDismiss,
             createdAt: Date.now(),
           };
 
-    setToasts((prev) => {
-      // Máximo 3 toasts concurrentes para evitar sobrecarga en pantalla
-      const trimmed = prev.length >= 3 ? prev.slice(prev.length - 2) : prev;
-      return [...trimmed, normalized];
-    });
+    // Mantener solo la notificación más reciente para evitar apilamiento visual
+    setToasts([normalized]);
 
     return id;
   }, []);
@@ -397,28 +474,44 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   };
 
   const success = useCallback(
-    (titleOrMsg: string, msgOrOpts?: string | Partial<ToastOptions>, extra?: Partial<ToastOptions>) => {
+    (
+      titleOrMsg: string,
+      msgOrOpts?: string | Partial<ToastOptions>,
+      extra?: Partial<ToastOptions>
+    ) => {
       return show(normalizeParams('success', titleOrMsg, msgOrOpts, extra));
     },
     [show]
   );
 
   const error = useCallback(
-    (titleOrMsg: string, msgOrOpts?: string | Partial<ToastOptions>, extra?: Partial<ToastOptions>) => {
+    (
+      titleOrMsg: string,
+      msgOrOpts?: string | Partial<ToastOptions>,
+      extra?: Partial<ToastOptions>
+    ) => {
       return show(normalizeParams('error', titleOrMsg, msgOrOpts, extra));
     },
     [show]
   );
 
   const warning = useCallback(
-    (titleOrMsg: string, msgOrOpts?: string | Partial<ToastOptions>, extra?: Partial<ToastOptions>) => {
+    (
+      titleOrMsg: string,
+      msgOrOpts?: string | Partial<ToastOptions>,
+      extra?: Partial<ToastOptions>
+    ) => {
       return show(normalizeParams('warning', titleOrMsg, msgOrOpts, extra));
     },
     [show]
   );
 
   const info = useCallback(
-    (titleOrMsg: string, msgOrOpts?: string | Partial<ToastOptions>, extra?: Partial<ToastOptions>) => {
+    (
+      titleOrMsg: string,
+      msgOrOpts?: string | Partial<ToastOptions>,
+      extra?: Partial<ToastOptions>
+    ) => {
       return show(normalizeParams('info', titleOrMsg, msgOrOpts, extra));
     },
     [show]
@@ -440,7 +533,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     confirm,
   };
 
-  // Registrar handler global para que llamadas estáticas o en callbacks funcionen
   useEffect(() => {
     __setMockToastHandler(contextValue);
     return () => {
@@ -454,7 +546,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={contextValue}>
       {children}
 
-      {/* Contenedor Flotante de Toasts */}
       {toasts.length > 0 && (
         <View
           style={[
@@ -474,7 +565,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         </View>
       )}
 
-      {/* Modal de Confirmación Institucional */}
       <ConfirmModal
         options={confirmOptions}
         onClose={() => setConfirmOptions(null)}
@@ -487,252 +577,175 @@ const styles = StyleSheet.create({
   container: {
     position: 'absolute',
     zIndex: 99999,
-    gap: 10,
     pointerEvents: 'box-none',
   },
   containerMobile: {
-    top: Platform.OS === 'ios' ? 48 : 20,
+    top: Platform.OS === 'ios' ? 46 : 12,
     left: 16,
     right: 16,
     alignItems: 'center',
   },
   containerDesktop: {
-    top: 24,
-    right: 24,
-    maxWidth: 420,
+    top: 16,
+    right: 20,
+    maxWidth: 360,
     width: '100%',
     alignItems: 'flex-end',
   },
   toastCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    overflow: 'hidden',
-    ...Platform.select({
-      web: {
-        boxShadow: '0 10px 30px -5px rgba(6, 32, 17, 0.12), 0 4px 10px -2px rgba(6, 32, 17, 0.05)',
-      } as any,
-      default: {
-        shadowColor: '#062011',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.15,
-        shadowRadius: 10,
-        elevation: 8,
-      },
-    }),
+    paddingVertical: 7,
+    paddingLeft: 9,
+    paddingRight: 7,
+    gap: 9,
+    ...Shadows.tactile2,
   },
   toastCardMobile: {
-    width: '100%',
-    maxWidth: 420,
+    alignSelf: 'center',
+    maxWidth: 344,
+    minWidth: 210,
   },
   toastCardDesktop: {
-    width: 390,
+    alignSelf: 'flex-end',
+    maxWidth: 360,
+    minWidth: 220,
   },
-  toastInnerContent: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingTop: 12,
-    paddingBottom: 12,
-    paddingLeft: 12,
-    paddingRight: 10,
-  },
-  iconWrapper: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+  statusBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: Radius.xs,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
-    marginTop: 1,
+    flexShrink: 0,
   },
   textContainer: {
-    flex: 1,
-    paddingRight: 6,
-  },
-  toastHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 3,
-    flexWrap: 'wrap',
-  },
-  categoryBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 4,
-    borderWidth: 1,
-  },
-  categoryBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-    textTransform: 'uppercase',
+    flexShrink: 1,
+    minWidth: 0,
+    gap: 1,
   },
   toastTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#062011',
-    letterSpacing: -0.2,
-    lineHeight: 18,
-    flexShrink: 1,
+    fontFamily: Fonts.heading,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: -0.15,
+    lineHeight: 15,
   },
   toastMessage: {
-    fontSize: 12.5,
-    fontWeight: '400',
-    color: '#3F4940',
-    lineHeight: 18,
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    lineHeight: 14,
   },
   actionButton: {
-    marginTop: 8,
-    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 6,
-    backgroundColor: '#F0F5F1',
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: Radius.xs,
     borderWidth: 1,
-    borderColor: '#D7E3D9',
+    flexShrink: 0,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
   actionButtonText: {
-    fontSize: 11.5,
+    fontFamily: Fonts.body,
+    fontSize: 10.5,
     fontWeight: '700',
   },
+  closeDivider: {
+    width: 1,
+    height: 14,
+    marginLeft: 2,
+    flexShrink: 0,
+  },
   closeButton: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 20,
+    height: 20,
+    borderRadius: Radius.xs,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F4F7F5',
-    marginLeft: 4,
-    marginTop: 1,
+    flexShrink: 0,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
-  progressBarTrack: {
-    height: 2.5,
-    width: '100%',
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-  },
-
-  // Modal de Confirmación Moderno
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(6, 32, 17, 0.65)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 16,
-    ...Platform.select({
-      web: {
-        backdropFilter: 'blur(8px)',
-      } as any,
-    }),
+    padding: Spacing.md,
   },
   confirmBox: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 22,
-    maxWidth: 440,
+    borderRadius: Radius.lg,
+    padding: Spacing.md + 2,
+    maxWidth: 400,
     width: '100%',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    ...Platform.select({
-      web: {
-        boxShadow: '0 20px 40px -10px rgba(6, 32, 17, 0.35)',
-      } as any,
-      default: {
-        shadowColor: '#062011',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.25,
-        shadowRadius: 16,
-        elevation: 12,
-      },
-    }),
+    ...Shadows.dialog,
   },
   confirmHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 8,
+    gap: 10,
   },
   confirmIconRing: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 32,
+    height: 32,
+    borderRadius: Radius.sm,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
   },
   confirmHeaderTexts: {
     flex: 1,
   },
-  confirmSubtitle: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    color: '#6F7A6F',
-    textTransform: 'uppercase',
-    marginBottom: 2,
-  },
   confirmTitle: {
-    fontSize: 17,
+    fontFamily: Fonts.heading,
+    fontSize: 15,
     fontWeight: '700',
-    color: '#062011',
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
   },
   confirmMessage: {
-    fontSize: 13.5,
-    color: '#3F4940',
-    lineHeight: 20,
-    marginBottom: 20,
+    fontFamily: Fonts.body,
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginBottom: Spacing.md,
   },
   confirmActionsRow: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
   },
   cancelBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 10,
+    flex: 1,
+    minHeight: 38,
+    paddingVertical: 6,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: '#CBD5CF',
-    backgroundColor: '#F8FAFC',
     alignItems: 'center',
     justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
   cancelBtnText: {
-    fontSize: 13.5,
+    fontFamily: Fonts.body,
+    fontSize: 12.5,
     fontWeight: '600',
-    color: '#3F4940',
   },
   confirmBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 10,
+    flex: 1,
+    minHeight: 38,
+    paddingVertical: 6,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    ...Platform.select({
-      web: {
-        boxShadow: '0 2px 6px rgba(0, 0, 0, 0.12)',
-      } as any,
-      default: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.15,
-        shadowRadius: 4,
-        elevation: 3,
-      },
-    }),
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
   confirmBtnText: {
-    fontSize: 13.5,
+    fontFamily: Fonts.body,
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#FFFFFF',
   },
 });

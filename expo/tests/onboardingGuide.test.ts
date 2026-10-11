@@ -30,6 +30,13 @@ import {
   setOnboardingCompleted,
   resetOnboarding,
   resetAllOnboarding,
+  subscribeTourWizardStep,
+  emitTourWizardStep,
+  startGlobalTour,
+  stopGlobalTour,
+  getGlobalTourSession,
+  updateGlobalTourSession,
+  subscribeGlobalTourSession,
 } from '../src/services/onboardingService';
 
 // Patrón Regex estricto para detección de emojis según AGENTS.md
@@ -229,7 +236,110 @@ describe('VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol', () 
         step.highlights.forEach((h) => {
           expect(h.includes('—')).toBe(false);
         });
+        step.targets.forEach((t) => {
+          expect(t.title.includes('—')).toBe(false);
+          expect(t.detail.includes('—')).toBe(false);
+          expect(EMOJI_REGEX.test(t.title)).toBe(false);
+          expect(EMOJI_REGEX.test(t.detail)).toBe(false);
+        });
       });
+    });
+
+    it('sincroniza los focos Spotlight vista por vista y el canal reactivo del asistente de 4 pasos', () => {
+      PRODUCER_ONBOARDING_STEPS.forEach((step) => {
+        expect(step.targets.length).toBeGreaterThanOrEqual(2);
+        expect(step.route.startsWith('/(productor)')).toBe(true);
+      });
+
+      ADMIN_ONBOARDING_STEPS.forEach((step) => {
+        expect(step.targets.length).toBeGreaterThanOrEqual(1);
+        expect(step.route.startsWith('/(admin)')).toBe(true);
+      });
+
+      let receivedStep: number | null = null;
+      const unsubscribe = subscribeTourWizardStep((s) => {
+        receivedStep = s;
+      });
+      emitTourWizardStep(3);
+      expect(receivedStep as unknown as number).toBe(3);
+      unsubscribe();
+    });
+
+    it('mantiene la sesión global del tour entre módulos y garantiza explicaciones concisas', () => {
+      const allSteps = [...PRODUCER_ONBOARDING_STEPS, ...ADMIN_ONBOARDING_STEPS];
+      allSteps.forEach((step) => {
+        step.targets.forEach((t) => {
+          expect(Boolean(t.route)).toBe(true);
+          expect(t.detail.length).toBeLessThanOrEqual(95);
+        });
+      });
+
+      // Verifica que el tour de Productor inicia estrictamente en Inicio y avanza en orden
+      const producerRoutes = PRODUCER_ONBOARDING_STEPS.flatMap((s) =>
+        s.targets.map((t) => t.route)
+      );
+      expect(producerRoutes[0]).toBe('/(productor)');
+      expect(producerRoutes).toEqual([
+        '/(productor)',
+        '/(productor)',
+        '/(productor)/lot/1',
+        '/(productor)/register-activity',
+        '/(productor)/register-activity',
+        '/(productor)/register-activity',
+        '/(productor)/register-activity',
+        '/(productor)/offline-queue',
+        '/(productor)',
+      ]);
+
+      // Verifica que el tour de Administrador inicia en Inicio y avanza en orden
+      const adminRoutes = ADMIN_ONBOARDING_STEPS.flatMap((s) =>
+        s.targets.map((t) => t.route)
+      );
+      expect(adminRoutes[0]).toBe('/(admin)');
+      expect(adminRoutes).toEqual([
+        '/(admin)',
+        '/(admin)',
+        '/(admin)/producers',
+        '/(admin)/producers',
+        '/(admin)/lots',
+        '/(admin)/lots',
+        '/(admin)/settings',
+        '/(admin)/settings',
+      ]);
+
+      // Verifica que el modal Coachmark móvil sea minimalista (sin barras de pestañas redundantes)
+      const fs = require('fs');
+      const path = require('path');
+      const modalSource = fs.readFileSync(
+        path.resolve(__dirname, '../src/components/modals/OnboardingGuideModal.tsx'),
+        'utf-8'
+      );
+      expect(modalSource).toContain('clampSpotlightHole');
+      expect(modalSource).not.toContain('moduleTabsRow');
+      expect(modalSource).not.toContain('focusPillsRow');
+      expect(modalSource).not.toContain('spotlightTagPill');
+
+      const events: Array<{ active: boolean; stepIndex: number; focusIndex: number }> = [];
+      const unsub = subscribeGlobalTourSession((sess) => {
+        events.push({
+          active: sess.active,
+          stepIndex: sess.stepIndex,
+          focusIndex: sess.focusIndex,
+        });
+      });
+
+      startGlobalTour('productor', 0, 0);
+      expect(getGlobalTourSession().active).toBe(true);
+      expect(getGlobalTourSession().role).toBe('productor');
+
+      updateGlobalTourSession({ stepIndex: 2, focusIndex: 1 });
+      expect(getGlobalTourSession().stepIndex).toBe(2);
+      expect(getGlobalTourSession().focusIndex).toBe(1);
+
+      stopGlobalTour();
+      expect(getGlobalTourSession().active).toBe(false);
+      expect(events.length).toBe(3);
+      unsub();
     });
   });
 });

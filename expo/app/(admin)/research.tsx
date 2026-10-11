@@ -1,12 +1,10 @@
 // expo/app/(admin)/research.tsx
-// Modulo de Investigacion Cientifica (Tesis Andarapa: Pretest/Posttest N=14 y SPSS)
-// Andean Botanical Precision • Cero Emojis • Cero Em-Dashes • Lucide Icons
-// Matriz Cuasi-Experimental N=14, t de Student Pareada y Tarjetas de Exportacion
+// Módulo Aislado de Investigación Científica (Tesis Andarapa: Pretest/Posttest N=14 y SPSS)
+// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Lucide Icons
 
 import React, { useState, useMemo } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   Pressable,
   TextInput,
@@ -14,33 +12,11 @@ import {
   Platform,
   Linking,
 } from 'react-native';
-import {
-  FlaskConical,
-  FileSpreadsheet,
-  FileCode,
-  Download,
-  TrendingUp,
-  CheckCircle2,
-  ShieldCheck,
-  Award,
-  Search,
-  Plus,
-  QrCode,
-  Users,
-  Sprout,
-  Sparkles,
-  ChevronRight,
-  Info,
-  Check,
-  Binary,
-  Layers,
-  ArrowRight,
-  LandPlot,
-} from 'lucide-react-native';
 import { useApp } from '../../src/context/AppProvider';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useResponsive } from '../../src/theme/useResponsive';
-import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
+import { Icon } from '../../src/theme/icons';
+import { Radius, Spacing, Fonts } from '../../src/theme/tokens';
 import {
   Card,
   Badge,
@@ -49,13 +25,13 @@ import {
   StatCard,
   useToast,
 } from '../../src/components';
+import { TourTarget, CalligraphRNText as Text } from '../../src/components/ui';
 import { AssessmentModal } from '../../src/components/modals/AssessmentModal';
 import { getBaseApiUrl } from '../../src/api/client';
 import {
   buildResearchMatrix,
   calculateResearchStats,
   getSusRating,
-  type ResearchRow,
 } from '../../src/utils/researchData';
 import { useDebounce } from '../../src/hooks/useDebounce';
 
@@ -63,7 +39,7 @@ const COMMUNITIES_FILTER = ['TODAS', 'Huancas', 'Chuspi', 'Andarapa Centro', 'Tu
 
 export default function ResearchScreen() {
   const { token, snapshot } = useApp();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { isDesktop } = useResponsive();
   const toast = useToast();
 
@@ -73,24 +49,20 @@ export default function ResearchScreen() {
   const debouncedFilter = useDebounce(filterText, 200);
   const [selectedCommunity, setSelectedCommunity] = useState<string>('TODAS');
 
-  // Modales
   const [isAssessmentModalVisible, setIsAssessmentModalVisible] = useState(false);
   const [selectedProducerForAssessment, setSelectedProducerForAssessment] = useState<string | undefined>(undefined);
   const [defaultInstrumentForModal, setDefaultInstrumentForModal] = useState<
     'VD_GESTION_AGRICOLA' | 'VI_SISTEMA_QR' | 'SUS_USABILIDAD'
   >('VD_GESTION_AGRICOLA');
 
-  // Matriz completa N=14 cruzando productores con evaluaciones del Snapshot
   const fullMatrix = useMemo(() => {
     return buildResearchMatrix(snapshot?.producers, snapshot?.assessments);
   }, [snapshot?.producers, snapshot?.assessments]);
 
-  // Estadisticos de la muestra N=14
   const stats = useMemo(() => {
     return calculateResearchStats(fullMatrix);
   }, [fullMatrix]);
 
-  // Filtro de filas de la matriz
   const filteredRows = useMemo(() => {
     return fullMatrix.filter((row) => {
       const matchesText =
@@ -107,7 +79,6 @@ export default function ResearchScreen() {
     });
   }, [fullMatrix, debouncedFilter, selectedCommunity]);
 
-  // Disparador de descargas de archivos de investigacion
   const triggerDownload = (url: string, filename: string) => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       const a = document.createElement('a');
@@ -124,17 +95,17 @@ export default function ResearchScreen() {
   const handleDownloadSyntax = () => {
     const url = `${getBaseApiUrl()}/api/export/spss/syntax`;
     triggerDownload(url, 'agronex_analisis_spss.sps');
-    const msg = 'Descarga iniciada: agronex_analisis_spss.sps (Sintaxis oficial IBM SPSS)';
+    const msg = 'Descarga iniciada: agronex_analisis_spss.sps';
     setDownloadMsg(msg);
-    toast.success('Descarga Iniciada', 'Sintaxis oficial IBM SPSS generada para contrastacion de hipotesis.');
+    toast.success('Descarga Iniciada', 'Sintaxis oficial IBM SPSS generada.');
   };
 
   const handleDownloadData = () => {
     const url = `${getBaseApiUrl()}/api/export/spss/data?token=${encodeURIComponent(token || '')}`;
     triggerDownload(url, 'agronex_matriz_datos.csv');
-    const msg = 'Descarga iniciada: agronex_matriz_datos.csv (Matriz de datos del estudio cuasi-experimental)';
+    const msg = 'Descarga iniciada: agronex_matriz_datos.csv';
     setDownloadMsg(msg);
-    toast.success('Descarga Iniciada', 'Matriz de datos cuasi-experimental exportada en CSV.');
+    toast.success('Descarga Iniciada', 'Matriz de datos exportada en CSV.');
   };
 
   const handleOpenAssessment = (
@@ -154,17 +125,16 @@ export default function ResearchScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      {/* Cabecera Principal */}
       <Header
-        title="Investigacion Cientifica"
-        subtitle="Matriz SPSS N=14 • Tesis Palto Hass Andarapa"
+        title="Investigación"
+        subtitle="Matriz SPSS (N=14) · Andarapa"
         showBack
         rightAction={
           <Button
-            title="Nueva Evaluacion"
+            title="Evaluar"
             variant="primary"
             size="sm"
-            icon={<Plus size={15} color="#FFFFFF" />}
+            icon={<Icon name="add" size={14} color={colors.onPrimary} />}
             onPress={() => handleOpenAssessment()}
           />
         }
@@ -176,379 +146,300 @@ export default function ResearchScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.webWrapper, isDesktop && styles.webWrapperDesktop]}>
-          {/* Banner de Mensaje de Descarga Activa */}
           {downloadMsg && (
-            <Card
-              variant="highlight"
+            <View
               style={[
-                styles.msgCard,
+                styles.msgBanner,
                 {
                   backgroundColor: colors.primarySoft,
                   borderColor: colors.primaryBorder,
                 },
               ]}
             >
-              <View style={styles.msgRow}>
-                <CheckCircle2 size={18} color={colors.primary} style={{ marginRight: 8 }} />
-                <Text style={[styles.msgText, { color: colors.primary }]}>{downloadMsg}</Text>
-                <Pressable
-                  onPress={() => setDownloadMsg(null)}
-                  style={styles.closeMsgBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cerrar aviso de descarga"
-                >
-                  <Text style={[styles.closeMsgText, { color: colors.textSecondary }]}>Cerrar</Text>
-                </Pressable>
-              </View>
-            </Card>
+              <Icon name="check-circle" size={15} color={colors.primary} />
+              <Text style={[styles.msgText, { color: colors.primary }]} numberOfLines={1}>
+                {downloadMsg}
+              </Text>
+              <Pressable
+                onPress={() => setDownloadMsg(null)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar aviso de descarga"
+              >
+                <Icon name="close" size={14} color={colors.textSecondary} />
+              </Pressable>
+            </View>
           )}
 
-          {/* Tarjetas de Medias Comparativas (4 Columnas en Desktop) */}
+          {/* 4 KPIs Comparativos Compactos */}
           <View style={isDesktop ? styles.statsGridDesktop : styles.statsGrid}>
             <StatCard
-              label="Variable Dep. (VD)"
-              value={`${stats.avgVdPre} -> ${stats.avgVdPost}`}
+              label="VD Gestión Agrícola"
+              value={`${stats.avgVdPre} → ${stats.avgVdPost}`}
               subtext={
                 stats.vdTest
-                  ? `Delta media de +${stats.vdTest.meanDiff.toFixed(1)} puntos`
-                  : 'Gestion agricola del palto'
+                  ? `Delta +${stats.vdTest.meanDiff.toFixed(1)} pts`
+                  : 'Gestión agrícola'
               }
-              icon={<Sprout size={20} color={colors.primary} />}
-              variant="highlight"
+              icon={<Icon name="sprout" size={16} color={colors.primary} />}
+              style={isDesktop ? styles.statCardDesktop : styles.statCardMobile}
             />
 
             <StatCard
-              label="Variable Indep. (VI)"
-              value={`${stats.avgViPre} -> ${stats.avgViPost}`}
+              label="VI Sistema QR"
+              value={`${stats.avgViPre} → ${stats.avgViPost}`}
               subtext={
                 stats.viTest
-                  ? `Delta media de +${stats.viTest.meanDiff.toFixed(1)} puntos`
-                  : 'Sistema de trazabilidad QR'
+                  ? `Delta +${stats.viTest.meanDiff.toFixed(1)} pts`
+                  : 'Trazabilidad QR'
               }
-              icon={<QrCode size={20} color={colors.primary} />}
-              variant="highlight"
+              icon={<Icon name="qr-code" size={16} color={colors.primary} />}
+              style={isDesktop ? styles.statCardDesktop : styles.statCardMobile}
             />
 
             <StatCard
-              label="Usabilidad SUS"
+              label="Escala SUS"
               value={`${stats.avgSus} / 100`}
-              subtext={`Grado ${susInfo.grade} • ${susInfo.adjective}`}
-              icon={<Award size={20} color={colors.harvest} />}
+              subtext={`Grado ${susInfo.grade} · ${susInfo.adjective}`}
+              icon={<Icon name="verified" size={16} color={colors.harvest} />}
+              style={isDesktop ? styles.statCardDesktop : styles.statCardMobile}
             />
 
             <StatCard
-              label="Muestra Cuasi-Experimental"
-              value="N=14 Sujetos"
-              subtext="100% Cobertura Andarapa"
-              icon={<Users size={20} color={colors.primary} />}
+              label="Muestra Censo"
+              value="N = 14"
+              subtext="100% Andarapa"
+              icon={<Icon name="users" size={16} color={colors.primary} />}
+              style={isDesktop ? styles.statCardDesktop : styles.statCardMobile}
             />
           </View>
 
-          {/* Fila Bento en Desktop: Ficha de Hipotesis y Acciones de Exportacion */}
+          {/* Fila Bento: Prueba t de Student y Exportación */}
           <View style={isDesktop ? styles.bentoRowDesktop : styles.bentoColMobile}>
-            {/* Tarjeta de Contrastacion de Hipotesis Estadistica (t de Student) */}
-            <Card
-              style={[
-                styles.hypothesisCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-                isDesktop && styles.hypothesisCardDesktop,
-              ]}
-            >
-              {/* Encabezado con selector de variable */}
-              <View style={[styles.cardHeaderRow, { borderBottomColor: colors.border }]}>
-                <View style={styles.cardHeaderLeft}>
-                  <View
-                    style={[
-                      styles.iconCircle,
-                      { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder },
-                    ]}
-                  >
-                    <FlaskConical size={18} color={colors.primary} />
-                  </View>
-                  <View>
-                    <Text style={[styles.cardHeaderTitle, { color: colors.text }]}>
-                      Prueba t de Student Pareada
-                    </Text>
-                    <Text style={[styles.cardHeaderSub, { color: colors.textSecondary }]}>
-                      Muestras Relacionadas (Pretest vs Posttest • N=14)
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Segmento de seleccion de variable para la prueba */}
-                <View style={styles.variableSelector}>
-                  <Pressable
-                    onPress={() => setSelectedVariable('VD')}
-                    style={[
-                      styles.varTab,
-                      selectedVariable === 'VD'
-                        ? [styles.varTabActive, { backgroundColor: colors.primary, borderColor: colors.primary }]
-                        : { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.varTabText,
-                        selectedVariable === 'VD' ? styles.varTabTextActive : { color: colors.textSecondary },
-                      ]}
-                    >
-                      VD: Gestion
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => setSelectedVariable('VI')}
-                    style={[
-                      styles.varTab,
-                      selectedVariable === 'VI'
-                        ? [styles.varTabActive, { backgroundColor: colors.primary, borderColor: colors.primary }]
-                        : { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.varTabText,
-                        selectedVariable === 'VI' ? styles.varTabTextActive : { color: colors.textSecondary },
-                      ]}
-                    >
-                      VI: QR
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-
-              {/* Planteamiento Formal de Hipotesis */}
-              <View style={styles.hypothesisList}>
-                <View style={[styles.hypothesisBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
-                  <Text style={[styles.hypothesisTag, { color: colors.textMuted }]}>
-                    HIPOTESIS NULA (H0):
-                  </Text>
-                  <Text style={[styles.hypothesisText, { color: colors.textSecondary }]}>
-                    La implementacion del sistema de trazabilidad NO genera una mejora estadisticamente significativa en la {selectedVariable === 'VD' ? 'gestion agricola del palto Hass' : 'adopcion y trazabilidad del huerto'} en Andarapa.
-                  </Text>
-                </View>
-
-                <View style={[styles.hypothesisBox, { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder }]}>
-                  <Text style={[styles.hypothesisTag, { color: colors.primary }]}>
-                    HIPOTESIS ALTERNA (H1):
-                  </Text>
-                  <Text style={[styles.hypothesisText, { color: colors.text }]}>
-                    La implementacion del sistema de trazabilidad GENERA una mejora estadisticamente significativa en la {selectedVariable === 'VD' ? 'gestion agricola del palto Hass' : 'adopcion y trazabilidad del huerto'} en Andarapa (p &lt; 0.05).
-                  </Text>
-                </View>
-              </View>
-
-              {/* Banner de Confirmacion Estadistica y Metricas */}
-              <View
-                style={[
-                  styles.verdictBanner,
-                  {
-                    backgroundColor: colors.surfaceSubtle,
-                    borderColor: activeVerdict === 'SIGNIFICANT' ? colors.primaryBorder : colors.border,
-                  },
-                ]}
-              >
-                <View style={styles.verdictTopRow}>
-                  <Badge
-                    size="md"
-                    variant={activeVerdict === 'SIGNIFICANT' ? 'success' : 'warning'}
-                    iconName={activeVerdict === 'SIGNIFICANT' ? 'verified' : 'hourglass-empty'}
-                    label={
-                      activeVerdict === 'SIGNIFICANT'
-                        ? 'Hipotesis H1 Confirmada (p < 0.001)'
-                        : 'Sin Rechazo de H0'
-                    }
-                  />
-
-                  <View
-                    style={[
-                      styles.confidencePill,
-                      { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder },
-                    ]}
-                  >
-                    <ShieldCheck size={12} color={colors.primary} />
-                    <Text style={[styles.confidencePillText, { color: colors.primary }]}>
-                      95% Nivel de Confianza (alpha = 0.05)
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Grid de Valores Estadisticos */}
-                <View style={styles.statsMetricsGrid}>
-                  <View style={[styles.metricItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <Text style={[styles.metricLabel, { color: colors.textMuted }]}>t calculada</Text>
-                    <Text style={[styles.metricValue, { color: colors.primary }]}>
-                      {activeTest ? activeTest.t.toFixed(2) : '-'}
-                    </Text>
-                  </View>
-
-                  <View style={[styles.metricItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <Text style={[styles.metricLabel, { color: colors.textMuted }]}>t critico (gl=13)</Text>
-                    <Text style={[styles.metricValue, { color: colors.text }]}>2.160</Text>
-                  </View>
-
-                  <View style={[styles.metricItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Valor p</Text>
-                    <Text style={[styles.metricValue, { color: colors.primary }]}>
-                      {activeVerdict === 'SIGNIFICANT' ? '< 0.001' : '>= 0.05'}
-                    </Text>
-                  </View>
-
-                  <View style={[styles.metricItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <Text style={[styles.metricLabel, { color: colors.textMuted }]}>d de Cohen</Text>
-                    <Text style={[styles.metricValue, { color: colors.harvest }]}>
-                      {activeCohenD > 0 ? `${activeCohenD.toFixed(2)}` : '-'}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Texto de Interpretacion Agronomica */}
-                <Text style={[styles.interpretationText, { color: colors.textSecondary }]}>
-                  {activeVerdict === 'SIGNIFICANT'
-                    ? `Dado que el valor t calculado (${activeTest?.t.toFixed(2)}) supera ampliamente el valor critico tabular (2.160) con 13 grados de libertad, se rechaza la hipotesis nula H0. Se demuestra formalmente una mejora muy significativa en la muestra de 14 productores de Andarapa.`
-                    : 'Los datos registrados aun no alcanzan el umbral de significancia estadistica para contrastar la hipotesis con el 95% de confianza.'}
-                </Text>
-              </View>
-            </Card>
-
-            {/* Tarjeta de Acciones de Exportacion Cientifica (SPSS y CSV) */}
-            <Card
-              style={[
-                styles.exportCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-                isDesktop && styles.exportCardDesktop,
-              ]}
-            >
-              <View style={[styles.cardHeaderRow, { borderBottomColor: colors.border }]}>
-                <View style={styles.cardHeaderLeft}>
-                  <View
-                    style={[
-                      styles.iconCircle,
-                      { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder },
-                    ]}
-                  >
-                    <Download size={18} color={colors.primary} />
-                  </View>
-                  <View>
-                    <Text style={[styles.cardHeaderTitle, { color: colors.text }]}>
-                      Exportacion de Instrumentos
-                    </Text>
-                    <Text style={[styles.cardHeaderSub, { color: colors.textSecondary }]}>
-                      Sintaxis IBM SPSS y Matriz Tabulada (N=14)
-                    </Text>
-                  </View>
-                </View>
-              </View>
-
-              {/* Descripciones de los dos instrumentos de descarga */}
-              <View style={styles.exportListCol}>
-                {/* Opcion 1: Sintaxis SPSS (.sps) */}
-                <View
+            {/* Tarjeta Compacta de Prueba t de Student */}
+            <View style={isDesktop ? styles.hypothesisCardDesktop : undefined}>
+              <TourTarget id="admin-research-hypothesis" padding={0} radius={12} style={styles.tourStretch}>
+                <Card
                   style={[
-                    styles.exportOptionBox,
-                    { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                    styles.hypothesisCard,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                    },
                   ]}
                 >
-                  <View style={styles.exportOptionHeader}>
-                    <View
-                      style={[
-                        styles.fileTypeBadge,
-                        { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder },
-                      ]}
-                    >
-                      <FileCode size={14} color={colors.primary} />
-                      <Text style={[styles.fileTypeBadgeText, { color: colors.primary }]}>
-                        .SPS • SINTAXIS SPSS
+                  <View style={styles.cardHeaderRow}>
+                    <View style={styles.cardHeaderLeft}>
+                      <Icon name="science" size={16} color={colors.primary} />
+                      <Text style={[styles.cardHeaderTitle, { color: colors.text }]}>
+                        Prueba t Pareada (N=14)
                       </Text>
                     </View>
-                    <Text style={[styles.fileNameText, { color: colors.textMuted }]}>
-                      agronex_analisis_spss.sps
+
+                    <View
+                      style={[
+                        styles.variableSelector,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                      ]}
+                    >
+                      <Pressable
+                        onPress={() => setSelectedVariable('VD')}
+                        hitSlop={6}
+                        style={[
+                          styles.varTab,
+                          selectedVariable === 'VD' && { backgroundColor: colors.primary },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.varTabText,
+                            selectedVariable === 'VD'
+                              ? { color: colors.onPrimary, fontWeight: '700' }
+                              : { color: colors.textSecondary },
+                          ]}
+                        >
+                          VD
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() => setSelectedVariable('VI')}
+                        hitSlop={6}
+                        style={[
+                          styles.varTab,
+                          selectedVariable === 'VI' && { backgroundColor: colors.primary },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.varTabText,
+                            selectedVariable === 'VI'
+                              ? { color: colors.onPrimary, fontWeight: '700' }
+                              : { color: colors.textSecondary },
+                          ]}
+                        >
+                          VI
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+
+                  {/* Veredicto e Hipótesis en 1 línea limpia */}
+                  <View style={styles.verdictTopRow}>
+                    <Badge
+                      size="sm"
+                      variant={activeVerdict === 'SIGNIFICANT' ? 'success' : 'warning'}
+                      iconName={activeVerdict === 'SIGNIFICANT' ? 'verified' : 'hourglass-empty'}
+                      label={
+                        activeVerdict === 'SIGNIFICANT'
+                          ? 'H1 Confirmada (p < 0.001)'
+                          : 'Sin Rechazo de H0'
+                      }
+                    />
+                    <Text style={[styles.confidencePillText, { color: colors.textMuted }]}>
+                      H1: Post &gt; Pre · IC 95% (α = 0.05)
                     </Text>
                   </View>
 
-                  <Text style={[styles.exportOptionDesc, { color: colors.textSecondary }]}>
-                    Script ejecutable para IBM SPSS Statistics con comandos automatizados para prueba de normalidad Shapiro-Wilk (N=14), t de Student emparejada y rangos de Wilcoxon.
-                  </Text>
-
-                  <Button
-                    title="Descargar Sintaxis SPSS (.sps)"
-                    variant="primary"
-                    size="md"
-                    icon={<FileCode size={16} color="#FFFFFF" />}
-                    onPress={handleDownloadSyntax}
-                    fullWidth
-                  />
-                </View>
-
-                {/* Opcion 2: Matriz CSV (N=14) */}
-                <View
-                  style={[
-                    styles.exportOptionBox,
-                    { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-                  ]}
-                >
-                  <View style={styles.exportOptionHeader}>
-                    <View
-                      style={[
-                        styles.fileTypeBadge,
-                        { backgroundColor: colors.harvestSoft, borderColor: colors.harvest },
-                      ]}
-                    >
-                      <FileSpreadsheet size={14} color={colors.harvest} />
-                      <Text style={[styles.fileTypeBadgeText, { color: colors.harvest }]}>
-                        .CSV • MATRIZ TABULADA
+                  {/* Banda de 4 Indicadores Estadísticos */}
+                  <View
+                    style={[
+                      styles.statsMetricsStrip,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                    ]}
+                  >
+                    <View style={[styles.metricItem, { borderRightColor: colors.border }]}>
+                      <Text style={[styles.metricLabel, { color: colors.textMuted }]}>t calc.</Text>
+                      <Text style={[styles.metricValue, { color: colors.primary }]}>
+                        {activeTest ? activeTest.t.toFixed(2) : '-'}
                       </Text>
                     </View>
-                    <Text style={[styles.fileNameText, { color: colors.textMuted }]}>
-                      agronex_matriz_datos.csv
-                    </Text>
+
+                    <View style={[styles.metricItem, { borderRightColor: colors.border }]}>
+                      <Text style={[styles.metricLabel, { color: colors.textMuted }]}>t crít.</Text>
+                      <Text style={[styles.metricValue, { color: colors.text }]}>2.160</Text>
+                    </View>
+
+                    <View style={[styles.metricItem, { borderRightColor: colors.border }]}>
+                      <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Valor p</Text>
+                      <Text style={[styles.metricValue, { color: colors.primary }]}>
+                        {activeVerdict === 'SIGNIFICANT' ? '< 0.001' : '>= 0.05'}
+                      </Text>
+                    </View>
+
+                    <View style={[styles.metricItem, styles.metricItemLast]}>
+                      <Text style={[styles.metricLabel, { color: colors.textMuted }]}>d Cohen</Text>
+                      <Text style={[styles.metricValue, { color: colors.harvest }]}>
+                        {activeCohenD > 0 ? activeCohenD.toFixed(2) : '-'}
+                      </Text>
+                    </View>
                   </View>
-
-                  <Text style={[styles.exportOptionDesc, { color: colors.textSecondary }]}>
-                    Matriz de datos cuasi-experimental con los 14 sujetos del estudio en Andarapa: DNI, VI Pre/Post, VD Pre/Post y puntajes de usabilidad SUS tabulados para analisis inmediato.
-                  </Text>
-
-                  <Button
-                    title="Descargar Matriz CSV (N=14)"
-                    variant="outline"
-                    size="md"
-                    icon={<FileSpreadsheet size={16} color={colors.primary} />}
-                    onPress={handleDownloadData}
-                    fullWidth
-                  />
-                </View>
-              </View>
-            </Card>
-          </View>
-
-          {/* Seccion: Matriz de Datos Cuasi-Experimental (N=14) */}
-          <View style={styles.matrixSectionHeader}>
-            <View>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Matriz de Datos Cuasi-Experimental (N=14)
-              </Text>
-              <Text style={[styles.sectionSub, { color: colors.textSecondary }]}>
-                Puntajes directos de la muestra de productores de palto Hass en Andarapa
-              </Text>
+                </Card>
+              </TourTarget>
             </View>
 
-            <View style={styles.sectionHeaderBadges}>
-              <Badge
-                size="md"
-                variant="success"
-                iconName="verified"
-                label={`${filteredRows.length} de 14 Sujetos`}
-              />
+            {/* Tarjeta Compacta de Instrumentos y Exportación Científica */}
+            <View style={isDesktop ? styles.exportCardDesktop : undefined}>
+              <TourTarget id="admin-research-export" padding={0} radius={12} style={styles.tourStretch}>
+                <Card
+                  style={[
+                    styles.exportCard,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <View style={styles.cardHeaderRow}>
+                    <View style={styles.cardHeaderLeft}>
+                      <Icon name="spss" size={16} color={colors.primary} />
+                      <Text style={[styles.cardHeaderTitle, { color: colors.text }]}>
+                        Instrumentos y Exportación SPSS
+                      </Text>
+                    </View>
+                    <Badge size="sm" variant="neutral" label="IBM SPSS / R" />
+                  </View>
+
+                  <View style={styles.instrumentQuickRow}>
+                    <Pressable
+                      onPress={() => handleOpenAssessment(undefined, 'VD_GESTION_AGRICOLA')}
+                      style={({ pressed }) => [
+                        styles.instrumentChipBtn,
+                        {
+                          backgroundColor: pressed ? colors.primarySoft : colors.surfaceSubtle,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Aplicar Ficha VD Gestión Agrícola"
+                    >
+                      <Icon name="sprout" size={14} color={colors.primary} />
+                      <Text style={[styles.instrumentChipText, { color: colors.text }]}>
+                        Ficha VD
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => handleOpenAssessment(undefined, 'VI_SISTEMA_QR')}
+                      style={({ pressed }) => [
+                        styles.instrumentChipBtn,
+                        {
+                          backgroundColor: pressed ? colors.primarySoft : colors.surfaceSubtle,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Aplicar Ficha VI Sistema QR"
+                    >
+                      <Icon name="qr-code" size={14} color={colors.primary} />
+                      <Text style={[styles.instrumentChipText, { color: colors.text }]}>
+                        Ficha VI
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => handleOpenAssessment(undefined, 'SUS_USABILIDAD')}
+                      style={({ pressed }) => [
+                        styles.instrumentChipBtn,
+                        {
+                          backgroundColor: pressed ? colors.primarySoft : colors.surfaceSubtle,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Aplicar Escala SUS de Usabilidad"
+                    >
+                      <Icon name="verified" size={14} color={colors.harvest} />
+                      <Text style={[styles.instrumentChipText, { color: colors.text }]}>
+                        Escala SUS
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.exportButtonsRow}>
+                    <Button
+                      title="Sintaxis .SPS"
+                      variant="primary"
+                      size="sm"
+                      icon={<Icon name="file-text" size={14} color={colors.onPrimary} />}
+                      onPress={handleDownloadSyntax}
+                      style={{ flex: 1 }}
+                    />
+                    <Button
+                      title="Matriz .CSV (N=14)"
+                      variant="outline"
+                      size="sm"
+                      icon={<Icon name="spss" size={14} color={colors.primary} />}
+                      onPress={handleDownloadData}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                </Card>
+              </TourTarget>
             </View>
           </View>
 
-          {/* Barra de Filtros y Busqueda de la Tabla */}
+          {/* Barra de Filtros y Búsqueda de la Matriz N=14 */}
           <View
             style={[
               styles.filterBar,
@@ -558,7 +449,17 @@ export default function ResearchScreen() {
               },
             ]}
           >
-            {/* Buscador de texto */}
+            <View style={styles.matrixHeaderInline}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                Matriz Experimental
+              </Text>
+              <Badge
+                size="sm"
+                variant="success"
+                label={`${filteredRows.length}/14 sujetos`}
+              />
+            </View>
+
             <View
               style={[
                 styles.searchInputWrapper,
@@ -568,17 +469,21 @@ export default function ResearchScreen() {
                 },
               ]}
             >
-              <Search size={16} color={colors.textMuted} />
+              <Icon name="search" size={15} color={colors.textMuted} />
               <TextInput
                 value={filterText}
                 onChangeText={setFilterText}
-                placeholder="Buscar productor por nombre, DNI o comunidad..."
+                placeholder="Buscar productor, DNI o comunidad..."
                 placeholderTextColor={colors.textMuted}
                 style={[styles.searchInput, { color: colors.text }]}
               />
+              {filterText.length > 0 && (
+                <Pressable onPress={() => setFilterText('')} hitSlop={8}>
+                  <Icon name="close" size={14} color={colors.textMuted} />
+                </Pressable>
+              )}
             </View>
 
-            {/* Chips de filtro por Comunidad */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -590,6 +495,7 @@ export default function ResearchScreen() {
                   <Pressable
                     key={comm}
                     onPress={() => setSelectedCommunity(comm)}
+                    hitSlop={6}
                     style={[
                       styles.commChip,
                       {
@@ -602,12 +508,12 @@ export default function ResearchScreen() {
                       style={[
                         styles.commChipText,
                         {
-                          color: isSelected ? '#FFFFFF' : colors.textSecondary,
+                          color: isSelected ? colors.onPrimary : colors.textSecondary,
                           fontWeight: isSelected ? '700' : '500',
                         },
                       ]}
                     >
-                      {comm}
+                      {comm === 'TODAS' ? 'Todas' : comm}
                     </Text>
                   </Pressable>
                 );
@@ -625,10 +531,12 @@ export default function ResearchScreen() {
               },
             ]}
           >
-            {/* Envoltura scrollable horizontal para pantallas compactas */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={true}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.tableScrollContainer}
+            >
               <View style={styles.tableInner}>
-                {/* Cabecera de la Tabla */}
                 <View
                   style={[
                     styles.tableHeaderRow,
@@ -638,167 +546,189 @@ export default function ResearchScreen() {
                     },
                   ]}
                 >
-                  <Text style={[styles.th, { width: 36, color: colors.textSecondary }]}>#</Text>
-                  <Text style={[styles.th, { width: 220, color: colors.textSecondary }]}>Productor (Andarapa)</Text>
-                  <Text style={[styles.th, { width: 80, textAlign: 'center', color: colors.textSecondary }]}>DNI</Text>
-                  <Text style={[styles.th, { width: 70, textAlign: 'center', color: colors.textSecondary }]}>VD Pre</Text>
-                  <Text style={[styles.th, { width: 70, textAlign: 'center', color: colors.textSecondary }]}>VD Post</Text>
-                  <Text style={[styles.th, { width: 64, textAlign: 'center', color: colors.primary }]}>Δ VD</Text>
-                  <Text style={[styles.th, { width: 70, textAlign: 'center', color: colors.textSecondary }]}>VI Pre</Text>
-                  <Text style={[styles.th, { width: 70, textAlign: 'center', color: colors.textSecondary }]}>VI Post</Text>
-                  <Text style={[styles.th, { width: 64, textAlign: 'center', color: colors.primary }]}>Δ VI</Text>
-                  <Text style={[styles.th, { width: 80, textAlign: 'center', color: colors.harvest }]}>SUS</Text>
-                  <Text style={[styles.th, { width: 100, textAlign: 'center', color: colors.textSecondary }]}>Accion</Text>
+                  <View style={styles.colIndex}>
+                    <Text style={[styles.th, { color: colors.textSecondary }]}>#</Text>
+                  </View>
+                  <View style={styles.colProducer}>
+                    <Text style={[styles.th, { color: colors.textSecondary }]}>Productor</Text>
+                  </View>
+                  <View style={styles.colDni}>
+                    <Text style={[styles.th, { textAlign: 'center', color: colors.textSecondary }]}>DNI</Text>
+                  </View>
+                  <View style={styles.colScore}>
+                    <Text style={[styles.th, { textAlign: 'center', color: colors.textSecondary }]}>VD Pre</Text>
+                  </View>
+                  <View style={styles.colScore}>
+                    <Text style={[styles.th, { textAlign: 'center', color: colors.textSecondary }]}>VD Post</Text>
+                  </View>
+                  <View style={styles.colDelta}>
+                    <Text style={[styles.th, { textAlign: 'center', color: colors.primary }]}>Δ VD</Text>
+                  </View>
+                  <View style={styles.colScore}>
+                    <Text style={[styles.th, { textAlign: 'center', color: colors.textSecondary }]}>VI Pre</Text>
+                  </View>
+                  <View style={styles.colScore}>
+                    <Text style={[styles.th, { textAlign: 'center', color: colors.textSecondary }]}>VI Post</Text>
+                  </View>
+                  <View style={styles.colDelta}>
+                    <Text style={[styles.th, { textAlign: 'center', color: colors.primary }]}>Δ VI</Text>
+                  </View>
+                  <View style={styles.colSus}>
+                    <Text style={[styles.th, { textAlign: 'center', color: colors.harvest }]}>SUS</Text>
+                  </View>
+                  <View style={styles.colAction}>
+                    <Text style={[styles.th, { textAlign: 'right', color: colors.textSecondary }]}>Acción</Text>
+                  </View>
                 </View>
 
-                {/* Filas de Sujetos N=14 */}
-                {filteredRows.map((row, index) => {
-                  const isEven = index % 2 === 0;
-
-                  return (
-                    <View
-                      key={row.producerId}
-                      style={[
-                        styles.tableRow,
-                        {
-                          backgroundColor: isEven ? colors.surface : colors.surfaceSubtle,
-                          borderBottomColor: colors.border,
-                        },
-                      ]}
-                    >
-                      {/* Correlativo */}
-                      <Text style={[styles.tdNum, { width: 36, color: colors.textMuted }]}>
+                {filteredRows.map((row) => (
+                  <View
+                    key={row.producerId}
+                    style={[
+                      styles.tableRow,
+                      {
+                        backgroundColor: colors.surface,
+                        borderBottomColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <View style={styles.colIndex}>
+                      <Text style={[styles.tdNum, { color: colors.textMuted }]}>
                         {row.id}
                       </Text>
+                    </View>
 
-                      {/* Nombre y Comunidad */}
-                      <View style={[styles.tdProducerCol, { width: 220 }]}>
-                        <Text style={[styles.tdProducerName, { color: colors.text }]} numberOfLines={1}>
-                          {row.name}
-                        </Text>
-                        <Text style={[styles.tdProducerSub, { color: colors.textSecondary }]} numberOfLines={1}>
-                          {row.community}
-                        </Text>
-                      </View>
+                    <View style={styles.colProducer}>
+                      <Text style={[styles.tdProducerName, { color: colors.text }]} numberOfLines={1}>
+                        {row.name}
+                      </Text>
+                      <Text style={[styles.tdProducerSub, { color: colors.textSecondary }]} numberOfLines={1}>
+                        {row.community}
+                      </Text>
+                    </View>
 
-                      {/* DNI */}
-                      <Text style={[styles.tdMono, { width: 80, textAlign: 'center', color: colors.textMuted }]}>
+                    <View style={styles.colDni}>
+                      <Text style={[styles.tdMono, { textAlign: 'center', color: colors.textMuted }]}>
                         {row.dni}
                       </Text>
+                    </View>
 
-                      {/* VD Pre */}
-                      <Text style={[styles.tdMono, { width: 70, textAlign: 'center', color: colors.textSecondary }]}>
+                    <View style={styles.colScore}>
+                      <Text style={[styles.tdMono, { textAlign: 'center', color: colors.textSecondary }]}>
                         {row.vdPre}
                       </Text>
+                    </View>
 
-                      {/* VD Post */}
+                    <View style={styles.colScore}>
                       <Text
                         style={[
                           styles.tdMono,
                           {
-                            width: 70,
                             textAlign: 'center',
                             color: colors.primary,
-                            fontWeight: '800',
+                            fontWeight: '700',
                           },
                         ]}
                       >
                         {row.vdPost}
                       </Text>
+                    </View>
 
-                      {/* Delta VD */}
-                      <Text
-                        style={[
-                          styles.tdDelta,
-                          {
-                            width: 64,
-                            textAlign: 'center',
-                            color: colors.primary,
-                          },
-                        ]}
-                      >
-                        +{row.deltaVd}
-                      </Text>
+                    <View style={styles.colDelta}>
+                      <View style={[styles.deltaBadge, { backgroundColor: colors.primarySoft }]}>
+                        <Text style={[styles.tdDelta, { color: colors.primary }]}>
+                          +{row.deltaVd}
+                        </Text>
+                      </View>
+                    </View>
 
-                      {/* VI Pre */}
-                      <Text style={[styles.tdMono, { width: 70, textAlign: 'center', color: colors.textSecondary }]}>
+                    <View style={styles.colScore}>
+                      <Text style={[styles.tdMono, { textAlign: 'center', color: colors.textSecondary }]}>
                         {row.viPre}
                       </Text>
+                    </View>
 
-                      {/* VI Post */}
+                    <View style={styles.colScore}>
                       <Text
                         style={[
                           styles.tdMono,
                           {
-                            width: 70,
                             textAlign: 'center',
                             color: colors.primary,
-                            fontWeight: '800',
+                            fontWeight: '700',
                           },
                         ]}
                       >
                         {row.viPost}
                       </Text>
+                    </View>
 
-                      {/* Delta VI */}
-                      <Text
-                        style={[
-                          styles.tdDelta,
-                          {
-                            width: 64,
-                            textAlign: 'center',
-                            color: colors.primary,
-                          },
-                        ]}
-                      >
-                        +{row.deltaVi}
-                      </Text>
+                    <View style={styles.colDelta}>
+                      <View style={[styles.deltaBadge, { backgroundColor: colors.primarySoft }]}>
+                        <Text style={[styles.tdDelta, { color: colors.primary }]}>
+                          +{row.deltaVi}
+                        </Text>
+                      </View>
+                    </View>
 
-                      {/* SUS Usabilidad */}
-                      <View style={[styles.tdSusCol, { width: 80, alignItems: 'center' }]}>
+                    <View style={styles.colSus}>
+                      <View style={[styles.susBadge, { backgroundColor: colors.harvestSoft }]}>
                         <Text style={[styles.tdSusValue, { color: colors.harvest }]}>
                           {row.sus}
                         </Text>
                       </View>
-
-                      {/* Boton de Evaluacion */}
-                      <View style={[styles.tdActionCol, { width: 100, alignItems: 'center' }]}>
-                        <Pressable
-                          onPress={() => handleOpenAssessment(row.producerId)}
-                          style={({ pressed }) => [
-                            styles.evalBtn,
-                            {
-                              backgroundColor: pressed ? colors.primarySoft : colors.surfaceSubtle,
-                              borderColor: colors.borderStrong,
-                            },
-                          ]}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Evaluar a ${row.name}`}
-                        >
-                          <FlaskConical size={13} color={colors.primary} />
-                          <Text style={[styles.evalBtnText, { color: colors.primary }]}>
-                            Evaluar
-                          </Text>
-                        </Pressable>
-                      </View>
                     </View>
-                  );
-                })}
+
+                    <View style={styles.colAction}>
+                      <Pressable
+                        onPress={() => handleOpenAssessment(row.producerId)}
+                        hitSlop={6}
+                        style={({ pressed }) => [
+                          styles.evalBtn,
+                          {
+                            backgroundColor: pressed ? colors.primarySoft : colors.surfaceSubtle,
+                            borderColor: colors.border,
+                          },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Evaluar a ${row.name}`}
+                      >
+                        <Icon name="science" size={12} color={colors.primary} />
+                        <Text style={[styles.evalBtnText, { color: colors.primary }]}>
+                          Evaluar
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ))}
 
                 {filteredRows.length === 0 && (
                   <View style={styles.emptyTableBox}>
                     <Text style={[styles.emptyTableText, { color: colors.textMuted }]}>
-                      No se encontraron productores con el criterio de busqueda ingresado.
+                      Sin sujetos coincidentes.
                     </Text>
                   </View>
                 )}
               </View>
             </ScrollView>
+
+            <View
+              style={[
+                styles.tableFooterBar,
+                {
+                  backgroundColor: colors.surfaceSubtle,
+                  borderTopColor: colors.border,
+                },
+              ]}
+            >
+              <Text style={[styles.tableFooterText, { color: colors.textMuted }]}>
+                Likert (VD/VI): 1 a 5 · Escala SUS: &gt;= 80.3 Excelente · &gt;= 68 Aceptable
+              </Text>
+            </View>
           </Card>
         </View>
       </ScrollView>
 
-      {/* Modal de Evaluacion Cientifica SPSS con Escalas de Radio Buttons */}
       <AssessmentModal
         visible={isAssessmentModalVisible}
         onClose={() => setIsAssessmentModalVisible(false)}
@@ -817,201 +747,153 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: Spacing.md,
+    padding: Spacing.sm,
     alignItems: 'center',
-    paddingBottom: 40,
+    paddingBottom: 36,
   },
   contentDesktop: {
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.md,
-    paddingBottom: 60,
+    paddingBottom: 56,
   },
   webWrapper: {
     width: '100%',
-    maxWidth: 1100,
-    gap: Spacing.md,
+    maxWidth: 1120,
+    gap: 12,
   },
   webWrapperDesktop: {
-    maxWidth: 1280, // Max-w-7xl
+    maxWidth: 1260,
   },
 
   // Banner de Descarga
-  msgCard: {
-    borderWidth: 1,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-  },
-  msgRow: {
+  msgBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: Radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
   },
   msgText: {
-    fontSize: 13,
-    fontFamily: Fonts.body,
-    fontWeight: '700',
-    flex: 1,
-  },
-  closeMsgBtn: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
-  },
-  closeMsgText: {
     fontSize: 12,
     fontFamily: Fonts.body,
     fontWeight: '600',
+    flex: 1,
   },
 
   // Stats Grid
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.sm,
+    gap: 8,
+    width: '100%',
   },
   statsGridDesktop: {
     flexDirection: 'row',
-    gap: Spacing.md,
+    gap: 12,
     width: '100%',
+  },
+  statCardDesktop: {
+    flex: 1,
+    minWidth: 0,
+  },
+  statCardMobile: {
+    flex: 1,
+    minWidth: '47%',
   },
 
   // Bento Row
   bentoRowDesktop: {
     flexDirection: 'row',
-    gap: Spacing.md,
+    gap: 12,
     alignItems: 'stretch',
     width: '100%',
   },
   bentoColMobile: {
-    gap: Spacing.md,
+    gap: 10,
     width: '100%',
   },
+  tourStretch: {
+    flex: 1,
+  },
 
-  // Tarjeta de Hipotesis
+  // Tarjeta de Hipótesis
   hypothesisCard: {
+    flex: 1,
     borderWidth: 1,
-    borderRadius: Radius.lg,
-    padding: Spacing.lg,
-    gap: Spacing.md,
-    ...Shadows.tactile1,
+    borderRadius: Radius.md,
+    padding: 14,
+    gap: 12,
+    justifyContent: 'space-between',
   },
   hypothesisCardDesktop: {
-    flex: 1.25,
-    marginBottom: 0,
+    flex: 1.2,
   },
   cardHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: Spacing.sm,
-    borderBottomWidth: 1,
+    gap: 8,
   },
   cardHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: 8,
     flex: 1,
   },
-  iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   cardHeaderTitle: {
-    fontSize: 16,
+    fontSize: 14,
     fontFamily: Fonts.heading,
     fontWeight: '800',
   },
-  cardHeaderSub: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-  },
   variableSelector: {
     flexDirection: 'row',
-    gap: 4,
+    padding: 2,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    gap: 2,
   },
   varTab: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
     borderRadius: Radius.xs,
-    borderWidth: 1,
-    minHeight: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  varTabActive: {},
   varTabText: {
     fontSize: 11,
     fontFamily: Fonts.mono,
-    fontWeight: '700',
-  },
-  varTabTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-  },
-
-  hypothesisList: {
-    gap: Spacing.xs,
-  },
-  hypothesisBox: {
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    padding: Spacing.sm,
-    gap: 2,
-  },
-  hypothesisTag: {
-    fontSize: 10,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  hypothesisText: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-    lineHeight: 18,
-  },
-
-  // Verdict Banner
-  verdictBanner: {
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    padding: Spacing.md,
-    gap: Spacing.sm,
+    fontWeight: '600',
   },
   verdictTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
-    gap: Spacing.xs,
-  },
-  confidencePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: Radius.xs,
-    borderWidth: 1,
+    gap: 8,
   },
   confidencePillText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Fonts.mono,
-    fontWeight: '700',
+    fontWeight: '600',
   },
-  statsMetricsGrid: {
+  statsMetricsStrip: {
     flexDirection: 'row',
-    gap: Spacing.xs,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
   metricItem: {
     flex: 1,
-    borderRadius: Radius.xs,
-    borderWidth: 1,
-    padding: Spacing.sm,
+    paddingVertical: 9,
+    paddingHorizontal: 6,
     alignItems: 'center',
+    borderRightWidth: 1,
     gap: 2,
+  },
+  metricItemLast: {
+    borderRightWidth: 0,
   },
   metricLabel: {
     fontSize: 10,
@@ -1019,106 +901,71 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   metricValue: {
-    fontSize: 16,
+    fontSize: 14,
     fontFamily: Fonts.mono,
     fontWeight: '800',
   },
-  interpretationText: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-    lineHeight: 18,
-  },
 
-  // Tarjeta de Exportacion
+  // Tarjeta de Exportación
   exportCard: {
+    flex: 1,
     borderWidth: 1,
-    borderRadius: Radius.lg,
-    padding: Spacing.lg,
-    gap: Spacing.md,
-    ...Shadows.tactile1,
+    borderRadius: Radius.md,
+    padding: 14,
+    gap: 12,
+    justifyContent: 'space-between',
   },
   exportCardDesktop: {
-    flex: 0.95,
-    marginBottom: 0,
+    flex: 1,
   },
-  exportListCol: {
-    gap: Spacing.md,
+  instrumentQuickRow: {
+    flexDirection: 'row',
+    gap: 8,
   },
-  exportOptionBox: {
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-  },
-  exportOptionHeader: {
+  instrumentChipBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  fileTypeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.xs,
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 38,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
     borderWidth: 1,
   },
-  fileTypeBadgeText: {
-    fontSize: 10,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  fileNameText: {
-    fontSize: 11,
-    fontFamily: Fonts.mono,
-  },
-  exportOptionDesc: {
+  instrumentChipText: {
     fontSize: 12,
-    fontFamily: Fonts.body,
-    lineHeight: 17,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+  },
+  exportButtonsRow: {
+    flexDirection: 'row',
+    gap: 8,
   },
 
-  // Encabezado de la Seccion de la Matriz
-  matrixSectionHeader: {
+  // Barra de Filtros de Matriz
+  filterBar: {
+    padding: 12,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    gap: 10,
+  },
+  matrixHeaderInline: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: Spacing.xs,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 14,
     fontFamily: Fonts.heading,
     fontWeight: '800',
   },
-  sectionSub: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-  },
-  sectionHeaderBadges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-
-  // Barra de Filtros
-  filterBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-  },
   searchInputWrapper: {
-    flex: 1,
-    minWidth: 260,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
+    gap: 8,
+    paddingHorizontal: 12,
     height: 40,
     borderRadius: Radius.sm,
     borderWidth: 1,
@@ -1127,20 +974,16 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     fontFamily: Fonts.body,
-    height: '100%',
   },
   communityChipsScroll: {
     flexDirection: 'row',
-    gap: Spacing.xs,
+    gap: 6,
   },
   commChip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: Radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: Radius.full,
     borderWidth: 1,
-    minHeight: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   commChipText: {
     fontSize: 11,
@@ -1152,45 +995,78 @@ const styles = StyleSheet.create({
     padding: 0,
     overflow: 'hidden',
     borderWidth: 1,
-    borderRadius: Radius.lg,
-    ...Shadows.tactile1,
+    borderRadius: Radius.md,
+  },
+  tableScrollContainer: {
+    minWidth: '100%',
   },
   tableInner: {
-    minWidth: 920,
+    minWidth: 940,
+    width: '100%',
   },
   tableHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     borderBottomWidth: 1,
   },
   th: {
-    fontSize: 11,
+    fontSize: 10,
     fontFamily: Fonts.mono,
     fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
     borderBottomWidth: 1,
     minHeight: 48,
   },
-  tdNum: {
-    fontSize: 12,
-    fontFamily: Fonts.mono,
+  colIndex: {
+    width: 36,
   },
-  tdProducerCol: {
+  colProducer: {
+    flex: 2.2,
+    minWidth: 210,
+    paddingRight: 12,
     gap: 2,
-    paddingRight: Spacing.sm,
+  },
+  colDni: {
+    flex: 1,
+    minWidth: 90,
+    alignItems: 'center',
+  },
+  colScore: {
+    flex: 0.85,
+    minWidth: 68,
+    alignItems: 'center',
+  },
+  colDelta: {
+    flex: 0.85,
+    minWidth: 68,
+    alignItems: 'center',
+  },
+  colSus: {
+    flex: 0.9,
+    minWidth: 72,
+    alignItems: 'center',
+  },
+  colAction: {
+    flex: 1.1,
+    minWidth: 104,
+    alignItems: 'flex-end',
+  },
+  tdNum: {
+    fontSize: 11,
+    fontFamily: Fonts.mono,
   },
   tdProducerName: {
     fontSize: 13,
-    fontFamily: Fonts.body,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
   },
   tdProducerSub: {
@@ -1202,41 +1078,62 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.mono,
     fontVariant: ['tabular-nums'],
   },
+  deltaBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tdDelta: {
-    fontSize: 12,
+    fontSize: 11,
+    fontFamily: Fonts.mono,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  susBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tdSusValue: {
+    fontSize: 11,
     fontFamily: Fonts.mono,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
-  tdSusCol: {},
-  tdSusValue: {
-    fontSize: 13,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-  },
-  tdActionCol: {},
   evalBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: Radius.xs,
     borderWidth: 1,
-    minHeight: 32,
   },
   evalBtnText: {
     fontSize: 11,
-    fontFamily: Fonts.body,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
   },
   emptyTableBox: {
-    padding: Spacing.xl,
+    padding: Spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tableFooterBar: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+  },
+  tableFooterText: {
+    fontSize: 11,
+    fontFamily: Fonts.mono,
+  },
   emptyTableText: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: Fonts.body,
   },
 });

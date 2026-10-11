@@ -1,6 +1,6 @@
 // expo/src/components/ui/EmptyState.tsx
-// Componente de Estado Vacío (Empty State) - Andean Botanical Precision (Enterprise Agritech OS)
-// Cero emojis • Iconografía vectorial con Lucide (o MaterialIcons) • Botón de llamada a la acción accesible
+// Componente de Estado Vacio (Empty State) - Andean Botanical Precision (Enterprise Agritech OS)
+// Cero emojis - Iconografia vectorial unificada con Lucide - Boton de llamada a la accion accesible
 
 import React from 'react';
 import {
@@ -9,38 +9,39 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Radius, Spacing, Typography, Fonts } from '../../theme/tokens';
+import { Radius, Spacing } from '../../theme/tokens';
 import { Icon, isSemanticIconName, type SemanticIconName } from '../../theme/icons';
 import { Text } from './Text';
 import { Button, type ButtonVariant } from './Button';
 
 export interface EmptyStateProps {
-  /** Nombre del icono (semántico Lucide o glifo de MaterialIcons) */
-  icon?: SemanticIconName | keyof typeof MaterialIcons.glyphMap | string;
+  /** Nombre del icono semantico vectorial (Lucide) */
+  icon?: SemanticIconName | string;
   /** Elemento React personalizado para el icono */
   iconNode?: React.ReactNode;
-  /** Título principal descriptivo */
+  /** Titulo principal descriptivo */
   title: string;
-  /** Descripción o mensaje técnico explicativo */
+  /** Descripcion o mensaje tecnico explicativo */
   description?: string;
-  /** Etiqueta del botón de acción principal */
+  /** Etiqueta del boton de accion principal */
   actionLabel?: string;
-  /** Callback al presionar la acción principal */
+  /** Callback al presionar la accion principal */
   onAction?: () => void;
-  /** Variante del botón de acción principal (por defecto 'primary') */
+  /** Variante del boton de accion principal (por defecto 'primary') */
   actionVariant?: ButtonVariant;
-  /** Icono para el botón de acción principal */
+  /** Icono para el boton de accion principal */
   actionIconName?: SemanticIconName | string;
-  /** Etiqueta de la acción secundaria opcional */
+  /** Etiqueta de la accion secundaria opcional */
   secondaryActionLabel?: string;
-  /** Callback al presionar la acción secundaria */
+  /** Callback al presionar la accion secundaria */
   onSecondaryAction?: () => void;
   /** Modo compacto para tarjetas o modales reducidos */
   compact?: boolean;
-  /** Estilos personalizados para el contenedor raíz */
+  /** Estilos personalizados para el contenedor raiz */
   style?: StyleProp<ViewStyle>;
+  /** Identificador de prueba */
+  testID?: string;
 }
 
 export function EmptyState({
@@ -56,30 +57,25 @@ export function EmptyState({
   onSecondaryAction,
   compact = false,
   style,
+  testID,
 }: EmptyStateProps) {
   const { colors } = useTheme();
 
   const renderIcon = () => {
     if (iconNode) return iconNode;
 
-    const iconColor = colors.textMuted;
-    const iconSize = compact ? 24 : 30;
-
-    if (isSemanticIconName(icon)) {
-      return <Icon name={icon as SemanticIconName} size={iconSize} color={iconColor} />;
-    }
-
     return (
-      <MaterialIcons
-        name={(icon as keyof typeof MaterialIcons.glyphMap) || 'inbox'}
-        size={iconSize}
-        color={iconColor}
+      <Icon
+        name={(isSemanticIconName(icon) ? icon : 'package') as SemanticIconName}
+        size={compact ? 20 : 24}
+        color={colors.textSecondary}
       />
     );
   };
 
   return (
     <View
+      testID={testID}
       style={[
         styles.container,
         compact ? styles.containerCompact : styles.containerStandard,
@@ -87,11 +83,11 @@ export function EmptyState({
       ]}
       accessibilityRole="summary"
     >
-      {/* Círculo contenedor del icono con micro-borde hairline de 1px */}
+      {/* Contenedor redondeado del icono con micro-borde hairline de 1px */}
       <View
         style={[
-          styles.iconCircle,
-          compact ? styles.iconCircleCompact : styles.iconCircleStandard,
+          styles.iconBox,
+          compact ? styles.iconBoxCompact : styles.iconBoxStandard,
           {
             backgroundColor: colors.surfaceSubtle,
             borderColor: colors.border,
@@ -101,19 +97,19 @@ export function EmptyState({
         {renderIcon()}
       </View>
 
-      {/* Título descriptivo nítido */}
+      {/* Titulo descriptivo nitido */}
       <Text
-        variant={compact ? 'h3' : 'h2'}
+        variant="h3"
         style={[styles.title, { color: colors.text }]}
         align="center"
       >
         {title}
       </Text>
 
-      {/* Descripción técnica complementaria */}
+      {/* Descripcion tecnica complementaria */}
       {description ? (
         <Text
-          variant={compact ? 'caption' : 'body'}
+          variant={compact ? 'caption' : 'bodySm'}
           style={[
             styles.description,
             { color: colors.textSecondary },
@@ -167,21 +163,20 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.md,
   },
-  iconCircle: {
+  iconBox: {
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1, // 1px hairline border
+    borderRadius: Radius.md,
     marginBottom: Spacing.sm,
   },
-  iconCircleStandard: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-  },
-  iconCircleCompact: {
+  iconBoxStandard: {
     width: 48,
     height: 48,
-    borderRadius: 24,
+  },
+  iconBoxCompact: {
+    width: 40,
+    height: 40,
   },
   title: {
     marginBottom: Spacing.xs,

@@ -20,11 +20,13 @@ import {
 import { useTheme } from '../../theme/ThemeProvider';
 import { Radius, Spacing, Typography, Fonts } from '../../theme/tokens';
 import { Text } from './Text';
-import { Icon } from '../../theme/icons';
+import { Icon, type SemanticIconName } from '../../theme/icons';
 
 export interface InputProps extends Omit<TextInputProps, 'style'> {
   /** Etiqueta superior descriptiva */
   label?: string;
+  /** Elemento adicional a la derecha de la etiqueta superior (ej. Badge, botón 'Fecha de Hoy') */
+  labelAccessory?: React.ReactNode;
   /** Texto aclaratorio o de ayuda inferior */
   helperText?: string;
   /** Estado de error: booleano o mensaje de error semántico */
@@ -33,10 +35,20 @@ export interface InputProps extends Omit<TextInputProps, 'style'> {
   errorMessage?: string;
   /** Marcar el campo como obligatorio con indicador visual */
   required?: boolean;
+  /** Sufijo de unidad técnica (ej. 'm s.n.m.', 'm²', '%', 'kg') */
+  unit?: string;
+  /** Mostrar contador de caracteres cuando maxLength está definido */
+  showCount?: boolean;
+  /** Usar fuente monoespaciada (códigos, DNI, coordenadas, métricas) */
+  mono?: boolean;
   /** Icono o accesorio a la izquierda */
   leftIcon?: React.ReactNode;
+  /** Nombre de icono semántico a la izquierda */
+  leftIconName?: SemanticIconName | string;
   /** Icono o accesorio a la derecha */
   rightIcon?: React.ReactNode;
+  /** Nombre de icono semántico a la derecha */
+  rightIconName?: SemanticIconName | string;
   /** Activar alternador de visualización de contraseña */
   showPasswordToggle?: boolean;
   /** Botón para limpiar contenido rápidamente */
@@ -52,12 +64,18 @@ export interface InputProps extends Omit<TextInputProps, 'style'> {
 export const Input = forwardRef<TextInput, InputProps>(function Input(
   {
     label,
+    labelAccessory,
     helperText,
     error,
     errorMessage,
     required = false,
+    unit,
+    showCount = false,
+    mono = false,
     leftIcon,
+    leftIconName,
     rightIcon,
+    rightIconName,
     showPasswordToggle = false,
     clearable = false,
     secureTextEntry,
@@ -71,11 +89,12 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
     onBlur,
     accessibilityLabel,
     accessibilityHint,
+    maxLength,
     ...restProps
   },
   ref
 ) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const inputId = useId();
 
   const [isFocused, setIsFocused] = useState(false);
@@ -117,19 +136,13 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
     borderColor = colors.primary;
   }
 
-  // Anillo de foco en Web sin salto de diseño usando boxShadow (VAL-DS-005)
+  // Anillo de foco en Web sin salto de diseño usando boxShadow y tokens del tema (VAL-DS-005)
   const webFocusRingStyle: any =
     Platform.OS === 'web'
       ? {
           outline: 'none',
           boxShadow: isFocused
-            ? hasError
-              ? isDark
-                ? '0 0 0 3px rgba(239, 68, 68, 0.35)'
-                : '0 0 0 3px rgba(180, 35, 24, 0.20)'
-              : isDark
-              ? '0 0 0 3px rgba(31, 107, 67, 0.40)'
-              : '0 0 0 3px rgba(31, 107, 67, 0.20)'
+            ? `0 0 0 3px ${hasError ? colors.focusRingDanger : colors.focusRing}`
             : 'none',
           transition: 'border-color 150ms ease, box-shadow 150ms ease',
         }
@@ -149,25 +162,58 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
   const resolvedAccessibilityLabel =
     accessibilityLabel || label || restProps.placeholder || 'Campo de entrada';
 
+  const labelAlreadyHasAsterisk = Boolean(label && label.trim().endsWith('*'));
+  const currentLength = typeof value === 'string' ? value.length : 0;
+
+  const resolvedLeftIcon =
+    leftIcon ||
+    (leftIconName ? (
+      <Icon
+        name={leftIconName as SemanticIconName}
+        size={16}
+        color={isFocused ? colors.primary : colors.textMuted}
+      />
+    ) : null);
+
+  const resolvedRightIcon =
+    rightIcon ||
+    (rightIconName ? (
+      <Icon
+        name={rightIconName as SemanticIconName}
+        size={16}
+        color={isFocused ? colors.primary : colors.textMuted}
+      />
+    ) : null);
+
   return (
     <View style={[styles.rootContainer, containerStyle]}>
       {/* Etiqueta superior accesible */}
       {label ? (
-        <View style={styles.labelRow}>
-          <Text
-            variant="bodySm"
-            weight="semibold"
-            color="secondary"
-            accessibilityRole="text"
-            style={styles.label}
-          >
-            {label}
-          </Text>
-          {required ? (
-            <Text variant="bodySm" weight="bold" color="danger" style={styles.requiredAsterisk}>
-              *
+        <View style={styles.labelHeaderRow}>
+          <View style={styles.labelRow}>
+            <Text
+              variant="bodySm"
+              weight="semibold"
+              color="secondary"
+              accessibilityRole="text"
+              style={styles.label}
+            >
+              {label}
             </Text>
-          ) : null}
+            {required && !labelAlreadyHasAsterisk ? (
+              <Text variant="bodySm" weight="bold" color="danger" style={styles.requiredAsterisk}>
+                *
+              </Text>
+            ) : null}
+          </View>
+          <View style={styles.labelRightRow}>
+            {labelAccessory}
+            {showCount && maxLength ? (
+              <Text variant="caption" mono color="muted">
+                {currentLength}/{maxLength}
+              </Text>
+            ) : null}
+          </View>
         </View>
       ) : null}
 
@@ -175,6 +221,7 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
       <View
         style={[
           styles.inputWrapper,
+          restProps.multiline && styles.multilineWrapper,
           {
             backgroundColor: editable ? colors.surfaceSubtle : colors.surface,
             borderColor,
@@ -186,7 +233,7 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
         ]}
       >
         {/* Icono izquierdo */}
-        {leftIcon ? <View style={styles.leftAccessory}>{leftIcon}</View> : null}
+        {resolvedLeftIcon ? <View style={styles.leftAccessory}>{resolvedLeftIcon}</View> : null}
 
         {/* Campo de texto nativo */}
         <TextInput
@@ -198,6 +245,7 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
           placeholderTextColor={colors.textMuted}
           onFocus={handleFocus}
           onBlur={handleBlur}
+          maxLength={maxLength}
           accessibilityLabel={resolvedAccessibilityLabel}
           accessibilityHint={accessibilityHint || helperText}
           accessibilityState={{
@@ -213,6 +261,8 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
           }
           style={[
             styles.nativeInput,
+            mono && styles.monoInput,
+            restProps.multiline && styles.multilineInput,
             {
               color: colors.text,
             },
@@ -232,6 +282,23 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
           >
             <Icon name="x" size={16} color={colors.textMuted} />
           </Pressable>
+        ) : null}
+
+        {/* Unidad técnica a la derecha */}
+        {unit && !showPasswordToggle ? (
+          <View
+            style={[
+              styles.unitBadge,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text variant="caption" mono weight="semibold" color="secondary">
+              {unit}
+            </Text>
+          </View>
         ) : null}
 
         {/* Alternador de contraseña */}
@@ -256,8 +323,8 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
         ) : null}
 
         {/* Icono derecho personalizado */}
-        {rightIcon && !showPasswordToggle ? (
-          <View style={styles.rightAccessory}>{rightIcon}</View>
+        {resolvedRightIcon && !showPasswordToggle ? (
+          <View style={styles.rightAccessory}>{resolvedRightIcon}</View>
         ) : null}
       </View>
 
@@ -288,16 +355,128 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
 
 Input.displayName = 'Input';
 
+/**
+ * Componente especializado para áreas de texto multilínea (observaciones, motivos de auditoría).
+ */
+export interface TextAreaProps extends InputProps {
+  rows?: number;
+}
+
+export const TextArea = forwardRef<TextInput, TextAreaProps>(function TextArea(
+  { rows = 3, inputWrapperStyle, style, showCount = true, ...props },
+  ref
+) {
+  const minHeight = Math.max(84, rows * 26);
+  return (
+    <Input
+      ref={ref}
+      multiline
+      numberOfLines={rows}
+      textAlignVertical="top"
+      showCount={showCount}
+      inputWrapperStyle={{ minHeight, alignItems: 'flex-start', paddingVertical: Spacing.sm, ...inputWrapperStyle }}
+      style={{ minHeight: minHeight - 16, textAlignVertical: 'top', ...style }}
+      {...props}
+    />
+  );
+});
+
+TextArea.displayName = 'TextArea';
+
+/**
+ * Componente especializado para campos numéricos técnicos (DNI, altitud, área, coordenadas, árboles).
+ */
+export interface NumberInputProps extends InputProps {
+  allowDecimal?: boolean;
+  allowDecimals?: boolean;
+  allowNegative?: boolean;
+}
+
+export const NumberInput = forwardRef<TextInput, NumberInputProps>(function NumberInput(
+  {
+    allowDecimal = false,
+    allowDecimals = false,
+    allowNegative = false,
+    onChangeText,
+    keyboardType,
+    mono = true,
+    ...props
+  },
+  ref
+) {
+  const decimalAllowed = Boolean(allowDecimal || allowDecimals);
+  const handleNumericChange = useCallback(
+    (raw: string) => {
+      if (!onChangeText) return;
+      let pattern = /[^\d]/g;
+      if (decimalAllowed && allowNegative) {
+        pattern = /[^\d.-]/g;
+      } else if (decimalAllowed) {
+        pattern = /[^\d.]/g;
+      } else if (allowNegative) {
+        pattern = /[^\d-]/g;
+      }
+      onChangeText(raw.replace(pattern, ''));
+    },
+    [decimalAllowed, allowNegative, onChangeText]
+  );
+
+  return (
+    <Input
+      ref={ref}
+      mono={mono}
+      keyboardType={keyboardType || (decimalAllowed || allowNegative ? 'decimal-pad' : 'numeric')}
+      onChangeText={handleNumericChange}
+      {...props}
+    />
+  );
+});
+
+NumberInput.displayName = 'NumberInput';
+
+/**
+ * Componente especializado para contraseñas con alternador accesible de visibilidad.
+ */
+export const PasswordInput = forwardRef<TextInput, InputProps>(function PasswordInput(
+  { secureTextEntry = true, showPasswordToggle = true, autoCapitalize = 'none', ...props },
+  ref
+) {
+  return (
+    <Input
+      ref={ref}
+      secureTextEntry={secureTextEntry}
+      showPasswordToggle={showPasswordToggle}
+      autoCapitalize={autoCapitalize}
+      autoCorrect={false}
+      {...props}
+    />
+  );
+});
+
+PasswordInput.displayName = 'PasswordInput';
+
 const styles = StyleSheet.create({
   rootContainer: {
     width: '100%',
     gap: Spacing.xs,
   },
+  labelHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.xs,
+    marginBottom: 2,
+  },
   labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginBottom: 2,
+    flex: 1,
+  },
+  labelRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   label: {
     letterSpacing: -0.1,
@@ -313,6 +492,10 @@ const styles = StyleSheet.create({
     minHeight: 44, // 44px ergonómico de campo y accesibilidad táctil
     paddingHorizontal: Spacing.md,
   },
+  multilineWrapper: {
+    alignItems: 'flex-start',
+    paddingVertical: Spacing.sm,
+  },
   disabledWrapper: {
     opacity: 0.6,
   },
@@ -325,6 +508,13 @@ const styles = StyleSheet.create({
     marginLeft: Spacing.sm,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  unitBadge: {
+    marginLeft: Spacing.xs,
+    paddingHorizontal: Spacing.xs + 2,
+    paddingVertical: 2,
+    borderRadius: Radius.xs,
+    borderWidth: 1,
   },
   accessoryButton: {
     padding: 6,
@@ -347,6 +537,13 @@ const styles = StyleSheet.create({
         outlineStyle: 'none' as any,
       },
     }),
+  },
+  monoInput: {
+    fontFamily: Fonts.mono,
+  },
+  multilineInput: {
+    minHeight: 72,
+    paddingTop: 2,
   },
   messageRow: {
     flexDirection: 'row',

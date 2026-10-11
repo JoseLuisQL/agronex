@@ -1,6 +1,6 @@
 // expo/src/components/ui/Badge.tsx
-// Insignias y Chips Técnicos de Alto Contraste - Enterprise Agritech OS (Andean Botanical Precision)
-// Cero emojis • Iconografía vectorial con Lucide (y fallback MaterialIcons) • Borde hairline 1px
+// Insignias y Chips Tecnicos de Alto Contraste - Enterprise Agritech OS (Andean Botanical Precision)
+// Cero emojis - Iconografia vectorial unificada con Lucide - Borde hairline 1px
 
 import React from 'react';
 import {
@@ -12,11 +12,11 @@ import {
   type ViewStyle,
   type TextStyle,
 } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Radius, Spacing, Fonts, type RadiusKey } from '../../theme/tokens';
-import { Icon, isSemanticIconName, type SemanticIconName } from '../../theme/icons';
+import { Icon, type SemanticIconName } from '../../theme/icons';
 import type { ThemeColors } from '../../theme/colors';
+import { CalligraphInline } from './CalligraphText';
 
 export type BadgeVariant =
   | 'online'
@@ -38,16 +38,22 @@ export type BadgeSize = 'sm' | 'md' | 'lg';
 
 export interface BadgeProps {
   /** Texto legible de la insignia */
-  label: string;
-  /** Variante semántica de diseño */
+  label?: string;
+  /** Contenido alternativo si no se pasa label */
+  children?: React.ReactNode;
+  /** Variante semantica de diseno */
   variant?: BadgeVariant;
-  /** Nombre del icono (semántico Lucide o glifo de MaterialIcons) */
-  iconName?: SemanticIconName | keyof typeof MaterialIcons.glyphMap | string;
-  /** Elemento React personalizado para el icono */
+  /** Nombre del icono semantico vectorial (Lucide) */
+  iconName?: SemanticIconName | string;
+  /** Elemento React personalizado o nombre de icono */
   icon?: React.ReactNode;
-  /** Color explícito para el icono */
+  /** Color explicito para el icono */
   iconColor?: string;
-  /** Tamaño del chip */
+  /** Mostrar punto indicador de estado (6x6px) */
+  dot?: boolean;
+  /** Usar radio pill por defecto */
+  pill?: boolean;
+  /** Tamano del chip */
   size?: BadgeSize;
   /** Radio de curvatura (por defecto 'pill' / 9999) */
   radius?: RadiusKey | number;
@@ -57,6 +63,8 @@ export interface BadgeProps {
   textStyle?: StyleProp<TextStyle>;
   /** Etiqueta de accesibilidad */
   accessibilityLabel?: string;
+  /** Identificador de prueba */
+  testID?: string;
 }
 
 interface BadgeColorTheme {
@@ -78,58 +86,63 @@ function getBadgeColors(variant: BadgeVariant, colors: ThemeColors, isDark: bool
       return {
         bg: colors.primarySoft,
         border: colors.primaryBorder,
-        text: isDark ? '#BCE8D0' : colors.primaryDark,
+        text: isDark ? colors.primary : colors.primaryDark,
       };
     case 'offline':
       return {
-        bg: colors.offlineWarningSoft || (isDark ? '#332005' : '#F6EDE3'),
-        border: isDark ? '#5C3100' : '#E8D3BB',
+        bg: colors.offlineWarningSoft,
+        border: colors.borderStrong,
         text: colors.offlineWarning,
       };
     case 'warning':
     case 'warn':
       return {
         bg: colors.warningSoft,
-        border: isDark ? '#5C3100' : '#E7D3B4',
+        border: colors.borderStrong,
         text: colors.warning,
       };
     case 'syncing':
       return {
         bg: colors.syncingSoft,
-        border: isDark ? '#0F384C' : '#C6DDE8',
+        border: colors.borderStrong,
         text: colors.syncing,
       };
     case 'altitude':
       return {
         bg: colors.altitudeChipBg,
-        border: isDark ? '#2D593E' : colors.primaryDark,
+        border: colors.primaryBorder,
         text: colors.altitudeChipText,
       };
     case 'danger':
       return {
         bg: colors.dangerSoft,
-        border: isDark ? '#5C1A1A' : '#F3C5C0',
+        border: colors.borderStrong,
         text: colors.danger,
       };
     case 'harvest':
       return {
         bg: colors.harvestSoft,
-        border: isDark ? '#5C3100' : '#E8D3BB',
+        border: colors.borderStrong,
         text: colors.harvest,
       };
     case 'pruning':
       return {
         bg: colors.pruningSoft,
-        border: isDark ? '#4A1D6D' : '#DBC8EE',
+        border: colors.borderStrong,
         text: colors.pruning,
       };
     case 'irrigation':
       return {
         bg: colors.irrigationSoft,
-        border: isDark ? '#0F384C' : '#C6DDE8',
+        border: colors.borderStrong,
         text: colors.irrigation,
       };
     case 'plain':
+      return {
+        bg: 'transparent',
+        border: colors.border,
+        text: colors.textSecondary,
+      };
     case 'neutral':
     default:
       return {
@@ -142,42 +155,50 @@ function getBadgeColors(variant: BadgeVariant, colors: ThemeColors, isDark: bool
 
 export function Badge({
   label,
+  children,
   variant = 'neutral',
   iconName,
   icon,
   iconColor,
+  dot = false,
+  pill = true,
   size = 'md',
-  radius = 'pill',
+  radius,
   style,
   textStyle,
   accessibilityLabel,
+  testID,
 }: BadgeProps) {
   const { colors, isDark } = useTheme();
   const themeColors = getBadgeColors(variant, colors, isDark);
 
-  const rad = typeof radius === 'number' ? radius : Radius[radius] ?? Radius.pill;
+  const resolvedRadiusKey = radius !== undefined ? radius : pill ? 'pill' : 'xs';
+  const rad =
+    typeof resolvedRadiusKey === 'number'
+      ? resolvedRadiusKey
+      : Radius[resolvedRadiusKey] ?? Radius.pill;
 
   const sizeMetrics = {
     sm: {
       paddingHorizontal: Spacing.sm,
       paddingVertical: 2,
-      fontSize: 10,
+      fontSize: 11,
       lineHeight: 14,
       iconSize: 12,
     },
     md: {
-      paddingHorizontal: Spacing.md - 4,
+      paddingHorizontal: Spacing.sm + 2,
       paddingVertical: 3.5,
-      fontSize: 11,
-      lineHeight: 15,
-      iconSize: 14,
+      fontSize: 12,
+      lineHeight: 16,
+      iconSize: 13,
     },
     lg: {
       paddingHorizontal: Spacing.md,
       paddingVertical: 5,
-      fontSize: 12,
-      lineHeight: 16,
-      iconSize: 16,
+      fontSize: 13,
+      lineHeight: 18,
+      iconSize: 15,
     },
   }[size];
 
@@ -190,24 +211,17 @@ export function Badge({
 
     const extractedTextColor =
       textStyle && typeof textStyle === 'object' && !Array.isArray(textStyle)
-        ? (textStyle as any).color
+        ? (textStyle as TextStyle).color
         : undefined;
-    const effectiveColor = iconColor || extractedTextColor || themeColors.text;
+    const effectiveColor =
+      iconColor ||
+      (typeof extractedTextColor === 'string' ? extractedTextColor : undefined) ||
+      themeColors.text;
 
-    // Si es un icono semántico de Lucide
-    if (isSemanticIconName(effectiveIconName)) {
-      return (
-        <View style={styles.iconMargin}>
-          <Icon name={effectiveIconName as SemanticIconName} size={sizeMetrics.iconSize} color={effectiveColor} />
-        </View>
-      );
-    }
-
-    // Fallback defensivo: MaterialIcons para glifos heredados
     return (
       <View style={styles.iconMargin}>
-        <MaterialIcons
-          name={effectiveIconName as keyof typeof MaterialIcons.glyphMap}
+        <Icon
+          name={effectiveIconName as SemanticIconName}
           size={sizeMetrics.iconSize}
           color={effectiveColor}
         />
@@ -215,8 +229,15 @@ export function Badge({
     );
   };
 
+  const resolvedTextContent = label !== undefined ? label : children;
+  const defaultA11yLabel =
+    accessibilityLabel ||
+    label ||
+    (typeof children === 'string' ? children : 'Insignia de estado');
+
   return (
     <View
+      testID={testID}
       style={[
         styles.base,
         {
@@ -230,23 +251,35 @@ export function Badge({
         style,
       ]}
       accessibilityRole="text"
-      accessibilityLabel={accessibilityLabel || label}
+      accessibilityLabel={defaultA11yLabel}
     >
+      {dot ? (
+        <View
+          style={[
+            styles.dotIndicator,
+            { backgroundColor: iconColor || themeColors.text },
+          ]}
+        />
+      ) : null}
       {renderIcon()}
-      <Text
-        style={[
-          styles.text,
-          {
-            color: themeColors.text,
-            fontSize: sizeMetrics.fontSize,
-            lineHeight: sizeMetrics.lineHeight,
-          },
-          textStyle,
-        ]}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
+      {typeof resolvedTextContent === 'string' || typeof resolvedTextContent === 'number' ? (
+        <Text
+          style={[
+            styles.text,
+            {
+              color: themeColors.text,
+              fontSize: sizeMetrics.fontSize,
+              lineHeight: sizeMetrics.lineHeight,
+            },
+            textStyle,
+          ]}
+          numberOfLines={1}
+        >
+          <CalligraphInline>{resolvedTextContent}</CalligraphInline>
+        </Text>
+      ) : (
+        resolvedTextContent
+      )}
     </View>
   );
 }
@@ -258,13 +291,19 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
   },
+  dotIndicator: {
+    width: 6,
+    height: 6,
+    borderRadius: Radius.pill,
+    marginRight: 5,
+  },
   iconMargin: {
     marginRight: 4,
   },
   text: {
     fontFamily: Fonts.body,
     fontWeight: '600',
-    letterSpacing: 0.15,
+    letterSpacing: 0.1,
     ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
   },
 });

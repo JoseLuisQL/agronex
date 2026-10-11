@@ -99,18 +99,30 @@ export const Breakpoints = {
 
 export type BreakpointKey = keyof typeof Breakpoints;
 
+export const ZIndex = {
+  base: 1,
+  sticky: 10,
+  dropdown: 50,
+  overlay: 100,
+  modal: 1000,
+  popover: 1100,
+  toast: 1200,
+} as const;
+
+export type ZIndexKey = keyof typeof ZIndex;
+
 const fontDisplay = Platform.select({
-  web: '"Space Grotesk", "Chivo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  web: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   default: 'sans-serif',
 });
 
 const fontBody = Platform.select({
-  web: '"Inter", "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  web: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   default: 'sans-serif',
 });
 
 const fontMono = Platform.select({
-  web: '"JetBrains Mono", Menlo, Monaco, Consolas, monospace',
+  web: '"JetBrains Mono", "Fira Code", Menlo, Monaco, Consolas, monospace',
   default: 'monospace',
 });
 
@@ -379,6 +391,76 @@ export const Shadows = StyleSheet.create({
     }),
   },
   dialog: {
+    ...Platform.select({
+      web: {
+        boxShadow: '0 20px 25px -5px rgba(22, 32, 26, 0.2), 0 8px 10px -6px rgba(22, 32, 26, 0.1)',
+      } as any,
+      default: {
+        shadowColor: '#16201A',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.2,
+        shadowRadius: 15,
+        elevation: 10,
+      },
+    }),
+  },
+  sm: {
+    ...Platform.select({
+      web: {
+        boxShadow: '0 1px 2px 0 rgba(22, 32, 26, 0.05)',
+      } as any,
+      default: {
+        shadowColor: '#16201A',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 2,
+        elevation: 1,
+      },
+    }),
+  },
+  md: {
+    ...Platform.select({
+      web: {
+        boxShadow: '0 3px 6px -1px rgba(22, 32, 26, 0.08), 0 2px 4px -2px rgba(22, 32, 26, 0.04)',
+      } as any,
+      default: {
+        shadowColor: '#16201A',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 4,
+        elevation: 2,
+      },
+    }),
+  },
+  lg: {
+    ...Platform.select({
+      web: {
+        boxShadow: '0 10px 15px -3px rgba(22, 32, 26, 0.14), 0 4px 6px -4px rgba(22, 32, 26, 0.08)',
+      } as any,
+      default: {
+        shadowColor: '#16201A',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.14,
+        shadowRadius: 10,
+        elevation: 6,
+      },
+    }),
+  },
+  xl: {
+    ...Platform.select({
+      web: {
+        boxShadow: '0 20px 25px -5px rgba(22, 32, 26, 0.2), 0 8px 10px -6px rgba(22, 32, 26, 0.1)',
+      } as any,
+      default: {
+        shadowColor: '#16201A',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.2,
+        shadowRadius: 15,
+        elevation: 10,
+      },
+    }),
+  },
+  modal: {
     ...Platform.select({
       web: {
         boxShadow: '0 20px 25px -5px rgba(22, 32, 26, 0.2), 0 8px 10px -6px rgba(22, 32, 26, 0.1)',

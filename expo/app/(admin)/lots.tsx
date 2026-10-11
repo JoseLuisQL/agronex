@@ -6,25 +6,34 @@
 import React, { useState, useMemo } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   Pressable,
   TextInput,
   StyleSheet,
-  Modal,
-  useWindowDimensions,
+  Platform,
 } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useResponsive } from '../../src/theme/useResponsive';
-import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
+import { Radius, Spacing, Fonts } from '../../src/theme/tokens';
 import { Icon } from '../../src/theme/icons';
-import { Card, Badge, Button, Header, EmptyState } from '../../src/components/ui';
-import { UserAvatar } from '../../src/components/UserAvatar';
+import {
+  Card,
+  Badge,
+  Button,
+  Header,
+  EmptyState,
+  TourTarget,
+  Modal,
+  ModalHeader,
+  ModalBody,
+  CalligraphRNText as Text,
+} from '../../src/components/ui';
 import { QrCodeRenderer } from '../../src/components/QrCodeRenderer';
 import { ParcelLotModal } from '../../src/components/modals/ParcelLotModal';
+import { useBranches } from '../../src/services/branchService';
 import type { ClientAction, Lot, Parcel, Producer } from '../../../packages/contracts/src';
 
 const VARIETY_FILTERS = ['TODAS', 'HASS', 'FUERTE'] as const;
@@ -33,34 +42,30 @@ const STATUS_FILTERS = ['TODAS', 'ACTIVO', 'ELIMINADO_LOGICO'] as const;
 export default function LotsScreen() {
   const router = useRouter();
   const { snapshot, dispatch } = useApp();
+  const { activeBranchBadge } = useBranches();
   const toast = useToast();
-  const { colors, isDark } = useTheme();
+  const theme = useTheme();
+  const colors = theme.colors as typeof theme.colors & { overlay?: string };
   const { isDesktop } = useResponsive();
 
   const lots: Lot[] = snapshot?.lots || [];
   const parcels: Parcel[] = snapshot?.parcels || [];
   const producers: Producer[] = snapshot?.producers || [];
 
-  // Modal completo de creación tabulada (ParcelLotModal)
   const [parcelLotModalVisible, setParcelLotModalVisible] = useState(false);
 
-  // Filtros y Búsqueda
   const [searchQuery, setSearchQuery] = useState('');
   const [varietyFilter, setVarietyFilter] = useState<string>('TODAS');
   const [statusFilter, setStatusFilter] = useState<string>('TODAS');
 
-  // Estado del Modal de Pasaporte QR
   const [selectedLotForQr, setSelectedLotForQr] = useState<Lot | null>(null);
 
-  // Estadísticas agregadas
   const stats = useMemo(() => {
     const totalCount = lots.length;
     const activeCount = lots.filter((l) => l.status !== 'ELIMINADO_LOGICO').length;
     const totalTrees = lots.reduce((acc, l) => acc + (l.treeCount || 0), 0);
     const totalAreaM2 = lots.reduce((acc, l) => acc + (l.areaM2 || 0), 0);
     const totalAreaHa = (totalAreaM2 / 10000).toFixed(2);
-    const hassCount = lots.filter((l) => l.variety === 'HASS').length;
-    const fuerteCount = lots.filter((l) => l.variety === 'FUERTE').length;
 
     return {
       totalCount,
@@ -68,23 +73,17 @@ export default function LotsScreen() {
       totalTrees,
       totalAreaM2,
       totalAreaHa,
-      hassCount,
-      fuerteCount,
     };
   }, [lots]);
 
-  // Filtrado de lotes
   const filteredLots = useMemo(() => {
     return lots.filter((lot) => {
-      // Filtro de variedad
       if (varietyFilter !== 'TODAS' && lot.variety !== varietyFilter) {
         return false;
       }
-      // Filtro de estado
       if (statusFilter !== 'TODAS' && lot.status !== statusFilter) {
         return false;
       }
-      // Filtro de texto de búsqueda
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase().trim();
       const parcel = parcels.find((p) => p.id === lot.parcelId);
@@ -107,7 +106,6 @@ export default function LotsScreen() {
     });
   }, [lots, parcels, producers, searchQuery, varietyFilter, statusFilter]);
 
-  // Manejar baja lógica (RN-05)
   const handleLogicalDelete = (lotId: string, lotCode: string) => {
     toast.confirm({
       title: 'Confirmar Baja Lógica (RN-05)',
@@ -136,12 +134,12 @@ export default function LotsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header
-        title="Lotes de Palto Hass"
-        subtitle={`${lots.length} lotes registrados • Pasaportes QR RN-01`}
+        title="Lotes QR"
+        subtitle={`${activeBranchBadge} · ${lots.length} lotes · Norma RN-01`}
         showBack
         rightAction={
           <Button
-            title="+ Nuevo Lote"
+            title="Nuevo"
             variant="primary"
             size="sm"
             iconName="plus"
@@ -156,379 +154,490 @@ export default function LotsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.mainWrapper, isDesktop && styles.mainWrapperDesktop]}>
-          {/* Métricas Rápidas KPI */}
-          <View style={styles.kpiRow}>
+          {/* 4 KPIs Ultra-Compactos (Consistente con Productores y Parcelas) */}
+          <TourTarget id="admin-lots-kpis" padding={4} radius={12}>
+            <View style={styles.kpiRow}>
+              <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Icon name="lote_qr" size={14} color={colors.primary} />
+                <Text style={[styles.kpiValue, { color: colors.text }]}>{stats.totalCount}</Text>
+                <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
+                  Total ({stats.activeCount} act.)
+                </Text>
+              </View>
+
+              <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Icon name="parcela" size={14} color={colors.primary} />
+                <Text style={[styles.kpiValue, { color: colors.text }]}>{stats.totalAreaHa} ha</Text>
+                <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
+                  Superficie
+                </Text>
+              </View>
+
+              <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Icon name="arbol_palto" size={14} color={colors.primary} />
+                <Text style={[styles.kpiValue, { color: colors.text }]}>
+                  {stats.totalTrees.toLocaleString()}
+                </Text>
+                <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
+                  Árboles Hass
+                </Text>
+              </View>
+
+              <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Icon name="verified" size={14} color={colors.primary} />
+                <Text style={[styles.kpiValue, { color: colors.text }]}>100%</Text>
+                <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
+                  QR RN-01
+                </Text>
+              </View>
+            </View>
+          </TourTarget>
+
+          {/* Barra de Búsqueda y Filtros Compacta */}
+          <TourTarget id="admin-lots-section" padding={4} radius={12}>
             <View
               style={[
-                styles.kpiCard,
+                styles.toolbarCard,
                 { backgroundColor: colors.surface, borderColor: colors.border },
               ]}
             >
-              <View style={styles.kpiTopRow}>
-                <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>TOTAL LOTES</Text>
-                <View style={{ marginLeft: 4 }}>
-                  <Icon name="lote_qr" size={16} color={colors.primary} />
-                </View>
-              </View>
-              <Text style={[styles.kpiValue, { color: colors.text }]}>{stats.totalCount}</Text>
-              <Text style={[styles.kpiSub, { color: colors.primary }]}>
-                {stats.activeCount} activos • {stats.totalCount - stats.activeCount} bajas
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.kpiCard,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.kpiTopRow}>
-                <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>SUPERFICIE CULTIVADA</Text>
-                <View style={{ marginLeft: 4 }}>
-                  <Icon name="parcela" size={16} color={colors.primary} />
-                </View>
-              </View>
-              <Text style={[styles.kpiValue, { color: colors.text }]}>{stats.totalAreaHa} Ha</Text>
-              <Text style={[styles.kpiSub, { color: colors.textSecondary }]}>
-                {stats.totalAreaM2.toLocaleString()} m² en lotes
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.kpiCard,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.kpiTopRow}>
-                <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>POBLACIÓN BOTÁNICA</Text>
-                <View style={{ marginLeft: 4 }}>
-                  <Icon name="arbol_palto" size={16} color={colors.primary} />
-                </View>
-              </View>
-              <Text style={[styles.kpiValue, { color: colors.text }]}>
-                {stats.totalTrees.toLocaleString()}
-              </Text>
-              <Text style={[styles.kpiSub, { color: colors.harvest || colors.primary }]}>
-                Árboles monitoreados
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.kpiCard,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.kpiTopRow}>
-                <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>TRAZABILIDAD QR</Text>
-                <View style={{ marginLeft: 4 }}>
-                  <Icon name="verified" size={16} color={colors.primary} />
-                </View>
-              </View>
-              <Text style={[styles.kpiValue, { color: colors.text }]}>100%</Text>
-              <Text style={[styles.kpiSub, { color: colors.primary }]}>
-                Norma RN-01 ISO/IEC 18004
-              </Text>
-            </View>
-          </View>
-
-          {/* Barra de Búsqueda y Filtros */}
-          <View
-            style={[
-              styles.toolbarCard,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <View
-              style={[
-                styles.searchRow,
-                { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-              ]}
-            >
-              <View style={{ marginRight: 8 }}>
+              <View
+                style={[
+                  styles.searchRow,
+                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                ]}
+              >
                 <Icon name="search" size={16} color={colors.textMuted} />
-              </View>
-              <TextInput
-                style={[styles.searchInput, { color: colors.text }]}
-                placeholder="Buscar por código de lote, variedad, portainjerto, parcela..."
-                placeholderTextColor={colors.textMuted}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-              />
-              {searchQuery.length > 0 && (
-                <Pressable onPress={() => setSearchQuery('')} style={{ padding: 4 }}>
-                  <Icon name="close" size={14} color={colors.textMuted} />
-                </Pressable>
-              )}
-            </View>
-
-            <View style={styles.filtersRow}>
-              {/* Filtro de Variedad */}
-              <View style={styles.chipGroup}>
-                <Text style={[styles.filterGroupLabel, { color: colors.textSecondary }]}>
-                  Variedad:
+                <TextInput
+                  style={[styles.searchInput, { color: colors.text }]}
+                  placeholder="Buscar por código de lote, parcela o productor..."
+                  placeholderTextColor={colors.textMuted}
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  autoCorrect={false}
+                />
+                {searchQuery.length > 0 && (
+                  <Pressable
+                    onPress={() => setSearchQuery('')}
+                    style={styles.clearSearchBtn}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Limpiar texto de búsqueda"
+                  >
+                    <Icon name="x" size={15} color={colors.textMuted} />
+                  </Pressable>
+                )}
+                <Text style={[styles.resultCounterText, { color: colors.textMuted }]}>
+                  {filteredLots.length}/{lots.length}
                 </Text>
-                {VARIETY_FILTERS.map((opt) => {
-                  const isActive = varietyFilter === opt;
-                  return (
-                    <Pressable
-                      key={opt}
-                      onPress={() => setVarietyFilter(opt)}
-                      style={[
-                        styles.filterChip,
-                        {
-                          backgroundColor: isActive ? colors.primary : colors.surfaceSubtle,
-                          borderColor: isActive ? colors.primary : colors.border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.filterChipText,
-                          {
-                            color: isActive ? '#FFFFFF' : colors.textSecondary,
-                            fontWeight: isActive ? '700' : '500',
-                          },
-                        ]}
-                      >
-                        {opt}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
               </View>
 
-              {/* Filtro de Estado */}
-              <View style={styles.chipGroup}>
-                <Text style={[styles.filterGroupLabel, { color: colors.textSecondary }]}>
-                  Estado:
-                </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filtersScrollRow}
+              >
                 {STATUS_FILTERS.map((opt) => {
                   const isActive = statusFilter === opt;
+                  const isRed = opt === 'ELIMINADO_LOGICO';
+                  const deletedCount = Math.max(0, stats.totalCount - stats.activeCount);
+                  const labelText =
+                    opt === 'TODAS'
+                      ? 'Todos'
+                      : opt === 'ACTIVO'
+                      ? `Activos (${stats.activeCount})`
+                      : `Bajas (${deletedCount})`;
                   return (
                     <Pressable
                       key={opt}
                       onPress={() => setStatusFilter(opt)}
+                      hitSlop={4}
                       style={[
                         styles.filterChip,
                         {
-                          backgroundColor: isActive ? colors.primary : colors.surfaceSubtle,
-                          borderColor: isActive ? colors.primary : colors.border,
+                          backgroundColor: isActive
+                            ? isRed
+                              ? colors.danger
+                              : colors.primary
+                            : colors.surfaceSubtle,
+                          borderColor: isActive
+                            ? isRed
+                              ? colors.danger
+                              : colors.primary
+                            : colors.border,
                         },
                       ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Filtrar por ${labelText}`}
                     >
                       <Text
                         style={[
                           styles.filterChipText,
                           {
-                            color: isActive ? '#FFFFFF' : colors.textSecondary,
-                            fontWeight: isActive ? '700' : '500',
+                            color: isActive ? colors.onPrimary : colors.textSecondary,
+                            fontWeight: isActive ? '700' : '600',
                           },
                         ]}
                       >
-                        {opt}
+                        {labelText}
                       </Text>
                     </Pressable>
                   );
                 })}
-              </View>
+
+                <View style={[styles.filterDivider, { backgroundColor: colors.border }]} />
+
+                {VARIETY_FILTERS.map((opt) => {
+                  const isSelected = varietyFilter === opt;
+                  return (
+                    <Pressable
+                      key={opt}
+                      onPress={() => setVarietyFilter(opt)}
+                      hitSlop={4}
+                      style={[
+                        styles.filterChip,
+                        {
+                          backgroundColor: isSelected ? colors.primarySoft : colors.surfaceSubtle,
+                          borderColor: isSelected ? colors.primary : colors.border,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Filtrar por variedad ${opt}`}
+                    >
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          {
+                            color: isSelected ? colors.primaryDark : colors.textSecondary,
+                            fontWeight: isSelected ? '700' : '500',
+                          },
+                        ]}
+                      >
+                        {opt === 'TODAS' ? 'Variedad' : opt}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
             </View>
-          </View>
+          </TourTarget>
 
           {/* Listado de Lotes Catastrados */}
-          {filteredLots.length === 0 ? (
-            <Card
-              style={[
-                styles.emptyCard,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <EmptyState
-                icon="lote_qr"
-                title="Sin Lotes Encontrados"
-                description={
-                  searchQuery || varietyFilter !== 'TODAS' || statusFilter !== 'TODAS'
-                    ? 'Intente modificar los filtros o el término de búsqueda.'
-                    : 'Aún no se han configurado lotes ni emitido códigos QR en la cooperativa.'
-                }
-                actionLabel="+ Emitir Lote & Pasaporte QR"
-                onAction={() => setParcelLotModalVisible(true)}
-              />
-            </Card>
-          ) : (
-            <View style={isDesktop ? styles.desktopLotGrid : styles.mobileLotList}>
-              {filteredLots.map((lot) => {
-                const parcel = parcels.find((p) => p.id === lot.parcelId);
-                const producer = producers.find((pr) => pr.id === lot.producerId);
-                const isDeleted = lot.status === 'ELIMINADO_LOGICO';
+          <TourTarget id="admin-lots-qr-actions" padding={4} radius={12}>
+            {filteredLots.length === 0 ? (
+              <Card
+                style={[
+                  styles.emptyContainer,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+              >
+                <EmptyState
+                  icon="lote_qr"
+                  title="No se encontraron lotes"
+                  description={
+                    searchQuery || varietyFilter !== 'TODAS' || statusFilter !== 'TODAS'
+                      ? 'Intente modificar los filtros o el término de búsqueda.'
+                      : 'Aún no se han emitido lotes QR en la cooperativa.'
+                  }
+                  actionLabel="Nuevo Lote QR"
+                  onAction={() => setParcelLotModalVisible(true)}
+                />
+              </Card>
+            ) : isDesktop ? (
+              /* TABLA DE ESCRITORIO (Consistente con Productores y Parcelas) */
+              <Card
+                style={[
+                  styles.tableCard,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.tableScrollContainer}
+                >
+                  <View style={styles.tableInner}>
+                    <View
+                      style={[
+                        styles.tableHeader,
+                        {
+                          backgroundColor: colors.surfaceSubtle,
+                          borderBottomColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <View style={styles.colCode}>
+                        <Text style={[styles.th, { color: colors.textSecondary }]}>LOTE QR</Text>
+                      </View>
+                      <View style={styles.colProducer}>
+                        <Text style={[styles.th, { color: colors.textSecondary }]}>PRODUCTOR · PARCELA</Text>
+                      </View>
+                      <View style={styles.colVariety}>
+                        <Text style={[styles.th, { color: colors.textSecondary }]}>VARIEDAD · PATRÓN</Text>
+                      </View>
+                      <View style={styles.colTrees}>
+                        <Text style={[styles.th, { color: colors.textSecondary }]}>ÁRBOLES · SIEMBRA</Text>
+                      </View>
+                      <View style={styles.colArea}>
+                        <Text style={[styles.th, { color: colors.textSecondary }]}>SUPERFICIE</Text>
+                      </View>
+                      <View style={styles.colStatus}>
+                        <Text style={[styles.th, { color: colors.textSecondary }]}>ESTADO</Text>
+                      </View>
+                      <View style={styles.colActions}>
+                        <Text style={[styles.th, { color: colors.textSecondary, textAlign: 'right' }]}>
+                          ACCIONES
+                        </Text>
+                      </View>
+                    </View>
 
-                return (
-                  <View
-                    key={lot.id}
-                    style={[
-                      styles.lotCard,
-                      {
-                        backgroundColor: colors.surface,
-                        borderColor: isDeleted ? colors.borderStrong : colors.border,
-                        opacity: isDeleted ? 0.8 : 1,
-                      },
-                      isDesktop && styles.lotCardDesktop,
-                    ]}
-                  >
-                    {/* Cabecera del Lote */}
-                    <View style={styles.lotHeader}>
-                      <View style={styles.lotCodeRow}>
-                        <View style={{ marginRight: 6 }}>
-                          <Icon name="arbol_palto" size={18} color={colors.primary} />
+                    {filteredLots.map((lot) => {
+                      const parcel = parcels.find((p) => p.id === lot.parcelId);
+                      const producer = producers.find((pr) => pr.id === lot.producerId);
+                      const isDeleted = lot.status === 'ELIMINADO_LOGICO';
+                      const areaHa = (lot.areaM2 / 10000).toFixed(2);
+
+                      return (
+                        <View
+                          key={lot.id}
+                          style={[
+                            styles.tableRow,
+                            {
+                              backgroundColor: colors.surface,
+                              borderBottomColor: colors.border,
+                            },
+                            isDeleted && { opacity: 0.78 },
+                          ]}
+                        >
+                          <View style={styles.colCode}>
+                            <View style={styles.nameCellRow}>
+                              <View
+                                style={[
+                                  styles.entityAvatarTable,
+                                  {
+                                    backgroundColor: colors.primarySoft,
+                                    borderColor: colors.border,
+                                  },
+                                ]}
+                              >
+                                <Icon name="sprout" size={14} color={colors.primary} />
+                              </View>
+                              <Text
+                                style={[
+                                  styles.lotCodeTable,
+                                  { color: isDeleted ? colors.textMuted : colors.text },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {lot.code}
+                              </Text>
+                            </View>
+                          </View>
+
+                          <View style={styles.colProducer}>
+                            <Text style={[styles.geoTextPrimary, { color: colors.text }]} numberOfLines={1}>
+                              {producer?.fullName || 'Productor'} · {parcel?.name || 'Parcela'}
+                            </Text>
+                          </View>
+
+                          <View style={styles.colVariety}>
+                            <Badge
+                              size="sm"
+                              variant="neutral"
+                              label={`${lot.variety} · ${lot.rootstock || 'Zutano'}`}
+                            />
+                          </View>
+
+                          <View style={styles.colTrees}>
+                            <Text style={[styles.monoTableText, { color: colors.textSecondary }]}>
+                              {lot.treeCount} árb. · {lot.yearPlanted}
+                            </Text>
+                          </View>
+
+                          <View style={styles.colArea}>
+                            <Text style={[styles.monoTableText, { color: colors.textSecondary }]}>
+                              {areaHa} ha ({lot.areaM2} m²)
+                            </Text>
+                          </View>
+
+                          <View style={styles.colStatus}>
+                            <Badge
+                              size="sm"
+                              variant={isDeleted ? 'danger' : 'success'}
+                              label={isDeleted ? 'BAJA RN-05' : 'ACTIVO'}
+                            />
+                          </View>
+
+                          <View style={styles.colActions}>
+                            <Pressable
+                              hitSlop={6}
+                              style={({ pressed }) => [
+                                styles.iconBtn,
+                                { backgroundColor: pressed ? colors.border : colors.primarySoft },
+                              ]}
+                              onPress={() => setSelectedLotForQr(lot)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Ver código QR de ${lot.code}`}
+                            >
+                              <Icon name="qr-code" size={13} color={colors.primary} />
+                            </Pressable>
+
+                            <Pressable
+                              hitSlop={6}
+                              style={({ pressed }) => [
+                                styles.iconBtn,
+                                { backgroundColor: pressed ? colors.border : colors.surfaceSubtle },
+                              ]}
+                              onPress={() => router.push(`/trace/${lot.qrToken}` as Href)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Ver trazabilidad pública de ${lot.code}`}
+                            >
+                              <Icon name="external_link" size={13} color={colors.textSecondary} />
+                            </Pressable>
+
+                            {!isDeleted && (
+                              <Pressable
+                                hitSlop={6}
+                                style={({ pressed }) => [
+                                  styles.iconBtn,
+                                  { backgroundColor: pressed ? colors.border : colors.dangerSoft },
+                                ]}
+                                onPress={() => handleLogicalDelete(lot.id, lot.code)}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Dar de baja lógica a ${lot.code}`}
+                              >
+                                <Icon name="trash" size={13} color={colors.danger} />
+                              </Pressable>
+                            )}
+                          </View>
                         </View>
-                        <Text style={[styles.lotCode, { color: colors.primaryDark }]}>
-                          {lot.code}
-                        </Text>
-                        <Badge
-                          size="sm"
-                          variant="success"
-                          label={`Palto ${lot.variety}`}
-                        />
-                      </View>
-                      <Badge
-                        size="sm"
-                        variant={isDeleted ? 'danger' : 'harvest'}
-                        iconName={isDeleted ? 'close' : 'verified'}
-                        label={isDeleted ? 'BAJA LÓGICA (RN-05)' : lot.status}
-                      />
-                    </View>
-
-                    {/* Fila de Parcela y Productor */}
-                    <View
-                      style={[
-                        styles.parcelProducerInfoRow,
-                        {
-                          backgroundColor: colors.surfaceSubtle,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    >
-                      <UserAvatar
-                        name={producer?.fullName || 'Productor'}
-                        role="productor"
-                        size={26}
-                        showOnlinePip={false}
-                        style={{ marginRight: 8 }}
-                      />
-                      <View style={{ flex: 1 }}>
-                        <Text
-                          style={[styles.producerNameText, { color: colors.text }]}
-                          numberOfLines={1}
-                        >
-                          {producer?.fullName || 'Productor Andarapa'}
-                        </Text>
-                        <Text
-                          style={[styles.parcelNameText, { color: colors.textSecondary }]}
-                          numberOfLines={1}
-                        >
-                          Parcela: {parcel?.name || 'Sin parcela asignada'}
-                          {parcel?.altitudeMsnm ? ` (${parcel.altitudeMsnm} msnm)` : ''}
-                        </Text>
-                      </View>
-                      {parcel?.altitudeMsnm && (
-                        <Badge
-                          size="sm"
-                          variant="altitude"
-                          iconName="mountain"
-                          label={`${parcel.altitudeMsnm} msnm`}
-                        />
-                      )}
-                    </View>
-
-                    {/* Métricas Agronómicas */}
-                    <View
-                      style={[
-                        styles.metricsRow,
-                        {
-                          backgroundColor: colors.surfaceSubtle,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    >
-                      <View style={styles.metricItem}>
-                        <Text style={[styles.metricLabel, { color: colors.textMuted }]}>
-                          ÁRBOLES HASS
-                        </Text>
-                        <Text style={[styles.metricVal, { color: colors.text }]}>
-                          {lot.treeCount}
-                        </Text>
-                      </View>
-                      <View style={styles.metricItem}>
-                        <Text style={[styles.metricLabel, { color: colors.textMuted }]}>
-                          PORTAINJERTO
-                        </Text>
-                        <Text style={[styles.metricVal, { color: colors.text }]}>
-                          {lot.rootstock || 'Zutano'}
-                        </Text>
-                      </View>
-                      <View style={styles.metricItem}>
-                        <Text style={[styles.metricLabel, { color: colors.textMuted }]}>
-                          AÑO SIEMBRA
-                        </Text>
-                        <Text style={[styles.metricVal, { color: colors.text }]}>
-                          {lot.yearPlanted}
-                        </Text>
-                      </View>
-                      <View style={styles.metricItem}>
-                        <Text style={[styles.metricLabel, { color: colors.textMuted }]}>
-                          SUPERFICIE
-                        </Text>
-                        <Text style={[styles.metricVal, { color: colors.text }]}>
-                          {lot.areaM2} m²
-                        </Text>
-                      </View>
-                    </View>
-
-                    {/* Previsualización del Token QR */}
-                    <View style={styles.qrRow}>
-                      <View style={{ marginRight: 5 }}>
-                        <Icon name="lock" size={12} color={colors.textMuted} />
-                      </View>
-                      <Text
-                        style={[styles.qrText, { color: colors.textSecondary }]}
-                        numberOfLines={1}
-                      >
-                        Token QR (RN-01): {lot.qrToken}
-                      </Text>
-                    </View>
-
-                    {/* Acciones de Tarjeta */}
-                    <View style={[styles.actionsRow, { borderTopColor: colors.border }]}>
-                      <Button
-                        title="Pasaporte QR"
-                        variant="primary"
-                        size="sm"
-                        iconName="lote_qr"
-                        onPress={() => setSelectedLotForQr(lot)}
-                      />
-                      <Button
-                        title="Ver Trazabilidad"
-                        variant="outline"
-                        size="sm"
-                        iconName="external_link"
-                        onPress={() => router.push(`/trace/${lot.qrToken}` as Href)}
-                      />
-                      {!isDeleted && (
-                        <Button
-                          title="Baja"
-                          variant="danger"
-                          size="sm"
-                          iconName="trash"
-                          onPress={() => handleLogicalDelete(lot.id, lot.code)}
-                        />
-                      )}
-                    </View>
+                      );
+                    })}
                   </View>
-                );
-              })}
-            </View>
-          )}
+                </ScrollView>
+              </Card>
+            ) : (
+              /* TARJETAS MÓVILES COMPACTAS Y SIMÉTRICAS (Idénticas a Productores y Parcelas) */
+              <View style={styles.cardsListMobile}>
+                {filteredLots.map((lot) => {
+                  const parcel = parcels.find((p) => p.id === lot.parcelId);
+                  const producer = producers.find((pr) => pr.id === lot.producerId);
+                  const isDeleted = lot.status === 'ELIMINADO_LOGICO';
+                  const areaHa = (lot.areaM2 / 10000).toFixed(2);
+
+                  return (
+                    <View
+                      key={lot.id}
+                      style={[
+                        styles.lotCardMobile,
+                        {
+                          backgroundColor: colors.surface,
+                          borderColor: colors.border,
+                        },
+                        isDeleted && { opacity: 0.82 },
+                      ]}
+                    >
+                      {/* Fila Principal: Icono + Código + Subtítulo Compacto + Estado */}
+                      <View style={styles.cardHeaderMobile}>
+                        <View
+                          style={[
+                            styles.entityAvatarMobile,
+                            {
+                              backgroundColor: colors.primarySoft,
+                              borderColor: colors.border,
+                            },
+                          ]}
+                        >
+                          <Icon name="sprout" size={17} color={colors.primary} />
+                        </View>
+
+                        <View style={styles.cardIdentityCol}>
+                          <Text
+                            style={[
+                              styles.cardLotCode,
+                              { color: isDeleted ? colors.textMuted : colors.text },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {lot.code} · {lot.variety}
+                          </Text>
+                          <Text
+                            style={[styles.cardSubMeta, { color: colors.textSecondary }]}
+                            numberOfLines={1}
+                          >
+                            {producer?.fullName || 'Productor'} · {parcel?.name || 'Parcela'} · {lot.treeCount} árb. · {areaHa} ha
+                          </Text>
+                        </View>
+
+                        <Badge
+                          size="sm"
+                          variant={isDeleted ? 'danger' : 'success'}
+                          label={isDeleted ? 'BAJA' : 'ACTIVO'}
+                        />
+                      </View>
+
+                      {/* Barra Inferior de Acciones Simétrica */}
+                      <View style={[styles.cardActionsBarMobile, { borderTopColor: colors.border }]}>
+                        <View style={styles.actionsLeftMobile}>
+                          <Pressable
+                            hitSlop={6}
+                            style={({ pressed }) => [
+                              styles.mobilePillBtnOutline,
+                              {
+                                backgroundColor: pressed ? colors.border : colors.surfaceSubtle,
+                                borderColor: colors.border,
+                              },
+                            ]}
+                            onPress={() => setSelectedLotForQr(lot)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Pasaporte QR de ${lot.code}`}
+                          >
+                            <Icon name="qr-code" size={12} color={colors.textSecondary} />
+                            <Text style={[styles.mobilePillBtnText, { color: colors.textSecondary }]}>
+                              Pasaporte QR
+                            </Text>
+                          </Pressable>
+                        </View>
+
+                        <View style={styles.actionsRightMobile}>
+                          <Pressable
+                            hitSlop={6}
+                            style={({ pressed }) => [
+                              styles.iconBtn,
+                              { backgroundColor: pressed ? colors.border : colors.surfaceSubtle },
+                            ]}
+                            onPress={() => router.push(`/trace/${lot.qrToken}` as Href)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Ver trazabilidad de ${lot.code}`}
+                          >
+                            <Icon name="external_link" size={13} color={colors.primary} />
+                          </Pressable>
+
+                          {!isDeleted && (
+                            <Pressable
+                              hitSlop={6}
+                              style={[
+                                styles.iconBtn,
+                                { backgroundColor: colors.dangerSoft },
+                              ]}
+                              onPress={() => handleLogicalDelete(lot.id, lot.code)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Dar de baja a ${lot.code}`}
+                            >
+                              <Icon name="trash-2" size={13} color={colors.danger} />
+                            </Pressable>
+                          )}
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </TourTarget>
         </View>
       </ScrollView>
 
@@ -536,103 +645,50 @@ export default function LotsScreen() {
       {selectedLotForQr && (
         <Modal
           visible={Boolean(selectedLotForQr)}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setSelectedLotForQr(null)}
+          onClose={() => setSelectedLotForQr(null)}
+          size="sm"
         >
-          <View style={styles.modalBackdrop}>
-            <View
-              style={[
-                styles.modalCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-                isDesktop && styles.modalCardDesktop,
-              ]}
-            >
-              <View
-                style={[
-                  styles.modalHeader,
-                  {
-                    borderBottomColor: colors.border,
-                    backgroundColor: colors.surfaceSubtle,
-                  },
-                ]}
-              >
-                <View style={styles.modalHeaderLeft}>
-                  <View
-                    style={[
-                      styles.modalIconBox,
-                      {
-                        backgroundColor: colors.primarySoft,
-                        borderColor: colors.primaryBorder,
-                      },
-                    ]}
-                  >
-                    <Icon name="lote_qr" size={20} color={colors.primary} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.modalTitle, { color: colors.text }]}>
-                      Pasaporte QR de Trazabilidad
-                    </Text>
-                    <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
-                      {selectedLotForQr.code} • Variedad {selectedLotForQr.variety}
-                    </Text>
-                  </View>
-                </View>
-                <Pressable
-                  onPress={() => setSelectedLotForQr(null)}
-                  style={({ pressed }) => [
-                    styles.modalCloseBtn,
-                    {
-                      backgroundColor: pressed ? colors.border : colors.surface,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cerrar modal de pasaporte QR"
-                >
-                  <Icon name="close" size={16} color={colors.textSecondary} />
-                </Pressable>
-              </View>
-
-              <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
-                {(() => {
-                  const parcel = parcels.find((p) => p.id === selectedLotForQr.parcelId);
-                  const producer = producers.find((p) => p.id === selectedLotForQr.producerId);
-                  return (
-                    <QrCodeRenderer
-                      token={selectedLotForQr.qrToken}
-                      size={isDesktop ? 210 : 180}
-                      ecl="H"
-                      meta={{
-                        lotCode: selectedLotForQr.code,
-                        parcelName: parcel?.name || 'Parcela Andarapa',
-                        producerName: producer?.fullName || 'Productor Titular',
-                        variety: selectedLotForQr.variety,
-                        altitudeMsnm: parcel?.altitudeMsnm,
-                      }}
-                      showActions={true}
-                      showMetaCard={true}
-                      onOpenTrace={() => {
-                        setSelectedLotForQr(null);
-                        router.push(`/trace/${selectedLotForQr.qrToken}` as Href);
-                      }}
-                    />
-                  );
-                })()}
-              </ScrollView>
-            </View>
-          </View>
+          <ModalHeader
+            title="Pasaporte QR"
+            subtitle={`${selectedLotForQr.code} · ${selectedLotForQr.variety}`}
+            iconName="lote_qr"
+            onClose={() => setSelectedLotForQr(null)}
+          />
+          <ModalBody>
+            {(() => {
+              const parcel = parcels.find((p) => p.id === selectedLotForQr.parcelId);
+              const producer = producers.find((p) => p.id === selectedLotForQr.producerId);
+              return (
+                <QrCodeRenderer
+                  token={selectedLotForQr.qrToken}
+                  size={isDesktop ? 200 : 176}
+                  ecl="H"
+                  meta={{
+                    lotCode: selectedLotForQr.code,
+                    parcelName: parcel?.name || 'Parcela Andarapa',
+                    producerName: producer?.fullName || 'Productor Titular',
+                    variety: selectedLotForQr.variety,
+                    altitudeMsnm: parcel?.altitudeMsnm,
+                  }}
+                  showActions={true}
+                  showMetaCard={true}
+                  onOpenTrace={() => {
+                    setSelectedLotForQr(null);
+                    router.push(`/trace/${selectedLotForQr.qrToken}` as Href);
+                  }}
+                />
+              );
+            })()}
+          </ModalBody>
         </Modal>
       )}
 
-      {/* Modal Tabulado Completo de Creación de Parcelas y Lotes */}
+      {/* Modal Enfocado de Creación de Lotes QR */}
       <ParcelLotModal
         visible={parcelLotModalVisible}
         onClose={() => setParcelLotModalVisible(false)}
         defaultTab="lot"
+        mode="lot"
       />
     </View>
   );
@@ -647,104 +703,92 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.sm,
-    paddingBottom: 40,
+    paddingBottom: 36,
     alignItems: 'center',
   },
   contentDesktop: {
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.md,
-    paddingBottom: 60,
+    paddingBottom: 56,
   },
   mainWrapper: {
     width: '100%',
     maxWidth: 1120,
-    gap: Spacing.sm,
+    gap: 10,
   },
   mainWrapperDesktop: {
     maxWidth: 1240,
-    gap: Spacing.md,
+    gap: 12,
   },
 
-  // KPI Row
+  // KPIs Compactos (Idénticos a Productores y Parcelas)
   kpiRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.xs,
+    gap: 8,
     width: '100%',
   },
-  kpiCard: {
+  kpiItem: {
     flex: 1,
-    minWidth: 140,
+    minWidth: '47%',
     borderWidth: 1,
-    borderRadius: Radius.lg,
-    padding: Spacing.sm,
-    ...Shadows.tactile1,
-  },
-  kpiTopRow: {
+    borderRadius: Radius.md,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 2,
-  },
-  kpiLabel: {
-    fontSize: 9,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    gap: 6,
   },
   kpiValue: {
-    fontSize: 18,
+    fontSize: 15,
     fontFamily: Fonts.heading,
     fontWeight: '800',
   },
-  kpiSub: {
-    fontSize: 10,
-    fontFamily: Fonts.mono,
-    fontWeight: '600',
-    marginTop: 1,
+  kpiLabel: {
+    fontSize: 11,
+    fontFamily: Fonts.body,
+    flex: 1,
   },
 
-  // Barra de Búsqueda y Filtros
+  // Barra de Búsqueda y Filtros (Idéntica a Productores y Parcelas)
   toolbarCard: {
     borderWidth: 1,
-    borderRadius: Radius.lg,
-    padding: Spacing.sm,
-    gap: Spacing.xs,
-    ...Shadows.tactile1,
+    borderRadius: Radius.md,
+    padding: 10,
+    gap: 8,
   },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 40,
+    height: 38,
     borderWidth: 1,
     borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: 10,
+    gap: 8,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
     fontFamily: Fonts.body,
+    paddingVertical: 0,
+    ...(Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)),
   },
-  filtersRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
+  clearSearchBtn: {
+    padding: 4,
   },
-  chipGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 4,
-  },
-  filterGroupLabel: {
+  resultCounterText: {
     fontSize: 11,
-    fontFamily: Fonts.body,
+    fontFamily: Fonts.mono,
     fontWeight: '700',
-    marginRight: 2,
+  },
+  filtersScrollRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   filterChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: Radius.full,
     borderWidth: 1,
   },
@@ -752,168 +796,171 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: Fonts.body,
   },
-
-  // Grid / Lista de Lotes
-  desktopLotGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-    width: '100%',
-  },
-  mobileLotList: {
-    gap: Spacing.sm,
-    width: '100%',
-  },
-  lotCard: {
-    borderWidth: 1,
-    borderRadius: Radius.lg,
-    padding: Spacing.sm,
-    gap: Spacing.xs,
-    ...Shadows.tactile1,
-  },
-  lotCardDesktop: {
-    width: '49.1%',
-  },
-  lotHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  lotCodeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  lotCode: {
-    fontSize: 15,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-  },
-  parcelProducerInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 6,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-  },
-  producerNameText: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-    fontWeight: '700',
-  },
-  parcelNameText: {
-    fontSize: 10,
-    fontFamily: Fonts.body,
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    borderRadius: Radius.sm,
-    padding: Spacing.xs,
-    borderWidth: 1,
-  },
-  metricItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  metricLabel: {
-    fontSize: 8,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.3,
-  },
-  metricVal: {
-    fontSize: 12,
-    fontFamily: Fonts.mono,
-    fontWeight: '700',
-    marginTop: 1,
-  },
-  qrRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 2,
-  },
-  qrText: {
-    fontSize: 10,
-    fontFamily: Fonts.mono,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    borderTopWidth: 1,
-    paddingTop: 6,
+  filterDivider: {
+    width: 1,
+    height: 18,
+    marginHorizontal: 2,
   },
 
-  // Estado Vacío
-  emptyCard: {
-    padding: Spacing.xl,
-    alignItems: 'center',
+  emptyContainer: {
+    padding: Spacing.lg,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderRadius: Radius.lg,
   },
 
-  // Modal QR
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(10, 36, 20, 0.65)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: Spacing.sm,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 420,
-    maxHeight: '90%',
-    borderRadius: Radius.lg,
+  // Tabla de Escritorio (Idéntica a Productores y Parcelas)
+  tableCard: {
+    borderRadius: Radius.md,
     borderWidth: 1,
-    ...Shadows.tactile2,
+    padding: 0,
     overflow: 'hidden',
   },
-  modalCardDesktop: {
-    maxWidth: 460,
+  tableScrollContainer: {
+    minWidth: '100%',
   },
-  modalHeader: {
+  tableInner: {
+    minWidth: 920,
+    width: '100%',
+  },
+  tableHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    paddingVertical: 10,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
     borderBottomWidth: 1,
   },
-  modalHeaderLeft: {
+  th: {
+    fontSize: 10,
+    fontFamily: Fonts.mono,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: Spacing.md,
+    borderBottomWidth: 1,
+  },
+  colCode: { flex: 1.5, paddingRight: Spacing.sm },
+  colProducer: { flex: 2.1, paddingRight: Spacing.sm },
+  colVariety: { flex: 1.3, paddingRight: Spacing.sm },
+  colTrees: { flex: 1.2, paddingRight: Spacing.sm },
+  colArea: { flex: 1.2, paddingRight: Spacing.sm },
+  colStatus: { flex: 0.9, paddingRight: Spacing.sm },
+  colActions: {
+    flex: 1.2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+  },
+  nameCellRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
-  modalIconBox: {
+  entityAvatarTable: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lotCodeTable: {
+    fontSize: 13,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+    flex: 1,
+  },
+  monoTableText: {
+    fontSize: 12,
+    fontFamily: Fonts.mono,
+    fontWeight: '600',
+  },
+  geoTextPrimary: {
+    fontSize: 12,
+    fontFamily: Fonts.body,
+    fontWeight: '600',
+  },
+
+  // Tarjetas Móviles Compactas (Idénticas a Productores y Parcelas)
+  cardsListMobile: {
+    gap: 8,
+  },
+  lotCardMobile: {
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
+  },
+  cardHeaderMobile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  entityAvatarMobile: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardIdentityCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  cardLotCode: {
+    fontSize: 14,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+  },
+  cardSubMeta: {
+    fontSize: 11,
+    fontFamily: Fonts.body,
+  },
+  cardActionsBarMobile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 8,
+    borderTopWidth: 1,
+    gap: 8,
+  },
+  actionsLeftMobile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  actionsRightMobile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  mobilePillBtnOutline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    minHeight: 32,
+  },
+  mobilePillBtnText: {
+    fontSize: 11,
+    fontFamily: Fonts.body,
+    fontWeight: '700',
+  },
+  iconBtn: {
     width: 32,
     height: 32,
     borderRadius: Radius.sm,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  modalTitle: {
-    fontSize: 14,
-    fontFamily: Fonts.heading,
-    fontWeight: '800',
-  },
-  modalSubtitle: {
-    fontSize: 11,
-    fontFamily: Fonts.mono,
-  },
-  modalCloseBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalBody: {
-    padding: Spacing.md,
   },
 });

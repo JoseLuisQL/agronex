@@ -34,16 +34,20 @@ syncRouter.post('/', async (c) => {
   if (user.role === 'productor') {
     const settings = await getSystemSettings();
     if (settings.maintenance_mode) {
+      const rawMsg = (settings.maintenance_message || '').trim();
+      const isMeaningfulMessage =
+        rawMsg.length >= 10 && !/^(.)\1{2,}$/i.test(rawMsg);
+      const safeMaintenanceMessage = isMeaningfulMessage
+        ? rawMsg
+        : 'El sistema se encuentra en mantenimiento preventivo. Sus registros permanecen seguros en el dispositivo.';
       return c.json(
         {
           ok: false,
           code: 'MAINTENANCE_MODE',
           errorCode: 'MAINTENANCE_MODE',
-          error:
-            settings.maintenance_message ||
-            'El sistema se encuentra en mantenimiento preventivo. Las mutaciones en campo están pausadas.',
+          error: safeMaintenanceMessage,
           isMaintenanceMode: true,
-          maintenanceMessage: settings.maintenance_message,
+          maintenanceMessage: safeMaintenanceMessage,
         },
         503
       );

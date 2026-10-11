@@ -11,3 +11,5 @@ export * from './LocationPickerModal';
 export * from './GpsPermissionModal';
 export * from './OnboardingGuideModal';
 export * from './UserProfileModal';
+export * from './BranchManagementModal';
+

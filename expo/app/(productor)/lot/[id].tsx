@@ -1,12 +1,10 @@
 // expo/app/(productor)/lot/[id].tsx
 // Ficha Técnica y Pasaporte QR del Productor - Palto Hass Andarapa
-// Andean Botanical Precision (Enterprise Agritech OS) • Cero Emojis
-// Conexión reactiva instantánea (0 ms de latencia visual) con Snapshot y Outbox offline-first.
+// Andean Botanical Precision (Impeccable Distill) - Cero Emojis - Cero Em-Dashes - Cero Datos Repetitivos
 
 import React, { useState, useMemo } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   Pressable,
   StyleSheet,
@@ -20,8 +18,16 @@ import { useTheme } from '../../../src/theme/ThemeProvider';
 import { useResponsive } from '../../../src/theme/useResponsive';
 import { Radius, Spacing, Fonts } from '../../../src/theme/tokens';
 import { Icon, type SemanticIconName } from '../../../src/theme/icons';
-import { Card, Badge, Header, EmptyState } from '../../../src/components/ui';
+import {
+  Card,
+  Badge,
+  Header,
+  EmptyState,
+  TourTarget,
+  CalligraphRNText as Text,
+} from '../../../src/components/ui';
 import { LaborThumbnail } from '../../../src/components/LaborThumbnail';
+import { LotGpsMapCard } from '../../../src/components/LotGpsMapCard';
 import { DeleteActivityModal } from '../../../src/components/modals/DeleteActivityModal';
 import type {
   Activity,
@@ -40,6 +46,7 @@ interface FilterOption {
   key: FilterType;
   label: string;
   icon: SemanticIconName;
+  optional?: boolean;
 }
 
 const FILTER_OPTIONS: FilterOption[] = [
@@ -49,36 +56,39 @@ const FILTER_OPTIONS: FilterOption[] = [
   { key: 'FERTILIZACION', label: 'Abono', icon: 'fertilizacion' },
   { key: 'PODA', label: 'Poda', icon: 'pruning' },
   { key: 'SANIDAD', label: 'Sanidad', icon: 'sanidad' },
-  { key: 'POSTCOSECHA', label: 'Postcosecha', icon: 'postcosecha' },
-  { key: 'APLICACION_INSUMOS', label: 'Insumos', icon: 'insumos' },
+  { key: 'POSTCOSECHA', label: 'Postcosecha', icon: 'postcosecha', optional: true },
+  { key: 'APLICACION_INSUMOS', label: 'Insumos', icon: 'insumos', optional: true },
 ];
+
+function formatTitleCase(raw?: string, fallback = 'Hass'): string {
+  const val = (raw || fallback).trim();
+  if (!val) return fallback;
+  return val
+    .toLowerCase()
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
 
 export default function LotDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const router = useRouter();
-  const { snapshot, outbox } = useApp();
+  const { snapshot, outbox, isOnline } = useApp();
   const { colors } = useTheme();
   const { isDesktop } = useResponsive();
 
   const [activeFilter, setActiveFilter] = useState<FilterType>('TODAS');
   const [activityToDelete, setActivityToDelete] = useState<Activity | null>(null);
-  const [copiedToken, setCopiedToken] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
-  // Lote actual o primer lote disponible del snapshot
   const lot = useMemo(() => {
     return snapshot?.lots.find((l) => l.id === id) || snapshot?.lots[0];
   }, [snapshot?.lots, id]);
 
-  // Parcela y productor asociados al lote
   const parcel = useMemo(() => {
     return snapshot?.parcels.find((p) => p.id === lot?.parcelId) || snapshot?.parcels[0];
   }, [snapshot?.parcels, lot?.parcelId]);
 
-  const producer = useMemo(() => {
-    return snapshot?.producers.find((p) => p.id === parcel?.producerId) || snapshot?.producers[0];
-  }, [snapshot?.producers, parcel?.producerId]);
-
-  // Actividades del lote ordenadas cronológicamente (más recientes primero)
   const lotActivities = useMemo(() => {
     const raw = (snapshot?.activities || []).filter((a) => a.lotId === lot?.id);
     return [...raw].sort(
@@ -86,13 +96,17 @@ export default function LotDetailScreen() {
     );
   }, [snapshot?.activities, lot?.id]);
 
-  // Filtrado de actividades instantáneo en memoria (0 ms de latencia)
   const filteredActivities = useMemo(() => {
     if (activeFilter === 'TODAS') return lotActivities;
     return lotActivities.filter((a) => a.type === activeFilter);
   }, [lotActivities, activeFilter]);
 
-  // Métricas de Cosecha y Materia Seca (RN-03: Mínimo 21.5% para Hass de exportación)
+  const visibleFilterOptions = useMemo(() => {
+    return FILTER_OPTIONS.filter(
+      (opt) => !opt.optional || lotActivities.some((a) => a.type === opt.key)
+    );
+  }, [lotActivities]);
+
   const harvestActs = useMemo(() => {
     return lotActivities.filter((a) => a.type === 'COSECHA');
   }, [lotActivities]);
@@ -118,7 +132,6 @@ export default function LotDetailScreen() {
         hasData: false,
         avg: null,
         isOptimal: false,
-        progress: 0,
         totalBoxes,
         totalKg,
       };
@@ -126,13 +139,11 @@ export default function LotDetailScreen() {
 
     const avg = Number((values.reduce((s, v) => s + v, 0) / values.length).toFixed(1));
     const isOptimal = avg >= 21.5;
-    const progress = Math.min(100, Math.max(5, ((avg - 15) / (30 - 15)) * 100));
 
     return {
       hasData: true,
       avg,
       isOptimal,
-      progress,
       totalBoxes,
       totalKg,
     };
@@ -162,24 +173,17 @@ export default function LotDetailScreen() {
     router.push(`/trace/${qrToken}` as any);
   };
 
-  const handleCopyToken = async () => {
+  const handleCopyOrShare = async () => {
     try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        await navigator.clipboard.writeText(qrToken);
+      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(traceUrl);
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2000);
+        return;
       }
-      setCopiedToken(true);
-      setTimeout(() => setCopiedToken(false), 2200);
-    } catch {
-      setCopiedToken(true);
-      setTimeout(() => setCopiedToken(false), 2200);
-    }
-  };
-
-  const handleShareQr = async () => {
-    try {
       await Share.share({
         title: `Pasaporte QR - ${lot?.code || 'Lote'}`,
-        message: `Pasaporte de Trazabilidad del Lote ${lot?.code || ''} (Palto ${lot?.variety || 'Hass'}):\n${traceUrl}\nMuestra el origen y las labores agrícolas certificadas en Andarapa.`,
+        message: `Pasaporte de Trazabilidad del Lote ${lot?.code || ''} (Palto ${formatTitleCase(lot?.variety)}):\n${traceUrl}`,
         url: traceUrl,
       });
     } catch {
@@ -187,470 +191,366 @@ export default function LotDetailScreen() {
     }
   };
 
-  // ==========================================
-  // SECCIÓN 1: FICHA TÉCNICA DE PALTO HASS
-  // (Variedad, Portainjerto, Año, Árboles, Área)
-  // ==========================================
-  const renderIdentityCard = () => (
-    <Card variant="default" padding="md" style={styles.card}>
-      <View style={[styles.lotHeaderBox, { borderBottomColor: colors.border }]}>
-        <View style={styles.lotBadgeRow}>
-          <Badge
-            variant="neutral"
-            size="sm"
-            iconName="lot"
-            label="FICHA TÉCNICA CATASTRADA"
+  if (!lot) {
+    return (
+      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        <Header title="Detalle de Lote" showBack />
+        <View style={styles.notFoundWrap}>
+          <EmptyState
+            icon="lot"
+            title="Lote no encontrado"
+            description="No se encontró información para este lote en el padrón local."
+            actionLabel="Volver al Inicio"
+            onAction={() => router.replace('/(productor)' as any)}
           />
+        </View>
+      </View>
+    );
+  }
+
+  // Formato limpio en hectáreas (ej. 0.50 ha en lugar de 5,000 m²)
+  const surfaceAreaLabel = lot.areaM2
+    ? `${(lot.areaM2 / 10000).toFixed(2)} ha`
+    : '0.50 ha';
+
+  const varietyClean = `Palto ${formatTitleCase(lot.variety, 'Hass')}`;
+  const rootstockClean = formatTitleCase(lot.rootstock, 'Topa Topa');
+
+  // ==========================================
+  // SECCIÓN 1: FICHA TÉCNICA Y PASAPORTE QR (SIN DATOS REPETIDOS)
+  // ==========================================
+  const renderIdentityAndPassportCard = () => (
+    <TourTarget id="prod-lot-qr-card" padding={4} radius={16}>
+      <Card variant="default" padding="md" style={styles.card}>
+        {/* Cabecera de Sección Limpia (El código del lote y parcela ya están en el Header superior) */}
+        <View style={styles.cardHeaderRow}>
+          <View style={styles.sectionHeaderLeft}>
+            <View
+              style={[
+                styles.sectionIconBadge,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.primaryBorder,
+                },
+              ]}
+            >
+              <Icon name="lot" size={14} color={colors.primary} />
+            </View>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              Ficha Técnica del Lote
+            </Text>
+          </View>
           <Badge
             variant="success"
             size="sm"
             iconName="check_circle"
-            label={lot?.status === 'ACTIVO' ? 'Lote Activo' : lot?.status || 'Lote Activo'}
+            label={lot.status === 'ACTIVO' ? 'Activo' : formatTitleCase(lot.status, 'Activo')}
           />
         </View>
 
-        <Text style={[styles.lotBigCode, { color: colors.text }]}>
-          {lot?.code || 'LOTE-AND-001'}
-        </Text>
-
-        <Text style={[styles.lotLocationText, { color: colors.textSecondary }]}>
-          {parcel?.name || 'Parcela Principal'} • Sector {producer?.sector || 'Andarapa'}
-        </Text>
-      </View>
-
-      {/* 5 Datos Técnicos del Palto Hass */}
-      <View style={styles.techSpecsGrid}>
-        {/* 1. Variedad */}
+        {/* Cuadrícula Simétrica 3x2 de Especificaciones Técnicas */}
         <View
           style={[
-            styles.techSpecBox,
-            { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+            styles.specTable,
+            { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
           ]}
         >
-          <View style={[styles.techSpecIconWrap, { backgroundColor: colors.primarySoft }]}>
-            <Icon name="fruit" size={18} color={colors.primary} />
+          {/* Fila 1: Variedad | Portainjerto | Siembra */}
+          <View style={[styles.specRow, { borderBottomColor: colors.border }]}>
+            <View style={[styles.specCell, styles.specCellBorderRight, { borderRightColor: colors.border }]}>
+              <Text style={[styles.techSpecLabel, { color: colors.textMuted }]}>Variedad</Text>
+              <Text style={[styles.techSpecValue, { color: colors.text }]}>
+                {varietyClean}
+              </Text>
+            </View>
+            <View style={[styles.specCell, styles.specCellBorderRight, { borderRightColor: colors.border }]}>
+              <Text style={[styles.techSpecLabel, { color: colors.textMuted }]}>Portainjerto</Text>
+              <Text style={[styles.techSpecValue, { color: colors.text }]}>
+                {rootstockClean}
+              </Text>
+            </View>
+            <View style={styles.specCell}>
+              <Text style={[styles.techSpecLabel, { color: colors.textMuted }]}>Siembra</Text>
+              <Text style={[styles.techSpecValue, { color: colors.text }]}>
+                {lot.yearPlanted || 2020}
+              </Text>
+            </View>
           </View>
-          <Text style={[styles.techSpecLabel, { color: colors.textMuted }]}>VARIEDAD</Text>
-          <Text style={[styles.techSpecValue, { color: colors.text }]}>
-            Palto {lot?.variety || 'Hass'}
-          </Text>
+
+          {/* Fila 2: Árboles | Superficie | Altitud */}
+          <View style={styles.specRowLast}>
+            <View style={[styles.specCell, styles.specCellBorderRight, { borderRightColor: colors.border }]}>
+              <Text style={[styles.techSpecLabel, { color: colors.textMuted }]}>Árboles</Text>
+              <Text style={[styles.techSpecValue, { color: colors.text }]}>
+                {lot.treeCount || 0} plantas
+              </Text>
+            </View>
+            <View style={[styles.specCell, styles.specCellBorderRight, { borderRightColor: colors.border }]}>
+              <Text style={[styles.techSpecLabel, { color: colors.textMuted }]}>Superficie</Text>
+              <Text style={[styles.techSpecValue, { color: colors.text }]}>
+                {surfaceAreaLabel}
+              </Text>
+            </View>
+            <View style={styles.specCell}>
+              <Text style={[styles.techSpecLabel, { color: colors.textMuted }]}>Altitud</Text>
+              <Text style={[styles.techSpecValue, { color: colors.text }]}>
+                {parcel?.altitudeMsnm || 2850} msnm
+              </Text>
+            </View>
+          </View>
         </View>
 
-        {/* 2. Portainjerto */}
-        <View
-          style={[
-            styles.techSpecBox,
-            { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-          ]}
-        >
-          <View style={[styles.techSpecIconWrap, { backgroundColor: colors.primarySoft }]}>
-            <Icon name="sprout" size={18} color={colors.primary} />
-          </View>
-          <Text style={[styles.techSpecLabel, { color: colors.textMuted }]}>PORTAINJERTO</Text>
-          <Text style={[styles.techSpecValue, { color: colors.text }]}>
-            {lot?.rootstock || 'Topa Topa'}
-          </Text>
-        </View>
+        {/* Pasaporte QR Horizontal Minimalista */}
+        <View style={[styles.passportSection, { borderTopColor: colors.border }]}>
+          <View style={styles.passportMainRow}>
+            <View
+              style={[
+                styles.qrFrameWrapper,
+                {
+                  backgroundColor: colors.onPrimary,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <QRCode
+                value={traceUrl}
+                size={84}
+                color={colors.primaryDark}
+                backgroundColor={colors.onPrimary}
+                ecl="H"
+                quietZone={4}
+              />
+            </View>
 
-        {/* 3. Año de Plantación */}
-        <View
-          style={[
-            styles.techSpecBox,
-            { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-          ]}
-        >
-          <View style={[styles.techSpecIconWrap, { backgroundColor: colors.primarySoft }]}>
-            <Icon name="calendar" size={18} color={colors.primary} />
-          </View>
-          <Text style={[styles.techSpecLabel, { color: colors.textMuted }]}>PLANTACIÓN</Text>
-          <Text style={[styles.techSpecValue, { color: colors.text }]}>
-            {lot?.yearPlanted ? `Año ${lot.yearPlanted}` : 'Año 2020'}
-          </Text>
-        </View>
+            <View style={styles.passportMetaCol}>
+              <Text style={[styles.passportTitle, { color: colors.text }]}>
+                Pasaporte Digital QR
+              </Text>
+              <Text style={[styles.passportSub, { color: colors.textSecondary }]}>
+                Escanea o comparte este código con compradores para mostrar el origen del lote.
+              </Text>
 
-        {/* 4. Cantidad de Árboles */}
-        <View
-          style={[
-            styles.techSpecBox,
-            { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-          ]}
-        >
-          <View style={[styles.techSpecIconWrap, { backgroundColor: colors.primarySoft }]}>
-            <Icon name="tree" size={18} color={colors.primary} />
-          </View>
-          <Text style={[styles.techSpecLabel, { color: colors.textMuted }]}>POBLACIÓN</Text>
-          <Text style={[styles.techSpecValue, { color: colors.text }]}>
-            {lot?.treeCount || 0} plantas
-          </Text>
-        </View>
+              {/* Acciones Simétricas 50% / 50% */}
+              <View style={styles.qrActionRow}>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.primaryActionBtn,
+                    {
+                      backgroundColor: copiedLink ? colors.primaryDark : colors.primary,
+                      borderColor: colors.primary,
+                      opacity: pressed ? 0.88 : 1,
+                      ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+                    },
+                  ]}
+                  onPress={handleCopyOrShare}
+                  accessibilityRole="button"
+                  accessibilityLabel="Compartir o copiar enlace del pasaporte QR"
+                >
+                  <Icon
+                    name={copiedLink ? 'check' : Platform.OS === 'web' ? 'copy' : 'share'}
+                    size={13}
+                    color={colors.onPrimary}
+                  />
+                  <Text style={[styles.primaryActionBtnText, { color: colors.onPrimary }]}>
+                    {copiedLink ? 'Copiado' : Platform.OS === 'web' ? 'Copiar Enlace' : 'Compartir QR'}
+                  </Text>
+                </Pressable>
 
-        {/* 5. Área de Superficie */}
-        <View
-          style={[
-            styles.techSpecBox,
-            { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-          ]}
-        >
-          <View style={[styles.techSpecIconWrap, { backgroundColor: colors.primarySoft }]}>
-            <Icon name="lot" size={18} color={colors.primary} />
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.secondaryActionBtn,
+                    {
+                      backgroundColor: colors.surfaceSubtle,
+                      borderColor: colors.border,
+                      opacity: pressed ? 0.8 : 1,
+                      ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+                    },
+                  ]}
+                  onPress={openPublicTrace}
+                  accessibilityRole="button"
+                  accessibilityLabel="Ver vista pública de trazabilidad"
+                >
+                  <Icon name="external_link" size={13} color={colors.primary} />
+                  <Text style={[styles.secondaryActionBtnText, { color: colors.primary }]}>
+                    Vista Pública
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
           </View>
-          <Text style={[styles.techSpecLabel, { color: colors.textMuted }]}>SUPERFICIE</Text>
-          <Text style={[styles.techSpecValue, { color: colors.text }]}>
-            {lot?.areaM2
-              ? lot.areaM2 >= 10000
-                ? `${(lot.areaM2 / 10000).toFixed(2)} ha`
-                : `${lot.areaM2.toLocaleString('es-PE')} m²`
-              : '0.50 ha'}
-          </Text>
         </View>
-
-        {/* 6. Altitud Andina */}
-        <View
-          style={[
-            styles.techSpecBox,
-            { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-          ]}
-        >
-          <View style={[styles.techSpecIconWrap, { backgroundColor: colors.primarySoft }]}>
-            <Icon name="mountain" size={18} color={colors.primary} />
-          </View>
-          <Text style={[styles.techSpecLabel, { color: colors.textMuted }]}>ALTITUD</Text>
-          <Text style={[styles.techSpecValue, { color: colors.text }]}>
-            {parcel?.altitudeMsnm || 2850} msnm
-          </Text>
-        </View>
-      </View>
-
-      {/* Titular Propietario */}
-      <View
-        style={[
-          styles.producerFooterRow,
-          { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-        ]}
-      >
-        <View style={[styles.producerAvatarBox, { backgroundColor: colors.primarySoft }]}>
-          <Icon name="user" size={18} color={colors.primary} />
-        </View>
-        <View style={styles.producerInfoCol}>
-          <Text style={[styles.producerLabelSmall, { color: colors.textMuted }]}>
-            TITULAR DEL LOTE
-          </Text>
-          <Text style={[styles.producerFullName, { color: colors.text }]}>
-            {producer?.fullName || 'Productor Registrado'}
-          </Text>
-        </View>
-        {producer?.dni && (
-          <View
-            style={[
-              styles.dniBadge,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <Text style={[styles.dniBadgeText, { color: colors.textSecondary }]}>
-              DNI {producer.dni}
-            </Text>
-          </View>
-        )}
-      </View>
-    </Card>
+      </Card>
+    </TourTarget>
   );
 
   // ==========================================
-  // SECCIÓN 2: PASAPORTE QR DE TRAZABILIDAD
-  // (SVG QR, Copiar Token, Compartir, Ver Ficha)
+  // SECCIÓN 1.5: MAPA GPS INTERACTIVO DEL LOTE (ONLINE + OFFLINE)
   // ==========================================
-  const renderQrPassportCard = () => (
-    <Card variant="default" padding="md" style={styles.card}>
-      <View style={styles.sectionHeaderRow}>
-        <View style={[styles.sectionHeaderIconWrap, { backgroundColor: colors.primarySoft }]}>
-          <Icon name="qr" size={20} color={colors.primary} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Pasaporte QR de Trazabilidad
-          </Text>
-          <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
-            Código SVG verificable en campo y mercado
-          </Text>
-        </View>
-        <Badge
-          variant="success"
-          size="sm"
-          iconName="verified"
-          label="Nivel H • ISO 18004"
-        />
-      </View>
-
-      {/* Código QR nítido en SVG sobre marco blanco */}
-      <View style={styles.qrContainer}>
-        <View style={[styles.qrFrameWrapper, { borderColor: colors.border }]}>
-          <QRCode
-            value={traceUrl}
-            size={isDesktop ? 200 : 180}
-            color="#0C100D"
-            backgroundColor="#FFFFFF"
-            ecl="H"
-            quietZone={8}
-          />
-        </View>
-        <Text style={[styles.qrScanHint, { color: colors.textSecondary }]}>
-          Escanee con cualquier smartphone para consultar la ficha pública de origen y labores.
-        </Text>
-      </View>
-
-      {/* Fila del Token con Botón de Copiar */}
-      <View
-        style={[
-          styles.tokenBox,
-          { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-        ]}
-      >
-        <View style={styles.tokenCol}>
-          <Text style={[styles.tokenLabel, { color: colors.textMuted }]}>
-            TOKEN INMUTABLE (RN-01)
-          </Text>
-          <Text
-            style={[styles.tokenValue, { color: colors.text }]}
-            numberOfLines={1}
-            ellipsizeMode="middle"
-          >
-            {qrToken}
-          </Text>
-        </View>
-        <Pressable
-          style={({ pressed }) => [
-            styles.copyTokenBtn,
-            {
-              backgroundColor: copiedToken ? colors.primary : colors.surface,
-              borderColor: copiedToken ? colors.primary : colors.border,
-              opacity: pressed ? 0.85 : 1,
-            },
-          ]}
-          onPress={handleCopyToken}
-          accessibilityRole="button"
-          accessibilityLabel="Copiar token inmutable al portapapeles"
-        >
-          <View style={{ marginRight: 5 }}>
-            <Icon
-              name={copiedToken ? 'check' : 'copy'}
-              size={14}
-              color={copiedToken ? '#FFFFFF' : colors.primary}
-            />
-          </View>
-          <Text
-            style={[
-              styles.copyTokenBtnText,
-              { color: copiedToken ? '#FFFFFF' : colors.text },
-            ]}
-          >
-            {copiedToken ? 'Copiado' : 'Copiar Token'}
-          </Text>
-        </Pressable>
-      </View>
-
-      {/* Botones de Acción: Compartir y Ver Ficha */}
-      <View style={styles.qrActionButtonsStack}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.bigShareBtn,
-            {
-              backgroundColor: colors.primary,
-              opacity: pressed ? 0.88 : 1,
-            },
-          ]}
-          onPress={handleShareQr}
-          accessibilityRole="button"
-          accessibilityLabel="Compartir Pasaporte QR"
-        >
-          <View style={{ marginRight: 8 }}>
-            <Icon name="share" size={18} color="#FFFFFF" />
-          </View>
-          <Text style={styles.bigShareBtnText}>Compartir Pasaporte QR</Text>
-        </Pressable>
-
-        <Pressable
-          style={({ pressed }) => [
-            styles.bigTraceBtn,
-            {
-              backgroundColor: colors.surfaceSubtle,
-              borderColor: colors.border,
-              opacity: pressed ? 0.8 : 1,
-            },
-          ]}
-          onPress={openPublicTrace}
-          accessibilityRole="button"
-          accessibilityLabel="Ver ficha pública de trazabilidad"
-        >
-          <View style={{ marginRight: 8 }}>
-            <Icon name="external_link" size={17} color={colors.primary} />
-          </View>
-          <Text style={[styles.bigTraceBtnText, { color: colors.primary }]}>
-            Ver Ficha Pública
-          </Text>
-        </Pressable>
-      </View>
-    </Card>
+  const renderGpsMapCard = () => (
+    <LotGpsMapCard
+      lotCode={lot.code || 'LOTE-AND-001'}
+      parcelName={parcel?.name || 'Parcela Andarapa'}
+      sectorName={(parcel as { sector?: string } | undefined)?.sector}
+      latitude={parcel?.latitude}
+      longitude={parcel?.longitude}
+      altitudeMsnm={parcel?.altitudeMsnm || 2850}
+      areaM2={lot.areaM2}
+      treeCount={lot.treeCount}
+      variety={lot.variety}
+      isOnline={isOnline}
+    />
   );
 
   // ==========================================
-  // SECCIÓN 3: CONTROL DE MADUREZ Y COSECHA
-  // (RN-03: Mínimo 21.5% materia seca exportación)
+  // SECCIÓN 2: RESUMEN DE COSECHA (3 COLUMNAS SIMÉTRICAS)
   // ==========================================
   const renderQualityCard = () => (
     <Card variant="default" padding="md" style={styles.card}>
-      <View style={styles.sectionHeaderRow}>
-        <View style={[styles.sectionHeaderIconWrap, { backgroundColor: colors.harvestSoft }]}>
-          <Icon name="harvest" size={20} color={colors.harvest} />
-        </View>
-        <View style={{ flex: 1 }}>
+      <View style={styles.cardHeaderRow}>
+        <View style={styles.sectionHeaderLeft}>
+          <View
+            style={[
+              styles.sectionIconBadge,
+              {
+                backgroundColor: colors.harvestSoft,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Icon name="harvest" size={14} color={colors.harvest} />
+          </View>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Materia Seca y Cosecha
+            Resumen de Cosecha
           </Text>
-          <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
-            Estándar de exportabilidad RN-03 (≥ 21.5%)
+        </View>
+
+        <Badge
+          variant={
+            !dryMatterMetrics.hasData
+              ? 'neutral'
+              : dryMatterMetrics.isOptimal
+              ? 'success'
+              : 'warning'
+          }
+          size="sm"
+          iconName={
+            !dryMatterMetrics.hasData
+              ? 'clock'
+              : dryMatterMetrics.isOptimal
+              ? 'check_circle'
+              : 'warning'
+          }
+          label={
+            !dryMatterMetrics.hasData
+              ? 'Sin Cosechas'
+              : dryMatterMetrics.isOptimal
+              ? 'Apto Exportación'
+              : 'Bajo 21.5% MS'
+          }
+        />
+      </View>
+
+      {/* Cuadrícula Simétrica de 3 Métricas */}
+      <View
+        style={[
+          styles.qualityMetricsGrid,
+          { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
+        ]}
+      >
+        <View style={[styles.qualityMetricCell, { borderRightColor: colors.border }]}>
+          <Text style={[styles.qualityMetricLabel, { color: colors.textMuted }]}>
+            Materia Seca
+          </Text>
+          <Text
+            style={[
+              styles.qualityMetricNumber,
+              {
+                color: !dryMatterMetrics.hasData
+                  ? colors.textMuted
+                  : dryMatterMetrics.isOptimal
+                  ? colors.primary
+                  : colors.harvest,
+              },
+            ]}
+          >
+            {dryMatterMetrics.hasData ? `${dryMatterMetrics.avg}%` : '-'}
+          </Text>
+        </View>
+
+        <View style={[styles.qualityMetricCell, { borderRightColor: colors.border }]}>
+          <Text style={[styles.qualityMetricLabel, { color: colors.textMuted }]}>
+            Cosechas
+          </Text>
+          <Text style={[styles.qualityMetricNumber, { color: colors.text }]}>
+            {dryMatterMetrics.totalBoxes > 0
+              ? `${dryMatterMetrics.totalBoxes} jabas`
+              : `${harvestActs.length}`}
+          </Text>
+        </View>
+
+        <View style={styles.qualityMetricCellLast}>
+          <Text style={[styles.qualityMetricLabel, { color: colors.textMuted }]}>
+            Volumen Total
+          </Text>
+          <Text style={[styles.qualityMetricNumber, { color: colors.text }]}>
+            {dryMatterMetrics.totalKg} kg
           </Text>
         </View>
       </View>
-
-      {dryMatterMetrics.hasData ? (
-        <View
-          style={[
-            styles.qualityBody,
-            { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-          ]}
-        >
-          <View style={styles.qualityTopRow}>
-            <View>
-              <Text style={[styles.qualityMetricLabel, { color: colors.textMuted }]}>
-                MATERIA SECA PROMEDIO
-              </Text>
-              <Text style={[styles.qualityMetricNumber, { color: colors.text }]}>
-                {dryMatterMetrics.avg}%
-              </Text>
-            </View>
-
-            <Badge
-              variant={dryMatterMetrics.isOptimal ? 'success' : 'warning'}
-              size="sm"
-              iconName={dryMatterMetrics.isOptimal ? 'check_circle' : 'clock'}
-              label={dryMatterMetrics.isOptimal ? 'APTO EXPORTACIÓN (≥ 21.5%)' : 'EN MADURACIÓN'}
-            />
-          </View>
-
-          <View
-            style={[
-              styles.progressBarTrack,
-              { backgroundColor: colors.border },
-            ]}
-          >
-            <View
-              style={[
-                styles.progressBarFill,
-                {
-                  width: `${dryMatterMetrics.progress}%`,
-                  backgroundColor: dryMatterMetrics.isOptimal ? colors.primary : colors.harvest,
-                },
-              ]}
-            />
-          </View>
-
-          <View style={styles.progressLegendRow}>
-            <Text style={[styles.progressLegendText, { color: colors.textSecondary }]}>
-              Umbral mínimo de corte: 21.5%
-            </Text>
-            <Text style={[styles.progressLegendText, { color: colors.textSecondary }]}>
-              {dryMatterMetrics.totalBoxes > 0
-                ? `${dryMatterMetrics.totalBoxes} jabas (${dryMatterMetrics.totalKg} kg)`
-                : `${harvestActs.length} cosechas registradas`}
-            </Text>
-          </View>
-        </View>
-      ) : (
-        <View
-          style={[
-            styles.emptyQualityBox,
-            { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-          ]}
-        >
-          <View style={[styles.emptyQualityIconWrap, { backgroundColor: colors.primarySoft }]}>
-            <Icon name="sprout" size={22} color={colors.primary} />
-          </View>
-          <Text style={[styles.emptyQualityTitle, { color: colors.text }]}>
-            Sin cosechas registradas en este lote
-          </Text>
-          <Text style={[styles.emptyQualitySub, { color: colors.textSecondary }]}>
-            Al registrar cosechas, el sistema calculará automáticamente la materia seca promedio para certificar si la fruta está lista para exportación.
-          </Text>
-        </View>
-      )}
     </Card>
   );
 
   // ==========================================
-  // SECCIÓN 4: BOTÓN DE ACCIÓN RÁPIDA
-  // ==========================================
-  const renderHeroAddButton = () => (
-    <Pressable
-      style={({ pressed }) => [
-        styles.heroAddBtn,
-        {
-          backgroundColor: colors.primary,
-          opacity: pressed ? 0.9 : 1,
-        },
-      ]}
-      onPress={navigateToRegisterActivity}
-      accessibilityRole="button"
-      accessibilityLabel="Anotar labor agronómica en este lote"
-    >
-      <View style={styles.heroAddBtnLeft}>
-        <View style={styles.heroAddBtnIconBox}>
-          <Icon name="plus" size={24} color="#FFFFFF" />
-        </View>
-        <View style={styles.heroAddBtnTexts}>
-          <Text style={styles.heroAddBtnTitle}>ANOTAR LABOR EN ESTE LOTE</Text>
-          <Text style={styles.heroAddBtnSub}>
-            Toca aquí para registrar cosecha, riego, abono, poda o sanidad
-          </Text>
-        </View>
-      </View>
-      <View style={styles.heroAddBtnChevronCircle}>
-        <Icon name="chevron_right" size={20} color="#FFFFFF" />
-      </View>
-    </Pressable>
-  );
-
-  // ==========================================
-  // SECCIÓN 5: CUADERNO DE LABORES Y FILTROS
-  // (Filtros horizontales instantáneos)
+  // SECCIÓN 3: CUADERNO DE LABORES
   // ==========================================
   const renderActivitiesSection = () => (
     <Card variant="default" padding="md" style={styles.card}>
-      <View style={styles.activitiesHeaderRow}>
-        <View style={styles.sectionHeaderRow}>
-          <View style={[styles.sectionHeaderIconWrap, { backgroundColor: colors.primarySoft }]}>
-            <Icon name="book" size={20} color={colors.primary} />
+      <View style={styles.cardHeaderRow}>
+        <View style={styles.sectionHeaderLeft}>
+          <View
+            style={[
+              styles.sectionIconBadge,
+              {
+                backgroundColor: colors.primarySoft,
+                borderColor: colors.primaryBorder,
+              },
+            ]}
+          >
+            <Icon name="book" size={14} color={colors.primary} />
           </View>
-          <View>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              Cuaderno de Labores
-            </Text>
-            <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
-              {lotActivities.length === 1
-                ? '1 labor registrada en este lote'
-                : `${lotActivities.length} labores registradas en este lote`}
-            </Text>
-          </View>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Cuaderno de Labores
+          </Text>
         </View>
+
+        <Pressable
+          style={({ pressed }) => [
+            styles.inlineAddBtn,
+            {
+              backgroundColor: pressed ? colors.primaryDark : colors.primary,
+              borderColor: colors.primaryBorder,
+              ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+            },
+          ]}
+          onPress={navigateToRegisterActivity}
+          accessibilityRole="button"
+          accessibilityLabel="Anotar labor agronómica en este lote"
+        >
+          <Icon name="plus" size={13} color={colors.onPrimary} />
+          <Text style={[styles.inlineAddBtnText, { color: colors.onPrimary }]}>
+            Anotar Labor
+          </Text>
+        </Pressable>
       </View>
 
-      {/* Píldoras de Filtro Rápido Horizontal (Instantáneo) */}
+      {/* Píldoras de Filtro Limpias (Sin contadores "(0)" repetitivos) */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filterScroll}
         style={styles.filterScrollView}
       >
-        {FILTER_OPTIONS.map((opt) => {
+        {visibleFilterOptions.map((opt) => {
           const isSelected = activeFilter === opt.key;
           const count =
             opt.key === 'TODAS'
@@ -663,55 +563,54 @@ export default function LotDetailScreen() {
               style={({ pressed }) => [
                 styles.filterChip,
                 {
-                  backgroundColor: isSelected ? colors.primary : colors.surfaceSubtle,
+                  backgroundColor: isSelected ? colors.primarySoft : colors.surfaceSubtle,
                   borderColor: isSelected ? colors.primary : colors.border,
                   opacity: pressed ? 0.8 : 1,
+                  ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
                 },
               ]}
               onPress={() => setActiveFilter(opt.key)}
               accessibilityRole="button"
-              accessibilityLabel={`Filtrar por ${opt.label}, ${count} labores`}
+              accessibilityLabel={`Filtrar por ${opt.label}`}
             >
-              <View style={{ marginRight: 6 }}>
-                <Icon
-                  name={opt.icon}
-                  size={14}
-                  color={isSelected ? '#FFFFFF' : colors.primary}
-                />
-              </View>
+              <Icon
+                name={opt.icon}
+                size={12}
+                color={isSelected ? colors.primary : colors.textSecondary}
+              />
               <Text
                 style={[
                   styles.filterChipText,
-                  { color: isSelected ? '#FFFFFF' : colors.text },
+                  { color: isSelected ? colors.primary : colors.text },
                 ]}
               >
-                {opt.label} ({count})
+                {count > 0 ? `${opt.label} (${count})` : opt.label}
               </Text>
             </Pressable>
           );
         })}
       </ScrollView>
 
-      {/* Lista de Actividades Filtradas */}
+      {/* Lista de Actividades */}
       {filteredActivities.length === 0 ? (
         <EmptyState
           icon="lot"
           title={
             activeFilter === 'TODAS'
-              ? 'No hay labores anotadas en este lote'
-              : `Sin labores de ${activeFilter.toLowerCase()}`
+              ? 'Aún no hay labores registradas'
+              : 'Sin labores en esta categoría'
           }
-          description="Anota tus riegos, abonados, podas o cosechas para mantener al día el cuaderno de campo."
-          actionLabel="Anotar Labor Ahora"
+          description="Anota tus riegos, abonados, podas o cosechas para mantener al día el cuaderno del lote."
+          actionLabel="Registrar Labor"
           onAction={navigateToRegisterActivity}
         />
       ) : (
-        <View style={styles.activitiesList}>
-          {filteredActivities.map((act) => {
+        <View style={[styles.activitiesList, { borderTopColor: colors.border }]}>
+          {filteredActivities.map((act, index) => {
             const isPendingSync = outbox.some((o) => o.id === act.id);
             const specific = (act.specificData || {}) as unknown as Record<string, unknown>;
+            const isLast = index === filteredActivities.length - 1;
 
-            // Encontrar evidencia fotográfica vinculada
             const matchedEvidence = (snapshot?.evidences || []).find((e) => e.activityId === act.id);
             const photoUri =
               matchedEvidence?.remoteUrl ||
@@ -725,91 +624,101 @@ export default function LotDetailScreen() {
               <View
                 key={act.id}
                 style={[
-                  styles.activityCard,
-                  {
-                    backgroundColor: colors.surfaceSubtle,
-                    borderColor: colors.border,
+                  styles.activityRow,
+                  !isLast && {
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.border,
                   },
                 ]}
               >
                 <LaborThumbnail
                   photoUri={photoUri}
                   type={act.type}
-                  size={52}
-                  borderRadius={Radius.md}
-                  style={{ marginRight: Spacing.sm }}
+                  size={38}
+                  borderRadius={Radius.sm}
+                  style={{ marginRight: 10 }}
                 />
 
-                <View style={styles.activityCardContent}>
-                  <View style={styles.activityCardTopRow}>
-                    <View style={styles.activityTitleCol}>
+                <View style={styles.activityRowContent}>
+                  <View style={styles.activityRowTop}>
+                    <View style={styles.activityTitleInline}>
                       <Text style={[styles.activityNameText, { color: colors.text }]}>
                         {getLaborFriendlyTitle(act.type)}
                       </Text>
+
+                      {/* Solo mostrar insignia si está pendiente de subir o auditada (evita repetir "Sincronizado" en cada fila) */}
+                      {(isPendingSync || act.isAudited) && (
+                        <View
+                          style={[
+                            styles.statusMicroPill,
+                            {
+                              backgroundColor: isPendingSync
+                                ? colors.warningSoft
+                                : colors.primarySoft,
+                              borderColor: isPendingSync
+                                ? colors.warning
+                                : colors.primaryBorder,
+                            },
+                          ]}
+                        >
+                          <Icon
+                            name={isPendingSync ? 'wifi_off' : 'verified'}
+                            size={10}
+                            color={isPendingSync ? colors.warning : colors.primary}
+                          />
+                          <Text
+                            style={[
+                              styles.statusMicroPillText,
+                              {
+                                color: isPendingSync ? colors.warning : colors.primary,
+                              },
+                            ]}
+                          >
+                            {isPendingSync ? 'En celular' : 'Verificado'}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+
+                    <View style={styles.activityRightMeta}>
                       <Text style={[styles.activityDateText, { color: colors.textMuted }]}>
                         {laborDate}
                       </Text>
-                    </View>
 
-                    {/* Botón anular labor o indicador de auditoría */}
-                    {act.isAudited ? (
-                      <View
-                        style={[styles.deleteActivityBtn, { backgroundColor: colors.surface }]}
-                        accessibilityLabel="Labor auditada por técnico (inmutable)"
-                      >
-                        <Icon name="lock" size={15} color={colors.textMuted} />
-                      </View>
-                    ) : (
-                      <Pressable
-                        style={({ pressed }) => [
-                          styles.deleteActivityBtn,
-                          {
-                            backgroundColor: colors.dangerSoft,
-                            opacity: pressed ? 0.7 : 1,
-                          },
-                        ]}
-                        onPress={() => setActivityToDelete(act)}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        accessibilityRole="button"
-                        accessibilityLabel="Anular labor del cuaderno"
-                      >
-                        <Icon name="trash" size={15} color={colors.danger} />
-                      </Pressable>
-                    )}
+                      {act.isAudited ? (
+                        <View
+                          style={[
+                            styles.deleteActivityBtn,
+                            { backgroundColor: colors.surfaceSubtle },
+                          ]}
+                          accessibilityLabel="Labor auditada por técnico (inmutable)"
+                        >
+                          <Icon name="lock" size={12} color={colors.textMuted} />
+                        </View>
+                      ) : (
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.deleteActivityBtn,
+                            {
+                              backgroundColor: pressed ? colors.dangerSoft : 'transparent',
+                              opacity: pressed ? 0.8 : 1,
+                              ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+                            },
+                          ]}
+                          onPress={() => setActivityToDelete(act)}
+                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                          accessibilityRole="button"
+                          accessibilityLabel="Anular labor del cuaderno"
+                        >
+                          <Icon name="trash" size={13} color={colors.textMuted} />
+                        </Pressable>
+                      )}
+                    </View>
                   </View>
 
-                  {/* Resumen descriptivo en lenguaje de campo */}
                   <Text style={[styles.activitySummaryText, { color: colors.textSecondary }]}>
                     {laborSummary}
                   </Text>
-
-                  {/* Badges de estado de sincronización y auditoría */}
-                  <View style={styles.activityStatusRow}>
-                    {isPendingSync ? (
-                      <Badge
-                        variant="warning"
-                        size="sm"
-                        iconName="wifi_off"
-                        label="Guardado en celular"
-                      />
-                    ) : (
-                      <Badge
-                        variant="success"
-                        size="sm"
-                        iconName="check_circle"
-                        label="Guardado seguro"
-                      />
-                    )}
-
-                    {act.isAudited && (
-                      <Badge
-                        variant="neutral"
-                        size="sm"
-                        iconName="verified"
-                        label="Verificado por técnico"
-                      />
-                    )}
-                  </View>
                 </View>
               </View>
             );
@@ -822,8 +731,8 @@ export default function LotDetailScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header
-        title={`Lote ${lot?.code || '01'}`}
-        subtitle={`${parcel?.name || 'Parcela'} • Sector ${producer?.sector || 'Andarapa'}`}
+        title={lot.code || 'Detalle de Lote'}
+        subtitle={parcel?.name || 'Parcela Principal'}
         showBack
       />
 
@@ -834,32 +743,21 @@ export default function LotDetailScreen() {
       >
         <View style={[styles.canvas, isDesktop && styles.canvasDesktop]}>
           {isDesktop ? (
-            /* ========================================= */
-            /* MODO ESCRITORIO (2 COLUMNAS BALANCEADAS)  */
-            /* ========================================= */
             <View style={styles.desktopGrid}>
-              {/* Columna Izquierda: Ficha Técnica + Pasaporte QR + Calidad */}
               <View style={styles.desktopColLeft}>
-                {renderIdentityCard()}
-                {renderQrPassportCard()}
+                {renderIdentityAndPassportCard()}
+                {renderGpsMapCard()}
                 {renderQualityCard()}
               </View>
-
-              {/* Columna Derecha: Botón de Anotar + Cuaderno de Labores */}
               <View style={styles.desktopColRight}>
-                {renderHeroAddButton()}
                 {renderActivitiesSection()}
               </View>
             </View>
           ) : (
-            /* ========================================= */
-            /* MODO MÓVIL (FLUJO SIMPLE Y ERGONÓMICO)    */
-            /* ========================================= */
             <View style={styles.mobileStack}>
-              {renderIdentityCard()}
-              {renderQrPassportCard()}
+              {renderIdentityAndPassportCard()}
+              {renderGpsMapCard()}
               {renderQualityCard()}
-              {renderHeroAddButton()}
               {renderActivitiesSection()}
             </View>
           )}
@@ -870,7 +768,7 @@ export default function LotDetailScreen() {
         visible={!!activityToDelete}
         onClose={() => setActivityToDelete(null)}
         activity={activityToDelete}
-        lotCode={lot?.code}
+        lotCode={lot.code}
       />
     </View>
   );
@@ -907,14 +805,14 @@ function renderSimpleLaborSummary(act: Activity): string {
   switch (act.type) {
     case 'COSECHA': {
       const d = specific as CosechaData;
-      const boxes = d?.boxCount ? `${d.boxCount} jabas cosechadas` : 'Cosecha realizada';
-      const kg = d?.totalKg ? `(~${d.totalKg} kg)` : '';
-      const dm = d?.dryMatterPercentage ? `• ${d.dryMatterPercentage}% materia seca` : '';
+      const boxes = d?.boxCount ? `${d.boxCount} jabas` : 'Cosecha realizada';
+      const kg = d?.totalKg ? `(${d.totalKg} kg)` : '';
+      const dm = d?.dryMatterPercentage ? `• ${d.dryMatterPercentage}% MS` : '';
       return [boxes, kg, dm].filter(Boolean).join(' ');
     }
     case 'RIEGO': {
       const d = specific as RiegoData;
-      const hours = d?.durationHours ? `${d.durationHours} horas de riego` : 'Riego realizado';
+      const hours = d?.durationHours ? `${d.durationHours} h de riego` : 'Riego realizado';
       const method =
         d?.method === 'GOTEO'
           ? 'por goteo'
@@ -929,32 +827,32 @@ function renderSimpleLaborSummary(act: Activity): string {
       const d = specific as FertilizacionData;
       const fert = d?.fertilizerName || 'Biol / Abono';
       const dose = d?.doseKg ? `(${d.doseKg} kg)` : '';
-      return `Abonado con ${fert} ${dose}`.trim();
+      return [fert, dose].filter(Boolean).join(' ');
     }
     case 'SANIDAD': {
       const d = specific as SanidadData;
-      const pest = d?.targetPest ? `Control contra ${d.targetPest}` : 'Control fitosanitario';
-      const prod = d?.productName ? `con ${d.productName}` : '';
+      const pest = d?.targetPest || 'Control fitosanitario';
+      const prod = d?.productName ? `• ${d.productName}` : '';
       return [pest, prod].filter(Boolean).join(' ');
     }
     case 'PODA': {
       const d = specific as PodaData;
       const type =
         d?.pruningType === 'SANITARIA'
-          ? 'de ramas secas'
+          ? 'Ramas secas'
           : d?.pruningType === 'FORMACION'
-          ? 'de formación'
-          : 'de mantenimiento';
-      return `Poda ${type}`;
+          ? 'Formación de copa'
+          : 'Mantenimiento';
+      return type;
     }
     case 'POSTCOSECHA':
-      return 'Clasificación y pesado de fruta';
+      return 'Clasificación y pesado';
     case 'APLICACION_INSUMOS': {
       const d = specific as AplicacionInsumosData;
-      return d?.productName ? `Aplicación de ${d.productName}` : 'Aplicación de insumo foliar';
+      return d?.productName || 'Insumo foliar';
     }
     default:
-      return act.description || 'Labor agrícola realizada en el lote';
+      return act.description || 'Labor registrada';
   }
 }
 
@@ -997,479 +895,338 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
+  notFoundWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: Spacing.md,
+  },
   scroll: {
     flex: 1,
   },
   content: {
     paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.md,
-    paddingBottom: 70,
+    paddingTop: Spacing.sm + 4,
+    paddingBottom: 64,
     alignItems: 'center',
   },
   contentDesktop: {
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.lg,
-    paddingBottom: 90,
+    paddingBottom: 80,
   },
   canvas: {
     width: '100%',
     maxWidth: 640,
   },
   canvasDesktop: {
-    maxWidth: 1120,
+    maxWidth: 1200,
   },
 
-  // Layouts
   desktopGrid: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Spacing.lg,
+    gap: Spacing.md,
     width: '100%',
   },
   desktopColLeft: {
     flex: 1,
-    gap: Spacing.md,
+    gap: 12,
   },
   desktopColRight: {
-    flex: 1.15,
-    gap: Spacing.md,
+    flex: 1,
+    gap: 12,
   },
   mobileStack: {
     width: '100%',
-    gap: Spacing.md,
+    gap: 12,
   },
 
-  // Tarjeta Base
   card: {
     width: '100%',
   },
 
-  // 1. Identidad del Lote
-  lotHeaderBox: {
-    borderBottomWidth: 1,
-    paddingBottom: Spacing.sm + 2,
-    marginBottom: Spacing.sm + 4,
-  },
-  lotBadgeRow: {
+  // Cabeceras unificadas de sección
+  cardHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  lotBigCode: {
-    fontSize: 26,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-    marginVertical: 4,
-  },
-  lotLocationText: {
-    fontSize: 13,
-    fontFamily: Fonts.body,
-    fontWeight: '500',
-  },
-
-  // Cuadrícula de 6 especificaciones técnicas
-  techSpecsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    marginBottom: 10,
     gap: 8,
-    marginBottom: Spacing.sm + 4,
   },
-  techSpecBox: {
-    flexBasis: '31%',
-    flexGrow: 1,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    padding: 10,
-    alignItems: 'center',
-    minHeight: 88,
-    justifyContent: 'center',
-  },
-  techSpecIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 5,
-  },
-  techSpecLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    marginBottom: 2,
-    textAlign: 'center',
-  },
-  techSpecValue: {
-    fontSize: 12,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-
-  // Productor Titular
-  producerFooterRow: {
+  sectionHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 10,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-  },
-  producerAvatarBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  producerInfoCol: {
+    gap: 8,
     flex: 1,
+    minWidth: 0,
   },
-  producerLabelSmall: {
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  producerFullName: {
-    fontSize: 13,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
-  },
-  dniBadge: {
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  sectionIconBadge: {
+    width: 28,
+    height: 28,
     borderRadius: Radius.xs,
-  },
-  dniBadgeText: {
-    fontSize: 11,
-    fontFamily: Fonts.mono,
-    fontWeight: '600',
-  },
-
-  // 2. Pasaporte QR
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Spacing.sm,
-    gap: 10,
-  },
-  sectionHeaderIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   sectionTitle: {
-    fontSize: 15,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
-  },
-  sectionSubtitle: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-    marginTop: 1,
-  },
-  qrContainer: {
-    alignItems: 'center',
-    paddingVertical: Spacing.sm,
-  },
-  qrFrameWrapper: {
-    backgroundColor: '#FFFFFF',
-    padding: Spacing.xs,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  qrScanHint: {
-    fontSize: 11,
-    fontFamily: Fonts.body,
-    textAlign: 'center',
-    marginTop: Spacing.sm,
-    maxWidth: 320,
-    lineHeight: 15,
-  },
-  tokenBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 10,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    marginVertical: Spacing.xs,
-    gap: 10,
-  },
-  tokenCol: {
-    flex: 1,
-  },
-  tokenLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  tokenValue: {
-    fontSize: 11,
-    fontFamily: Fonts.mono,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  copyTokenBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    height: 34,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-  },
-  copyTokenBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: Fonts.heading,
-  },
-  qrActionButtonsStack: {
-    gap: 8,
-    marginTop: Spacing.sm,
-  },
-  bigShareBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 46,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.md,
-  },
-  bigShareBtnText: {
     fontSize: 14,
     fontFamily: Fonts.heading,
     fontWeight: '700',
-    color: '#FFFFFF',
+    letterSpacing: -0.2,
   },
-  bigTraceBtn: {
+
+  // Cuadrícula Simétrica 3x2 con bordes hairline de 1px
+  specTable: {
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    overflow: 'hidden',
+  },
+  specRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+  },
+  specRowLast: {
+    flexDirection: 'row',
+  },
+  specCell: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+  },
+  specCellBorderRight: {
+    borderRightWidth: 1,
+  },
+  techSpecLabel: {
+    fontSize: 10.5,
+    fontFamily: Fonts.body,
+    fontWeight: '600',
+    marginBottom: 1,
+  },
+  techSpecValue: {
+    fontSize: 12.5,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+    lineHeight: 16,
+  },
+
+  // Pasaporte Digital QR Horizontal y Limpio
+  passportSection: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
+  passportMainRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  qrFrameWrapper: {
+    padding: 5,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  passportMetaCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 6,
+  },
+  passportTitle: {
+    fontSize: 13.5,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+  },
+  passportSub: {
+    fontSize: 11.5,
+    fontFamily: Fonts.body,
+    lineHeight: 15,
+  },
+  qrActionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 2,
+  },
+  primaryActionBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
+    gap: 5,
+    minHeight: 34,
+    borderRadius: Radius.sm,
     borderWidth: 1,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: 8,
   },
-  bigTraceBtnText: {
-    fontSize: 13,
+  primaryActionBtnText: {
+    fontSize: 11.5,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+  },
+  secondaryActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    minHeight: 34,
+    borderWidth: 1,
+    borderRadius: Radius.sm,
+    paddingHorizontal: 8,
+  },
+  secondaryActionBtnText: {
+    fontSize: 11.5,
     fontFamily: Fonts.heading,
     fontWeight: '600',
   },
 
-  // 3. Calidad y Cosecha
-  qualityBody: {
+  // 2. Cuadrícula de Cosecha de 3 Columnas Simétricas
+  qualityMetricsGrid: {
+    flexDirection: 'row',
     borderWidth: 1,
     borderRadius: Radius.md,
-    padding: Spacing.sm + 4,
-    gap: 8,
-    marginTop: Spacing.xs,
-  },
-  qualityTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  qualityMetricLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  qualityMetricNumber: {
-    fontSize: 22,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
-  },
-  progressBarTrack: {
-    height: 8,
-    borderRadius: 4,
     overflow: 'hidden',
   },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  progressLegendRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 4,
-  },
-  progressLegendText: {
-    fontSize: 11,
-    fontFamily: Fonts.body,
-    fontWeight: '500',
-  },
-  emptyQualityBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    gap: 6,
-  },
-  emptyQualityIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  emptyQualityTitle: {
-    fontSize: 13,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  emptyQualitySub: {
-    fontSize: 11,
-    fontFamily: Fonts.body,
-    textAlign: 'center',
-    maxWidth: 320,
-    lineHeight: 16,
-  },
-
-  // 4. Botón Hero para Anotar Labor
-  heroAddBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: Radius.lg,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    minHeight: 64,
-  },
-  heroAddBtnLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  qualityMetricCell: {
     flex: 1,
-  },
-  heroAddBtnIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    alignItems: 'center',
+    minWidth: 0,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRightWidth: 1,
     justifyContent: 'center',
-    marginRight: 12,
   },
-  heroAddBtnTexts: {
+  qualityMetricCellLast: {
     flex: 1,
+    minWidth: 0,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
   },
-  heroAddBtnTitle: {
-    fontSize: 13,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: 0.3,
-  },
-  heroAddBtnSub: {
-    fontSize: 11,
+  qualityMetricLabel: {
+    fontSize: 10.5,
     fontFamily: Fonts.body,
-    color: 'rgba(255, 255, 255, 0.85)',
+    fontWeight: '600',
+  },
+  qualityMetricNumber: {
+    fontSize: 14,
+    fontFamily: Fonts.mono,
+    fontWeight: '700',
     marginTop: 2,
-  },
-  heroAddBtnChevronCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 8,
+    fontVariant: ['tabular-nums'],
   },
 
-  // 5. Historial de Labores
-  activitiesHeaderRow: {
+  // 3. Cuaderno de Labores
+  inlineAddBtn: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing.xs,
+    gap: 5,
+    paddingHorizontal: 10,
+    minHeight: 32,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  inlineAddBtnText: {
+    fontSize: 11.5,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
   },
   filterScrollView: {
-    marginBottom: Spacing.sm,
+    marginBottom: 6,
   },
   filterScroll: {
     flexDirection: 'row',
     gap: 6,
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
   filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    height: 34,
+    gap: 5,
+    paddingHorizontal: 10,
+    minHeight: 30,
     borderRadius: Radius.full,
     borderWidth: 1,
   },
   filterChipText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontFamily: Fonts.heading,
     fontWeight: '600',
   },
 
-  // Tarjetas de Actividades
+  // Filas de Actividades compactas
   activitiesList: {
-    gap: Spacing.sm,
-    marginTop: Spacing.xs,
+    borderTopWidth: 1,
+    marginTop: 4,
   },
-  activityCard: {
+  activityRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    padding: 12,
+    alignItems: 'center',
+    paddingVertical: 9,
   },
-  activityCardContent: {
+  activityRowContent: {
     flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
-  activityCardTopRow: {
+  activityRowTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    gap: 6,
   },
-  activityTitleCol: {
+  activityTitleInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
     flex: 1,
+    minWidth: 0,
   },
   activityNameText: {
     fontSize: 13,
     fontFamily: Fonts.heading,
     fontWeight: '700',
   },
+  statusMicroPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+  },
+  statusMicroPillText: {
+    fontSize: 10,
+    fontFamily: Fonts.body,
+    fontWeight: '600',
+  },
+  activityRightMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 0,
+  },
   activityDateText: {
     fontSize: 11,
-    fontFamily: Fonts.body,
-    marginTop: 1,
+    fontFamily: Fonts.mono,
+    fontWeight: '600',
   },
   deleteActivityBtn: {
-    width: 30,
-    height: 30,
+    width: 26,
+    height: 26,
     borderRadius: Radius.xs,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 6,
   },
   activitySummaryText: {
     fontSize: 12,
     fontFamily: Fonts.body,
-    marginTop: 4,
     lineHeight: 16,
-  },
-  activityStatusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 8,
-    flexWrap: 'wrap',
   },
 });

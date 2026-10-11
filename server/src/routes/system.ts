@@ -7,6 +7,7 @@ import { withTx, getSystemSettings, updateSystemSettings } from '../db';
 import { authenticateToken } from './auth';
 import { seedProductionDatabase } from '../seedProduction';
 import { seedDatabase } from '../seedAll';
+import { buildSnapshot } from '../sync/snapshot';
 import type {
   SystemMode,
   SystemConfigState,
@@ -183,9 +184,12 @@ systemRouter.post('/mode', async (c) => {
       );
     }
 
+    const snapshot = await buildSnapshot(client, user);
+
     return c.json({
       ok: true,
       mode: targetMode,
+      snapshot,
       message: `Modo cambiado exitosamente a ${targetMode}.`,
     });
   });
@@ -269,9 +273,12 @@ systemRouter.post('/reset', async (c) => {
       );
     }
 
+    const snapshot = await buildSnapshot(client, user);
+
     return c.json({
       ok: true,
       mode: currentMode,
+      snapshot,
       message: `Datos restablecidos exitosamente al estado inicial de ${currentMode}.`,
     });
   });
@@ -352,11 +359,12 @@ systemRouter.post('/maintenance', async (c) => {
   });
 });
 
-// 5. Consultar estado del modo de mantenimiento (GET /api/system/maintenance)
+// 5. Consultar estado del modo de mantenimiento y entorno (GET /api/system/maintenance)
 systemRouter.get('/maintenance', async (c) => {
   const settings = await getSystemSettings();
   return c.json({
     ok: true,
+    systemMode: settings.system_mode,
     isMaintenanceMode: settings.maintenance_mode,
     maintenanceMessage: settings.maintenance_message,
   });

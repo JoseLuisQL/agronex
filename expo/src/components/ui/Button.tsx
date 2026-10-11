@@ -1,11 +1,12 @@
 // expo/src/components/ui/Button.tsx
-// Primitiva de Botón Accesible - Enterprise Agritech OS (Andean Botanical Precision)
-// Micro-interacción: Resorte Reanimated escala 0.97 (VAL-DS-003)
-// Retroalimentación: Haptic ligero en nativo, cursor pointer y hover en web
-// Ergonomía: Área táctil mínima de 44x44px garantizada (WCAG 2.5.5)
+// Primitiva de Boton Accesible - Enterprise Agritech OS (Andean Botanical Precision)
+// Micro-interaccion: Resorte Reanimated escala 0.97 (VAL-DS-003)
+// Retroalimentacion: Haptic ligero en nativo, cursor pointer y hover en web
+// Ergonomia: Area tactil minima de 44x44px garantizada (WCAG 2.5.5)
 
 import React, { useState, forwardRef, useCallback } from 'react';
 import {
+  View,
   Pressable,
   Text,
   ActivityIndicator,
@@ -13,6 +14,7 @@ import {
   Platform,
   type GestureResponderEvent,
   type PressableProps,
+  type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
@@ -23,7 +25,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Radius, Spacing, Typography, Fonts } from '../../theme/tokens';
+import { Radius, Spacing, Fonts } from '../../theme/tokens';
 import {
   ScalePresets,
   getSpringConfig,
@@ -31,6 +33,7 @@ import {
 } from '../../theme/motion';
 import { Icon, type SemanticIconName } from '../../theme/icons';
 import type { ThemeColors } from '../../theme/colors';
+import { CalligraphInline } from './CalligraphText';
 
 export type ButtonVariant =
   | 'primary'
@@ -44,15 +47,15 @@ export type ButtonVariant =
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> {
-  /** Texto del botón */
+  /** Texto del boton */
   title?: string;
-  /** Variante semántica de diseño */
+  /** Variante semantica de diseno */
   variant?: ButtonVariant;
-  /** Tamaño ergonómico (todos cumplen con >= 44x44px táctiles) */
+  /** Tamano ergonomico (todos cumplen con >= 44x44px tactiles) */
   size?: ButtonSize;
-  /** Estado de carga asíncrona */
+  /** Estado de carga asincrona */
   loading?: boolean;
-  /** Deshabilitar interacción */
+  /** Deshabilitar interaccion */
   disabled?: boolean;
   /** Ocupar el 100% del ancho del contenedor */
   fullWidth?: boolean;
@@ -62,14 +65,14 @@ export interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> 
   rightIcon?: React.ReactNode;
   /** Alias para icono principal */
   icon?: React.ReactNode;
-  /** Nombre semántico de icono vectorial unificado (Lucide) */
+  /** Nombre semantico de icono vectorial unificado (Lucide) */
   iconName?: SemanticIconName | string;
-  /** Activar retroalimentación háptica en móvil nativo (por defecto true) */
+  /** Activar retroalimentacion haptica en movil nativo (por defecto true) */
   haptic?: boolean;
   /** Estilos personalizados para el contenedor */
-  style?: ViewStyle | ViewStyle[];
+  style?: StyleProp<ViewStyle>;
   /** Estilos personalizados para la etiqueta de texto */
-  textStyle?: TextStyle | TextStyle[];
+  textStyle?: StyleProp<TextStyle>;
   /** Contenido flexible opcional */
   children?: React.ReactNode;
 }
@@ -99,8 +102,7 @@ interface VariantColors {
 
 function getVariantColors(
   variant: ButtonVariant,
-  colors: ThemeColors,
-  isDark: boolean
+  colors: ThemeColors
 ): VariantColors {
   switch (variant) {
     case 'primary':
@@ -109,7 +111,7 @@ function getVariantColors(
         hoverBg: colors.primaryDark,
         border: colors.primaryDark,
         hoverBorder: colors.primaryDark,
-        text: '#FFFFFF',
+        text: colors.onPrimary,
         borderWidth: 1,
       };
     case 'secondary':
@@ -127,16 +129,16 @@ function getVariantColors(
         hoverBg: colors.tertiaryDark,
         border: colors.tertiaryDark,
         hoverBorder: colors.tertiaryDark,
-        text: '#FFFFFF',
+        text: colors.onPrimary,
         borderWidth: 1,
       };
     case 'danger':
       return {
         bg: colors.danger,
-        hoverBg: isDark ? '#DC2626' : '#991B1B',
-        border: isDark ? '#DC2626' : '#991B1B',
-        hoverBorder: isDark ? '#DC2626' : '#991B1B',
-        text: '#FFFFFF',
+        hoverBg: colors.dangerHover,
+        border: colors.danger,
+        hoverBorder: colors.dangerHover,
+        text: colors.onPrimary,
         borderWidth: 1,
       };
     case 'outline':
@@ -146,7 +148,7 @@ function getVariantColors(
         border: colors.primary,
         hoverBorder: colors.primaryDark,
         text: colors.primary,
-        borderWidth: 1.5,
+        borderWidth: 1,
       };
     case 'ghost':
     case 'quiet':
@@ -164,7 +166,7 @@ function getVariantColors(
         hoverBg: colors.primaryDark,
         border: colors.primaryDark,
         hoverBorder: colors.primaryDark,
-        text: '#FFFFFF',
+        text: colors.onPrimary,
         borderWidth: 1,
       };
   }
@@ -197,7 +199,7 @@ export const Button = forwardRef<any, ButtonProps>(function Button(
   },
   ref
 ) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
 
   const [isHovered, setIsHovered] = useState(false);
@@ -216,7 +218,7 @@ export const Button = forwardRef<any, ButtonProps>(function Button(
   });
 
   const isDisabled = disabled || loading;
-  const variantConfig = getVariantColors(variant, colors, isDark);
+  const variantConfig = getVariantColors(variant, colors);
 
   const handlePressIn = useCallback(
     (e: GestureResponderEvent) => {
@@ -303,9 +305,7 @@ export const Button = forwardRef<any, ButtonProps>(function Button(
     Platform.OS === 'web' && isFocused
       ? {
           outline: 'none',
-          boxShadow: isDark
-            ? '0 0 0 2px #0C100D, 0 0 0 4px #1F6B43'
-            : '0 0 0 2px #FFFFFF, 0 0 0 4px #1F6B43',
+          boxShadow: `0 0 0 2px ${colors.background}, 0 0 0 4px ${colors.primary}`,
         }
       : {};
 
@@ -387,19 +387,29 @@ export const Button = forwardRef<any, ButtonProps>(function Button(
       ) : (
         <>
           {resolvedLeftIcon ? (
-            <Text style={styles.iconContainer}>{resolvedLeftIcon}</Text>
+            <View style={styles.iconContainer}>{resolvedLeftIcon}</View>
           ) : null}
 
-          {title ? <Text style={[labelStyles, textStyle]}>{title}</Text> : null}
+          {title ? (
+            <Text style={[labelStyles, textStyle]}>
+              <CalligraphInline variant="text" animation="smooth">
+                {title}
+              </CalligraphInline>
+            </Text>
+          ) : null}
 
           {typeof children === 'string' ? (
-            <Text style={[labelStyles, textStyle]}>{children}</Text>
+            <Text style={[labelStyles, textStyle]}>
+              <CalligraphInline variant="text" animation="smooth">
+                {children}
+              </CalligraphInline>
+            </Text>
           ) : (
             children
           )}
 
           {rightIcon ? (
-            <Text style={styles.iconContainer}>{rightIcon}</Text>
+            <View style={styles.iconContainer}>{rightIcon}</View>
           ) : null}
         </>
       )}

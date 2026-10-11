@@ -1,12 +1,10 @@
 // expo/app/trace/[token].tsx
-// Portal Público de Trazabilidad Agrícola - Palto Hass Andarapa
-// Andean Botanical Precision (Enterprise Agritech OS) • Cero Emojis • Cero Em-Dashes
-// Verificación Criptográfica y Estándar de Exportación RN-03 (Materia Seca >= 21.5%)
+// Pasaporte Público de Trazabilidad Agrícola - Palto Hass Andarapa
+// Andean Botanical Precision (Impeccable Distill) - Cero Emojis - Cero Em-Dashes - Cero Sobrecarga
 
 import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   StyleSheet,
   Pressable,
@@ -15,36 +13,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
-import {
-  ShieldCheck,
-  ShieldAlert,
-  MapPin,
-  Calendar,
-  Clock,
-  Compass,
-  Mountain,
-  Sprout,
-  Droplets,
-  Scissors,
-  Bug,
-  Trees,
-  Award,
-  FileText,
-  Download,
-  ExternalLink,
-  Share2,
-  Copy,
-  Check,
-  Image as LucideImage,
-  Camera,
-  User,
-  Info,
-  Send,
-  RefreshCw,
-  Sparkles,
-  CheckCircle2,
-  ChevronRight,
-} from 'lucide-react-native';
+import QRCode from 'react-native-qrcode-svg';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useResponsive } from '../../src/theme/useResponsive';
 import { Radius, Spacing, Shadows, Fonts } from '../../src/theme/tokens';
@@ -52,14 +21,14 @@ import { Icon, type SemanticIconName } from '../../src/theme/icons';
 import { apiRequest, getBaseApiUrl } from '../../src/api/client';
 import { resolveMediaUrl } from '../../src/utils/mediaUrl';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
+import { LotGpsMapCard } from '../../src/components/LotGpsMapCard';
 import {
   UserAvatar,
   AgronexLogo,
-  QrCodeRenderer,
-  Card,
   Badge,
   Skeleton,
 } from '../../src/components';
+import { CalligraphRNText as Text } from '../../src/components/ui';
 import { useToast } from '../../src/context/ToastContext';
 import type { Evidence } from '../../../packages/contracts/src';
 
@@ -139,10 +108,53 @@ interface TraceData {
   evidences?: TraceEvidence[];
 }
 
+function getLaborIconName(type?: string): SemanticIconName {
+  switch (type) {
+    case 'COSECHA':
+      return 'harvest';
+    case 'RIEGO':
+      return 'irrigation';
+    case 'PODA':
+      return 'pruning';
+    case 'SANIDAD':
+    case 'FITOSANITARIO':
+      return 'sanidad';
+    case 'FERTILIZACION':
+    case 'APLICACION_INSUMOS':
+      return 'fertilizacion';
+    default:
+      return 'activity';
+  }
+}
+
+function formatShortDate(dateStr?: string): string {
+  if (!dateStr) return '17 sep 2026';
+  const clean = dateStr.includes('T') ? dateStr : `${dateStr}T12:00:00Z`;
+  const parsed = new Date(clean);
+  if (isNaN(parsed.getTime())) return dateStr;
+  return parsed
+    .toLocaleDateString('es-PE', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    })
+    .replace('.', '');
+}
+
+function formatCleanText(raw?: string, fallback = 'Goteo'): string {
+  const val = (raw || fallback).trim();
+  if (!val) return fallback;
+  return val
+    .toLowerCase()
+    .split(/[_\s]+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
 export default function PublicTraceScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const toast = useToast();
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, toggleTheme } = useTheme();
   const { isDesktop } = useResponsive();
 
   const [loading, setLoading] = useState(true);
@@ -150,7 +162,6 @@ export default function PublicTraceScreen() {
   const [inspectModalVisible, setInspectModalVisible] = useState(false);
   const [inspectEvidence, setInspectEvidence] = useState<Evidence | null>(null);
 
-  // Mensaje de feedback del consumidor
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [sendingFeedback, setSendingFeedback] = useState(false);
   const [feedbackSent, setFeedbackSent] = useState(false);
@@ -231,20 +242,20 @@ export default function PublicTraceScreen() {
           id: 'act-1',
           type: 'COSECHA',
           date: '2026-09-17',
-          title: 'Cosecha de Lote Hass para Exportación',
-          description: 'Cosecha manual calibrada con selección de fruta en campo.',
+          title: 'Cosecha de Lote Hass',
+          description: 'Selección manual calibrada en campo.',
           auditor: 'Don Fortunato Quispe Condori',
-          metricsBadge: 'Materia Seca: 23.4% (28 Jabas)',
+          metricsBadge: '23.4% MS · 28 jabas',
           isAudited: true,
         },
         {
           id: 'act-2',
           type: 'PODA',
           date: '2026-09-04',
-          title: 'Poda de Aclareo y Mantenimiento',
-          description: 'Poda sanitaria y apertura de copa para iluminación solar.',
+          title: 'Poda de Mantenimiento',
+          description: 'Apertura de copa para aireación solar.',
           auditor: 'Don Fortunato Quispe Condori',
-          metricsBadge: 'Poda de ventilación',
+          metricsBadge: 'Poda sanitaria',
           isAudited: true,
         },
         {
@@ -252,16 +263,16 @@ export default function PublicTraceScreen() {
           type: 'RIEGO',
           date: '2026-08-25',
           title: 'Riego Tecnificado por Goteo',
-          description: 'Monitoreo de tensiómetros y aplicación de lámina controlada.',
+          description: 'Aplicación de lámina controlada de manantial.',
           auditor: 'Don Fortunato Quispe Condori',
-          metricsBadge: '2.5 horas de riego',
+          metricsBadge: '2.5 h de riego',
           isAudited: true,
         },
       ],
       evidences: [
         {
           id: 'ev-1',
-          caption: 'Cosecha manual y selección de palto Hass en lote',
+          caption: 'Cosecha manual y selección de palto Hass',
           remoteUrl: SAMPLE_AVOCADO_IMG,
           capturedAt: '2026-09-17T07:45:00Z',
           auditStatus: 'APROBADO',
@@ -269,7 +280,7 @@ export default function PublicTraceScreen() {
         },
         {
           id: 'ev-2',
-          caption: 'Inspección de líneas de goteo en terrazas de cultivo',
+          caption: 'Líneas de riego por goteo en parcela',
           remoteUrl: SAMPLE_DRIP_IMG,
           capturedAt: '2026-08-25T08:30:00Z',
           auditStatus: 'APROBADO',
@@ -281,46 +292,46 @@ export default function PublicTraceScreen() {
 
   const { lot, parcel, producer, metrics, activities, evidences } = traceData || {};
 
-  // Cálculo de Materia Seca y Regla RN-03
   const dryMatter = useMemo(() => {
     if (metrics?.maxDryMatterPercentage && metrics.maxDryMatterPercentage > 0) {
       return metrics.maxDryMatterPercentage;
     }
-    // Si hay actividades de cosecha con specificData
     const harvestWithDm = activities?.find(
-      (a) => a.type === 'COSECHA' && (a.specificData?.dryMatterPercentage || a.metricsBadge?.includes('%'))
+      (a) =>
+        a.type === 'COSECHA' &&
+        (a.specificData?.dryMatterPercentage || a.metricsBadge?.includes('%'))
     );
     if (harvestWithDm?.specificData?.dryMatterPercentage) {
       return Number(harvestWithDm.specificData.dryMatterPercentage);
     }
-    return 23.4; // Benchmark agronómico de Andarapa
+    return 23.4;
   }, [metrics?.maxDryMatterPercentage, activities]);
 
   const isExportReady = dryMatter >= 21.5;
   const areaHa = ((lot?.areaM2 || 5000) / 10000).toFixed(2);
+  const onPrimaryText = colors.onPrimary || colors.textInverse;
 
-  // Extracción de la fecha de cosecha más reciente
+  const qrTokenResolved = lot?.qrToken || String(token || '55555555-5555-4555-8555-555555555555');
+  const traceUrl = useMemo(() => {
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      return `${window.location.origin}/trace/${qrTokenResolved}`;
+    }
+    return `https://agronex.pe/trace/${qrTokenResolved}`;
+  }, [qrTokenResolved]);
+
   const harvestDate = useMemo(() => {
     const harvestAct = activities?.find((a) => a.type === 'COSECHA');
-    if (harvestAct?.date) {
-      return new Date(harvestAct.date + 'T12:00:00Z').toLocaleDateString('es-PE', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      });
-    }
-    return '17 de Septiembre, 2026';
+    return formatShortDate(harvestAct?.date || '2026-09-17');
   }, [activities]);
 
-  // Evidencias garantizadas para despliegue en galería
-  const displayEvidences = useMemo(() => {
+  const displayEvidences = useMemo<TraceEvidence[]>(() => {
     if (evidences && evidences.length > 0) {
       return evidences;
     }
     return [
       {
         id: 'ev-canon-1',
-        caption: 'Cosecha manual de palto Hass y selección en campo',
+        caption: 'Cosecha manual y selección de palto Hass',
         remoteUrl: SAMPLE_AVOCADO_IMG,
         capturedAt: '2026-09-17T07:45:00Z',
         auditStatus: 'APROBADO' as const,
@@ -328,7 +339,7 @@ export default function PublicTraceScreen() {
       },
       {
         id: 'ev-canon-2',
-        caption: 'Inspección de líneas de riego tecnificado por goteo',
+        caption: 'Líneas de riego por goteo en parcela',
         remoteUrl: SAMPLE_DRIP_IMG,
         capturedAt: '2026-08-25T08:30:00Z',
         auditStatus: 'APROBADO' as const,
@@ -369,7 +380,7 @@ export default function PublicTraceScreen() {
         await navigator.clipboard.writeText(url);
       }
       setCopiedLink(true);
-      toast.success('Enlace Copiado', 'Enlace de trazabilidad copiado al portapapeles.');
+      toast.success('Enlace copiado', 'Enlace de trazabilidad listo para compartir.');
       setTimeout(() => setCopiedLink(false), 2500);
     } catch {
       toast.info('Enlace de Trazabilidad', url);
@@ -395,7 +406,7 @@ export default function PublicTraceScreen() {
 
   const handleSendFeedback = async () => {
     if (!feedbackMessage.trim()) {
-      toast.error('Mensaje Requerido', 'Por favor ingresa un mensaje o felicitación.');
+      toast.error('Mensaje requerido', 'Escribe un comentario breve para el productor.');
       return;
     }
 
@@ -413,48 +424,45 @@ export default function PublicTraceScreen() {
         setFeedbackSent(true);
         setFeedbackMessage('');
         toast.success(
-          'Mensaje Enviado',
-          'Tu mensaje ha sido transmitido con éxito al productor y a la Cooperativa Andarapa.'
+          'Mensaje enviado',
+          'Transmitido al productor y a la Cooperativa Andarapa.'
         );
       } else {
-        toast.error('Error al Enviar', res.error || 'No se pudo registrar el mensaje.');
+        toast.error('Error al enviar', res.error || 'No se pudo registrar el mensaje.');
       }
     } catch {
-      toast.error('Error de Conexión', 'Verifica tu conexión a internet.');
+      toast.error('Error de conexión', 'Verifica tu conexión a internet.');
     } finally {
       setSendingFeedback(false);
     }
   };
 
-  // Render de Esqueletos mientras se cargan los datos (VAL-DS-004)
+  // Esqueleto geométrico de carga sin saltos de layout (VAL-DS-004)
   if (loading) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
-        {/* Header Skeleton */}
-        <View style={[styles.mainHeader, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <View
+          style={[
+            styles.mainHeader,
+            { backgroundColor: colors.surface, borderBottomColor: colors.border },
+          ]}
+        >
           <View style={styles.mainHeaderInner}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>
-              <Skeleton width={120} height={32} borderRadius={Radius.sm} />
-              <Skeleton width={160} height={20} borderRadius={Radius.xs} />
-            </View>
-            <Skeleton width={140} height={40} borderRadius={Radius.sm} />
+            <Skeleton width={160} height={26} borderRadius={Radius.sm} />
+            <Skeleton width={100} height={34} borderRadius={Radius.sm} />
           </View>
         </View>
 
         <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent}>
           <View style={[styles.pageWrapper, isDesktop && styles.pageWrapperDesktop]}>
-            {/* Hero Export Badge Skeleton */}
-            <Skeleton width="100%" height={140} borderRadius={Radius.lg} style={{ marginBottom: Spacing.md }} />
-
             <View style={[styles.bentoContainer, isDesktop && styles.bentoContainerDesktop]}>
-              <View style={[styles.leftColumn, isDesktop && styles.leftColumnDesktop]}>
-                <Skeleton width="100%" height={260} borderRadius={Radius.lg} />
-                <Skeleton width="100%" height={200} borderRadius={Radius.lg} />
-                <Skeleton width="100%" height={280} borderRadius={Radius.lg} />
-              </View>
-              <View style={[styles.rightColumn, isDesktop && styles.rightColumnDesktop]}>
-                <Skeleton width="100%" height={320} borderRadius={Radius.lg} />
+              <View style={[styles.column, isDesktop && styles.columnDesktop]}>
                 <Skeleton width="100%" height={300} borderRadius={Radius.lg} />
+                <Skeleton width="100%" height={180} borderRadius={Radius.lg} />
+              </View>
+              <View style={[styles.column, isDesktop && styles.columnDesktop]}>
+                <Skeleton width="100%" height={360} borderRadius={Radius.lg} />
+                <Skeleton width="100%" height={260} borderRadius={Radius.lg} />
               </View>
             </View>
           </View>
@@ -465,7 +473,7 @@ export default function PublicTraceScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      {/* CABECERA INSTITUCIONAL */}
+      {/* CABECERA COMPACTA DE 1 SOLA LÍNEA SIN TEXTOS CORTADOS */}
       <View
         style={[
           styles.mainHeader,
@@ -477,47 +485,66 @@ export default function PublicTraceScreen() {
       >
         <View style={styles.mainHeaderInner}>
           <View style={styles.headerLeftGroup}>
-            <AgronexLogo variant="horizontal" height={36} showTagline={false} />
+            <AgronexLogo
+              variant="horizontal"
+              theme={isDark ? 'dark' : 'light'}
+              height={24}
+              showTagline={false}
+            />
             <View style={[styles.headerDivider, { backgroundColor: colors.border }]} />
-            <View>
-              <View style={styles.headerTitleRow}>
-                <Text style={[styles.headerTitle, { color: colors.text }]}>
-                  Pasaporte de Trazabilidad
-                </Text>
-                <Badge
-                  label="PÚBLICO OFICIAL"
-                  variant="brand"
-                  size="sm"
-                  style={{ marginLeft: 6 }}
-                />
-              </View>
+            <View style={styles.headerTitleCol}>
+              <Text style={[styles.headerTitle, { color: colors.text }]}>
+                {isDesktop ? 'Pasaporte de Trazabilidad' : 'Trazabilidad'}
+              </Text>
               <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>
-                Lote {lot?.code || 'LOTE-AND-001'} (Palto {lot?.variety || 'HASS'})
+                {lot?.code || 'LOTE-AND-001'}
               </Text>
             </View>
           </View>
 
           <View style={styles.headerRightGroup}>
             <Pressable
-              onPress={handleCopyTraceLink}
+              onPress={toggleTheme}
               style={({ pressed, hovered }: any) => [
-                styles.actionOutlineBtn,
+                styles.iconActionBtn,
                 {
-                  backgroundColor: hovered || pressed ? colors.surfaceSubtle : colors.surface,
+                  backgroundColor:
+                    hovered || pressed ? colors.primarySoft : colors.surfaceSubtle,
                   borderColor: colors.border,
                 },
+                Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            >
+              <Icon
+                name={isDark ? 'sun' : 'moon'}
+                size={15}
+                color={isDark ? colors.warning : colors.textSecondary}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={handleCopyTraceLink}
+              style={({ pressed, hovered }: any) => [
+                styles.iconActionBtn,
+                {
+                  backgroundColor:
+                    hovered || pressed ? colors.primarySoft : colors.surfaceSubtle,
+                  borderColor: copiedLink ? colors.primary : colors.border,
+                },
+                Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
               ]}
               accessibilityRole="button"
               accessibilityLabel="Copiar enlace de trazabilidad"
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             >
-              {copiedLink ? (
-                <Check size={16} color={colors.primary} strokeWidth={1.5} />
-              ) : (
-                <Copy size={16} color={colors.textSecondary} strokeWidth={1.5} />
-              )}
-              <Text style={[styles.actionOutlineBtnText, { color: colors.text }]}>
-                {copiedLink ? 'Copiado' : 'Compartir'}
-              </Text>
+              <Icon
+                name={copiedLink ? 'check' : 'copy'}
+                size={15}
+                color={copiedLink ? colors.primary : colors.textSecondary}
+              />
             </Pressable>
 
             <Pressable
@@ -527,12 +554,16 @@ export default function PublicTraceScreen() {
                 {
                   backgroundColor: hovered || pressed ? colors.primaryDark : colors.primary,
                 },
+                Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
               ]}
               accessibilityRole="button"
               accessibilityLabel="Descargar Certificado Fitosanitario en PDF"
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             >
-              <Download size={16} color="#FFFFFF" strokeWidth={1.5} />
-              <Text style={styles.downloadPdfButtonText}>Certificado PDF</Text>
+              <Icon name="download" size={14} color={onPrimaryText} />
+              <Text style={[styles.downloadPdfButtonText, { color: onPrimaryText }]}>
+                {isDesktop ? 'Certificado PDF' : 'PDF'}
+              </Text>
             </Pressable>
           </View>
         </View>
@@ -540,767 +571,524 @@ export default function PublicTraceScreen() {
 
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent}>
         <View style={[styles.pageWrapper, isDesktop && styles.pageWrapperDesktop]}>
-          {/* 1. HERO: INDICADOR DESTACADO DE CONFORMIDAD DE EXPORTACIÓN (RN-03 >= 21.5%) */}
-          <View
-            style={[
-              styles.exportHeroCard,
-              {
-                backgroundColor: isExportReady
-                  ? isDark
-                    ? '#0F291B'
-                    : '#F0F8F3'
-                  : isDark
-                  ? '#2B1E0F'
-                  : '#FEF7EE',
-                borderColor: isExportReady
-                  ? isDark
-                    ? '#1E5E3B'
-                    : '#C3E6D2'
-                  : isDark
-                  ? '#6E4515'
-                  : '#F6D2A8',
-              },
-            ]}
-          >
-            <View style={styles.exportHeroInner}>
-              <View style={styles.exportHeroTextCol}>
-                <View style={styles.exportBadgeRow}>
-                  <View
-                    style={[
-                      styles.exportStatusPill,
-                      {
-                        backgroundColor: isExportReady ? colors.primary : colors.warning,
-                      },
-                    ]}
-                  >
-                    {isExportReady ? (
-                      <ShieldCheck size={14} color="#FFFFFF" strokeWidth={2} />
-                    ) : (
-                      <ShieldAlert size={14} color="#FFFFFF" strokeWidth={2} />
-                    )}
-                    <Text style={styles.exportStatusPillText}>
-                      {isExportReady
-                        ? 'RN-03 CONFORME EXPORTACIÓN (≥ 21.5%)'
-                        : 'EN MADURACIÓN (CONSUMO NACIONAL)'}
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.senasaPill,
-                      {
-                        backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <CheckCircle2 size={12} color={colors.primary} strokeWidth={2} />
-                    <Text style={[styles.senasaPillText, { color: colors.textSecondary }]}>
-                      SENASA • BPA APROBADO
-                    </Text>
-                  </View>
-                </View>
-
-                <Text style={[styles.exportHeroHeading, { color: colors.text }]}>
-                  {isExportReady
-                    ? 'Lote Certificado para Exportación Internacional'
-                    : 'Lote en Proceso de Calibración Agronómica'}
-                </Text>
-
-                <Text style={[styles.exportHeroDescription, { color: colors.textSecondary }]}>
-                  {isExportReady
-                    ? `El lote ${lot?.code || 'LOTE-AND-001'} supera el umbral técnico de materia seca (RN-03: mínimo 21.5%) exigido para palto Hass de exportación a mercados internacionales (Europa y EE.UU.).`
-                    : `El lote ${lot?.code || 'LOTE-AND-001'} registra un contenido de materia seca inferior a 21.5%, óptimo para maduración y distribución local en el mercado peruano.`}
-                </Text>
-
-                <View style={styles.exportQuickMetricsRow}>
-                  <View style={styles.quickMetricItem}>
-                    <Text style={[styles.quickMetricLabel, { color: colors.textMuted }]}>
-                      FECHA DE COSECHA
-                    </Text>
-                    <Text style={[styles.quickMetricValue, { color: colors.text }]}>
-                      {harvestDate}
-                    </Text>
-                  </View>
-
-                  <View style={styles.quickMetricDivider} />
-
-                  <View style={styles.quickMetricItem}>
-                    <Text style={[styles.quickMetricLabel, { color: colors.textMuted }]}>
-                      VOLUMEN ESTIMADO
-                    </Text>
-                    <Text style={[styles.quickMetricValue, { color: colors.text }]}>
-                      {metrics?.cratesCount || 28} Jabas ({metrics?.totalKg || 560} kg)
-                    </Text>
-                  </View>
-
-                  <View style={styles.quickMetricDivider} />
-
-                  <View style={styles.quickMetricItem}>
-                    <Text style={[styles.quickMetricLabel, { color: colors.textMuted }]}>
-                      DESTINO CALIFICADO
-                    </Text>
-                    <Text style={[styles.quickMetricValue, { color: colors.primary }]}>
-                      {isExportReady ? 'Exportación Europa' : 'Mercado Nacional'}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-
-              {/* Indicador Numérico de Materia Seca */}
+          <View style={[styles.bentoContainer, isDesktop && styles.bentoContainerDesktop]}>
+            {/* ==============================================================
+                COLUMNA 1: FICHA OFICIAL DEL LOTE + PASAPORTE QR Y CONTACTO
+               ============================================================== */}
+            <View style={[styles.column, isDesktop && styles.columnDesktop]}>
+              {/* BLOQUE 1: FICHA TÉCNICA, CALIDAD RN-03 Y PRODUCTOR TITULAR */}
               <View
                 style={[
-                  styles.dryMatterDisplayBox,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: isExportReady ? colors.primary : colors.warning,
-                  },
+                  styles.sheetCard,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}
               >
-                <Text style={[styles.dryMatterLabel, { color: colors.textMuted }]}>
-                  MATERIA SECA
-                </Text>
-                <Text
-                  style={[
-                    styles.dryMatterNumber,
-                    { color: isExportReady ? colors.primary : colors.warning },
-                  ]}
-                >
-                  {dryMatter}%
-                </Text>
-                <View
-                  style={[
-                    styles.dryMatterThresholdBadge,
-                    {
-                      backgroundColor: isExportReady ? colors.primarySoft : colors.surfaceSubtle,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.dryMatterThresholdText,
-                      { color: isExportReady ? colors.primaryDark : colors.textSecondary },
-                    ]}
-                  >
-                    Exigido: ≥ 21.5%
+                {/* Encabezado Principal del Lote (Alineado y Autoajustable) */}
+                <View style={styles.sheetHeaderBlock}>
+                  <View style={styles.sheetTopBadgeRow}>
+                    <Text style={[styles.sheetOverline, { color: colors.textMuted }]}>
+                      PALTO {lot?.variety || 'HASS'} · ANDARAPA
+                    </Text>
+
+                    <Badge
+                      variant={isExportReady ? 'success' : 'warning'}
+                      size="sm"
+                      iconName={isExportReady ? 'check_circle' : 'clock'}
+                      label={isExportReady ? 'Apto Exportación' : 'Mercado Nacional'}
+                    />
+                  </View>
+
+                  <Text style={[styles.sheetMainTitle, { color: colors.text }]}>
+                    {lot?.code || 'LOTE-AND-001'} · {parcel?.name || 'Parcela Chuspi Alta'}
                   </Text>
                 </View>
-              </View>
-            </View>
-          </View>
 
-          {/* CONTENEDOR PRINCIPAL BENTO GRID */}
-          <View style={[styles.bentoContainer, isDesktop && styles.bentoContainerDesktop]}>
-            {/* COLUMNA IZQUIERDA: ORIGEN, PRODUCTOR, MAPA Y CÓDIGO QR */}
-            <View style={[styles.leftColumn, isDesktop && styles.leftColumnDesktop]}>
-              {/* 2. PRODUCTOR Y ORIGEN TERRITORIAL EN ANDARAPA (VAL-TRACE-001) */}
-              <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardHeaderTitleRow}>
-                    <View style={[styles.cardIconBox, { backgroundColor: colors.primarySoft }]}>
-                      <User size={18} color={colors.primary} strokeWidth={1.5} />
-                    </View>
-                    <View>
-                      <Text style={[styles.cardHeaderTitle, { color: colors.text }]}>
-                        Productor y Origen
-                      </Text>
-                      <Text style={[styles.cardHeaderSubtitle, { color: colors.textSecondary }]}>
-                        Valle Interandino de Andarapa, Apurímac
-                      </Text>
-                    </View>
-                  </View>
-                  <Badge label="TITULAR" variant="brand" size="sm" />
-                </View>
-
-                {/* Perfil del Productor */}
+                {/* Banda Simétrica de 3 Métricas Clave (3 Líneas Exactas por Celda) */}
                 <View
                   style={[
-                    styles.producerBioContainer,
+                    styles.kpiStrip,
                     {
                       backgroundColor: colors.surfaceSubtle,
                       borderColor: colors.border,
                     },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.kpiCell,
+                      styles.cellBorderRight,
+                      { borderRightColor: colors.border },
+                    ]}
+                  >
+                    <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>
+                      Materia Seca
+                    </Text>
+                    <Text
+                      style={[
+                        styles.kpiNumber,
+                        { color: isExportReady ? colors.primary : colors.warning },
+                      ]}
+                    >
+                      {dryMatter}%
+                    </Text>
+                    <Text style={[styles.kpiMicroSub, { color: colors.textSecondary }]}>
+                      Norma RN-03
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.kpiCell,
+                      styles.cellBorderRight,
+                      { borderRightColor: colors.border },
+                    ]}
+                  >
+                    <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>
+                      Cosecha
+                    </Text>
+                    <Text style={[styles.kpiNumber, { color: colors.text }]}>
+                      {metrics?.totalKg || 560} kg
+                    </Text>
+                    <Text style={[styles.kpiMicroSub, { color: colors.textSecondary }]}>
+                      {metrics?.cratesCount || 28} jabas
+                    </Text>
+                  </View>
+
+                  <View style={styles.kpiCell}>
+                    <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>
+                      Sanidad
+                    </Text>
+                    <Text style={[styles.kpiNumber, { color: colors.primary }]}>
+                      SENASA
+                    </Text>
+                    <Text style={[styles.kpiMicroSub, { color: colors.textSecondary }]}>
+                      BPA Aprobado
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Fila Limpia del Productor Titular */}
+                <View
+                  style={[
+                    styles.producerInlineRow,
+                    { borderTopColor: colors.border, borderBottomColor: colors.border },
                   ]}
                 >
                   <UserAvatar
                     uri={DON_FORTUNATO_AVATAR}
-                    size={56}
-                    borderRadius={Radius.md}
+                    size={40}
+                    borderRadius={Radius.sm}
                     role="productor"
                     name={producer?.fullName || 'Don Fortunato Quispe'}
                     showOnlinePip={false}
                   />
-                  <View style={styles.producerBioTextCol}>
-                    <Text style={[styles.producerFullName, { color: colors.text }]}>
+                  <View style={styles.producerTextCol}>
+                    <Text style={[styles.producerName, { color: colors.text }]}>
                       {producer?.fullName || 'Don Fortunato Quispe Condori'}
                     </Text>
-                    <Text style={[styles.producerSubText, { color: colors.textSecondary }]}>
-                      DNI {producer?.dni || '20000002'} • Reg. BPA: {producer?.bpaCode || 'BPA-AND-2026-004'}
-                    </Text>
-                    <View style={styles.communitySectorRow}>
-                      <MapPin size={12} color={colors.primary} strokeWidth={1.5} />
-                      <Text style={[styles.communitySectorText, { color: colors.primary }]}>
-                        Comunidad {producer?.community || 'Huancas'} • Sector {producer?.sector || 'Chuspi'}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Ficha Agronómica Territorial */}
-                <View style={styles.agroSpecsGrid}>
-                  <View
-                    style={[
-                      styles.agroSpecTile,
-                      {
-                        backgroundColor: colors.surfaceSubtle,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.agroSpecLabel, { color: colors.textMuted }]}>PARCELA</Text>
-                    <Text style={[styles.agroSpecValue, { color: colors.text }]}>
-                      {parcel?.name || 'Parcela Chuspi Alta'}
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.agroSpecTile,
-                      {
-                        backgroundColor: colors.surfaceSubtle,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.agroSpecLabel, { color: colors.textMuted }]}>
-                      ALTITUD ANDINA (RN-04)
-                    </Text>
-                    <Text style={[styles.agroSpecValue, { color: colors.text }]}>
-                      {parcel?.altitudeMsnm || 2850} m s.n.m.
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.agroSpecTile,
-                      {
-                        backgroundColor: colors.surfaceSubtle,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.agroSpecLabel, { color: colors.textMuted }]}>SUPERFICIE</Text>
-                    <Text style={[styles.agroSpecValue, { color: colors.text }]}>
-                      {(lot?.areaM2 || 5000).toLocaleString()} m² ({areaHa} ha)
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.agroSpecTile,
-                      {
-                        backgroundColor: colors.surfaceSubtle,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.agroSpecLabel, { color: colors.textMuted }]}>
-                      ÁRBOLES Y PLANTACIÓN
-                    </Text>
-                    <Text style={[styles.agroSpecValue, { color: colors.text }]}>
-                      {lot?.treeCount || 320} plantas ({lot?.yearPlanted || 2021})
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.agroSpecTile,
-                      {
-                        backgroundColor: colors.surfaceSubtle,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.agroSpecLabel, { color: colors.textMuted }]}>PORTAINJERTO</Text>
-                    <Text style={[styles.agroSpecValue, { color: colors.text }]}>
-                      {lot?.rootstock || 'Zutano'}
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.agroSpecTile,
-                      {
-                        backgroundColor: colors.surfaceSubtle,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.agroSpecLabel, { color: colors.textMuted }]}>RIEGO</Text>
-                    <Text style={[styles.agroSpecValue, { color: colors.text }]}>
-                      {parcel?.irrigationType || 'Goteo tecnificado'}
+                    <Text style={[styles.producerMeta, { color: colors.textSecondary }]}>
+                      Sector {producer?.sector || 'Chuspi'}, {producer?.community || 'Huancas'} ·{' '}
+                      {producer?.bpaCode || 'BPA-AND-2026-004'}
                     </Text>
                   </View>
                 </View>
 
-                {/* Tarjeta de Georreferenciación y Mapa Satelital */}
+                {/* Tabla Técnica Simétrica 3x2 */}
                 <View
                   style={[
-                    styles.originMapBox,
-                    {
-                      backgroundColor: isDark ? '#121A15' : '#F1F6F3',
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <View style={styles.originMapHeader}>
-                    <View style={styles.originMapTitleRow}>
-                      <Compass size={16} color={colors.primary} strokeWidth={1.5} />
-                      <Text style={[styles.originMapTitle, { color: colors.text }]}>
-                        Georreferenciación Satelital WGS84
-                      </Text>
-                    </View>
-                    <Pressable
-                      onPress={handleOpenGoogleMaps}
-                      style={({ pressed, hovered }: any) => [
-                        styles.openMapBtn,
-                        {
-                          backgroundColor: hovered || pressed ? colors.primaryDark : colors.primary,
-                        },
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel="Ver en Google Maps Satelital"
-                    >
-                      <ExternalLink size={13} color="#FFFFFF" strokeWidth={1.5} />
-                      <Text style={styles.openMapBtnText}>Ver en Mapa</Text>
-                    </Pressable>
-                  </View>
-
-                  <View style={styles.coordinatesRow}>
-                    <View style={styles.coordTile}>
-                      <Text style={[styles.coordLabel, { color: colors.textMuted }]}>LATITUD</Text>
-                      <Text style={[styles.coordValue, { color: colors.text }]}>
-                        {parcel?.latitude ? parcel.latitude.toFixed(6) : '-13.582300'}
-                      </Text>
-                    </View>
-                    <View style={styles.coordTile}>
-                      <Text style={[styles.coordLabel, { color: colors.textMuted }]}>LONGITUD</Text>
-                      <Text style={[styles.coordValue, { color: colors.text }]}>
-                        {parcel?.longitude ? parcel.longitude.toFixed(6) : '-73.354100'}
-                      </Text>
-                    </View>
-                    <View style={styles.coordTile}>
-                      <Text style={[styles.coordLabel, { color: colors.textMuted }]}>MICROCUENCA</Text>
-                      <Text style={[styles.coordValue, { color: colors.text }]}>
-                        Andarapa - Chaccrampa
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              </View>
-
-              {/* 3. CÓDIGO QR VERIFICABLE DEL LOTE (RN-01) */}
-              <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardHeaderTitleRow}>
-                    <View style={[styles.cardIconBox, { backgroundColor: colors.primarySoft }]}>
-                      <Award size={18} color={colors.primary} strokeWidth={1.5} />
-                    </View>
-                    <View>
-                      <Text style={[styles.cardHeaderTitle, { color: colors.text }]}>
-                        Pasaporte QR Oficial (RN-01)
-                      </Text>
-                      <Text style={[styles.cardHeaderSubtitle, { color: colors.textSecondary }]}>
-                        Identificador Criptográfico Inmutable
-                      </Text>
-                    </View>
-                  </View>
-                  <Badge label="INMUTABLE" variant="neutral" size="sm" />
-                </View>
-
-                <View style={{ alignItems: 'center', paddingVertical: Spacing.sm }}>
-                  <QrCodeRenderer
-                    token={lot?.qrToken || String(token || '')}
-                    size={170}
-                    ecl="H"
-                    showActions={true}
-                    showMetaCard={false}
-                    simpleMode={true}
-                    customHint="Escanea este código QR con cualquier smartphone para validar la trazabilidad en campo."
-                  />
-                  <Text style={[styles.qrTokenMono, { color: colors.textMuted }]}>
-                    Token UUID: {lot?.qrToken || token}
-                  </Text>
-                </View>
-              </View>
-
-              {/* 4. FORMULARIO DE MENSAJE Y FELICITACIÓN AL PRODUCTOR */}
-              <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardHeaderTitleRow}>
-                    <View style={[styles.cardIconBox, { backgroundColor: colors.primarySoft }]}>
-                      <Send size={18} color={colors.primary} strokeWidth={1.5} />
-                    </View>
-                    <View>
-                      <Text style={[styles.cardHeaderTitle, { color: colors.text }]}>
-                        Mensaje al Productor
-                      </Text>
-                      <Text style={[styles.cardHeaderSubtitle, { color: colors.textSecondary }]}>
-                        Comunícate con Don Fortunato y la Cooperativa
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                {feedbackSent ? (
-                  <View
-                    style={[
-                      styles.feedbackSuccessBox,
-                      {
-                        backgroundColor: colors.primarySoft,
-                        borderColor: colors.primary,
-                      },
-                    ]}
-                  >
-                    <CheckCircle2 size={24} color={colors.primary} strokeWidth={2} />
-                    <Text style={[styles.feedbackSuccessTitle, { color: colors.text }]}>
-                      ¡Mensaje Transmitido!
-                    </Text>
-                    <Text style={[styles.feedbackSuccessText, { color: colors.textSecondary }]}>
-                      Tu mensaje fue registrado en la bitácora de la Cooperativa Agraria de Andarapa.
-                    </Text>
-                  </View>
-                ) : (
-                  <View style={styles.feedbackFormBox}>
-                    <TextInput
-                      style={[
-                        styles.feedbackInput,
-                        {
-                          backgroundColor: colors.surfaceSubtle,
-                          borderColor: colors.border,
-                          color: colors.text,
-                        },
-                      ]}
-                      placeholder="Escribe tus felicitaciones o consulta sobre este lote de palto Hass..."
-                      placeholderTextColor={colors.textMuted}
-                      multiline
-                      numberOfLines={3}
-                      value={feedbackMessage}
-                      onChangeText={setFeedbackMessage}
-                    />
-                    <Pressable
-                      style={({ pressed, hovered }: any) => [
-                        styles.feedbackSubmitBtn,
-                        {
-                          backgroundColor: hovered || pressed ? colors.primaryDark : colors.primary,
-                          opacity: sendingFeedback ? 0.7 : 1,
-                        },
-                      ]}
-                      onPress={handleSendFeedback}
-                      disabled={sendingFeedback}
-                      accessibilityRole="button"
-                      accessibilityLabel="Enviar mensaje a la Cooperativa Andarapa"
-                    >
-                      <Send size={15} color="#FFFFFF" strokeWidth={1.5} style={{ marginRight: 6 }} />
-                      <Text style={styles.feedbackSubmitBtnText}>
-                        {sendingFeedback ? 'Transmitiendo...' : 'Enviar a Andarapa'}
-                      </Text>
-                    </Pressable>
-                  </View>
-                )}
-              </View>
-            </View>
-
-            {/* COLUMNA DERECHA: CRONOLOGÍA DE LABORES Y GALERÍA DE EVIDENCIAS */}
-            <View style={[styles.rightColumn, isDesktop && styles.rightColumnDesktop]}>
-              {/* 5. CERTIFICACIÓN FITOSANITARIA Y SANIDAD (VAL-TRACE-001) */}
-              <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardHeaderTitleRow}>
-                    <View style={[styles.cardIconBox, { backgroundColor: colors.primarySoft }]}>
-                      <ShieldCheck size={18} color={colors.primary} strokeWidth={1.5} />
-                    </View>
-                    <View>
-                      <Text style={[styles.cardHeaderTitle, { color: colors.text }]}>
-                        Certificación Fitosanitaria
-                      </Text>
-                      <Text style={[styles.cardHeaderSubtitle, { color: colors.textSecondary }]}>
-                        Normativa SENASA • Buenas Prácticas Agrícolas
-                      </Text>
-                    </View>
-                  </View>
-                  <Badge label="INOCUIDAD CONFORME" variant="success" size="sm" />
-                </View>
-
-                <View
-                  style={[
-                    styles.sanitaryBanner,
+                    styles.specTable,
                     {
                       backgroundColor: colors.surfaceSubtle,
                       borderColor: colors.border,
                     },
                   ]}
                 >
-                  <View style={styles.sanitaryCheckList}>
-                    <View style={styles.sanitaryCheckItem}>
-                      <CheckCircle2 size={16} color={colors.primary} strokeWidth={2} />
-                      <Text style={[styles.sanitaryCheckText, { color: colors.text }]}>
-                        Libre de plagas cuarentenarias (Stenoma catenifer, Heilipus lauri)
+                  <View style={[styles.specRow, { borderBottomColor: colors.border }]}>
+                    <View
+                      style={[
+                        styles.specCell,
+                        styles.cellBorderRight,
+                        { borderRightColor: colors.border },
+                      ]}
+                    >
+                      <Text style={[styles.specLabel, { color: colors.textMuted }]}>
+                        Portainjerto
+                      </Text>
+                      <Text style={[styles.specValue, { color: colors.text }]}>
+                        {formatCleanText(lot?.rootstock, 'Zutano')}
                       </Text>
                     </View>
-                    <View style={styles.sanitaryCheckItem}>
-                      <CheckCircle2 size={16} color={colors.primary} strokeWidth={2} />
-                      <Text style={[styles.sanitaryCheckText, { color: colors.text }]}>
-                        Agua de riego de manantial analizada bajo límites máximos permisibles
+                    <View
+                      style={[
+                        styles.specCell,
+                        styles.cellBorderRight,
+                        { borderRightColor: colors.border },
+                      ]}
+                    >
+                      <Text style={[styles.specLabel, { color: colors.textMuted }]}>
+                        Superficie
+                      </Text>
+                      <Text style={[styles.specValue, { color: colors.text }]}>
+                        {areaHa} ha
                       </Text>
                     </View>
-                    <View style={styles.sanitaryCheckItem}>
-                      <CheckCircle2 size={16} color={colors.primary} strokeWidth={2} />
-                      <Text style={[styles.sanitaryCheckText, { color: colors.text }]}>
-                        Período de carencia respetado en aplicaciones fitosanitarias
+                    <View style={styles.specCell}>
+                      <Text style={[styles.specLabel, { color: colors.textMuted }]}>
+                        Altitud RN-04
+                      </Text>
+                      <Text style={[styles.specValue, { color: colors.primary }]}>
+                        {parcel?.altitudeMsnm || 2850} msnm
                       </Text>
                     </View>
                   </View>
 
-                  <View style={[styles.sanitaryFooter, { borderTopColor: colors.border }]}>
-                    <Text style={[styles.sanitaryAuditorNotice, { color: colors.textSecondary }]}>
-                      Auditado por: Ing. Agrónomo Inspector (Cooperativa Agraria Andarapa)
-                    </Text>
+                  <View style={styles.specRowLast}>
+                    <View
+                      style={[
+                        styles.specCell,
+                        styles.cellBorderRight,
+                        { borderRightColor: colors.border },
+                      ]}
+                    >
+                      <Text style={[styles.specLabel, { color: colors.textMuted }]}>
+                        Plantación
+                      </Text>
+                      <Text style={[styles.specValue, { color: colors.text }]}>
+                        {lot?.treeCount || 320} plantas
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.specCell,
+                        styles.cellBorderRight,
+                        { borderRightColor: colors.border },
+                      ]}
+                    >
+                      <Text style={[styles.specLabel, { color: colors.textMuted }]}>
+                        Fecha Cosecha
+                      </Text>
+                      <Text style={[styles.specValue, { color: colors.text }]}>
+                        {harvestDate}
+                      </Text>
+                    </View>
+                    <View style={styles.specCell}>
+                      <Text style={[styles.specLabel, { color: colors.textMuted }]}>
+                        Riego
+                      </Text>
+                      <Text style={[styles.specValue, { color: colors.text }]}>
+                        {formatCleanText(parcel?.irrigationType, 'Goteo')}
+                      </Text>
+                    </View>
                   </View>
+                </View>
+
+                {/* Nota Fitosanitaria Concisa */}
+                <View style={styles.sanitaryFooterLine}>
+                  <Icon name="shield_check" size={14} color={colors.primary} />
+                  <Text style={[styles.sanitaryFooterText, { color: colors.textSecondary }]}>
+                    Inocuidad verificada · Libre de plagas cuarentenarias
+                  </Text>
                 </View>
               </View>
 
-              {/* 6. BITÁCORA Y CRONOLOGÍA DE LABORES AGRÍCOLAS AUDITADAS */}
-              <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardHeaderTitleRow}>
-                    <View style={[styles.cardIconBox, { backgroundColor: colors.primarySoft }]}>
-                      <Clock size={18} color={colors.primary} strokeWidth={1.5} />
-                    </View>
-                    <View>
-                      <Text style={[styles.cardHeaderTitle, { color: colors.text }]}>
-                        Línea de Tiempo de Labores
-                      </Text>
-                      <Text style={[styles.cardHeaderSubtitle, { color: colors.textSecondary }]}>
-                        Historial verificado en campo con firmas digitales
-                      </Text>
+              {/* BLOQUE 2: PASAPORTE QR (RN-01) Y MENSAJE A COOPERATIVA UNIFICADOS */}
+              <View
+                style={[
+                  styles.sheetCard,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+              >
+                <View style={styles.qrHorizontalRow}>
+                  <View
+                    style={[
+                      styles.qrCompactFrame,
+                      {
+                        backgroundColor: colors.onPrimary,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <QRCode
+                      value={traceUrl}
+                      size={78}
+                      color={colors.primaryDark}
+                      backgroundColor={colors.onPrimary}
+                      ecl="H"
+                      quietZone={4}
+                    />
+                  </View>
+
+                  <View style={styles.qrMetaColumn}>
+                    <Text style={[styles.qrMetaHeading, { color: colors.text }]}>
+                      Pasaporte QR (RN-01)
+                    </Text>
+                    <Text style={[styles.qrMetaSub, { color: colors.textSecondary }]}>
+                      Verificación oficial del lote.
+                    </Text>
+
+                    <View style={styles.qrButtonsRow}>
+                      <Pressable
+                        onPress={handleCopyTraceLink}
+                        style={({ pressed, hovered }: any) => [
+                          styles.halfBtnPrimary,
+                          {
+                            backgroundColor:
+                              hovered || pressed ? colors.primaryDark : colors.primary,
+                          },
+                          Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Copiar enlace del pasaporte QR"
+                      >
+                        <Icon
+                          name={copiedLink ? 'check' : 'copy'}
+                          size={13}
+                          color={onPrimaryText}
+                        />
+                        <Text style={[styles.halfBtnPrimaryText, { color: onPrimaryText }]}>
+                          {copiedLink ? 'Copiado' : 'Copiar'}
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        onPress={handleOpenGoogleMaps}
+                        style={({ pressed, hovered }: any) => [
+                          styles.halfBtnSecondary,
+                          {
+                            backgroundColor:
+                              hovered || pressed ? colors.primarySoft : colors.surfaceSubtle,
+                            borderColor: colors.border,
+                          },
+                          Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Abrir ubicación en Google Maps"
+                      >
+                        <Icon name="external_link" size={13} color={colors.primary} />
+                        <Text style={[styles.halfBtnSecondaryText, { color: colors.primary }]}>
+                          Google Maps
+                        </Text>
+                      </Pressable>
                     </View>
                   </View>
-                  <Badge
-                    label={`${(activities || []).length} REGISTROS`}
-                    variant="neutral"
-                    size="sm"
-                  />
                 </View>
 
-                <View style={styles.timelineContainer}>
-                  {(activities || []).length === 0 ? (
-                    <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-                      Sin labores agrícolas registradas en este lote.
-                    </Text>
+                {/* Barra Compacta de Mensaje Directo al Productor */}
+                <View
+                  style={[
+                    styles.feedbackCompactSection,
+                    { borderTopColor: colors.border },
+                  ]}
+                >
+                  {feedbackSent ? (
+                    <View style={styles.feedbackInlineSuccess}>
+                      <Icon name="check_circle" size={15} color={colors.primary} />
+                      <Text
+                        style={[
+                          styles.feedbackInlineSuccessText,
+                          { color: colors.textSecondary },
+                        ]}
+                      >
+                        Mensaje enviado a la Cooperativa de Andarapa.
+                      </Text>
+                    </View>
                   ) : (
-                    (activities || []).map((act: TraceActivity, idx: number) => {
-                      const isHarvest = act.type === 'COSECHA';
-                      const isPruning = act.type === 'PODA';
-                      const isIrrigation = act.type === 'RIEGO';
-                      const isPest = act.type === 'SANIDAD' || act.type === 'FITOSANITARIO';
-                      const isFert = act.type === 'FERTILIZACION' || act.type === 'APLICACION_INSUMOS';
-
-                      const laborColor = isHarvest
-                        ? colors.harvest
-                        : isIrrigation
-                        ? colors.irrigation
-                        : isPruning
-                        ? colors.pruning
-                        : isPest
-                        ? colors.danger
-                        : colors.primary;
-
-                      return (
-                        <View
-                          key={act.id || idx}
+                    <View style={styles.feedbackInlineForm}>
+                      <TextInput
+                        style={[
+                          styles.feedbackInlineInput,
+                          {
+                            backgroundColor: colors.surfaceSubtle,
+                            borderColor: colors.border,
+                            color: colors.text,
+                          },
+                        ]}
+                        placeholder="Mensaje para el productor..."
+                        placeholderTextColor={colors.textMuted}
+                        value={feedbackMessage}
+                        onChangeText={setFeedbackMessage}
+                      />
+                      <Pressable
+                        style={({ pressed, hovered }: any) => [
+                          styles.feedbackInlineBtn,
+                          {
+                            backgroundColor:
+                              hovered || pressed ? colors.primaryDark : colors.primary,
+                            opacity: sendingFeedback ? 0.7 : 1,
+                          },
+                          Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
+                        ]}
+                        onPress={handleSendFeedback}
+                        disabled={sendingFeedback}
+                        accessibilityRole="button"
+                        accessibilityLabel="Enviar mensaje al productor"
+                      >
+                        <Text
                           style={[
-                            styles.timelineCard,
-                            {
-                              backgroundColor: colors.surfaceSubtle,
-                              borderColor: colors.border,
-                            },
+                            styles.feedbackInlineBtnText,
+                            { color: onPrimaryText },
                           ]}
                         >
-                          <View style={styles.timelineItemHeader}>
-                            <View style={styles.timelineTitleGroup}>
-                              <View
-                                style={[
-                                  styles.laborPill,
-                                  {
-                                    backgroundColor: laborColor,
-                                  },
-                                ]}
-                              >
-                                {isHarvest && <Icon name="harvest" size="xs" color="#FFFFFF" />}
-                                {isIrrigation && <Icon name="irrigation" size="xs" color="#FFFFFF" />}
-                                {isPruning && <Icon name="pruning" size="xs" color="#FFFFFF" />}
-                                {isPest && <Icon name="sanidad" size="xs" color="#FFFFFF" />}
-                                {isFert && <Icon name="fertilizacion" size="xs" color="#FFFFFF" />}
-                                <Text style={styles.laborPillText}>{act.type}</Text>
-                              </View>
-                              <Text style={[styles.timelineTitleText, { color: colors.text }]}>
-                                {act.title || act.type || 'Labor Agrícola'}
-                              </Text>
-                            </View>
-
-                            <View style={styles.timelineDateGroup}>
-                              <Calendar size={12} color={colors.textSecondary} strokeWidth={1.5} />
-                              <Text style={[styles.timelineDateText, { color: colors.textSecondary }]}>
-                                {act.date}
-                              </Text>
-                            </View>
-                          </View>
-
-                          {act.description ? (
-                            <Text style={[styles.timelineDescText, { color: colors.text }]}>
-                              {act.description}
-                            </Text>
-                          ) : null}
-
-                          <View style={[styles.timelineFooterRow, { borderTopColor: colors.border }]}>
-                            <Text style={[styles.timelineAuditorText, { color: colors.textSecondary }]}>
-                              Registrado por: {act.auditor || producer?.fullName || 'Productor Titular'}
-                            </Text>
-                            {act.metricsBadge ? (
-                              <View
-                                style={[
-                                  styles.timelineMetricBadge,
-                                  {
-                                    backgroundColor: isHarvest ? colors.primarySoft : colors.surface,
-                                    borderColor: colors.border,
-                                  },
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.timelineMetricBadgeText,
-                                    { color: isHarvest ? colors.primaryDark : colors.text },
-                                  ]}
-                                >
-                                  {act.metricsBadge}
-                                </Text>
-                              </View>
-                            ) : null}
-                          </View>
-                        </View>
-                      );
-                    })
+                          {sendingFeedback ? '...' : 'Enviar'}
+                        </Text>
+                        <Icon name="arrow_right" size={13} color={onPrimaryText} />
+                      </Pressable>
+                    </View>
                   )}
                 </View>
               </View>
+            </View>
 
-              {/* 7. GALERÍA DE EVIDENCIAS FOTOGRÁFICAS CON EXPO-IMAGE Y MODAL (VAL-TRACE-002) */}
-              <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardHeaderTitleRow}>
-                    <View style={[styles.cardIconBox, { backgroundColor: colors.primarySoft }]}>
-                      <Camera size={18} color={colors.primary} strokeWidth={1.5} />
-                    </View>
-                    <View>
-                      <Text style={[styles.cardHeaderTitle, { color: colors.text }]}>
-                        Evidencias Fotográficas de Campo
-                      </Text>
-                      <Text style={[styles.cardHeaderSubtitle, { color: colors.textSecondary }]}>
-                        Inspección visual de alta resolución con metadatos
-                      </Text>
-                    </View>
-                  </View>
-                  <Badge
-                    label={`${displayEvidences.length} CERTIFICADAS`}
-                    variant="brand"
-                    size="sm"
-                  />
+            {/* ==============================================================
+                COLUMNA 2: VISOR GPS INTERACTIVO + HISTORIAL Y EVIDENCIAS
+               ============================================================== */}
+            <View style={[styles.column, isDesktop && styles.columnDesktop]}>
+              {/* BLOQUE 3: MAPA GPS INTERACTIVO DEL LOTE (SATELITAL + CATASTRO) */}
+              <LotGpsMapCard
+                lotCode={lot?.code || 'LOTE-AND-001'}
+                parcelName={parcel?.name || 'Parcela Chuspi Alta'}
+                sectorName={producer?.sector || 'Chuspi'}
+                latitude={parcel?.latitude ?? -13.5823}
+                longitude={parcel?.longitude ?? -73.3541}
+                altitudeMsnm={parcel?.altitudeMsnm ?? 2850}
+                areaM2={lot?.areaM2 ?? 5000}
+                treeCount={lot?.treeCount ?? 320}
+                variety={lot?.variety ?? 'HASS'}
+                isOnline={true}
+                testID="public-trace-lot-gps-map-card"
+              />
+
+              {/* BLOQUE 4: HISTORIAL DE LABORES Y EVIDENCIAS FOTOGRÁFICAS UNIFICADAS */}
+              <View
+                style={[
+                  styles.sheetCard,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+              >
+                <View style={styles.sectionSimpleHeader}>
+                  <Text style={[styles.sectionSimpleTitle, { color: colors.text }]}>
+                    Evidencias y Labores
+                  </Text>
+                  <Text style={[styles.sectionSimpleCount, { color: colors.textMuted }]}>
+                    {displayEvidences.length} fotos · {(activities || []).length} labores
+                  </Text>
                 </View>
 
-                <View style={styles.evidenceGrid}>
-                  {displayEvidences.map((ev: TraceEvidence, idx: number) => {
-                    const formattedPhotoDate = ev.capturedAt
-                      ? new Date(ev.capturedAt).toLocaleDateString('es-PE', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })
-                      : 'Fecha de campo';
-
-                    return (
-                      <Pressable
-                        key={ev.id || idx}
-                        style={({ pressed, hovered }: any) => [
-                          styles.evidenceCardTile,
-                          {
-                            backgroundColor: colors.surfaceSubtle,
-                            borderColor: hovered || pressed ? colors.primary : colors.border,
-                            transform: [{ scale: pressed ? 0.98 : 1 }],
-                          },
-                        ]}
-                        onPress={() => handleOpenEvidence(ev)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Ver evidencia: ${ev.caption || 'Foto de campo'}`}
-                      >
-                        {/* Contenedor Fotográfico con expo-image */}
-                        <View style={styles.evidencePhotoFrame}>
-                          {ev.remoteUrl ? (
-                            <Image
-                              source={{ uri: resolveMediaUrl(ev.remoteUrl) }}
-                              style={styles.evidenceExpoImage}
-                              contentFit="cover"
-                              transition={200}
-                              cachePolicy="memory-disk"
-                            />
-                          ) : (
-                            <View
-                              style={[
-                                styles.evidencePlaceholderBox,
-                                { backgroundColor: colors.surfaceSubtle },
-                              ]}
-                            >
-                              <LucideImage size={32} color={colors.primary} strokeWidth={1.5} />
-                              <Text style={[styles.placeholderText, { color: colors.textMuted }]}>
-                                Vista previa
-                              </Text>
-                            </View>
-                          )}
-
+                {/* Grilla Simétrica de 2 Fotos Compactas */}
+                <View style={styles.evidenceRowGrid}>
+                  {displayEvidences.map((ev: TraceEvidence, idx: number) => (
+                    <Pressable
+                      key={ev.id || idx}
+                      style={({ pressed, hovered }: any) => [
+                        styles.evidenceCompactTile,
+                        {
+                          backgroundColor: colors.surfaceSubtle,
+                          borderColor: hovered || pressed ? colors.primary : colors.border,
+                        },
+                        Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
+                      ]}
+                      onPress={() => handleOpenEvidence(ev)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Ampliar evidencia: ${ev.caption || 'Foto de campo'}`}
+                    >
+                      <View style={styles.evidenceThumbFrame}>
+                        {ev.remoteUrl ? (
+                          <Image
+                            source={{ uri: resolveMediaUrl(ev.remoteUrl) }}
+                            style={styles.evidenceExpoImage}
+                            contentFit="cover"
+                            transition={180}
+                            cachePolicy="memory-disk"
+                          />
+                        ) : (
                           <View
                             style={[
-                              styles.evidenceTagOverlay,
-                              { backgroundColor: colors.primaryDark },
+                              styles.evidencePlaceholderBox,
+                              { backgroundColor: colors.surfaceSubtle },
                             ]}
                           >
-                            <View style={styles.greenPip} />
-                            <Text style={styles.evidenceTagText}>CERTIFICADA</Text>
+                            <Icon name="image" size={22} color={colors.primary} />
                           </View>
+                        )}
+                      </View>
+
+                      <View style={styles.evidenceCompactMeta}>
+                        <Text
+                          style={[styles.evidenceCompactCaption, { color: colors.text }]}
+                        >
+                          {ev.caption || 'Evidencia de campo'}
+                        </Text>
+                        <Text
+                          style={[styles.evidenceCompactDate, { color: colors.textMuted }]}
+                        >
+                          {formatShortDate(ev.capturedAt)} · Ampliar
+                        </Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+
+                {/* Lista Limpia de Labores con Divisores Finos (Sin Cajas Anidadas ni Cortes) */}
+                <View style={[styles.cleanTimelineList, { borderTopColor: colors.border }]}>
+                  {(activities || []).map((act: TraceActivity, idx: number) => {
+                    const isHarvest = act.type === 'COSECHA';
+                    const isLast = idx === (activities || []).length - 1;
+                    const iconName = getLaborIconName(act.type);
+
+                    return (
+                      <View
+                        key={act.id || idx}
+                        style={[
+                          styles.cleanTimelineRow,
+                          !isLast && {
+                            borderBottomWidth: 1,
+                            borderBottomColor: colors.border,
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.cleanTimelineIconWrap,
+                            {
+                              backgroundColor: isHarvest
+                                ? colors.primarySoft
+                                : colors.surfaceSubtle,
+                              borderColor: isHarvest
+                                ? colors.primaryBorder
+                                : colors.border,
+                            },
+                          ]}
+                        >
+                          <Icon
+                            name={iconName}
+                            size={14}
+                            color={isHarvest ? colors.primary : colors.textSecondary}
+                          />
                         </View>
 
-                        <View style={styles.evidenceDetailsBox}>
-                          <Text
-                            style={[styles.evidenceCaptionText, { color: colors.text }]}
-                            numberOfLines={2}
-                          >
-                            {ev.caption || 'Evidencia fotográfica en lote.'}
+                        <View style={styles.cleanTimelineCenter}>
+                          <Text style={[styles.cleanTimelineTitle, { color: colors.text }]}>
+                            {act.title || formatCleanText(act.type, 'Labor Agrícola')}
                           </Text>
-                          <View style={styles.evidenceFooterRow}>
-                            <View style={styles.evidenceDateRow}>
-                              <Calendar size={11} color={colors.textMuted} strokeWidth={1.5} />
-                              <Text style={[styles.evidenceDateText, { color: colors.textMuted }]}>
-                                {formattedPhotoDate}
-                              </Text>
-                            </View>
-                            <View style={styles.inspectHintRow}>
-                              <Text style={[styles.inspectHintText, { color: colors.primary }]}>
-                                Inspeccionar
-                              </Text>
-                              <ChevronRight size={13} color={colors.primary} strokeWidth={1.5} />
-                            </View>
-                          </View>
+                          <Text
+                            style={[
+                              styles.cleanTimelineSubtitle,
+                              { color: colors.textSecondary },
+                            ]}
+                          >
+                            {act.metricsBadge || act.description || 'Labor verificada en campo'}
+                          </Text>
                         </View>
-                      </Pressable>
+
+                        <Text
+                          style={[
+                            styles.cleanTimelineDate,
+                            { color: colors.textMuted },
+                          ]}
+                        >
+                          {formatShortDate(act.date)}
+                        </Text>
+                      </View>
                     );
                   })}
                 </View>
@@ -1310,7 +1098,7 @@ export default function PublicTraceScreen() {
         </View>
       </ScrollView>
 
-      {/* MODAL DE INSPECCIÓN CRIPTOGRÁFICA DE EVIDENCIA (VAL-TRACE-002) */}
+      {/* MODAL DE INSPECCIÓN DE EVIDENCIA FOTOGRÁFICA (VAL-TRACE-002) */}
       <EvidenceInspectModal
         visible={inspectModalVisible}
         evidence={inspectEvidence}
@@ -1329,563 +1117,371 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 64,
+    paddingBottom: 32,
   },
   mainHeader: {
     borderBottomWidth: 1,
-    paddingVertical: Spacing.sm + 2,
+    paddingVertical: 9,
     ...Shadows.tactile1,
   },
   mainHeaderInner: {
-    maxWidth: 1200,
+    maxWidth: 1180,
     width: '100%',
     alignSelf: 'center',
     paddingHorizontal: Spacing.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
   headerLeftGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
   },
   headerDivider: {
     width: 1,
-    height: 30,
+    height: 22,
   },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  headerTitleCol: {
+    flex: 1,
+    minWidth: 0,
   },
   headerTitle: {
-    fontSize: 16,
+    fontSize: 13.5,
     fontFamily: Fonts.heading,
-    fontWeight: '800',
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
   headerSubtitle: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-    marginTop: 1,
-  },
-  headerRightGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  actionOutlineBtn: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-  },
-  actionOutlineBtnText: {
-    fontSize: 12,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
-  },
-  downloadPdfButton: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    borderRadius: Radius.sm,
-    ...Shadows.tactile1,
-  },
-  downloadPdfButtonText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontFamily: Fonts.heading,
-    fontWeight: '800',
-  },
-  pageWrapper: {
-    width: '100%',
-    maxWidth: 720,
-    alignSelf: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.md,
-  },
-  pageWrapperDesktop: {
-    maxWidth: 1200,
-    paddingTop: Spacing.lg,
-  },
-  exportHeroCard: {
-    width: '100%',
-    borderRadius: Radius.lg,
-    borderWidth: 1.5,
-    padding: Spacing.lg,
-    marginBottom: Spacing.md,
-    ...Shadows.tactile2,
-  },
-  exportHeroInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: Spacing.lg,
-  },
-  exportHeroTextCol: {
-    flex: 1,
-    minWidth: 280,
-    gap: Spacing.xs + 2,
-  },
-  exportBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-    marginBottom: 2,
-  },
-  exportStatusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radius.xs,
-  },
-  exportStatusPillText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  senasaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: Radius.xs,
-    borderWidth: 1,
-  },
-  senasaPillText: {
-    fontSize: 10,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-  },
-  exportHeroHeading: {
-    fontSize: 20,
-    fontFamily: Fonts.heading,
-    fontWeight: '800',
-  },
-  exportHeroDescription: {
-    fontSize: 13,
-    fontFamily: Fonts.body,
-    lineHeight: 19,
-  },
-  exportQuickMetricsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: Spacing.md,
-    marginTop: Spacing.xs,
-    paddingTop: Spacing.xs,
-  },
-  quickMetricItem: {
-    gap: 2,
-  },
-  quickMetricLabel: {
-    fontSize: 9,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  quickMetricValue: {
-    fontSize: 13,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
-  },
-  quickMetricDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: 'rgba(0,0,0,0.1)',
-  },
-  dryMatterDisplayBox: {
-    minWidth: 140,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    gap: 4,
-    ...Shadows.tactile1,
-  },
-  dryMatterLabel: {
-    fontSize: 10,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  dryMatterNumber: {
-    fontSize: 32,
-    fontFamily: Fonts.heading,
-    fontWeight: '900',
-  },
-  dryMatterThresholdBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.xs,
-  },
-  dryMatterThresholdText: {
-    fontSize: 10,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-  },
-  bentoContainer: {
-    gap: Spacing.md,
-  },
-  bentoContainerDesktop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.lg,
-  },
-  leftColumn: {
-    width: '100%',
-    gap: Spacing.md,
-  },
-  leftColumnDesktop: {
-    flex: 1,
-  },
-  rightColumn: {
-    width: '100%',
-    gap: Spacing.md,
-  },
-  rightColumnDesktop: {
-    flex: 1.15,
-  },
-  card: {
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    padding: Spacing.md,
-    gap: Spacing.sm + 2,
-    ...Shadows.tactile1,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  cardHeaderTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  cardIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: Radius.xs,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cardHeaderTitle: {
-    fontSize: 15,
-    fontFamily: Fonts.heading,
-    fontWeight: '800',
-  },
-  cardHeaderSubtitle: {
-    fontSize: 11,
-    fontFamily: Fonts.body,
-    marginTop: 1,
-  },
-  producerBioContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    padding: Spacing.sm + 2,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-  },
-  producerBioTextCol: {
-    flex: 1,
-    gap: 2,
-  },
-  producerFullName: {
-    fontSize: 15,
-    fontFamily: Fonts.heading,
-    fontWeight: '800',
-  },
-  producerSubText: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-  },
-  communitySectorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-  },
-  communitySectorText: {
-    fontSize: 11,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
-  },
-  agroSpecsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.xs + 2,
-  },
-  agroSpecTile: {
-    width: '48%',
-    flexGrow: 1,
-    borderWidth: 1,
-    borderRadius: Radius.sm,
-    padding: 10,
-    gap: 2,
-  },
-  agroSpecLabel: {
-    fontSize: 9,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  agroSpecValue: {
-    fontSize: 13,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
-  },
-  originMapBox: {
-    borderWidth: 1,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-    marginTop: Spacing.xs,
-  },
-  originMapHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  originMapTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  originMapTitle: {
-    fontSize: 12,
-    fontFamily: Fonts.heading,
-    fontWeight: '800',
-  },
-  openMapBtn: {
-    minHeight: 34,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    borderRadius: Radius.xs,
-  },
-  openMapBtnText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
-  },
-  coordinatesRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  coordTile: {
-    flex: 1,
-    minWidth: 90,
-    gap: 2,
-  },
-  coordLabel: {
-    fontSize: 9,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-  },
-  coordValue: {
-    fontSize: 12,
-    fontFamily: Fonts.mono,
-    fontWeight: '700',
-  },
-  qrTokenMono: {
-    fontSize: 10,
-    fontFamily: Fonts.mono,
-    marginTop: 6,
-    textAlign: 'center',
-  },
-  feedbackFormBox: {
-    gap: Spacing.sm,
-  },
-  feedbackInput: {
-    borderWidth: 1,
-    borderRadius: Radius.sm,
-    padding: Spacing.sm,
-    fontSize: 13,
-    fontFamily: Fonts.body,
-    minHeight: 68,
-    textAlignVertical: 'top',
-  },
-  feedbackSubmitBtn: {
-    minHeight: 44,
-    borderRadius: Radius.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...Shadows.tactile1,
-  },
-  feedbackSubmitBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontFamily: Fonts.heading,
-    fontWeight: '800',
-  },
-  feedbackSuccessBox: {
-    borderWidth: 1,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  feedbackSuccessTitle: {
-    fontSize: 14,
-    fontFamily: Fonts.heading,
-    fontWeight: '800',
-    marginTop: 4,
-  },
-  feedbackSuccessText: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-    textAlign: 'center',
-  },
-  sanitaryBanner: {
-    borderWidth: 1,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-  },
-  sanitaryCheckList: {
-    gap: Spacing.xs + 2,
-  },
-  sanitaryCheckItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sanitaryCheckText: {
-    flex: 1,
-    fontSize: 12,
-    fontFamily: Fonts.body,
-    lineHeight: 17,
-  },
-  sanitaryFooter: {
-    borderTopWidth: 1,
-    paddingTop: Spacing.xs + 2,
-    marginTop: Spacing.xs,
-  },
-  sanitaryAuditorNotice: {
-    fontSize: 11,
-    fontFamily: Fonts.body,
-    fontStyle: 'italic',
-  },
-  timelineContainer: {
-    gap: Spacing.sm,
-  },
-  timelineCard: {
-    borderWidth: 1,
-    borderRadius: Radius.md,
-    padding: 12,
-    gap: 6,
-  },
-  timelineItemHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  timelineTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  laborPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.xs,
-  },
-  laborPillText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-  },
-  timelineTitleText: {
-    fontSize: 14,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
-  },
-  timelineDateGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  timelineDateText: {
     fontSize: 11,
     fontFamily: Fonts.mono,
     fontWeight: '600',
   },
-  timelineDescText: {
-    fontSize: 13,
-    fontFamily: Fonts.body,
-    lineHeight: 18,
+  headerRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  timelineFooterRow: {
+  iconActionBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  downloadPdfButton: {
+    minHeight: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    borderRadius: Radius.sm,
+  },
+  downloadPdfButtonText: {
+    fontSize: 11.5,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+  },
+  pageWrapper: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingTop: 12,
+  },
+  pageWrapperDesktop: {
+    maxWidth: 1180,
+    paddingTop: Spacing.md,
+  },
+  bentoContainer: {
+    gap: 12,
+  },
+  bentoContainerDesktop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.md,
+  },
+  column: {
+    width: '100%',
+    gap: 12,
+  },
+  columnDesktop: {
+    flex: 1,
+  },
+  sheetCard: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    padding: 14,
+    gap: 12,
+    ...Shadows.tactile1,
+  },
+  sheetHeaderBlock: {
+    gap: 6,
+  },
+  sheetTopBadgeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-    paddingTop: 6,
-    borderTopWidth: 1,
+    gap: 8,
   },
-  timelineAuditorText: {
-    fontSize: 11,
-    fontFamily: Fonts.body,
-  },
-  timelineMetricBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.xs,
-    borderWidth: 1,
-  },
-  timelineMetricBadgeText: {
-    fontSize: 11,
+  sheetOverline: {
+    fontSize: 10,
     fontFamily: Fonts.mono,
     fontWeight: '700',
+    letterSpacing: 0.4,
+    flexShrink: 1,
   },
-  evidenceGrid: {
+  sheetMainTitle: {
+    fontSize: 16,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    lineHeight: 21,
+  },
+  kpiStrip: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
+    alignItems: 'stretch',
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
-  evidenceCardTile: {
-    width: '48%',
-    flexGrow: 1,
+  kpiCell: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    justifyContent: 'space-between',
+    gap: 2,
+  },
+  cellBorderRight: {
+    borderRightWidth: 1,
+  },
+  kpiLabel: {
+    fontSize: 10,
+    fontFamily: Fonts.body,
+    fontWeight: '600',
+  },
+  kpiNumber: {
+    fontSize: 16,
+    fontFamily: Fonts.heading,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    lineHeight: 20,
+  },
+  kpiMicroSub: {
+    fontSize: 9.5,
+    fontFamily: Fonts.mono,
+    fontWeight: '600',
+  },
+  producerInlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+  },
+  producerTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  producerName: {
+    fontSize: 13.5,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  producerMeta: {
+    fontSize: 11,
+    fontFamily: Fonts.body,
+    lineHeight: 15,
+  },
+  specTable: {
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  specRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    borderBottomWidth: 1,
+  },
+  specRowLast: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  specCell: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+    gap: 2,
+  },
+  specLabel: {
+    fontSize: 9.5,
+    fontFamily: Fonts.body,
+    fontWeight: '600',
+  },
+  specValue: {
+    fontSize: 12,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    lineHeight: 16,
+  },
+  sanitaryFooterLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  sanitaryFooterText: {
+    flex: 1,
+    fontSize: 11,
+    fontFamily: Fonts.body,
+    lineHeight: 15,
+  },
+  qrHorizontalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  qrCompactFrame: {
+    padding: 5,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qrMetaColumn: {
+    flex: 1,
+    gap: 3,
+    minWidth: 0,
+  },
+  qrMetaHeading: {
+    fontSize: 13.5,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  qrMetaSub: {
+    fontSize: 11,
+    fontFamily: Fonts.body,
+    lineHeight: 15,
+  },
+  qrButtonsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 5,
+  },
+  halfBtnPrimary: {
+    flex: 1,
+    minHeight: 36,
+    borderRadius: Radius.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+  },
+  halfBtnPrimaryText: {
+    fontSize: 11,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+  },
+  halfBtnSecondary: {
+    flex: 1,
+    minHeight: 36,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+  },
+  halfBtnSecondaryText: {
+    fontSize: 11,
+    fontFamily: Fonts.heading,
+    fontWeight: '600',
+  },
+  feedbackCompactSection: {
+    borderTopWidth: 1,
+    paddingTop: 10,
+  },
+  feedbackInlineForm: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  feedbackInlineInput: {
+    flex: 1,
+    height: 38,
+    borderWidth: 1,
+    borderRadius: Radius.sm,
+    paddingHorizontal: 10,
+    fontSize: 12,
+    fontFamily: Fonts.body,
+  },
+  feedbackInlineBtn: {
+    height: 38,
+    paddingHorizontal: 12,
+    borderRadius: Radius.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  feedbackInlineBtnText: {
+    fontSize: 11.5,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+  },
+  feedbackInlineSuccess: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 4,
+  },
+  feedbackInlineSuccessText: {
+    fontSize: 11.5,
+    fontFamily: Fonts.body,
+  },
+  sectionSimpleHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+  },
+  sectionSimpleTitle: {
+    fontSize: 14.5,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  sectionSimpleCount: {
+    fontSize: 11,
+    fontFamily: Fonts.mono,
+    fontWeight: '600',
+  },
+  evidenceRowGrid: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 10,
+  },
+  evidenceCompactTile: {
+    flex: 1,
     borderWidth: 1,
     borderRadius: Radius.md,
     overflow: 'hidden',
-    ...Shadows.tactile1,
+    justifyContent: 'space-between',
   },
-  evidencePhotoFrame: {
+  evidenceThumbFrame: {
     width: '100%',
-    height: 160,
-    position: 'relative',
+    height: 92,
   },
   evidenceExpoImage: {
     width: '100%',
@@ -1896,73 +1492,62 @@ const styles = StyleSheet.create({
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
   },
-  placeholderText: {
-    fontSize: 11,
-    fontFamily: Fonts.body,
+  evidenceCompactMeta: {
+    paddingHorizontal: 9,
+    paddingVertical: 8,
+    gap: 3,
+    flex: 1,
+    justifyContent: 'space-between',
   },
-  evidenceTagOverlay: {
-    position: 'absolute',
-    top: 8,
-    left: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: Radius.xs,
+  evidenceCompactCaption: {
+    fontSize: 11.5,
+    fontFamily: Fonts.heading,
+    fontWeight: '600',
+    lineHeight: 15,
+  },
+  evidenceCompactDate: {
+    fontSize: 9.5,
+    fontFamily: Fonts.mono,
+  },
+  cleanTimelineList: {
+    borderTopWidth: 1,
+    marginTop: 2,
+  },
+  cleanTimelineRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    paddingVertical: 9,
+    gap: 10,
   },
-  greenPip: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#7FDA96',
+  cleanTimelineIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  evidenceTagText: {
-    fontFamily: Fonts.mono,
-    color: '#FFFFFF',
-    fontWeight: '800',
-    fontSize: 9,
-    letterSpacing: 0.4,
+  cleanTimelineCenter: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
-  evidenceDetailsBox: {
-    padding: 10,
-    gap: 6,
-  },
-  evidenceCaptionText: {
-    fontSize: 12,
+  cleanTimelineTitle: {
+    fontSize: 12.5,
     fontFamily: Fonts.heading,
     fontWeight: '700',
     lineHeight: 16,
   },
-  evidenceFooterRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  evidenceDateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  evidenceDateText: {
+  cleanTimelineSubtitle: {
     fontSize: 11,
-    fontFamily: Fonts.mono,
-  },
-  inspectHintRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  inspectHintText: {
-    fontSize: 11,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
-  },
-  emptyText: {
-    fontSize: 13,
     fontFamily: Fonts.body,
-    paddingVertical: Spacing.sm,
+    lineHeight: 15,
+  },
+  cleanTimelineDate: {
+    fontSize: 10.5,
+    fontFamily: Fonts.mono,
+    fontWeight: '600',
+    flexShrink: 0,
   },
 });

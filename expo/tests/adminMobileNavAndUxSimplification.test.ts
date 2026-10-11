@@ -272,6 +272,15 @@ describe('VAL-UX-001: Simplificación de Cuaderno de Campo y Catastro sin Tecnic
     expect(activityCode).toContain('Paso 2 de 4: ¿Qué trabajo hiciste hoy?');
     expect(activityCode).toContain('Paso 3 de 4: ¿Cuánto y cómo lo hiciste?');
     expect(activityCode).toContain('Paso 4 de 4: Fotos del trabajo (opcional)');
+
+    // Flujo secuencial inteligente (1 paso a la vez con Atrás / Continuar)
+    expect(activityCode).toContain('currentStep === 1 && renderStep1()');
+    expect(activityCode).toContain('currentStep === 2 && renderStep2()');
+    expect(activityCode).toContain('currentStep === 3 && renderStep3()');
+    expect(activityCode).toContain('currentStep === 4 && renderStep4()');
+    expect(activityCode).toContain('Continuar');
+    expect(activityCode).toContain('Atrás');
+    expect(activityCode).toContain('Guardar este Trabajo');
   });
 
   it('2. Cuaderno digital presenta vocabulario amigable para agricultores andinos', () => {

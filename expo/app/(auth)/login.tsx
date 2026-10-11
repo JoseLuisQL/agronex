@@ -1,8 +1,6 @@
 // expo/app/(auth)/login.tsx
-// Portal de Inicio de Sesión Oficial - AGRONEX Enterprise Agritech OS
-// Rediseño Symmetrical Andean Botanical Precision • Cero Emojis • WCAG AA/AAA
-// Layout simétrico responsivo con ancho máximo de escritorio (max-w-md: 448px)
-// Cumple con VAL-AUTH-001, VAL-AUTH-002, VAL-AUTH-003
+// Portal Minimalista de Inicio de Sesión - AGRONEX OS
+// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - WCAG AA/AAA
 
 import React, { useState, useEffect } from 'react';
 import {
@@ -16,33 +14,26 @@ import {
 import { useRouter } from 'expo-router';
 import { useApp } from '../../src/context/AppProvider';
 import { useTheme } from '../../src/theme/ThemeProvider';
-import { useResponsive } from '../../src/theme/useResponsive';
-import { Radius, Spacing } from '../../src/theme/tokens';
+import { Radius, Spacing, Fonts } from '../../src/theme/tokens';
 import {
   Text,
   Input,
   Button,
   Card,
-  Badge,
 } from '../../src/components/ui';
 import { Icon } from '../../src/theme/icons';
 import { AgronexLogo } from '../../src/components/AgronexLogo';
-import { UserAvatar } from '../../src/components/UserAvatar';
 import { useToast } from '../../src/components';
 import { isValidDni } from '../../src/utils/formValidation';
 
-const DON_FORTUNATO_AVATAR =
-  'https://lh3.googleusercontent.com/aida/AEtjO1WxLk_6jBkzbPkAqjaqo6revmqbLzTMyNwewpWw6BsDRobMr-LDcX0Agd_RZ-ltaAsVYv1wbKH6yWhjW2rbz1jYrQdVgPki_GC_Yu9K__Lkni24VOxwyvNH-o6AiBINXhY3BqX85LfeJgv0CPFZuEdQw2pq6ux1eBYY5ED0xgg4SvcuKwEKWwmKMt3T76kDO0MPTNu50VuVSWtmZnMW9369Sf754YMUuOC1cOWbYycqPQkQI-xcfElxLLo';
-
-// El selector de roles demo está activo por defecto para pruebas y evaluación de campo
 const SHOW_DEMO_ACCESS = process.env.EXPO_PUBLIC_ENABLE_DEMO_ACCESS !== '0';
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { login, isOnline, user, isLoadingSession } = useApp();
-  const { colors, isDark } = useTheme();
-  const { isDesktop } = useResponsive();
+  const { login, isOnline, user, isLoadingSession, systemMode } = useApp();
+  const { colors, isDark, toggleTheme } = useTheme();
   const toast = useToast();
+  const showQuickTestAccess = SHOW_DEMO_ACCESS && systemMode !== 'PRODUCCION';
 
   const [dni, setDni] = useState('');
   const [password, setPassword] = useState('');
@@ -51,7 +42,6 @@ export default function LoginScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Redirección reactiva si ya existe una sesión autenticada
   useEffect(() => {
     if (!isLoadingSession && user) {
       if (user.role === 'admin') {
@@ -68,20 +58,18 @@ export default function LoginScreen() {
 
     let hasValidationError = false;
 
-    // Validación estricta de DNI: exactamente 8 dígitos numéricos (VAL-AUTH-002)
     if (!finalDni) {
-      setDniError('El DNI es obligatorio y debe tener 8 dígitos numéricos');
+      setDniError('Ingrese su número de DNI (8 dígitos)');
       hasValidationError = true;
     } else if (!isValidDni(finalDni)) {
-      setDniError('El DNI debe contener exactamente 8 dígitos numéricos');
+      setDniError('El DNI debe contener 8 dígitos numéricos');
       hasValidationError = true;
     } else {
       setDniError(null);
     }
 
-    // Validación de contraseña obligatoria
     if (!finalPass) {
-      setPasswordError('Por favor ingrese su contraseña de acceso');
+      setPasswordError('Ingrese su contraseña');
       hasValidationError = true;
     } else {
       setPasswordError(null);
@@ -99,20 +87,18 @@ export default function LoginScreen() {
       if (result.ok && result.user) {
         toast.success(
           'Sesión Iniciada',
-          `Bienvenido a AGRONEX, ${result.user.name || 'Usuario'}.`
+          `Bienvenido, ${result.user.name || 'Usuario'}.`
         );
-        // Redirección basada en roles institucional (VAL-AUTH-003)
         if (result.user.role === 'admin') {
           router.replace('/(admin)');
         } else {
           router.replace('/(productor)');
         }
       } else {
-        const msg = result.error || 'Credenciales no reconocidas en el sistema.';
-        setFormError(msg);
+        setFormError(result.error || 'Credenciales incorrectas.');
       }
     } catch {
-      setFormError('Error de conexión con el servidor. Intente nuevamente.');
+      setFormError('No se pudo conectar con el servidor.');
     } finally {
       setLoading(false);
     }
@@ -123,20 +109,15 @@ export default function LoginScreen() {
     setPasswordError(null);
     setFormError(null);
 
-    if (role === 'productor') {
-      const demoDni = '20000002';
-      const demoPass = 'DemoPassword2026';
-      setDni(demoDni);
-      setPassword(demoPass);
-      handleLogin(demoDni, demoPass);
-    } else {
-      const demoDni = '10000001';
-      const demoPass = 'DemoPassword2026';
-      setDni(demoDni);
-      setPassword(demoPass);
-      handleLogin(demoDni, demoPass);
-    }
+    const demoDni = role === 'productor' ? '20000002' : '10000001';
+    const demoPass = 'DemoPassword2026';
+    setDni(demoDni);
+    setPassword(demoPass);
+    handleLogin(demoDni, demoPass);
   };
+
+  const resolvedDangerBorder =
+    (colors as { dangerBorder?: string }).dangerBorder ?? colors.danger;
 
   return (
     <KeyboardAvoidingView
@@ -145,194 +126,111 @@ export default function LoginScreen() {
     >
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingVertical: isDesktop ? Spacing['4xl'] : Spacing.xl,
-            paddingHorizontal: Spacing.base,
-          },
-        ]}
+        contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Contenedor central simétrico con restricción max-w-md (448px) (VAL-AUTH-001) */}
-        <View style={styles.formConstraintContainer}>
-          {/* 1. Encabezado de Marca AGRONEX Simétrico */}
-          <View style={styles.brandingHeader}>
-            <AgronexLogo
-              variant="principal"
-              theme={isDark ? 'dark' : 'light'}
-              height={104}
-              showTagline={false}
-            />
-            <Text
-              variant="body"
-              color="secondary"
-              align="center"
-              style={styles.brandingSubtitle}
-            >
-              Sistema de Trazabilidad y Gestión Agrícola
-            </Text>
-            <View style={styles.telemetryBadgeRow}>
-              <Badge
-                label="Andarapa (2,850 m s.n.m.)"
-                variant="altitude"
-                size="sm"
+        <View style={styles.container}>
+          {/* Barra Superior: Identidad + Estado + Tema */}
+          <View style={styles.topBar}>
+            <View style={styles.brandRow}>
+              <AgronexLogo
+                variant="symbol"
+                theme={isDark ? 'dark' : 'light'}
+                height={28}
               />
-              <Badge
-                label={isOnline ? 'En línea' : 'Sin red'}
-                variant={isOnline ? 'online' : 'offline'}
-                size="sm"
-              />
+              <View>
+                <Text style={[styles.brandTitle, { color: colors.text }]}>
+                  AGRONEX
+                </Text>
+                <Text style={[styles.brandSubtitle, { color: colors.textMuted }]}>
+                  TRAZABILIDAD AGRÍCOLA
+                </Text>
+              </View>
             </View>
-          </View>
 
-          {/* 2. Selector Rápido de Roles Demo */}
-          {SHOW_DEMO_ACCESS && (
-            <Card
-              variant="flat"
-              padding="md"
-              style={[
-                styles.demoCardContainer,
-                {
-                  backgroundColor: isDark ? colors.surfaceSubtle : '#F2F6F3',
-                  borderColor: isDark ? colors.border : '#D5E2D8',
-                },
-              ]}
-            >
-              <View style={styles.demoSectionHeader}>
-                <Icon name="sparkles" size={14} color={colors.primary} />
-                <Text
-                  variant="caption"
-                  weight="bold"
-                  color="primary"
-                  style={styles.demoSectionTitle}
-                >
-                  ACCESO DEMO RÁPIDO
+            <View style={styles.topRightActions}>
+              <View
+                style={[
+                  styles.statusPill,
+                  {
+                    backgroundColor: colors.surfaceSubtle,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.statusDot,
+                    {
+                      backgroundColor: isOnline ? colors.primary : colors.warning,
+                    },
+                  ]}
+                />
+                <Text style={[styles.statusText, { color: colors.textSecondary }]}>
+                  {isOnline ? 'En línea' : 'Local'}
                 </Text>
               </View>
 
-              <View
-                style={[
-                  styles.demoRolesGrid,
-                  { flexDirection: isDesktop ? 'row' : 'column' },
+              <Pressable
+                onPress={toggleTheme}
+                style={({ pressed, hovered }: any) => [
+                  styles.themeBtn,
+                  {
+                    backgroundColor:
+                      hovered || pressed ? colors.primarySoft : colors.surfaceSubtle,
+                    borderColor: colors.border,
+                  },
+                  Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
                 ]}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'
+                }
+                hitSlop={8}
               >
-                {/* Don Fortunato Quispe - Productor */}
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.demoRoleButton,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      opacity: pressed || loading ? 0.85 : 1,
-                    },
-                    Platform.OS === 'web' && ({
-                      cursor: loading ? 'not-allowed' : 'pointer',
-                    } as any),
-                  ]}
-                  onPress={() => selectDemoRole('productor')}
-                  disabled={loading}
-                  accessibilityRole="button"
-                  accessibilityLabel="Ingresar como Productor Don Fortunato Quispe"
-                >
-                  <UserAvatar
-                    uri={DON_FORTUNATO_AVATAR}
-                    size={34}
-                    role="productor"
-                    name="Don Fortunato Quispe"
-                    showOnlinePip={false}
-                  />
-                  <View style={styles.demoRoleTextCol}>
-                    <Text variant="bodySm" weight="bold" color="text" numberOfLines={1}>
-                      {isDesktop ? 'D. Fortunato' : 'Don Fortunato Quispe'}
-                    </Text>
-                    <Text variant="caption" color="secondary" numberOfLines={1}>
-                      {isDesktop ? 'Productor • 20000002' : 'Productor Agrícola • DNI 20000002'}
-                    </Text>
-                  </View>
-                  <Icon name="arrow_right" size={14} color={colors.primary} />
-                </Pressable>
+                <Icon
+                  name={isDark ? 'sun' : 'moon'}
+                  size={16}
+                  color={isDark ? colors.warning : colors.textSecondary}
+                />
+              </Pressable>
+            </View>
+          </View>
 
-                {/* Ing. Administrador - Admin */}
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.demoRoleButton,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      opacity: pressed || loading ? 0.85 : 1,
-                    },
-                    Platform.OS === 'web' && ({
-                      cursor: loading ? 'not-allowed' : 'pointer',
-                    } as any),
-                  ]}
-                  onPress={() => selectDemoRole('admin')}
-                  disabled={loading}
-                  accessibilityRole="button"
-                  accessibilityLabel="Ingresar como Administrador"
-                >
-                  <UserAvatar
-                    uri={null}
-                    size={34}
-                    role="admin"
-                    name="Ing. Administrador"
-                    showOnlinePip={false}
-                  />
-                  <View style={styles.demoRoleTextCol}>
-                    <Text variant="bodySm" weight="bold" color="text" numberOfLines={1}>
-                      {isDesktop ? 'Administrador' : 'Ing. Administrador'}
-                    </Text>
-                    <Text variant="caption" color="secondary" numberOfLines={1}>
-                      {isDesktop ? 'Gestión • 10000001' : 'Administrador • DNI 10000001'}
-                    </Text>
-                  </View>
-                  <Icon name="arrow_right" size={14} color={colors.primary} />
-                </Pressable>
-              </View>
-            </Card>
-          )}
-
-          {/* 3. Tarjeta Principal de Autenticación con Hairline Border */}
-          <Card variant="elevated" padding="xl" style={styles.authCard}>
-            <View style={styles.authCardHeader}>
-              <Text variant="h2" weight="bold" color="text" align="center">
-                Iniciar Sesión
+          {/* Tarjeta Única de Autenticación */}
+          <Card variant="elevated" padding="lg" style={styles.authCard}>
+            <View style={styles.cardHeader}>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>
+                Iniciar sesión
               </Text>
-              <Text variant="bodySm" color="muted" align="center">
-                Ingrese sus credenciales de acceso institucional
+              <Text style={[styles.cardSubtitle, { color: colors.textSecondary }]}>
+                Ingrese su DNI y contraseña para continuar
               </Text>
             </View>
 
-            {/* Alerta de Error de Servidor Contextual */}
-            {formError && (
+            {formError ? (
               <View
                 style={[
-                  styles.errorAlertBanner,
+                  styles.errorBanner,
                   {
-                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF3F2',
-                    borderColor: isDark ? 'rgba(239, 68, 68, 0.4)' : '#FECDCA',
+                    backgroundColor: colors.dangerSoft,
+                    borderColor: resolvedDangerBorder,
                   },
                 ]}
                 accessibilityRole="alert"
                 accessibilityLiveRegion="assertive"
               >
-                <Icon name="circle_alert" size={16} color={colors.danger} />
-                <Text
-                  variant="bodySm"
-                  color="danger"
-                  weight="medium"
-                  style={styles.errorAlertText}
-                >
+                <Icon name="alert_circle" size={15} color={colors.danger} />
+                <Text style={[styles.errorText, { color: colors.danger }]}>
                   {formError}
                 </Text>
               </View>
-            )}
+            ) : null}
 
-            <View style={styles.fieldsContainer}>
-              {/* Campo DNI con validación estricta de 8 dígitos numéricos (VAL-AUTH-002) */}
+            <View style={styles.fieldsStack}>
               <Input
-                label="DOCUMENTO DE IDENTIDAD (DNI)"
+                label="DNI"
                 placeholder="8 dígitos numéricos"
                 value={dni}
                 onChangeText={(val) => {
@@ -349,19 +247,17 @@ export default function LoginScreen() {
                 leftIcon={
                   <Icon
                     name="user"
-                    size={18}
+                    size={16}
                     color={dniError ? colors.danger : colors.textSecondary}
                   />
                 }
-                accessibilityLabel="Número de DNI"
-                accessibilityHint="Ingrese su documento de identidad de 8 dígitos numéricos"
+                accessibilityLabel="Documento de Identidad (DNI)"
                 autoComplete="username"
                 textContentType="username"
               />
 
-              {/* Campo Contraseña con alternador de visibilidad */}
               <Input
-                label="CONTRASEÑA"
+                label="Contraseña"
                 placeholder="Ingrese su contraseña"
                 value={password}
                 onChangeText={(val) => {
@@ -375,42 +271,123 @@ export default function LoginScreen() {
                 required
                 leftIcon={
                   <Icon
-                    name="shield"
-                    size={18}
+                    name="lock"
+                    size={16}
                     color={passwordError ? colors.danger : colors.textSecondary}
                   />
                 }
-                accessibilityLabel="Contraseña de Acceso"
-                accessibilityHint="Ingrese su contraseña institucional"
+                accessibilityLabel="Contraseña"
                 autoComplete="current-password"
                 textContentType="password"
               />
 
-              {/* Botón de Envío Ergonómico Táctil */}
               <Button
-                title="Iniciar Sesión"
+                title={loading ? 'Verificando...' : 'Ingresar'}
                 variant="primary"
-                size="lg"
+                size="md"
                 fullWidth
                 loading={loading}
                 disabled={loading}
-                rightIcon={<Icon name="arrow_right" size={18} color="#FFFFFF" />}
+                rightIcon={
+                  <Icon
+                    name="arrow_right"
+                    size={16}
+                    color={colors.onPrimary || colors.textInverse}
+                  />
+                }
                 onPress={() => handleLogin()}
-                accessibilityLabel="Iniciar Sesión en AGRONEX"
-                style={styles.submitButton}
+                accessibilityLabel="Ingresar al Sistema"
+                style={styles.submitBtn}
               />
             </View>
+
+            {/* Acceso Rápido Compacto Integrado (Solo visible en Modo Pruebas) */}
+            {showQuickTestAccess ? (
+              <View
+                style={[
+                  styles.demoBlock,
+                  { borderTopColor: colors.border },
+                ]}
+              >
+                <Text style={[styles.demoLabel, { color: colors.textMuted }]}>
+                  ACCESO RÁPIDO DE PRUEBA
+                </Text>
+
+                <View style={styles.demoRow}>
+                  <Pressable
+                    onPress={() => selectDemoRole('productor')}
+                    disabled={loading}
+                    style={({ pressed, hovered }: any) => [
+                      styles.demoChip,
+                      {
+                        backgroundColor:
+                          hovered || pressed ? colors.primarySoft : colors.surfaceSubtle,
+                        borderColor: colors.border,
+                        opacity: loading ? 0.6 : 1,
+                      },
+                      Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Acceso directo Productor"
+                  >
+                    <Icon name="sprout" size={14} color={colors.primary} />
+                    <View style={styles.demoChipTextCol}>
+                      <Text
+                        style={[styles.demoChipTitle, { color: colors.text }]}
+                        numberOfLines={1}
+                      >
+                        Productor
+                      </Text>
+                      <Text
+                        style={[styles.demoChipSub, { color: colors.textMuted }]}
+                        numberOfLines={1}
+                      >
+                        20000002
+                      </Text>
+                    </View>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => selectDemoRole('admin')}
+                    disabled={loading}
+                    style={({ pressed, hovered }: any) => [
+                      styles.demoChip,
+                      {
+                        backgroundColor:
+                          hovered || pressed ? colors.primarySoft : colors.surfaceSubtle,
+                        borderColor: colors.border,
+                        opacity: loading ? 0.6 : 1,
+                      },
+                      Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Acceso directo Administrador"
+                  >
+                    <Icon name="shield_check" size={14} color={colors.primary} />
+                    <View style={styles.demoChipTextCol}>
+                      <Text
+                        style={[styles.demoChipTitle, { color: colors.text }]}
+                        numberOfLines={1}
+                      >
+                        Administrador
+                      </Text>
+                      <Text
+                        style={[styles.demoChipSub, { color: colors.textMuted }]}
+                        numberOfLines={1}
+                      >
+                        10000001
+                      </Text>
+                    </View>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
           </Card>
 
-          {/* 4. Pie de Página Institucional */}
-          <View style={styles.footerContainer}>
-            <Text variant="caption" color="muted" align="center">
-              AGRONEX OS • Palto Hass Andarapa
-            </Text>
-            <Text variant="caption" color="muted" align="center">
-              Trazabilidad Territorial y Cuaderno Digital de Campo
-            </Text>
-          </View>
+          {/* Pie Minimalista de 1 Línea */}
+          <Text style={[styles.footerText, { color: colors.textMuted }]}>
+            AGRONEX OS · Cuaderno de Campo y Trazabilidad QR
+          </Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -428,89 +405,152 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.lg,
   },
-  // Contenedor estricto centrado con max-w-md (448px) tanto en móvil como en escritorio (VAL-AUTH-001)
-  formConstraintContainer: {
+  container: {
     width: '100%',
-    maxWidth: 448,
-    gap: Spacing.lg,
+    maxWidth: 380,
+    gap: Spacing.md,
     alignSelf: 'center',
   },
-  brandingHeader: {
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  brandingSubtitle: {
-    marginTop: 2,
-    letterSpacing: -0.2,
-  },
-  telemetryBadgeRow: {
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.xs,
-    marginTop: Spacing.xs,
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
   },
-  demoCardContainer: {
-    borderWidth: 1,
-    borderRadius: Radius.md,
-    gap: Spacing.sm,
-  },
-  demoSectionHeader: {
+  brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 10,
   },
-  demoSectionTitle: {
+  brandTitle: {
+    fontSize: 15,
+    fontFamily: Fonts.heading,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+    lineHeight: 18,
+  },
+  brandSubtitle: {
+    fontSize: 9,
+    fontFamily: Fonts.mono,
+    fontWeight: '700',
     letterSpacing: 0.6,
   },
-  demoRolesGrid: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  demoRoleButton: {
-    flex: 1,
+  topRightActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.sm,
+    gap: 8,
+  },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: Radius.full,
+  },
+  statusText: {
+    fontSize: 11,
+    fontFamily: Fonts.body,
+    fontWeight: '600',
+  },
+  themeBtn: {
+    width: 36,
+    height: 36,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    minHeight: 48,
-  },
-  demoRoleTextCol: {
-    flex: 1,
-    gap: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   authCard: {
     borderRadius: Radius.lg,
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
-  authCardHeader: {
-    alignItems: 'center',
-    gap: 4,
+  cardHeader: {
+    gap: 2,
   },
-  errorAlertBanner: {
+  cardTitle: {
+    fontSize: 18,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
+  cardSubtitle: {
+    fontSize: 12,
+    fontFamily: Fonts.body,
+  },
+  errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.md,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderRadius: Radius.sm,
     borderWidth: 1,
   },
-  errorAlertText: {
+  errorText: {
     flex: 1,
-    lineHeight: 18,
+    fontSize: 12,
+    fontFamily: Fonts.body,
+    fontWeight: '500',
+    lineHeight: 16,
   },
-  fieldsContainer: {
-    gap: Spacing.md,
+  fieldsStack: {
+    gap: 12,
   },
-  submitButton: {
-    marginTop: Spacing.xs,
+  submitBtn: {
+    marginTop: 4,
   },
-  footerContainer: {
+  demoBlock: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    gap: 8,
+  },
+  demoLabel: {
+    fontSize: 10,
+    fontFamily: Fonts.mono,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  demoRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  demoChip: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    paddingVertical: Spacing.xs,
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    minHeight: 44,
+  },
+  demoChipTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  demoChipTitle: {
+    fontSize: 12,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+  },
+  demoChipSub: {
+    fontSize: 10,
+    fontFamily: Fonts.mono,
+  },
+  footerText: {
+    fontSize: 11,
+    fontFamily: Fonts.body,
+    textAlign: 'center',
   },
 });

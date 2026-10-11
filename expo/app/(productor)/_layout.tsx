@@ -1,25 +1,48 @@
 // expo/app/(productor)/_layout.tsx
-// Layout Oficial del Productor Agrícola - Andean Agritech Field OS (Stitch MCP)
-// Incluye barra de navegación inferior de 5 pestañas de 64px con soporte ergonómico para guantes de campo
+// Layout Oficial del Productor Agrícola - Andean Agritech Field OS
+// Incluye barra de navegación inferior de 5 pestañas de 64px con iconografía Lucide de 1.5px
 
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  TouchableOpacity,
+  StyleSheet,
+  Platform,
+  useWindowDimensions,
+  ActivityIndicator,
+} from 'react-native';
 import { Slot, useRouter, usePathname, Redirect, type Href } from 'expo-router';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { useTheme } from '../../src/theme';
-import { Radius, Spacing, Typography, Fonts } from '../../src/theme/tokens';
+import { Radius, Spacing, Fonts } from '../../src/theme/tokens';
+import { Icon } from '../../src/theme/icons';
+import { TourTarget } from '../../src/components/ui/TourTarget';
+import { CalligraphRNText as Text } from '../../src/components/ui';
 import { DesktopSidebar } from '../../src/components/DesktopSidebar';
-import { AgroIcon } from '../../src/components/AgroIcon';
+import { ProducerMaintenanceView } from '../../src/components/ProducerMaintenanceView';
 import { UserProfileModal } from '../../src/components/modals/UserProfileModal';
 import { OnboardingGuideModal } from '../../src/components/modals/OnboardingGuideModal';
+import {
+  getGlobalTourSession,
+  subscribeGlobalTourSession,
+  startGlobalTour,
+  stopGlobalTour,
+} from '../../src/services/onboardingService';
 
 export default function ProductorLayout() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, isLoadingSession, outbox, snapshot, logout, syncNow } = useApp();
-  const { colors, isDark } = useTheme();
+  const {
+    user,
+    isLoadingSession,
+    isMaintenanceMode,
+    outbox,
+    snapshot,
+    logout,
+    syncNow,
+  } = useApp();
+  const { colors } = useTheme();
   const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -33,7 +56,18 @@ export default function ProductorLayout() {
   const isAlertas = pathname.includes('offline-queue');
 
   const [isProfileModalVisible, setIsProfileModalVisible] = useState(false);
-  const [isOnboardingVisible, setIsOnboardingVisible] = useState(false);
+  const [isOnboardingVisible, setIsOnboardingVisible] = useState(
+    () => getGlobalTourSession().active && getGlobalTourSession().role === 'productor'
+  );
+
+  useEffect(() => {
+    const unsubscribe = subscribeGlobalTourSession((state) => {
+      if (state.role === 'productor') {
+        setIsOnboardingVisible(state.active);
+      }
+    });
+    return unsubscribe;
+  }, []);
 
   const handleLogoutConfirm = () => {
     toast.confirm({
@@ -78,6 +112,11 @@ export default function ProductorLayout() {
     return <Redirect href="/(admin)" />;
   }
 
+  // 4. Guardián en Tiempo Real de Modo de Mantenimiento para Productores
+  if (isMaintenanceMode) {
+    return <ProducerMaintenanceView onLogout={handleLogoutConfirm} />;
+  }
+
   if (isDesktop) {
     return (
       <View style={[styles.desktopLayoutContainer, { backgroundColor: colors.background }]}>
@@ -85,6 +124,15 @@ export default function ProductorLayout() {
         <View style={[styles.desktopMainContent, { backgroundColor: colors.background }]}>
           <Slot />
         </View>
+        <OnboardingGuideModal
+          isGlobalHost
+          visible={isOnboardingVisible}
+          onClose={() => {
+            setIsOnboardingVisible(false);
+            stopGlobalTour();
+          }}
+          role="productor"
+        />
       </View>
     );
   }
@@ -96,21 +144,30 @@ export default function ProductorLayout() {
         <Slot />
       </View>
 
-      {/* Barra de Navegación Inferior (Shared Bottom Navigation Bar - Stitch MCP) */}
-      <View style={[styles.bottomNav, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+      {/* Barra de Navegación Inferior de 64px */}
+      <TourTarget id="prod-nav-bar" padding={4} radius={16}>
+        <View style={[styles.bottomNav, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
         {/* Tab 1: Inicio */}
         <TouchableOpacity
           activeOpacity={0.7}
-          style={[styles.tabButton, isInicio && { backgroundColor: colors.primarySoft }]}
+          style={styles.tabButton}
           onPress={() => router.push('/(productor)')}
           accessibilityLabel="Inicio"
         >
-          <AgroIcon name="palta_fruto" size={24} />
+          <View
+            style={[
+              styles.tabIndicator,
+              { backgroundColor: isInicio ? colors.primary : 'transparent' },
+            ]}
+          />
+          <Icon name="home" size={20} color={isInicio ? colors.primary : colors.textMuted} />
           <Text
             style={[
               styles.tabLabel,
-              { color: colors.textSecondary },
-              isInicio && { color: colors.primaryDark, fontWeight: '800' },
+              {
+                color: isInicio ? colors.primary : colors.textMuted,
+                fontWeight: isInicio ? '600' : '500',
+              },
             ]}
           >
             Inicio
@@ -120,16 +177,24 @@ export default function ProductorLayout() {
         {/* Tab 2: Mi Lote */}
         <TouchableOpacity
           activeOpacity={0.7}
-          style={[styles.tabButton, isParcelas && { backgroundColor: colors.primarySoft }]}
+          style={styles.tabButton}
           onPress={() => router.push(`/(productor)/lot/${firstLotId}` as Href)}
           accessibilityLabel="Mi Lote"
         >
-          <AgroIcon name="lote_qr" size={24} />
+          <View
+            style={[
+              styles.tabIndicator,
+              { backgroundColor: isParcelas ? colors.primary : 'transparent' },
+            ]}
+          />
+          <Icon name="qr" size={20} color={isParcelas ? colors.primary : colors.textMuted} />
           <Text
             style={[
               styles.tabLabel,
-              { color: colors.textSecondary },
-              isParcelas && { color: colors.primaryDark, fontWeight: '800' },
+              {
+                color: isParcelas ? colors.primary : colors.textMuted,
+                fontWeight: isParcelas ? '600' : '500',
+              },
             ]}
           >
             Mi Lote
@@ -139,87 +204,117 @@ export default function ProductorLayout() {
         {/* Tab 3: Cuaderno */}
         <TouchableOpacity
           activeOpacity={0.7}
-          style={[styles.tabButton, isCuaderno && { backgroundColor: colors.primarySoft }]}
+          style={styles.tabButton}
           onPress={() => router.push('/(productor)/register-activity')}
           accessibilityLabel="Cuaderno"
         >
-          <AgroIcon name="cosecha" size={24} />
+          <View
+            style={[
+              styles.tabIndicator,
+              { backgroundColor: isCuaderno ? colors.primary : 'transparent' },
+            ]}
+          />
+          <Icon name="book_open" size={20} color={isCuaderno ? colors.primary : colors.textMuted} />
           <Text
             style={[
               styles.tabLabel,
-              { color: colors.textSecondary },
-              isCuaderno && { color: colors.primaryDark, fontWeight: '800' },
+              {
+                color: isCuaderno ? colors.primary : colors.textMuted,
+                fontWeight: isCuaderno ? '600' : '500',
+              },
             ]}
           >
             Cuaderno
           </Text>
         </TouchableOpacity>
 
-        {/* Tab 4: Sincronización (Cola Offline) */}
+        {/* Tab 4: Sincronizar (Cola Offline) */}
         <TouchableOpacity
           activeOpacity={0.7}
-          style={[styles.tabButton, isAlertas && { backgroundColor: colors.primarySoft }]}
-          onPress={async () => {
+          style={styles.tabButton}
+          onPress={() => {
             router.push('/(productor)/offline-queue');
-            const res = await syncNow();
-            if (res.ok) {
-              toast.success(
-                'Sincronización Exitosa',
-                'Cola de acciones procesada y datos actualizados.'
-              );
-            } else if (!res.ok && res.status !== 401) {
-              toast.warning(
-                'Modo Local Activo',
-                res.error || 'No se pudo conectar con el servidor. Datos resguardados localmente.'
-              );
-            }
           }}
           accessibilityLabel="Sincronización de Campo"
         >
+          <View
+            style={[
+              styles.tabIndicator,
+              { backgroundColor: isAlertas ? colors.primary : 'transparent' },
+            ]}
+          />
           <View style={styles.alertIconWrapper}>
-            <AgroIcon name="offline_sync" size={24} />
+            <Icon name="sync" size={20} color={isAlertas ? colors.primary : colors.textMuted} />
             {pendingCount > 0 ? (
               <View style={[styles.alertCounterBadge, { backgroundColor: colors.warning }]}>
-                <Text style={styles.alertCounterText}>{pendingCount}</Text>
+                <Text style={[styles.alertCounterText, { color: colors.onPrimary }]}>
+                  {pendingCount}
+                </Text>
               </View>
             ) : null}
           </View>
           <Text
             style={[
               styles.tabLabel,
-              { color: colors.textSecondary },
-              isAlertas && { color: colors.primaryDark, fontWeight: '800' },
+              {
+                color: isAlertas ? colors.primary : colors.textMuted,
+                fontWeight: isAlertas ? '600' : '500',
+              },
             ]}
           >
             Sincronizar
           </Text>
         </TouchableOpacity>
 
-        {/* Tab 5: Sesión */}
+        {/* Tab 5: Perfil y Sesión */}
         <TouchableOpacity
           activeOpacity={0.7}
           style={styles.tabButton}
           onPress={handleProfilePress}
           accessibilityLabel="Cerrar Sesión"
         >
-          <MaterialIcons name="logout" size={24} color={colors.textSecondary} />
-          <Text style={[styles.tabLabel, { color: colors.textSecondary }]}>Salir</Text>
+          <View
+            style={[
+              styles.tabIndicator,
+              { backgroundColor: isProfileModalVisible ? colors.primary : 'transparent' },
+            ]}
+          />
+          <Icon name="user" size={20} color={isProfileModalVisible ? colors.primary : colors.textMuted} />
+          <Text
+            style={[
+              styles.tabLabel,
+              {
+                color: isProfileModalVisible ? colors.primary : colors.textMuted,
+                fontWeight: isProfileModalVisible ? '600' : '500',
+              },
+            ]}
+          >
+            Perfil
+          </Text>
         </TouchableOpacity>
-      </View>
+        </View>
+      </TourTarget>
 
       {/* Modal de Perfil de Usuario con Acceso a Guía */}
       <UserProfileModal
         visible={isProfileModalVisible}
         onClose={() => setIsProfileModalVisible(false)}
         user={user}
-        onStartOnboarding={() => setIsOnboardingVisible(true)}
+        onStartOnboarding={() => {
+          setIsOnboardingVisible(true);
+          startGlobalTour('productor');
+        }}
         onLogout={handleLogoutConfirm}
       />
 
       {/* Modal de Guía de Primer Uso */}
       <OnboardingGuideModal
+        isGlobalHost
         visible={isOnboardingVisible}
-        onClose={() => setIsOnboardingVisible(false)}
+        onClose={() => {
+          setIsOnboardingVisible(false);
+          stopGlobalTour();
+        }}
         role="productor"
       />
     </View>
@@ -265,7 +360,6 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'web' ? 0 : 4,
     ...Platform.select({
       web: {
-        boxShadow: '0 -2px 10px rgba(0,0,0,0.03)',
         position: 'sticky',
         bottom: 0,
         zIndex: 50,
@@ -274,19 +368,27 @@ const styles = StyleSheet.create({
     }),
   },
   tabButton: {
+    flex: 1,
     minWidth: 56,
-    minHeight: 52,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
     paddingVertical: 4,
     borderRadius: Radius.sm,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+  },
+  tabIndicator: {
+    width: 20,
+    height: 2,
+    borderRadius: Radius.full,
+    marginBottom: 4,
   },
   tabLabel: {
     fontSize: 10,
     fontFamily: Fonts.body,
-    fontWeight: '600',
-    marginTop: 2,
+    fontWeight: '500',
+    marginTop: 3,
   },
   alertIconWrapper: {
     position: 'relative',
@@ -303,9 +405,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
   },
   alertCounterText: {
-    color: '#FFFFFF',
     fontSize: 9,
     fontFamily: Fonts.mono,
-    fontWeight: '800',
+    fontWeight: '700',
   },
 });

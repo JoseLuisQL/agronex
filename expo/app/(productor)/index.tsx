@@ -7,7 +7,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   Pressable,
   StyleSheet,
@@ -20,9 +19,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useRouter, type Href } from 'expo-router';
 import { useApp } from '../../src/context/AppProvider';
+import { useToast } from '../../src/context/ToastContext';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useResponsive } from '../../src/theme/useResponsive';
-import { Radius, Spacing, Fonts, IconSizes } from '../../src/theme/tokens';
+import { Radius, Spacing, Fonts } from '../../src/theme/tokens';
+import { ScalePresets, getSpringConfig } from '../../src/theme/motion';
 import { Icon, type SemanticIconName } from '../../src/theme/icons';
 import {
   Card,
@@ -31,8 +32,10 @@ import {
   EmptyState,
   Skeleton,
   SkeletonCard,
+  CalligraphRNText as Text,
   SkeletonCircle,
   Header,
+  TourTarget,
 } from '../../src/components/ui';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
@@ -42,6 +45,7 @@ import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspec
 import { OnboardingGuideModal } from '../../src/components/modals/OnboardingGuideModal';
 import { UserProfileModal } from '../../src/components/modals/UserProfileModal';
 import { hasCompletedOnboarding } from '../../src/services/onboardingService';
+import { useBranches } from '../../src/services/branchService';
 import type { ThemeColors } from '../../src/theme/colors';
 import type {
   Evidence,
@@ -52,7 +56,6 @@ import type {
   FertilizacionData,
   PodaData,
   SanidadData,
-  PostcosechaData,
   AplicacionInsumosData,
 } from '../../../packages/contracts/src';
 
@@ -214,7 +217,6 @@ function DashboardGeometricSkeleton({ isDesktop }: { isDesktop: boolean }) {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      {/* Skeleton de Cabecera */}
       <View style={[styles.skeletonHeader, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <SkeletonCircle size={36} />
@@ -226,13 +228,19 @@ function DashboardGeometricSkeleton({ isDesktop }: { isDesktop: boolean }) {
         <SkeletonCircle size={36} />
       </View>
 
-      {/* Skeleton de Telemetría */}
       <View style={[styles.telemetryBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-        <View style={styles.telemetryScrollContent}>
-          <Skeleton width={135} height={32} borderRadius="full" />
-          <Skeleton width={125} height={32} borderRadius="full" />
-          <Skeleton width={110} height={32} borderRadius="full" />
-          <Skeleton width={90} height={32} borderRadius="full" />
+        <View style={[styles.telemetryInner, isDesktop && styles.telemetryInnerDesktop]}>
+          <View style={styles.telemetrySegment}>
+            <Skeleton width={96} height={16} borderRadius="xs" />
+          </View>
+          <View style={[styles.telemetryDivider, { backgroundColor: colors.border }]} />
+          <View style={styles.telemetrySegment}>
+            <Skeleton width={96} height={16} borderRadius="xs" />
+          </View>
+          <View style={[styles.telemetryDivider, { backgroundColor: colors.border }]} />
+          <View style={styles.telemetrySegment}>
+            <Skeleton width={80} height={16} borderRadius="xs" />
+          </View>
         </View>
       </View>
 
@@ -242,51 +250,41 @@ function DashboardGeometricSkeleton({ isDesktop }: { isDesktop: boolean }) {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.canvas, isDesktop && styles.canvasDesktop]}>
-          {/* Columna Izquierda Skeleton */}
           <View style={[styles.columnWrapper, isDesktop && styles.columnLeftDesktop]}>
-            {/* Tarjeta de Lote Activo Skeleton */}
-            <SkeletonCard height={88} borderRadius="lg" padding={Spacing.md}>
+            <SkeletonCard height={116} borderRadius="lg" padding={Spacing.md}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <SkeletonCircle size={40} />
-                  <View style={{ gap: 6 }}>
-                    <Skeleton width={80} height={12} borderRadius="xs" />
-                    <Skeleton width={140} height={18} borderRadius="xs" />
-                  </View>
+                <View style={{ gap: 6 }}>
+                  <Skeleton width={95} height={11} borderRadius="xs" />
+                  <Skeleton width={140} height={18} borderRadius="xs" />
                 </View>
-                <Skeleton width={85} height={32} borderRadius="sm" />
+                <Skeleton width={65} height={24} borderRadius="full" />
               </View>
             </SkeletonCard>
 
-            {/* Botón CTA Gigante (68px) */}
-            <Skeleton height={68} borderRadius="lg" />
+            <Skeleton height={64} borderRadius="lg" />
 
-            {/* Resumen Métricas (170px) */}
-            <SkeletonCard height={170} borderRadius="lg" padding={Spacing.md}>
-              <Skeleton width={170} height={16} borderRadius="xs" style={{ marginBottom: 16 }} />
-              <View style={{ flexDirection: 'row', gap: 12 }}>
-                <View style={{ flex: 1, height: 100, borderRadius: Radius.md, backgroundColor: colors.surfaceSubtle, padding: 12, gap: 8 }}>
-                  <SkeletonCircle size={28} />
-                  <Skeleton width={45} height={22} borderRadius="xs" />
-                  <Skeleton width={80} height={12} borderRadius="xs" />
+            <SkeletonCard height={140} borderRadius="lg" padding={Spacing.md}>
+              <Skeleton width={160} height={14} borderRadius="xs" style={{ marginBottom: 14 }} />
+              <View style={{ flexDirection: 'row', gap: 16 }}>
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Skeleton width={90} height={11} borderRadius="xs" />
+                  <Skeleton width={70} height={24} borderRadius="xs" />
                 </View>
-                <View style={{ flex: 1, height: 100, borderRadius: Radius.md, backgroundColor: colors.surfaceSubtle, padding: 12, gap: 8 }}>
-                  <SkeletonCircle size={28} />
-                  <Skeleton width={45} height={22} borderRadius="xs" />
-                  <Skeleton width={80} height={12} borderRadius="xs" />
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Skeleton width={90} height={11} borderRadius="xs" />
+                  <Skeleton width={50} height={24} borderRadius="xs" />
                 </View>
               </View>
             </SkeletonCard>
           </View>
 
-          {/* Columna Derecha Skeleton */}
           <View style={[styles.columnWrapper, isDesktop && styles.columnRightDesktop]}>
-            <SkeletonCard height={390} borderRadius="lg" padding={Spacing.md}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <Skeleton width={190} height={18} borderRadius="xs" />
-                <Skeleton width={70} height={14} borderRadius="xs" />
+            <SkeletonCard height={340} borderRadius="lg" padding={Spacing.md}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                <Skeleton width={140} height={16} borderRadius="xs" />
+                <Skeleton width={70} height={12} borderRadius="xs" />
               </View>
-              <View style={{ gap: 10 }}>
+              <View style={{ gap: 12 }}>
                 {[1, 2, 3].map((i) => (
                   <View
                     key={i}
@@ -294,18 +292,13 @@ function DashboardGeometricSkeleton({ isDesktop }: { isDesktop: boolean }) {
                       flexDirection: 'row',
                       gap: 12,
                       alignItems: 'center',
-                      padding: 12,
-                      borderRadius: Radius.md,
-                      backgroundColor: colors.surfaceSubtle,
+                      paddingVertical: 10,
                     }}
                   >
-                    <SkeletonCircle size={46} />
+                    <SkeletonCircle size={36} />
                     <View style={{ flex: 1, gap: 6 }}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <Skeleton width={100} height={14} borderRadius="xs" />
-                        <Skeleton width={45} height={12} borderRadius="xs" />
-                      </View>
-                      <Skeleton width="80%" height={12} borderRadius="xs" />
+                      <Skeleton width={110} height={13} borderRadius="xs" />
+                      <Skeleton width="75%" height={11} borderRadius="xs" />
                     </View>
                   </View>
                 ))}
@@ -319,7 +312,7 @@ function DashboardGeometricSkeleton({ isDesktop }: { isDesktop: boolean }) {
 }
 
 /**
- * Botón Hero Táctil de Campo (Ergonomía de alta visibilidad para uso con guantes)
+ * Botón Hero Táctil de Campo (Acción Primaria de Registro)
  */
 function HeroRecordLaborButton({
   onPress,
@@ -327,24 +320,25 @@ function HeroRecordLaborButton({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const scale = useSharedValue(1);
+  const scale = useSharedValue<number>(ScalePresets.normal);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
   const handlePressIn = () => {
-    scale.value = withSpring(0.97, { damping: 18, stiffness: 240 });
+    scale.value = withSpring(ScalePresets.cardPressed, getSpringConfig('press', false));
     triggerLightHaptic();
   };
 
   const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 18, stiffness: 240 });
+    scale.value = withSpring(ScalePresets.normal, getSpringConfig('press', false));
   };
 
   return (
     <Animated.View style={animatedStyle}>
       <Pressable
+        testID="hero-record-labor-btn"
         onPress={onPress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
@@ -356,39 +350,30 @@ function HeroRecordLaborButton({
           },
         ]}
         accessibilityRole="button"
-        accessibilityLabel="Registrar labor agrícola en el cuaderno digital de campo"
+        accessibilityLabel="Registrar Labor en el cuaderno de campo"
       >
         <View style={styles.heroBtnLeft}>
           <View
             style={[
               styles.heroBtnIconBox,
               {
-                backgroundColor: 'rgba(255, 255, 255, 0.18)',
+                backgroundColor: colors.primaryDark,
               },
             ]}
           >
-            <Icon name="edit" size={24} color={colors.onPrimary} />
+            <Icon name="edit" size={20} color={colors.onPrimary} />
           </View>
           <View style={styles.heroBtnTextCol}>
             <Text style={[styles.heroBtnTitle, { color: colors.onPrimary }]}>
-              REGISTRAR LABOR
+              Registrar Labor
             </Text>
             <Text style={[styles.heroBtnSubtitle, { color: colors.onPrimaryContainer }]}>
-              Cosecha, riego, abonado, poda o sanidad
+              Riego, poda, cosecha o abono
             </Text>
           </View>
         </View>
 
-        <View
-          style={[
-            styles.heroBtnPlusCircle,
-            {
-              backgroundColor: 'rgba(255, 255, 255, 0.22)',
-            },
-          ]}
-        >
-          <Icon name="plus" size={20} color={colors.onPrimary} />
-        </View>
+        <Icon name="arrow_right" size={18} color={colors.onPrimary} />
       </Pressable>
     </Animated.View>
   );
@@ -396,9 +381,22 @@ function HeroRecordLaborButton({
 
 export default function ProductorDashboard() {
   const router = useRouter();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { isDesktop } = useResponsive();
-  const { user, snapshot, isOnline, pendingSyncCount, isLoadingSession, logout } = useApp();
+  const { activeBranch } = useBranches();
+  const toast = useToast();
+  const {
+    user,
+    snapshot,
+    isOnline,
+    isSyncing,
+    pendingSyncCount,
+    rejectedCount,
+    lastSyncTime,
+    syncNow,
+    isLoadingSession,
+    logout,
+  } = useApp();
 
   const producer = snapshot?.producers.find((p) => p.dni === user?.dni) || snapshot?.producers[0];
   const parcels = snapshot?.parcels || [];
@@ -410,8 +408,31 @@ export default function ProductorDashboard() {
   const [selectedLotId, setSelectedLotId] = useState<string>(lots[0]?.id || '1');
   const [isLotModalVisible, setIsLotModalVisible] = useState(false);
 
-  // Telemetría Meteorológica en Tiempo Real (Open-Meteo & Offline-First)
-  const { weather } = useWeather();
+  const activeLot = lots.find((l) => l.id === selectedLotId) || lots[0];
+  const activeParcel = parcels.find((p) => p.id === activeLot?.parcelId) || parcels[0];
+  const altitudeMsnm = activeParcel?.altitudeMsnm || activeBranch.altitudeMsnm;
+
+  // Telemetría Meteorológica en Tiempo Real (Open-Meteo & Resiliencia Offline-First)
+  const {
+    weather,
+    isRefreshing: isWeatherRefreshing,
+    isCached: isWeatherCached,
+    refetch: refetchWeather,
+  } = useWeather({
+    isOnline,
+    latitude: activeParcel?.latitude ?? activeBranch.latitude,
+    longitude: activeParcel?.longitude ?? activeBranch.longitude,
+    refreshIntervalMs: 60000,
+  });
+
+  // Reloj reactivo cada 30s para mantener actualizado el indicador de sincronización en tiempo real
+  const [liveTick, setLiveTick] = useState<number>(0);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setLiveTick((prev) => prev + 1);
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Modal de Inspección de Evidencia Fotográfica
   const [inspectModalVisible, setInspectModalVisible] = useState(false);
@@ -419,7 +440,7 @@ export default function ProductorDashboard() {
 
   // Modales de Guía de Primer Uso y Perfil de Usuario (VAL-ONBOARD-001)
   const [isOnboardingVisible, setIsOnboardingVisible] = useState(false);
-  const [isProfileVisible, setIsProfileVisible] = useState(false);
+  const [isProfileModalVisible, setIsProfileModalVisible] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -433,8 +454,107 @@ export default function ProductorDashboard() {
     };
   }, []);
 
-  const activeLot = lots.find((l) => l.id === selectedLotId) || lots[0];
-  const activeParcel = parcels.find((p) => p.id === activeLot?.parcelId) || parcels[0];
+  const weatherTempLabel = weather ? `${Math.round(weather.temperature)}°C` : '19°C';
+  const weatherConditionLabel = useMemo(() => {
+    const raw = weather?.conditionText || 'Soleado';
+    if (!isDesktop && raw.toLowerCase() === 'cielo despejado') {
+      return 'Despejado';
+    }
+    if (!isDesktop && raw.toLowerCase() === 'parcialmente nublado') {
+      return 'Parc. nublado';
+    }
+    if (!isDesktop && raw.toLowerCase() === 'mayormente despejado') {
+      return 'Despejado';
+    }
+    return raw;
+  }, [weather?.conditionText, isDesktop]);
+
+  // Estado unificado e interactivo Online / Offline y Sincronización en Tiempo Real
+  const realtimeConnectivityMeta = useMemo(() => {
+    if (isSyncing || isWeatherRefreshing) {
+      return {
+        label: 'Sincronizando',
+        iconName: 'sync' as SemanticIconName,
+        dotColor: colors.primary,
+        textColor: colors.primary,
+        mode: 'syncing' as const,
+      };
+    }
+
+    if (!isOnline) {
+      const offlineLabel =
+        pendingSyncCount > 0 ? `Local (${pendingSyncCount})` : 'Sin señal';
+      return {
+        label: offlineLabel,
+        iconName: 'wifi_off' as SemanticIconName,
+        dotColor: colors.warning,
+        textColor: colors.warning,
+        mode: 'offline' as const,
+      };
+    }
+
+    if (rejectedCount > 0) {
+      return {
+        label: `Revisar (${rejectedCount})`,
+        iconName: 'alert_circle' as SemanticIconName,
+        dotColor: colors.danger,
+        textColor: colors.danger,
+        mode: 'attention' as const,
+      };
+    }
+
+    if (pendingSyncCount > 0) {
+      return {
+        label: `Pendientes (${pendingSyncCount})`,
+        iconName: 'sync' as SemanticIconName,
+        dotColor: colors.warning,
+        textColor: colors.warning,
+        mode: 'pending' as const,
+      };
+    }
+
+    return {
+      label: 'En línea',
+      iconName: 'wifi' as SemanticIconName,
+      dotColor: colors.online,
+      textColor: colors.primary,
+      mode: 'online' as const,
+    };
+  }, [
+    isSyncing,
+    isWeatherRefreshing,
+    isOnline,
+    rejectedCount,
+    pendingSyncCount,
+    lastSyncTime,
+    liveTick,
+    colors,
+  ]);
+
+  const handleWeatherTelemetryPress = async () => {
+    triggerLightHaptic();
+    if (!isOnline) {
+      toast.info(
+        'Clima en modo local',
+        `Mostrando lectura guardada (${weatherTempLabel} • ${weather?.conditionText || 'Soleado'}).`
+      );
+      return;
+    }
+    await refetchWeather();
+    toast.success(
+      'Clima actualizado',
+      `${weatherTempLabel} • ${weather?.conditionText || 'Cielo despejado'} en Andarapa.`
+    );
+  };
+
+  const handleConnectivityControlPress = async () => {
+    triggerLightHaptic();
+    if (!isOnline || rejectedCount > 0) {
+      router.push('/(productor)/offline-queue' as Href);
+      return;
+    }
+    await Promise.all([syncNow(), refetchWeather()]);
+  };
 
   // Actividades filtradas por lote activo (Reductor optimista con 0 ms de latencia visual)
   const displayActivities = useMemo(() => {
@@ -493,26 +613,29 @@ export default function ProductorDashboard() {
   // Saludo personalizado del productor
   const fullName = user?.name || producer?.fullName || 'Productor';
   const isDonFortunato = fullName.toLowerCase().includes('fortunato');
-  const greeting = isDonFortunato
-    ? 'Hola, Don Fortunato'
-    : `Hola, ${fullName.split(' ')[0]}`;
+  const firstName = isDonFortunato ? 'Don Fortunato' : fullName.split(' ')[0];
 
-  const locationTitle = activeParcel?.name
-    ? `${activeParcel.name} • Andarapa`
-    : 'Valle de Andarapa, Apurímac';
+  const locationSubtitle = activeParcel?.name
+    ? activeParcel.name.toLowerCase().startsWith('parcela')
+      ? `${activeParcel.name} • ${activeBranch.name}`
+      : `Parcela ${activeParcel.name} • ${activeBranch.name}`
+    : `${activeBranch.name}, ${activeBranch.region}`;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {/* 1. Header Unificado con Saludo Personalizado */}
       <Header
-        greeting={greeting}
-        location={locationTitle}
+        greeting={`Hola, ${firstName}`}
+        subtitle={locationSubtitle}
         showAvatar={true}
-        onAvatarPress={() => setIsProfileVisible(true)}
+        showThemeToggle={true}
+        onHelpTourPress={() => setIsOnboardingVisible(true)}
+        onAvatarPress={() => setIsProfileModalVisible(true)}
       />
 
-      {/* 2. Barra de Telemetría Altitudinal y Clima (Andean Botanical Precision) */}
+      {/* 2. Barra Minimalista y Simétrica de Telemetría (3 Segmentos Equilibrados) */}
       <View
+        testID="dashboard-telemetry-bar"
         style={[
           styles.telemetryBar,
           {
@@ -521,92 +644,79 @@ export default function ProductorDashboard() {
           },
         ]}
       >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[styles.telemetryScrollContent, isDesktop && styles.telemetryScrollContentDesktop]}
-        >
-          {/* Chip de Telemetría de Altitud (RN-04 / VAL-PROD-001) */}
-          <Badge
-            variant="brand"
-            size="sm"
-            iconName="mountain"
-            label="2,850 m s.n.m."
-            accessibilityLabel="Altitud de Andarapa: 2,850 metros sobre el nivel del mar"
-            style={[
-              styles.telemetryBadge,
-              {
-                backgroundColor: colors.altitudeChipBg,
-                borderColor: colors.primaryBorder,
-                ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
-              },
+        <View style={[styles.telemetryInner, isDesktop && styles.telemetryInnerDesktop]}>
+          {/* Segmento 1: Clima en Tiempo Real */}
+          <Pressable
+            testID="telemetry-weather-btn"
+            onPress={handleWeatherTelemetryPress}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Clima actual: ${weatherTempLabel}, ${weatherConditionLabel}. Toca para actualizar en tiempo real`}
+            style={({ pressed }) => [
+              styles.telemetrySegment,
+              pressed && { opacity: 0.72 },
             ]}
-            textStyle={[
-              styles.telemetryBadgeText,
-              {
-                color: colors.altitudeChipText,
-                ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
-              },
-            ]}
-          />
+          >
+            <Icon
+              name={weather?.iconName || 'sun'}
+              size={13}
+              color={isWeatherRefreshing ? colors.primary : colors.harvest}
+            />
+            <Text style={[styles.telemetryPrimaryValue, { color: colors.text }]}>
+              {weatherTempLabel}
+            </Text>
+            <Text
+              style={[styles.telemetrySecondaryLabel, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
+              {weatherConditionLabel}
+            </Text>
+          </Pressable>
 
-          {/* Chip de Telemetría de Clima (VAL-WEATHER-001) */}
-          <Badge
-            variant="neutral"
-            size="sm"
-            iconName={weather?.iconName || 'sun'}
-            label={weather ? `${Math.round(weather.temperature)}°C • ${weather.conditionText}` : '19°C • Soleado'}
-            accessibilityLabel={`Condición meteorológica: ${weather ? `${Math.round(weather.temperature)} grados celsius, ${weather.conditionText}` : '19 grados celsius, soleado'}`}
-            style={[
-              styles.telemetryBadge,
-              {
-                backgroundColor: colors.weatherChipBg,
-                borderColor: colors.border,
-                ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
-              },
-            ]}
-            textStyle={[
-              styles.telemetryBadgeText,
-              {
-                color: colors.weatherChipText,
-                ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
-              },
-            ]}
-          />
+          <View style={[styles.telemetryDivider, { backgroundColor: colors.border }]} />
 
-          {/* Chip de Ubicación Territorial */}
-          <Badge
-            variant="neutral"
-            size="sm"
-            iconName="parcela"
-            label="Valle Andarapa"
-            accessibilityLabel="Sector territorial: Valle Andarapa"
-            style={[
-              styles.telemetryBadge,
-              {
-                backgroundColor: colors.surfaceSubtle,
-                borderColor: colors.border,
-                ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
-              },
-            ]}
-            textStyle={[
-              styles.telemetryBadgeText,
-              {
-                color: colors.textSecondary,
-                ...(Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : {}),
-              },
-            ]}
-          />
+          {/* Segmento 2: Altitud Andina (RN-04) */}
+          <View style={styles.telemetrySegment}>
+            <Icon name="mountain" size={13} color={colors.primary} />
+            <Text
+              style={[styles.telemetryPrimaryValue, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
+              {altitudeMsnm.toLocaleString('es-PE')} m s.n.m.
+            </Text>
+          </View>
 
-          {/* Chip de Estado de Conectividad Offline / Online */}
-          <Badge
-            variant={isOnline ? 'success' : pendingSyncCount > 0 ? 'warning' : 'neutral'}
-            size="sm"
-            label={isOnline ? 'En línea' : pendingSyncCount > 0 ? `Modo local (${pendingSyncCount})` : 'Sin red'}
-            iconName={isOnline ? 'wifi' : 'wifi_off'}
-            style={Platform.OS === 'web' ? ({ userSelect: 'none' } as any) : undefined}
-          />
-        </ScrollView>
+          <View style={[styles.telemetryDivider, { backgroundColor: colors.border }]} />
+
+          {/* Segmento 3: Estado Online / Offline en Tiempo Real */}
+          <Pressable
+            testID="telemetry-connectivity-pill"
+            onPress={handleConnectivityControlPress}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Estado de conexión y sincronización: ${realtimeConnectivityMeta.label}. Toca para sincronizar o ver cola offline`}
+            style={({ pressed }) => [
+              styles.telemetrySegment,
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <View
+              style={[
+                styles.telemetryStatusDot,
+                { backgroundColor: realtimeConnectivityMeta.dotColor },
+              ]}
+            />
+            <Text
+              style={[
+                styles.telemetryStatusText,
+                { color: realtimeConnectivityMeta.textColor },
+              ]}
+              numberOfLines={1}
+            >
+              {realtimeConnectivityMeta.label}
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       {/* 3. Alerta de Sincronización en Campo si aplica */}
@@ -618,67 +728,81 @@ export default function ProductorDashboard() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.canvas, isDesktop && styles.canvasDesktop]}>
-          {/* ========================================================= */}
           {/* COLUMNA IZQUIERDA: Lote Activo, CTA de Registro y Métricas */}
-          {/* ========================================================= */}
           <View style={[styles.columnWrapper, isDesktop && styles.columnLeftDesktop]}>
-            {/* Tarjeta Simplificada del Lote Activo (Acción Única y Clara) */}
-            <Card
-              variant="default"
-              padding={Spacing.md}
-              radius="lg"
-              style={styles.lotHeroCard}
-            >
-              <View style={styles.lotHeroRow}>
-                <View style={styles.lotBadgeGroup}>
-                  <View
-                    style={[
-                      styles.treeIconWrap,
-                      {
-                        backgroundColor: colors.primarySoft,
-                        borderColor: colors.primaryBorder,
-                      },
-                    ]}
-                  >
-                    <Icon name="arbol" size={20} color={colors.primary} />
-                  </View>
-                  <View style={styles.lotInfoCol}>
-                    <View style={styles.lotHeaderLabelRow}>
-                      <Text style={[styles.lotLabelSmall, { color: colors.textMuted }]}>
-                        LOTE ACTIVO
+            {/* Tarjeta de Parcela y Lote Activo */}
+            <TourTarget id="prod-lot-card" padding={6} radius={16}>
+              <Card
+                variant="default"
+                padding={Spacing.md}
+                radius="lg"
+                style={styles.lotHeroCard}
+              >
+                <View style={styles.lotHeaderTop}>
+                  <View style={styles.lotTitleGroup}>
+                    <View style={styles.lotCodeRow}>
+                      <Text style={[styles.lotHeroCode, { color: colors.text }]}>
+                        {activeLot?.code || 'LOTE-AND-001'}
                       </Text>
-                      <Badge variant="brand" size="sm" label="Palto Hass" />
+                      <Text style={[styles.lotVarietyText, { color: colors.textSecondary }]}>
+                        • Palto {activeLot?.variety ? activeLot.variety.charAt(0).toUpperCase() + activeLot.variety.slice(1).toLowerCase() : 'Hass'}
+                      </Text>
                     </View>
-                    <Text style={[styles.lotHeroCode, { color: colors.text }]}>
-                      {activeLot?.code || 'LOTE-AND-001'}
-                    </Text>
                     <Text style={[styles.lotDetailText, { color: colors.textSecondary }]}>
                       {activeParcel?.name || 'Parcela'} • {activeLot?.treeCount || 0} plantas
                     </Text>
                   </View>
+
+                  <Badge variant="online" size="sm" label="Activo" />
                 </View>
 
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onPress={() => setIsLotModalVisible(true)}
-                  icon={<Icon name="swap" size={14} color={colors.primary} />}
-                  accessibilityLabel="Cambiar de lote de trabajo"
-                >
-                  Cambiar
-                </Button>
-              </View>
-            </Card>
+                <View style={[styles.lotActionsRow, { borderTopColor: colors.border }]}>
+                  <Pressable
+                    onPress={() => router.push(`/(productor)/lot/${activeLot?.id || '1'}` as Href)}
+                    style={({ pressed }) => [
+                      styles.lotInlineAction,
+                      pressed && { opacity: 0.7 },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Ver lote y QR"
+                  >
+                    <Icon name="qr" size={15} color={colors.primary} />
+                    <Text style={[styles.lotInlineActionText, { color: colors.primary }]}>
+                      Ver lote y QR
+                    </Text>
+                  </Pressable>
 
-            {/* BOTÓN PRINCIPAL HERO: REGISTRAR LABOR (68px) */}
-            <HeroRecordLaborButton
-              onPress={() =>
-                router.push({
-                  pathname: '/(productor)/register-activity',
-                  params: { lotId: activeLot?.id || selectedLotId },
-                } as any)
-              }
-            />
+                  <View style={[styles.lotActionDivider, { backgroundColor: colors.border }]} />
+
+                  <Pressable
+                    onPress={() => setIsLotModalVisible(true)}
+                    style={({ pressed }) => [
+                      styles.lotInlineAction,
+                      pressed && { opacity: 0.7 },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cambiar de lote"
+                  >
+                    <Icon name="swap" size={15} color={colors.textSecondary} />
+                    <Text style={[styles.lotInlineActionText, { color: colors.textSecondary }]}>
+                      Cambiar de lote
+                    </Text>
+                  </Pressable>
+                </View>
+              </Card>
+            </TourTarget>
+
+            <TourTarget id="prod-cta-section" padding={4} radius={16}>
+              {/* BOTÓN PRINCIPAL HERO: REGISTRAR LABOR */}
+              <HeroRecordLaborButton
+                onPress={() =>
+                  router.push({
+                    pathname: '/(productor)/register-activity',
+                    params: { lotId: activeLot?.id || selectedLotId },
+                  } as any)
+                }
+              />
+            </TourTarget>
 
             {/* Resumen de Producción del Lote Activo */}
             <Card
@@ -687,100 +811,63 @@ export default function ProductorDashboard() {
               radius="lg"
               style={styles.summaryCard}
             >
-              <View style={styles.summaryHeader}>
-                <View style={styles.summaryTitleRow}>
-                  <Icon name="stats" size={16} color={colors.primary} />
+                <View style={styles.summaryHeader}>
                   <Text style={[styles.summaryTitle, { color: colors.text }]}>
-                    Resumen de tu producción
+                    Resumen de Producción
                   </Text>
+                  {productionMetrics.hasDryMatterData && (
+                    <Badge
+                      variant={productionMetrics.isDryMatterOptimal ? 'success' : 'warning'}
+                      size="sm"
+                      label={`${productionMetrics.avgDryMatter}% M.S.`}
+                      iconName="check_circle"
+                    />
+                  )}
                 </View>
-                {productionMetrics.hasDryMatterData && (
-                  <Badge
-                    variant={productionMetrics.isDryMatterOptimal ? 'success' : 'warning'}
-                    size="sm"
-                    label={`${productionMetrics.avgDryMatter}% M.S.`}
-                    iconName="check_circle"
-                  />
-                )}
-              </View>
 
-              <View style={styles.summaryRow}>
-                {/* Métrica Cosecha */}
-                <Card
-                  variant="flat"
-                  padding={Spacing.sm + 2}
-                  radius="md"
-                  style={[
-                    styles.summaryBox,
-                    {
-                      backgroundColor: colors.surfaceSubtle,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.summaryIconCircle,
-                      {
-                        backgroundColor: colors.harvestSoft,
-                        borderColor: colors.harvest,
-                      },
-                    ]}
-                  >
-                    <Icon name="harvest" size={18} color={colors.harvest} />
+                <View style={[styles.summaryStrip, { borderTopColor: colors.border }]}>
+                  {/* Métrica Cosecha Acumulada */}
+                  <View style={styles.summaryMetricCol}>
+                    <Text style={[styles.summaryMetricLabel, { color: colors.textMuted }]}>
+                      Cosecha Acumulada
+                    </Text>
+                    <View style={styles.summaryMetricValueRow}>
+                      <Text style={[styles.summaryNumber, { color: colors.text }]}>
+                        {productionMetrics.totalHarvestKg}
+                      </Text>
+                      <Text style={[styles.summaryUnitInline, { color: colors.textSecondary }]}>
+                        kg
+                      </Text>
+                    </View>
+                    <Text style={[styles.summarySub, { color: colors.textSecondary }]}>
+                      {productionMetrics.totalHarvestBoxes} jabas cosechadas
+                    </Text>
                   </View>
-                  <Text style={[styles.summaryNumber, { color: colors.text }]}>
-                    {productionMetrics.totalHarvestBoxes > 0 ? `${productionMetrics.totalHarvestBoxes}` : '0'}
-                  </Text>
-                  <Text style={[styles.summaryUnit, { color: colors.harvest }]}>
-                    jabas cosechadas
-                  </Text>
-                  <Text style={[styles.summarySub, { color: colors.textMuted }]}>
-                    ~{productionMetrics.totalHarvestKg} kg de fruta
-                  </Text>
-                </Card>
 
-                {/* Métrica Labores Anotadas */}
-                <Card
-                  variant="flat"
-                  padding={Spacing.sm + 2}
-                  radius="md"
-                  style={[
-                    styles.summaryBox,
-                    {
-                      backgroundColor: colors.surfaceSubtle,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.summaryIconCircle,
-                      {
-                        backgroundColor: colors.primarySoft,
-                        borderColor: colors.primary,
-                      },
-                    ]}
-                  >
-                    <Icon name="fertilizacion" size={18} color={colors.primary} />
+                  <View style={[styles.summaryVerticalHairline, { backgroundColor: colors.border }]} />
+
+                  {/* Métrica Labores Registradas */}
+                  <View style={styles.summaryMetricCol}>
+                    <Text style={[styles.summaryMetricLabel, { color: colors.textMuted }]}>
+                      Labores Registradas
+                    </Text>
+                    <View style={styles.summaryMetricValueRow}>
+                      <Text style={[styles.summaryNumber, { color: colors.text }]}>
+                        {productionMetrics.totalLabors}
+                      </Text>
+                      <Text style={[styles.summaryUnitInline, { color: colors.textSecondary }]}>
+                        labores
+                      </Text>
+                    </View>
+                    <Text style={[styles.summarySub, { color: colors.textSecondary }]}>
+                      {productionMetrics.irrigationCount} riegos • {productionMetrics.fertilizerCount} abonos
+                    </Text>
                   </View>
-                  <Text style={[styles.summaryNumber, { color: colors.text }]}>
-                    {productionMetrics.totalLabors}
-                  </Text>
-                  <Text style={[styles.summaryUnit, { color: colors.primaryDark }]}>
-                    labores anotadas
-                  </Text>
-                  <Text style={[styles.summarySub, { color: colors.textMuted }]}>
-                    {productionMetrics.irrigationCount} riegos • {productionMetrics.fertilizerCount} abonos
-                  </Text>
-                </Card>
-              </View>
-            </Card>
+                </View>
+              </Card>
           </View>
 
-          {/* ========================================================= */}
-          {/* COLUMNA DERECHA: Lista de Labores Recientes Anotadas       */}
-          {/* ========================================================= */}
+          {/* COLUMNA DERECHA: Últimas Labores */}
           <View style={[styles.columnWrapper, isDesktop && styles.columnRightDesktop]}>
             <Card
               variant="default"
@@ -789,13 +876,10 @@ export default function ProductorDashboard() {
               style={styles.historyCard}
             >
               <View style={styles.historyHeader}>
-                <View style={styles.historyHeaderLeft}>
-                  <Icon name="clock" size={18} color={colors.primary} />
-                  <Text style={[styles.historyTitle, { color: colors.text }]}>
-                    Tus últimos trabajos anotados
-                  </Text>
-                </View>
-                {displayActivities.length > 4 ? (
+                <Text style={[styles.historyTitle, { color: colors.text }]}>
+                  Últimas Labores
+                </Text>
+                {displayActivities.length > 0 ? (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -829,17 +913,13 @@ export default function ProductorDashboard() {
                     const photoUri = matchedEvidence?.remoteUrl || matchedEvidence?.localUri;
 
                     return (
-                      <Card
+                      <Pressable
                         key={act.id}
-                        variant="flat"
-                        interactive
-                        radius="md"
-                        padding={Spacing.sm + 2}
-                        style={[
-                          styles.historyItemCard,
+                        style={({ pressed }) => [
+                          styles.historyItemRow,
                           {
-                            backgroundColor: colors.surface,
-                            borderColor: colors.border,
+                            borderTopColor: colors.border,
+                            backgroundColor: pressed ? colors.surfaceSubtle : 'transparent',
                           },
                         ]}
                         onPress={() => {
@@ -853,61 +933,54 @@ export default function ProductorDashboard() {
                         accessibilityRole="button"
                         accessibilityLabel={`Labor ${cfg.title}. ${renderSimpleActivityText(act)}`}
                       >
-                        <View style={styles.historyItemRow}>
-                          {/* Miniatura con foto o icono vectorial Lucide */}
-                          <View
-                            style={[
-                              styles.laborThumbnailWrap,
-                              {
-                                backgroundColor: photoUri ? colors.surfaceSubtle : cfg.bgColor,
-                                borderColor: colors.border,
-                              },
-                            ]}
-                          >
-                            {photoUri ? (
-                              <LaborThumbnail
-                                photoUri={photoUri}
-                                type={act.type}
-                                size={48}
-                                borderRadius={Radius.sm}
-                              />
-                            ) : (
-                              <Icon name={cfg.iconName} size={22} color={cfg.color} />
-                            )}
-                          </View>
+                        <View
+                          style={[
+                            styles.laborThumbnailWrap,
+                            {
+                              backgroundColor: photoUri ? colors.surfaceSubtle : cfg.bgColor,
+                              borderColor: colors.border,
+                            },
+                          ]}
+                        >
+                          {photoUri ? (
+                            <LaborThumbnail
+                              photoUri={photoUri}
+                              type={act.type}
+                              size={36}
+                              borderRadius={Radius.sm}
+                            />
+                          ) : (
+                            <Icon name={cfg.iconName} size={18} color={cfg.color} />
+                          )}
+                        </View>
 
-                          <View style={styles.historyItemTextCol}>
-                            <View style={styles.historyItemTopRow}>
-                              <View style={[styles.laborTypeBadge, { backgroundColor: cfg.bgColor }]}>
-                                <Text style={[styles.historyItemTitle, { color: cfg.color }]}>
-                                  {cfg.title}
-                                </Text>
-                              </View>
-                              <View style={[styles.dateBadge, { backgroundColor: colors.surfaceSubtle }]}>
-                                <Text style={[styles.dateBadgeText, { color: colors.textMuted }]}>
-                                  {formatActivityDate(act.createdAt || act.date)}
-                                </Text>
-                              </View>
-                            </View>
-
+                        <View style={styles.historyItemTextCol}>
+                          <View style={styles.historyItemTitleRow}>
                             <Text
-                              style={[styles.historyItemBody, { color: colors.text }]}
-                              numberOfLines={2}
+                              style={[styles.historyItemTitle, { color: colors.text }]}
+                              numberOfLines={1}
                             >
-                              {renderSimpleActivityText(act)}
+                              {cfg.title}
                             </Text>
-
                             {photoUri ? (
-                              <View style={styles.photoIndicator}>
-                                <Icon name="camera" size={12} color={colors.primary} />
-                                <Text style={[styles.photoIndicatorText, { color: colors.primary }]}>
-                                  Foto de evidencia
-                                </Text>
-                              </View>
+                              <Icon name="camera" size={12} color={colors.primary} />
                             ) : null}
                           </View>
+                          <Text
+                            style={[styles.historyItemBody, { color: colors.textSecondary }]}
+                            numberOfLines={1}
+                          >
+                            {renderSimpleActivityText(act)}
+                          </Text>
                         </View>
-                      </Card>
+
+                        <View style={styles.historyItemRight}>
+                          <Text style={[styles.dateText, { color: colors.textMuted }]}>
+                            {formatActivityDate(act.createdAt || act.date)}
+                          </Text>
+                          <Icon name="chevron_right" size={16} color={colors.textMuted} />
+                        </View>
+                      </Pressable>
                     );
                   })}
                 </View>
@@ -946,8 +1019,8 @@ export default function ProductorDashboard() {
 
       {/* MODAL 4: PERFIL DE USUARIO CON ACCESO A GUÍA */}
       <UserProfileModal
-        visible={isProfileVisible}
-        onClose={() => setIsProfileVisible(false)}
+        visible={isProfileModalVisible}
+        onClose={() => setIsProfileModalVisible(false)}
         user={user}
         onStartOnboarding={() => setIsOnboardingVisible(true)}
         onLogout={async () => {
@@ -968,13 +1041,13 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.sm,
+    paddingTop: Spacing.md,
     paddingBottom: Spacing.xl,
     alignItems: 'center',
   },
   contentDesktop: {
     paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.md,
+    paddingTop: Spacing.lg,
   },
   canvas: {
     width: '100%',
@@ -992,7 +1065,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   columnLeftDesktop: {
-    flex: 1.1,
+    flex: 1,
     gap: Spacing.md,
   },
   columnRightDesktop: {
@@ -1000,124 +1073,134 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
 
-  // Barra de Telemetría Altitudinal y Meteorológica
+  // Barra Minimalista y Simétrica de Telemetría (3 Segmentos Equilibrados)
   telemetryBar: {
     borderBottomWidth: 1,
-    paddingVertical: Spacing.xs + 2,
-    paddingHorizontal: Spacing.md,
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: Spacing.sm,
     zIndex: 10,
   },
-  telemetryScrollContent: {
+  telemetryInner: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    justifyContent: 'space-between',
   },
-  telemetryScrollContentDesktop: {
+  telemetryInnerDesktop: {
+    maxWidth: 1200,
+  },
+  telemetrySegment: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 4,
+    minWidth: 0,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
-  telemetryBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  telemetryBadgeText: {
+  telemetryPrimaryValue: {
     fontFamily: Fonts.mono,
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
-    letterSpacing: 0.2,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.1,
   },
-  telemetryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+  telemetrySecondaryLabel: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    fontWeight: '500',
+    flexShrink: 1,
+  },
+  telemetryDivider: {
+    width: 1,
+    height: 14,
+    flexShrink: 0,
+  },
+  telemetryStatusDot: {
+    width: 6,
+    height: 6,
     borderRadius: Radius.full,
-    borderWidth: 1,
+    flexShrink: 0,
   },
-  telemetryChipText: {
-    fontFamily: Fonts.mono,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.2,
+  telemetryStatusText: {
+    fontFamily: Fonts.body,
+    fontSize: 11.5,
+    fontWeight: '600',
+    letterSpacing: -0.1,
   },
 
-  // Tarjeta de Lote Activo
+  // Tarjeta de Parcela y Lote Activo
   lotHeroCard: {
     width: '100%',
-  },
-  lotHeroRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     gap: Spacing.sm,
   },
-  lotInfoCol: {
-    justifyContent: 'center',
-    gap: 2,
-    flex: 1,
-  },
-  lotHeroTop: {
+  lotHeaderTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
   },
-  lotBadgeGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+  lotTitleGroup: {
     flex: 1,
+    gap: 2,
   },
-  treeIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  lotHeaderLabelRow: {
+  lotCodeRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  lotLabelSmall: {
-    fontFamily: Fonts.heading,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.6,
+    alignItems: 'baseline',
+    gap: 6,
   },
   lotHeroCode: {
-    fontFamily: Fonts.heading,
-    fontSize: 20,
-    fontWeight: '800',
+    fontFamily: Fonts.mono,
+    fontSize: 18,
+    fontWeight: '700',
     letterSpacing: -0.3,
-    marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
-  lotInfoDivider: {
-    height: 1,
-    marginVertical: Spacing.sm,
-  },
-  lotDetailsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  lotSpecsGroup: {
-    flex: 1,
-    minWidth: 160,
-  },
-  lotDetailText: {
+  lotVarietyText: {
     fontFamily: Fonts.body,
     fontSize: 13,
     fontWeight: '500',
-    lineHeight: 18,
+  },
+  lotDetailText: {
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    fontWeight: '400',
+    marginTop: 2,
+  },
+  lotActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    paddingTop: Spacing.xs,
+    marginTop: 2,
+  },
+  lotInlineAction: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+  },
+  lotInlineActionText: {
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  lotActionDivider: {
+    width: 1,
+    height: 18,
   },
 
-  // Hero CTA Botón Gigante (68px)
+  // Hero CTA Botón Principal
   heroRecordBtn: {
-    minHeight: 68,
+    minHeight: 62,
     borderRadius: Radius.lg,
     borderWidth: 1,
     paddingHorizontal: Spacing.md,
@@ -1125,40 +1208,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
   heroBtnLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    flex: 1,
   },
   heroBtnIconBox: {
-    width: 46,
-    height: 46,
+    width: 40,
+    height: 40,
     borderRadius: Radius.md,
     justifyContent: 'center',
     alignItems: 'center',
   },
   heroBtnTextCol: {
     justifyContent: 'center',
+    flex: 1,
   },
   heroBtnTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 17,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '700',
     letterSpacing: 0.3,
   },
   heroBtnSubtitle: {
     fontFamily: Fonts.body,
     fontSize: 12,
-    marginTop: 2,
-    fontWeight: '500',
-  },
-  heroBtnPlusCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.full,
-    justifyContent: 'center',
-    alignItems: 'center',
+    marginTop: 1,
+    fontWeight: '400',
   },
 
   // Resumen de Producción
@@ -1171,87 +1250,86 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  summaryTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   summaryTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
-  summaryRow: {
+  summaryStrip: {
     flexDirection: 'row',
-    gap: Spacing.sm,
+    alignItems: 'stretch',
+    borderTopWidth: 1,
+    paddingTop: Spacing.sm,
   },
-  summaryBox: {
+  summaryMetricCol: {
     flex: 1,
-    alignItems: 'center',
-  },
-  summaryIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 6,
+    gap: 2,
+  },
+  summaryVerticalHairline: {
+    width: 1,
+    marginHorizontal: Spacing.md,
+  },
+  summaryMetricLabel: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  summaryMetricValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
+    marginTop: 2,
   },
   summaryNumber: {
     fontFamily: Fonts.mono,
-    fontSize: 26,
-    fontWeight: '800',
-    lineHeight: 30,
-  },
-  summaryUnit: {
-    fontFamily: Fonts.heading,
-    fontSize: 13,
+    fontSize: 22,
     fontWeight: '700',
-    marginTop: 2,
-    textAlign: 'center',
+    lineHeight: 26,
+    fontVariant: ['tabular-nums'],
+  },
+  summaryUnitInline: {
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    fontWeight: '500',
   },
   summarySub: {
     fontFamily: Fonts.body,
     fontSize: 11,
-    marginTop: 2,
-    textAlign: 'center',
+    marginTop: 1,
   },
 
-  // Historial de Labores Anotadas
+  // Últimas Labores
   historyCard: {
     width: '100%',
-    gap: Spacing.sm,
+    gap: Spacing.xs,
   },
   historyHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  historyHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    marginBottom: 4,
   },
   historyTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
   historyList: {
-    gap: 8,
-  },
-  historyItemCard: {
-    minHeight: 64,
+    width: '100%',
   },
   historyItemRow: {
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
   laborThumbnailWrap: {
-    width: 48,
-    height: 48,
+    width: 36,
+    height: 36,
     borderRadius: Radius.sm,
     borderWidth: 1,
     alignItems: 'center',
@@ -1260,49 +1338,33 @@ const styles = StyleSheet.create({
   },
   historyItemTextCol: {
     flex: 1,
+    gap: 2,
   },
-  historyItemTopRow: {
+  historyItemTitleRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
-  },
-  laborTypeBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: Radius.xs,
+    gap: 6,
   },
   historyItemTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-  },
-  dateBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: Radius.full,
-  },
-  dateBadgeText: {
-    fontFamily: Fonts.body,
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
   },
   historyItemBody: {
     fontFamily: Fonts.body,
-    fontSize: 13,
-    lineHeight: 17,
+    fontSize: 12,
+    lineHeight: 16,
   },
-  photoIndicator: {
+  historyItemRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 4,
   },
-  photoIndicatorText: {
-    fontFamily: Fonts.body,
+  dateText: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
 
   // Skeleton de Header

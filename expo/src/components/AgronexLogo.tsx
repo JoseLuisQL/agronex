@@ -1,5 +1,5 @@
 // expo/src/components/AgronexLogo.tsx
-// Identidad Corporativa Oficial Minimalista y Simétrica — AGRONEX
+// Identidad Corporativa Oficial Minimalista y Simétrica - AGRONEX
 // Variantes: 'principal' (Vertical), 'horizontal' (Panorámico), 'symbol' / 'favicon' (Isotipo 1:1)
 // Diseño 100% simétrico, sin contenedor de fondo y sin textos secundarios sobrecargados.
 

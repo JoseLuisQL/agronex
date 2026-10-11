@@ -113,13 +113,13 @@ export function Switch({
     [disabled, onValueChange, value]
   );
 
-  // Colores del riel
+  // Colores del riel (100% tokens de tema, cero hex mágicos)
   const activeTrackColor = trackColor?.true || colors.primary;
   const inactiveTrackColor =
     trackColor?.false || (isDark ? colors.surfaceSubtle : colors.borderStrong);
   const activeBorderColor = isDark ? colors.primaryBorder : colors.primaryDark;
   const inactiveBorderColor = colors.border;
-  const finalThumbColor = thumbColor || '#FFFFFF';
+  const finalThumbColor = thumbColor || colors.onPrimary;
 
   // Animación del thumb (desplazamiento horizontal)
   const thumbAnimatedStyle = useAnimatedStyle(() => {
@@ -189,7 +189,7 @@ export function Switch({
               height: thumbSize,
               borderRadius: thumbSize / 2,
               backgroundColor: finalThumbColor,
-              shadowColor: isDark ? '#000000' : '#141A15',
+              shadowColor: colors.text,
             },
             thumbAnimatedStyle,
           ]}
@@ -204,7 +204,16 @@ export function Switch({
 
   return (
     <View style={[styles.containerRow, style]}>
-      <View style={styles.textContainer}>
+      <Pressable
+        disabled={disabled}
+        onPress={handlePress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={[
+          styles.textContainer,
+          Platform.OS === 'web' ? ({ cursor: disabled ? 'not-allowed' : 'pointer' } as any) : null,
+        ]}
+      >
         {label ? (
           <Text variant="body" weight="medium" style={{ color: colors.text }}>
             {label}
@@ -218,7 +227,7 @@ export function Switch({
             {description}
           </Text>
         ) : null}
-      </View>
+      </Pressable>
       <View style={styles.controlContainer}>{switchControl}</View>
     </View>
   );

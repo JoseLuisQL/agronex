@@ -5,6 +5,8 @@
 // y prohibición estricta de emojis y guiones largos (VAL-CROSS-002).
 
 import { describe, expect, it } from 'bun:test';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import { lightColors, darkColors } from '../src/theme/colors';
 import { Spacing, Radius } from '../src/theme/tokens';
 import type { Activity, CosechaData, Evidence } from '../../packages/contracts/src';
@@ -316,6 +318,20 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-
       expect(darkColors.surface).toBe('#141A15');
       expect(darkColors.primary).toBe('#1F6B43');
       expect(darkColors.text).toBe('#F8FAF8');
+    });
+
+    it('integra LotGpsMapCard y cumple Cero Emojis / Cero Em-Dashes en el código fuente real de trace/[token].tsx', () => {
+      const tracePath = resolve(__dirname, '../app/trace/[token].tsx');
+      const code = readFileSync(tracePath, 'utf8');
+
+      expect(code).toContain('LotGpsMapCard');
+      expect(code).toContain('public-trace-lot-gps-map-card');
+      expect(code).toContain('EvidenceInspectModal');
+      expect(code).toContain('QRCode');
+      expect(code).not.toContain('—');
+
+      const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
+      expect(emojiRegex.test(code)).toBe(false);
     });
   });
 });

@@ -1,12 +1,11 @@
 // expo/src/components/ui/AdminBottomNav.tsx
 // Barra de Navegación Inferior Ergonómica de 64px para Administrador (<1024px)
-// Andean Botanical Precision • Cero Emojis • Cero Em-Dashes • Iconografía Vectorial Unificada (Lucide)
+// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Iconografía Vectorial Unificada (Lucide)
 // Cumple con VAL-ADMIN-NAV-001 y objetivos táctiles mínimos de 44x44px (WCAG 2.5.5)
 
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   Pressable,
   Modal,
   StyleSheet,
@@ -22,6 +21,7 @@ import { Icon, type SemanticIconName } from '../../theme/icons';
 import { useApp } from '../../context/AppProvider';
 import { useToast } from '../../context/ToastContext';
 import { OnboardingGuideModal } from '../modals/OnboardingGuideModal';
+import { CalligraphRNText as Text } from './CalligraphText';
 
 export interface AdminBottomNavProps {
   style?: StyleProp<ViewStyle>;
@@ -30,16 +30,30 @@ export interface AdminBottomNavProps {
 interface BottomNavItem {
   id: string;
   label: string;
+  subtitle?: string;
   iconName: SemanticIconName;
   route?: Href;
   isAction?: boolean;
 }
 
+interface SheetDestinationItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  iconName: SemanticIconName;
+  route: Href;
+  activeMatch: string;
+}
+
 export function AdminBottomNav({ style }: AdminBottomNavProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { colors, isDark, toggleTheme } = useTheme();
-  const { user, isOnline, syncNow, logout } = useApp();
+  const { colors, isDark, toggleTheme } = useTheme() as ReturnType<typeof useTheme> & {
+    colors: ReturnType<typeof useTheme>['colors'] & {
+      overlay?: string;
+    };
+  };
+  const { syncNow, logout } = useApp();
   const toast = useToast();
 
   const [isMoreSheetOpen, setIsMoreSheetOpen] = useState(false);
@@ -50,6 +64,7 @@ export function AdminBottomNav({ style }: AdminBottomNavProps) {
     {
       id: 'inicio',
       label: 'Inicio',
+      subtitle: 'Resumen',
       iconName: 'layout_dashboard',
       route: '/(admin)',
     },
@@ -78,6 +93,34 @@ export function AdminBottomNav({ style }: AdminBottomNavProps) {
       isAction: true,
     },
   ];
+
+  const coreSheetDestinations: SheetDestinationItem[] = [
+    {
+      id: 'users',
+      title: 'Usuarios y Accesos',
+      subtitle: 'Padrón de cuentas, credenciales y roles del sistema',
+      iconName: 'user',
+      route: '/(admin)/users',
+      activeMatch: 'users',
+    },
+    {
+      id: 'settings',
+      title: 'Configuración del Sistema',
+      subtitle: 'Entorno de pruebas/producción, mantenimiento y temas',
+      iconName: 'settings',
+      route: '/(admin)/settings',
+      activeMatch: 'settings',
+    },
+  ];
+
+  const thesisSheetDestination: SheetDestinationItem = {
+    id: 'research',
+    title: 'Investigación Científica - Investigación (Tesis)',
+    subtitle: 'Módulo aislado: Pretest y Postest, matriz N=14 y SPSS',
+    iconName: 'research',
+    route: '/(admin)/research',
+    activeMatch: 'research',
+  };
 
   // Comprobar si un ítem está activo
   const isItemActive = (item: BottomNavItem): boolean => {
@@ -184,27 +227,25 @@ export function AdminBottomNav({ style }: AdminBottomNavProps) {
                 },
                 pressed && {
                   opacity: 0.85,
-                  transform: [{ scale: 0.96 }],
+                  transform: [{ scale: 0.97 }],
                 },
               ]}
             >
               {/* Indicador superior de estado activo */}
-              {active ? (
-                <View
-                  style={[
-                    styles.activeTopPill,
-                    { backgroundColor: colors.primary },
-                  ]}
-                />
-              ) : (
-                <View style={styles.inactiveTopPill} />
-              )}
+              <View
+                style={[
+                  styles.topIndicator,
+                  {
+                    backgroundColor: active ? colors.primary : 'transparent',
+                  },
+                ]}
+              />
 
               <View style={styles.iconContainer}>
                 <Icon
                   name={item.iconName}
-                  size={20}
-                  color={active ? colors.primaryDark : colors.textSecondary}
+                  size={19}
+                  color={active ? colors.primary : colors.textSecondary}
                 />
               </View>
 
@@ -212,8 +253,8 @@ export function AdminBottomNav({ style }: AdminBottomNavProps) {
                 style={[
                   styles.tabLabel,
                   {
-                    color: active ? colors.primaryDark : colors.textSecondary,
-                    fontWeight: active ? '700' : '600',
+                    color: active ? colors.primary : colors.textSecondary,
+                    fontWeight: active ? '600' : '500',
                   },
                 ]}
                 numberOfLines={1}
@@ -233,7 +274,10 @@ export function AdminBottomNav({ style }: AdminBottomNavProps) {
         onRequestClose={() => setIsMoreSheetOpen(false)}
       >
         <Pressable
-          style={styles.modalBackdrop}
+          style={[
+            styles.modalBackdrop,
+            { backgroundColor: colors.overlay || colors.surfaceDim },
+          ]}
           onPress={() => setIsMoreSheetOpen(false)}
         >
           <Pressable
@@ -248,383 +292,314 @@ export function AdminBottomNav({ style }: AdminBottomNavProps) {
               e.stopPropagation();
             }}
           >
-                {/* Agarradera / Drag Handle superior */}
-                <View style={styles.dragHandleContainer}>
-                  <View
+            {/* Agarradera / Drag Handle superior */}
+            <View style={styles.dragHandleContainer}>
+              <View
+                style={[
+                  styles.dragHandle,
+                  { backgroundColor: colors.borderStrong },
+                ]}
+              />
+            </View>
+
+            {/* Cabecera del Panel Más */}
+            <View
+              style={[
+                styles.sheetHeader,
+                { borderBottomColor: colors.border },
+              ]}
+            >
+              <View style={styles.sheetHeaderLeft}>
+                <Icon name="menu" size={18} color={colors.primary} />
+                <View>
+                  <Text style={[styles.sheetTitle, { color: colors.text }]}>
+                    Accesos Rápidos y Sistema
+                  </Text>
+                  <Text
                     style={[
-                      styles.dragHandle,
-                      { backgroundColor: colors.borderStrong },
+                      styles.sheetSubtitle,
+                      { color: colors.textSecondary },
                     ]}
-                  />
+                  >
+                    Módulos de administración - Andarapa OS
+                  </Text>
                 </View>
+              </View>
 
-                {/* Cabecera del Panel Más */}
-                <View
-                  style={[
-                    styles.sheetHeader,
-                    { borderBottomColor: colors.border },
-                  ]}
-                >
-                  <View style={styles.sheetHeaderLeft}>
-                    <View
-                      style={[
-                        styles.sheetHeaderIconBox,
-                        {
-                          backgroundColor: colors.primarySoft,
-                          borderColor: colors.primaryBorder,
-                        },
-                      ]}
-                    >
-                      <Icon name="menu" size={18} color={colors.primary} />
-                    </View>
-                    <View>
+              <Pressable
+                onPress={() => setIsMoreSheetOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar panel"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={({ pressed }) => [
+                  styles.sheetCloseButton,
+                  {
+                    backgroundColor: pressed
+                      ? colors.surfaceSubtle
+                      : 'transparent',
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Icon name="close" size={16} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+
+            {/* Lista de Enlaces Directos Secundarios */}
+            <ScrollView
+              style={styles.sheetScroll}
+              contentContainerStyle={styles.sheetScrollContent}
+              showsVerticalScrollIndicator={false}
+            >
+              <Text style={[styles.sheetSectionLabel, { color: colors.textMuted }]}>
+                ADMINISTRACIÓN DEL SISTEMA
+              </Text>
+
+              {coreSheetDestinations.map((dest) => {
+                const isDestActive = pathname.includes(dest.activeMatch);
+                return (
+                  <Pressable
+                    key={dest.id}
+                    onPress={() => handleNavigateFromSheet(dest.route)}
+                    accessibilityRole="button"
+                    accessibilityLabel={dest.title}
+                    style={({ pressed }) => [
+                      styles.menuItemRow,
+                      {
+                        backgroundColor: isDestActive
+                          ? colors.primarySoft
+                          : colors.surface,
+                        borderColor: isDestActive
+                          ? colors.primary
+                          : colors.border,
+                      },
+                      pressed && styles.menuItemPressed,
+                    ]}
+                  >
+                    <Icon
+                      name={dest.iconName}
+                      size={18}
+                      color={isDestActive ? colors.primary : colors.textSecondary}
+                    />
+                    <View style={styles.menuItemContent}>
                       <Text
-                        style={[styles.sheetTitle, { color: colors.text }]}
+                        style={[
+                          styles.menuItemTitle,
+                          {
+                            color: isDestActive ? colors.primary : colors.text,
+                          },
+                        ]}
                       >
-                        Módulos y Herramientas
+                        {dest.title}
                       </Text>
                       <Text
                         style={[
-                          styles.sheetSubtitle,
+                          styles.menuItemDesc,
                           { color: colors.textSecondary },
                         ]}
                       >
-                        Accesos directos de administración • Andarapa OS
+                        {dest.subtitle}
                       </Text>
                     </View>
-                  </View>
+                    <Icon
+                      name="chevron_right"
+                      size={16}
+                      color={colors.textMuted}
+                    />
+                  </Pressable>
+                );
+              })}
 
-                  <Pressable
-                    onPress={() => setIsMoreSheetOpen(false)}
-                    accessibilityRole="button"
-                    accessibilityLabel="Cerrar panel"
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    style={({ pressed }) => [
-                      styles.sheetCloseButton,
-                      {
-                        backgroundColor: pressed
-                          ? colors.border
-                          : colors.surfaceSubtle,
-                        borderColor: colors.border,
-                      },
+              {/* Guía del Sistema (VAL-ONBOARD-001) */}
+              <Pressable
+                onPress={() => {
+                  setIsMoreSheetOpen(false);
+                  setIsGuideModalVisible(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Guía del Sistema"
+                testID="admin-bottom-nav-guide-btn"
+                style={({ pressed }) => [
+                  styles.menuItemRow,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  },
+                  pressed && styles.menuItemPressed,
+                ]}
+              >
+                <Icon name="book_open" size={18} color={colors.textSecondary} />
+                <View style={styles.menuItemContent}>
+                  <Text style={[styles.menuItemTitle, { color: colors.text }]}>
+                    Guía del Sistema
+                  </Text>
+                  <Text
+                    style={[
+                      styles.menuItemDesc,
+                      { color: colors.textSecondary },
                     ]}
                   >
-                    <Icon name="close" size={16} color={colors.textSecondary} />
-                  </Pressable>
+                    Recorrido interactivo de funciones clave para administración
+                  </Text>
                 </View>
+                <Icon
+                  name="chevron_right"
+                  size={16}
+                  color={colors.textMuted}
+                />
+              </Pressable>
 
-                {/* Lista de Enlaces Directos Secundarios */}
-                <ScrollView
-                  style={styles.sheetScroll}
-                  contentContainerStyle={styles.sheetScrollContent}
-                  showsVerticalScrollIndicator={false}
-                >
-                  {/* Destino 1: Usuarios y Accesos */}
-                  <Pressable
-                    onPress={() => handleNavigateFromSheet('/(admin)/users')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Usuarios y Accesos"
-                    style={({ pressed }) => [
-                      styles.menuItemCard,
-                      {
-                        backgroundColor: pathname.includes('users')
-                          ? colors.primarySoft
-                          : colors.surfaceSubtle,
-                        borderColor: pathname.includes('users')
-                          ? colors.primary
-                          : colors.border,
-                      },
-                      pressed && styles.menuItemPressed,
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.menuItemIconBox,
+              {/* Sección Separada Exclusiva para Tesis e Investigación */}
+              <View style={[styles.thesisSheetSection, { borderTopColor: colors.border }]}>
+                <Text style={[styles.sheetSectionLabel, { color: colors.textMuted }]}>
+                  MÓDULO DE TESIS E INVESTIGACIÓN (AISLADO)
+                </Text>
+
+                {(() => {
+                  const isThesisActive = pathname.includes(thesisSheetDestination.activeMatch);
+                  return (
+                    <Pressable
+                      onPress={() => handleNavigateFromSheet(thesisSheetDestination.route)}
+                      accessibilityRole="button"
+                      accessibilityLabel={thesisSheetDestination.title}
+                      style={({ pressed }) => [
+                        styles.menuItemRow,
                         {
-                          backgroundColor: pathname.includes('users')
-                            ? colors.surface
-                            : colors.surface,
-                          borderColor: colors.border,
+                          backgroundColor: isThesisActive
+                            ? colors.primarySoft
+                            : colors.surfaceSubtle,
+                          borderColor: isThesisActive
+                            ? colors.primary
+                            : colors.border,
                         },
+                        pressed && styles.menuItemPressed,
                       ]}
                     >
-                      <Icon name="user" size={20} color={colors.primary} />
-                    </View>
-                    <View style={styles.menuItemContent}>
-                      <Text
-                        style={[styles.menuItemTitle, { color: colors.text }]}
-                      >
-                        Usuarios y Accesos
-                      </Text>
-                      <Text
-                        style={[
-                          styles.menuItemDesc,
-                          { color: colors.textSecondary },
-                        ]}
-                      >
-                        Padrón de cuentas, credenciales y roles del sistema
-                      </Text>
-                    </View>
-                    <Icon
-                      name="chevron_right"
-                      size={18}
-                      color={colors.textSecondary}
-                    />
-                  </Pressable>
+                      <Icon
+                        name={thesisSheetDestination.iconName}
+                        size={18}
+                        color={isThesisActive ? colors.primary : colors.textSecondary}
+                      />
+                      <View style={styles.menuItemContent}>
+                        <Text
+                          style={[
+                            styles.menuItemTitle,
+                            {
+                              color: isThesisActive ? colors.primary : colors.text,
+                            },
+                          ]}
+                        >
+                          {thesisSheetDestination.title}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.menuItemDesc,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          {thesisSheetDestination.subtitle}
+                        </Text>
+                      </View>
+                      <Icon
+                        name="chevron_right"
+                        size={16}
+                        color={colors.textMuted}
+                      />
+                    </Pressable>
+                  );
+                })()}
+              </View>
 
-                  {/* Destino 2: Investigación Científica (Tesis SPSS) */}
+              {/* Acciones Rápidas del Sistema */}
+              <View style={[styles.quickActionsSection, { borderTopColor: colors.border }]}>
+                <View style={styles.quickActionsRow}>
+                  {/* Sincronizar Datos Ahora */}
                   <Pressable
-                    onPress={() => handleNavigateFromSheet('/(admin)/research')}
+                    onPress={handleSyncFromSheet}
                     accessibilityRole="button"
-                    accessibilityLabel="Investigación Científica SPSS"
+                    accessibilityLabel="Sincronizar Datos Ahora"
                     style={({ pressed }) => [
-                      styles.menuItemCard,
-                      {
-                        backgroundColor: pathname.includes('research')
-                          ? colors.primarySoft
-                          : colors.surfaceSubtle,
-                        borderColor: pathname.includes('research')
-                          ? colors.primary
-                          : colors.border,
-                      },
-                      pressed && styles.menuItemPressed,
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.menuItemIconBox,
-                        {
-                          backgroundColor: pathname.includes('research')
-                            ? colors.surface
-                            : colors.surface,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    >
-                      <Icon name="flask" size={20} color={colors.primary} />
-                    </View>
-                    <View style={styles.menuItemContent}>
-                      <Text
-                        style={[styles.menuItemTitle, { color: colors.text }]}
-                      >
-                        Investigación Científica
-                      </Text>
-                      <Text
-                        style={[
-                          styles.menuItemDesc,
-                          { color: colors.textSecondary },
-                        ]}
-                      >
-                        Evaluaciones Pretest y Postest, matriz N=14 y SPSS
-                      </Text>
-                    </View>
-                    <Icon
-                      name="chevron_right"
-                      size={18}
-                      color={colors.textSecondary}
-                    />
-                  </Pressable>
-
-                  {/* Destino 3: Configuración del Sistema */}
-                  <Pressable
-                    onPress={() => handleNavigateFromSheet('/(admin)/settings')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Configuración del Sistema"
-                    style={({ pressed }) => [
-                      styles.menuItemCard,
-                      {
-                        backgroundColor: pathname.includes('settings')
-                          ? colors.primarySoft
-                          : colors.surfaceSubtle,
-                        borderColor: pathname.includes('settings')
-                          ? colors.primary
-                          : colors.border,
-                      },
-                      pressed && styles.menuItemPressed,
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.menuItemIconBox,
-                        {
-                          backgroundColor: pathname.includes('settings')
-                            ? colors.surface
-                            : colors.surface,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    >
-                      <Icon name="settings" size={20} color={colors.primary} />
-                    </View>
-                    <View style={styles.menuItemContent}>
-                      <Text
-                        style={[styles.menuItemTitle, { color: colors.text }]}
-                      >
-                        Configuración del Sistema
-                      </Text>
-                      <Text
-                        style={[
-                          styles.menuItemDesc,
-                          { color: colors.textSecondary },
-                        ]}
-                      >
-                        Entorno de pruebas/producción, mantenimiento y temas
-                      </Text>
-                    </View>
-                    <Icon
-                      name="chevron_right"
-                      size={18}
-                      color={colors.textSecondary}
-                    />
-                  </Pressable>
-
-                  {/* Destino 4: Guía del Sistema (VAL-ONBOARD-001) */}
-                  <Pressable
-                    onPress={() => {
-                      setIsMoreSheetOpen(false);
-                      setIsGuideModalVisible(true);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Guía del Sistema"
-                    testID="admin-bottom-nav-guide-btn"
-                    style={({ pressed }) => [
-                      styles.menuItemCard,
+                      styles.quickActionBtn,
                       {
                         backgroundColor: colors.surfaceSubtle,
                         borderColor: colors.border,
                       },
-                      pressed && styles.menuItemPressed,
+                      pressed && { opacity: 0.8 },
                     ]}
                   >
-                    <View
-                      style={[
-                        styles.menuItemIconBox,
-                        {
-                          backgroundColor: colors.surface,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    >
-                      <Icon name="book_open" size={20} color={colors.primary} />
-                    </View>
-                    <View style={styles.menuItemContent}>
-                      <Text
-                        style={[styles.menuItemTitle, { color: colors.text }]}
-                      >
-                        Guía del Sistema
-                      </Text>
-                      <Text
-                        style={[
-                          styles.menuItemDesc,
-                          { color: colors.textSecondary },
-                        ]}
-                      >
-                        Recorrido interactivo de funciones clave para administración
-                      </Text>
-                    </View>
-                    <Icon
-                      name="chevron_right"
-                      size={18}
-                      color={colors.textSecondary}
-                    />
-                  </Pressable>
-
-                  {/* Acciones Rápidas del Sistema */}
-                  <View style={styles.quickActionsSection}>
+                    <Icon name="sync" size={15} color={colors.primary} />
                     <Text
                       style={[
-                        styles.quickActionsTitle,
-                        { color: colors.textSecondary },
+                        styles.quickActionText,
+                        { color: colors.text },
                       ]}
+                      numberOfLines={1}
                     >
-                      ACCIONES DEL SISTEMA
+                      Sincronizar Datos Ahora
                     </Text>
+                  </Pressable>
 
-                    <View style={styles.quickActionsRow}>
-                      {/* Sincronizar */}
-                      <Pressable
-                        onPress={handleSyncFromSheet}
-                        accessibilityRole="button"
-                        accessibilityLabel="Sincronizar datos"
-                        style={({ pressed }) => [
-                          styles.quickActionBtn,
-                          {
-                            backgroundColor: colors.surfaceSubtle,
-                            borderColor: colors.border,
-                          },
-                          pressed && { opacity: 0.8 },
-                        ]}
-                      >
-                        <Icon name="refresh" size={16} color={colors.primary} />
-                        <Text
-                          style={[
-                            styles.quickActionText,
-                            { color: colors.text },
-                          ]}
-                        >
-                          Sincronizar
-                        </Text>
-                      </Pressable>
+                  {/* Conmutar Tema */}
+                  <Pressable
+                    onPress={toggleTheme}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cambiar tema"
+                    style={({ pressed }) => [
+                      styles.quickActionBtn,
+                      {
+                        backgroundColor: colors.surfaceSubtle,
+                        borderColor: colors.border,
+                      },
+                      pressed && { opacity: 0.8 },
+                    ]}
+                  >
+                    <Icon
+                      name={isDark ? 'sun' : 'moon'}
+                      size={15}
+                      color={isDark ? colors.warning : colors.textSecondary}
+                    />
+                    <Text
+                      style={[
+                        styles.quickActionText,
+                        { color: colors.text },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {isDark ? 'Modo Claro' : 'Modo Oscuro'}
+                    </Text>
+                  </Pressable>
 
-                      {/* Conmutar Tema */}
-                      <Pressable
-                        onPress={toggleTheme}
-                        accessibilityRole="button"
-                        accessibilityLabel="Cambiar tema"
-                        style={({ pressed }) => [
-                          styles.quickActionBtn,
-                          {
-                            backgroundColor: colors.surfaceSubtle,
-                            borderColor: colors.border,
-                          },
-                          pressed && { opacity: 0.8 },
-                        ]}
-                      >
-                        <Icon
-                          name={isDark ? 'sun' : 'moon'}
-                          size={16}
-                          color={isDark ? colors.warning : colors.textSecondary}
-                        />
-                        <Text
-                          style={[
-                            styles.quickActionText,
-                            { color: colors.text },
-                          ]}
-                        >
-                          {isDark ? 'Modo Claro' : 'Modo Oscuro'}
-                        </Text>
-                      </Pressable>
-
-                      {/* Cerrar Sesión */}
-                      <Pressable
-                        onPress={handleLogoutFromSheet}
-                        accessibilityRole="button"
-                        accessibilityLabel="Cerrar sesión"
-                        style={({ pressed }) => [
-                          styles.quickActionBtn,
-                          {
-                            backgroundColor: colors.surfaceSubtle,
-                            borderColor: colors.border,
-                          },
-                          pressed && { opacity: 0.8 },
-                        ]}
-                      >
-                        <Icon name="logout" size={16} color={colors.danger} />
-                        <Text
-                          style={[
-                            styles.quickActionText,
-                            { color: colors.danger },
-                          ]}
-                        >
-                          Salir
-                        </Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                </ScrollView>
-              </Pressable>
-            </Pressable>
-          </Modal>
+                  {/* Cerrar Sesión */}
+                  <Pressable
+                    onPress={handleLogoutFromSheet}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cerrar Sesión"
+                    style={({ pressed }) => [
+                      styles.quickActionBtn,
+                      {
+                        backgroundColor: colors.dangerSoft,
+                        borderColor: colors.border,
+                      },
+                      pressed && { opacity: 0.8 },
+                    ]}
+                  >
+                    <Icon name="logout" size={15} color={colors.danger} />
+                    <Text
+                      style={[
+                        styles.quickActionText,
+                        { color: colors.danger },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      Cerrar Sesión
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Modal de Guía de Primer Uso */}
       <OnboardingGuideModal
@@ -638,8 +613,8 @@ export function AdminBottomNav({ style }: AdminBottomNavProps) {
 
 const styles = StyleSheet.create({
   bottomBarContainer: {
-    height: 64, // Exacto 64px ergonómico oficial (VAL-ADMIN-NAV-001)
-    borderTopWidth: 1, // 1px hairline border
+    height: 64,
+    borderTopWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
@@ -653,33 +628,27 @@ const styles = StyleSheet.create({
         right: 0,
         zIndex: 50,
         width: '100%',
-        boxShadow: '0 -2px 10px rgba(0,0,0,0.03)',
       } as any,
     }),
   },
   navTabButton: {
     minWidth: 56,
-    minHeight: 52, // Garantiza área táctil superior a 44x44px (WCAG 2.5.5)
+    minHeight: 52,
     flex: 1,
     maxWidth: 84,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
     paddingVertical: 2,
-    borderRadius: Radius.md,
+    borderRadius: Radius.sm,
     position: 'relative',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
-  activeTopPill: {
-    width: 20,
-    height: 3,
+  topIndicator: {
+    width: 18,
+    height: 2,
     borderRadius: Radius.full,
-    marginBottom: 2,
-  },
-  inactiveTopPill: {
-    width: 20,
-    height: 3,
-    marginBottom: 2,
+    marginBottom: 3,
   },
   iconContainer: {
     alignItems: 'center',
@@ -693,20 +662,19 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(10, 36, 20, 0.65)',
     justifyContent: 'flex-end',
   },
   sheetContainer: {
     width: '100%',
     maxWidth: 600,
     alignSelf: 'center',
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+    borderTopLeftRadius: Radius.lg,
+    borderTopRightRadius: Radius.lg,
     borderTopWidth: 1,
     borderLeftWidth: 1,
     borderRightWidth: 1,
     maxHeight: '80%',
-    ...Shadows.tactile2,
+    ...Shadows.dialog,
     paddingBottom: Platform.OS === 'web' ? Spacing.md : Spacing.xl,
   },
   dragHandleContainer: {
@@ -715,7 +683,7 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xs,
   },
   dragHandle: {
-    width: 40,
+    width: 36,
     height: 4,
     borderRadius: Radius.full,
   },
@@ -723,7 +691,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.base,
     paddingBottom: Spacing.sm,
     borderBottomWidth: 1,
   },
@@ -733,18 +701,10 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     flex: 1,
   },
-  sheetHeaderIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   sheetTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '600',
     letterSpacing: -0.2,
   },
   sheetSubtitle: {
@@ -753,11 +713,11 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   sheetCloseButton: {
-    width: 44, // 44x44px touch target
-    height: 44,
-    minWidth: 44,
-    minHeight: 44,
-    borderRadius: Radius.full,
+    width: 36,
+    height: 36,
+    minWidth: 36,
+    minHeight: 36,
+    borderRadius: Radius.sm,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -767,76 +727,75 @@ const styles = StyleSheet.create({
     maxHeight: 420,
   },
   sheetScrollContent: {
-    padding: Spacing.md,
-    gap: Spacing.sm,
+    padding: Spacing.base,
+    gap: Spacing.xs + 2,
   },
-  menuItemCard: {
+  sheetSectionLabel: {
+    fontSize: 10,
+    fontFamily: Fonts.mono,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  thesisSheetSection: {
+    marginTop: Spacing.xs,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    gap: Spacing.xs + 2,
+  },
+  menuItemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 56, // >= 44x44px touch target
+    minHeight: 50,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.md,
+    paddingVertical: Spacing.sm + 2,
+    borderRadius: Radius.sm,
     borderWidth: 1,
-    gap: Spacing.sm,
+    gap: Spacing.sm + 2,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
   menuItemPressed: {
     opacity: 0.85,
-    transform: [{ scale: 0.98 }],
-  },
-  menuItemIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   menuItemContent: {
     flex: 1,
   },
   menuItemTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
   },
   menuItemDesc: {
     fontFamily: Fonts.body,
     fontSize: 11,
-    marginTop: 2,
+    marginTop: 1,
   },
   quickActionsSection: {
     marginTop: Spacing.xs,
     paddingTop: Spacing.sm,
-    gap: Spacing.xs,
-  },
-  quickActionsTitle: {
-    fontFamily: Fonts.mono,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-    marginBottom: 4,
+    borderTopWidth: 1,
   },
   quickActionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: Spacing.xs,
   },
   quickActionBtn: {
     flex: 1,
-    minHeight: 44, // >= 44x44px touch target
+    minWidth: 110,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    paddingHorizontal: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
   quickActionText: {
     fontFamily: Fonts.body,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 });

@@ -15,6 +15,13 @@ import {
 import { useTheme } from '../../theme/ThemeProvider';
 import { Typography, Fonts } from '../../theme/tokens';
 import type { ThemeColors } from '../../theme/colors';
+import {
+  CalligraphInline,
+  extractPlainText,
+  inferCalligraphVariant,
+  type CalligraphVariant,
+  type CalligraphAnimation,
+} from './CalligraphText';
 
 export type TextVariant =
   | 'display'
@@ -24,6 +31,7 @@ export type TextVariant =
   | 'bodyLg'
   | 'body'
   | 'bodySm'
+  | 'label'
   | 'caption'
   | 'mono';
 
@@ -52,6 +60,25 @@ export interface TextProps extends RNTextProps {
   align?: 'auto' | 'left' | 'right' | 'center' | 'justify';
   /** Activar números tabulares monoespaciados para telemetría y datos */
   tabularNums?: boolean;
+  /** Usar fuente monoespaciada */
+  mono?: boolean;
+  /**
+   * Activa transiciones tipográficas y numéricas fluidas con Calligraph (Motion).
+   * - `true`: detección automática ('number' para métricas/dígitos, 'text' para etiquetas)
+   * - `'text'`: diffing LCS por grafemas
+   * - `'number'`: rodillo vertical de dígitos
+   * - `'slots'`: columnas estilo odómetro
+   * - `false`: desactiva explícitamente Calligraph en este nodo
+   */
+  calligraph?: boolean | CalligraphVariant;
+  /** Preset de física de animación de Calligraph */
+  calligraphAnimation?: CalligraphAnimation;
+  /** Dirección vertical de transición para texto (1 = abajo, -1 = arriba, 0 = neutro) */
+  calligraphTrend?: 1 | -1 | 0;
+  /** Animar caracteres también en el primer montaje */
+  calligraphInitial?: boolean;
+  /** Animar el ancho del contenedor con ResizeObserver */
+  calligraphAutoSize?: boolean;
   /**
    * Límite superior de escalado de Dynamic Type para preservar la integridad visual en campo.
    * Por defecto 1.3 (30% máximo sobre el tamaño base).
@@ -121,6 +148,12 @@ export const Text = forwardRef<RNText, TextProps>(function Text(
     weight,
     align,
     tabularNums = false,
+    mono = false,
+    calligraph,
+    calligraphAnimation,
+    calligraphTrend = 0,
+    calligraphInitial = false,
+    calligraphAutoSize = false,
     maxFontSizeMultiplier = DEFAULT_MAX_FONT_SIZE_MULTIPLIER,
     accessibilityRole,
     style,
@@ -131,7 +164,8 @@ export const Text = forwardRef<RNText, TextProps>(function Text(
 ) {
   const { colors } = useTheme();
 
-  const variantStyle = Typography[variant] || Typography.body;
+  const variantKey = variant === 'label' ? 'bodySm' : variant;
+  const variantStyle = Typography[variantKey] || Typography.body;
   const resolvedColor = resolveTextColor(color, colors);
   const resolvedRole = resolveAccessibilityRole(variant, accessibilityRole);
 
@@ -142,10 +176,51 @@ export const Text = forwardRef<RNText, TextProps>(function Text(
   const textStyles: TextStyle = {
     ...variantStyle,
     color: resolvedColor,
+    ...(mono ? { fontFamily: Fonts.mono } : {}),
     ...(weight ? { fontWeight: WEIGHT_MAP[weight] } : {}),
     ...(align ? { textAlign: align } : {}),
     ...(fontVariantArray ? { fontVariant: fontVariantArray } : {}),
   };
+
+  // Determinación inteligente de Calligraph en Web:
+  // Se activa cuando `calligraph` es explícito, o automáticamente para números,
+  // métricas tabulares, códigos mono, encabezados cortos y etiquetas de 1 línea.
+  const plainText = extractPlainText(children);
+  const isCompactSingleLine =
+    plainText !== null &&
+    plainText.length > 0 &&
+    plainText.length <= 48 &&
+    !plainText.includes('\n');
+
+  const isNumericMetric =
+    isCompactSingleLine &&
+    (typeof children === 'number' ||
+      tabularNums ||
+      /^[+-]?[$S/.\s]*\d[\d.,\s%°a-zA-Z/-]{0,20}$/.test(plainText.trim()));
+
+  const isHeadingOrMono =
+    isCompactSingleLine &&
+    (variant === 'display' ||
+      variant === 'h1' ||
+      variant === 'h2' ||
+      variant === 'h3' ||
+      variant === 'mono' ||
+      restProps.numberOfLines === 1);
+
+  const shouldUseCalligraph =
+    Platform.OS === 'web' &&
+    calligraph !== false &&
+    plainText !== null &&
+    plainText.length > 0 &&
+    !plainText.includes('\n') &&
+    (Boolean(calligraph) || isNumericMetric || isHeadingOrMono);
+
+  const explicitVariant: CalligraphVariant | undefined =
+    typeof calligraph === 'string'
+      ? calligraph
+      : isNumericMetric
+        ? 'number'
+        : undefined;
 
   return (
     <RNText
@@ -155,7 +230,19 @@ export const Text = forwardRef<RNText, TextProps>(function Text(
       style={[textStyles, style]}
       {...restProps}
     >
-      {children}
+      {shouldUseCalligraph ? (
+        <CalligraphInline
+          variant={inferCalligraphVariant(plainText, explicitVariant)}
+          animation={calligraphAnimation}
+          trend={calligraphTrend}
+          initial={calligraphInitial}
+          autoSize={calligraphAutoSize}
+        >
+          {plainText}
+        </CalligraphInline>
+      ) : (
+        children
+      )}
     </RNText>
   );
 });

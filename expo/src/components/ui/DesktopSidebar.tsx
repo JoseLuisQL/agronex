@@ -1,8 +1,8 @@
 // expo/src/components/ui/DesktopSidebar.tsx
 // Barra Lateral de Escritorio (Desktop Sidebar) - Andean Botanical Precision (Enterprise Agritech OS)
 // Activación automática en pantallas >= 1024px (VAL-CROSS-001)
-// Borde hairline de 1px, estado activo nítido con indicador y estados hover en Web
-// REGLA INMUTABLE: Cero emojis. Iconografía vectorial unificada (Lucide / AgroIcon).
+// Borde hairline de 1px, estética minimalista Linear/Things-3 con indicador lateral de 2px
+// REGLA INMUTABLE: Cero emojis - Iconografía vectorial unificada (Lucide)
 
 import React, { useState } from 'react';
 import {
@@ -16,17 +16,17 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useRouter, usePathname, type Href } from 'expo-router';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../context/AppProvider';
 import { useToast } from '../../context/ToastContext';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useResponsive } from '../../theme/useResponsive';
 import { Radius, Spacing, Fonts } from '../../theme/tokens';
-import { Icon, isSemanticIconName, type SemanticIconName } from '../../theme/icons';
+import { Icon, type SemanticIconName } from '../../theme/icons';
 import { UserAvatar } from '../UserAvatar';
 import { AgronexLogo } from '../AgronexLogo';
 import { AgroIcon, type AgroIconName } from '../AgroIcon';
 import { OnboardingGuideModal } from '../modals/OnboardingGuideModal';
+import { CalligraphInline } from './CalligraphText';
 import type { UserRole } from '../../../../packages/contracts/src';
 
 export interface DesktopSidebarProps {
@@ -46,9 +46,9 @@ export interface DesktopSidebarProps {
 
 interface NavItem {
   label: string;
-  subtitle: string;
-  iconName?: SemanticIconName | string;
-  materialIcon?: keyof typeof MaterialIcons.glyphMap;
+  subtitle?: string;
+  iconName: SemanticIconName | string;
+  materialIcon?: string;
   agroIcon?: AgroIconName;
   route: Href;
   isActive: boolean;
@@ -61,23 +61,15 @@ interface NavItemButtonProps {
 }
 
 function NavItemButton({ item, onPress }: NavItemButtonProps) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const [isHovered, setIsHovered] = useState(false);
   const active = item.isActive;
 
-  const renderIcon = () => {
-    const iconColor = active ? '#FFFFFF' : isHovered ? colors.primaryDark : colors.textSecondary;
-    if (item.agroIcon) {
-      return <AgroIcon name={item.agroIcon} size={20} />;
-    }
-    if (item.iconName && isSemanticIconName(item.iconName)) {
-      return <Icon name={item.iconName as SemanticIconName} size={18} color={iconColor} />;
-    }
-    if (item.materialIcon) {
-      return <MaterialIcons name={item.materialIcon} size={19} color={iconColor} />;
-    }
-    return null;
-  };
+  const iconColor = active
+    ? colors.primary
+    : isHovered
+    ? colors.text
+    : colors.textSecondary;
 
   return (
     <Pressable
@@ -98,71 +90,13 @@ function NavItemButton({ item, onPress }: NavItemButtonProps) {
           ...(Platform.OS === 'web'
             ? ({
                 cursor: 'pointer',
-                transition: 'background-color 150ms ease, border-color 150ms ease',
+                transition: 'background-color 140ms ease',
               } as any)
             : {}),
         },
       ]}
     >
-      {/* Caja del Icono */}
-      <View
-        style={[
-          styles.navIconBox,
-          {
-            backgroundColor: active
-              ? colors.primary
-              : isHovered
-              ? colors.surface
-              : colors.surfaceSubtle,
-            borderColor: colors.border,
-            borderWidth: 1, // 1px hairline border
-          },
-        ]}
-      >
-        {renderIcon()}
-      </View>
-
-      {/* Textos del Ítem */}
-      <View style={styles.navItemTexts}>
-        <Text
-          style={[
-            styles.navItemLabel,
-            {
-              color: active
-                ? isDark
-                  ? '#BCE8D0'
-                  : colors.primaryDark
-                : colors.text,
-              fontWeight: active ? '700' : '600',
-            },
-          ]}
-          numberOfLines={1}
-        >
-          {item.label}
-        </Text>
-        <Text
-          style={[
-            styles.navItemSub,
-            {
-              color: active
-                ? colors.primary
-                : colors.textMuted,
-            },
-          ]}
-          numberOfLines={1}
-        >
-          {item.subtitle}
-        </Text>
-      </View>
-
-      {/* Badge numérico (ej. outbox pendiente) */}
-      {item.badgeCount && item.badgeCount > 0 ? (
-        <View style={[styles.itemBadge, { backgroundColor: colors.tertiary }]}>
-          <Text style={styles.itemBadgeText}>{item.badgeCount}</Text>
-        </View>
-      ) : null}
-
-      {/* Indicador Activo Nítido (barra vertical de 3px) */}
+      {/* Barra de acento izquierda de 2px */}
       {active && (
         <View
           style={[
@@ -173,6 +107,40 @@ function NavItemButton({ item, onPress }: NavItemButtonProps) {
           ]}
         />
       )}
+
+      {/* Icono directo sin contenedor anidado */}
+      <View style={styles.navIconWrap}>
+        {item.agroIcon ? (
+          <AgroIcon name={item.agroIcon} size={18} color={iconColor} />
+        ) : (
+          <Icon name={item.iconName as any} size={18} color={iconColor} />
+        )}
+      </View>
+
+      {/* Etiqueta en una sola línea limpia */}
+      <Text
+        style={[
+          styles.navItemLabel,
+          {
+            color: active ? colors.primary : colors.text,
+            fontWeight: active ? '600' : '500',
+          },
+        ]}
+        numberOfLines={1}
+      >
+        {item.label}
+      </Text>
+
+      {/* Badge numérico opcional (ej. cola offline pendiente) */}
+      {item.badgeCount && item.badgeCount > 0 ? (
+        <View style={[styles.itemBadge, { backgroundColor: colors.primary }]}>
+          <Text style={[styles.itemBadgeText, { color: colors.onPrimary }]}>
+            <CalligraphInline variant="number" animation="snappy">
+              {item.badgeCount}
+            </CalligraphInline>
+          </Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -186,7 +154,11 @@ export function DesktopSidebar({
   style,
 }: DesktopSidebarProps) {
   const { isDesktop } = useResponsive();
-  const { colors, isDark, toggleTheme } = useTheme();
+  const { colors, isDark, toggleTheme } = useTheme() as ReturnType<typeof useTheme> & {
+    colors: ReturnType<typeof useTheme>['colors'] & {
+      dangerBorder?: string;
+    };
+  };
   const router = useRouter();
   const pathname = usePathname();
   const { user, isOnline, isSyncing, outbox, syncNow, logout, snapshot } = useApp();
@@ -224,7 +196,7 @@ export function DesktopSidebar({
     });
   };
 
-  const adminNavItems: NavItem[] = [
+  const adminCoreNavItems: NavItem[] = [
     {
       label: 'Panel General',
       subtitle: 'Resumen y métricas',
@@ -242,14 +214,6 @@ export function DesktopSidebar({
       isActive: pathname.includes('producers'),
     },
     {
-      label: 'Usuarios y Accesos',
-      subtitle: 'Roles y credenciales',
-      iconName: 'user',
-      materialIcon: 'manage-accounts',
-      route: '/(admin)/users',
-      isActive: pathname.includes('users'),
-    },
-    {
       label: 'Parcelas',
       subtitle: 'Catastro georreferenciado',
       iconName: 'map_pin',
@@ -260,18 +224,18 @@ export function DesktopSidebar({
     {
       label: 'Lotes y Códigos QR',
       subtitle: 'Trazabilidad por lote',
-      iconName: 'qr_code',
+      iconName: 'lote_qr',
       materialIcon: 'qr-code-2',
       route: '/(admin)/lots',
       isActive: pathname.includes('lots'),
     },
     {
-      label: 'Investigación SPSS',
-      subtitle: 'Evaluaciones Pre/Postest',
-      iconName: 'flask',
-      materialIcon: 'science',
-      route: '/(admin)/research',
-      isActive: pathname.includes('research'),
+      label: 'Usuarios y Accesos',
+      subtitle: 'Roles y credenciales',
+      iconName: 'user',
+      materialIcon: 'manage-accounts',
+      route: '/(admin)/users',
+      isActive: pathname.includes('users'),
     },
     {
       label: 'Configuración',
@@ -280,6 +244,17 @@ export function DesktopSidebar({
       materialIcon: 'settings',
       route: '/(admin)/settings' as Href,
       isActive: pathname.includes('settings'),
+    },
+  ];
+
+  const adminThesisNavItems: NavItem[] = [
+    {
+      label: 'Módulo de Tesis (SPSS)',
+      subtitle: 'Evaluaciones Pre/Postest N=14',
+      iconName: 'research',
+      materialIcon: 'science',
+      route: '/(admin)/research',
+      isActive: pathname.includes('research'),
     },
   ];
 
@@ -295,7 +270,7 @@ export function DesktopSidebar({
     {
       label: 'Mi Lote y QR',
       subtitle: 'Ficha y código QR',
-      iconName: 'qr_code',
+      iconName: 'lote_qr',
       materialIcon: 'grid-view',
       route: `/(productor)/lot/${firstLotId}`,
       isActive: pathname.includes('/lot/'),
@@ -303,7 +278,7 @@ export function DesktopSidebar({
     {
       label: 'Registrar Labor',
       subtitle: 'Cuaderno de campo',
-      iconName: 'clipboard_check',
+      iconName: 'book_open',
       materialIcon: 'menu-book',
       route: '/(productor)/register-activity',
       isActive: pathname.includes('register-activity'),
@@ -311,7 +286,7 @@ export function DesktopSidebar({
     {
       label: 'Sincronización',
       subtitle: pendingCount > 0 ? `${pendingCount} pendiente(s)` : 'Al día',
-      iconName: 'refresh',
+      iconName: 'sync',
       materialIcon: 'sync',
       route: '/(productor)/offline-queue',
       isActive: pathname.includes('offline-queue'),
@@ -319,7 +294,7 @@ export function DesktopSidebar({
     },
   ];
 
-  const navItems = role === 'admin' ? adminNavItems : productorNavItems;
+  const navItems = role === 'admin' ? adminCoreNavItems : productorNavItems;
 
   return (
     <View
@@ -332,24 +307,23 @@ export function DesktopSidebar({
         style,
       ]}
     >
-      {/* 1. Marca Oficial AGRONEX con micro-borde hairline inferior */}
+      {/* 1. Cabecera de Marca AGRONEX */}
       <View style={[styles.brandContainer, { borderBottomColor: colors.border }]}>
-        <AgronexLogo variant="horizontal" height={34} showTagline={false} style={{ alignSelf: 'flex-start' }} />
+        <AgronexLogo variant="horizontal" height={30} showTagline={false} style={{ alignSelf: 'flex-start' }} />
       </View>
 
-      {/* 2. Tarjeta de Usuario Activo con borde hairline de 1px */}
+      {/* 2. Perfil Compacto del Usuario Activo */}
       <View
         style={[
-          styles.userCard,
+          styles.userRow,
           {
-            backgroundColor: colors.surfaceSubtle,
-            borderColor: colors.border,
+            borderBottomColor: colors.border,
           },
         ]}
       >
         <UserAvatar
           uri={(user as { avatar?: string } | null)?.avatar || null}
-          size={38}
+          size={34}
           role={role as UserRole}
           name={user?.name || (role === 'admin' ? 'Administrador' : 'Productor')}
           isOnline={isOnline}
@@ -359,36 +333,20 @@ export function DesktopSidebar({
           <Text style={[styles.userName, { color: colors.text }]} numberOfLines={1}>
             {user?.name || (role === 'admin' ? 'Administrador' : 'Productor')}
           </Text>
-          <View style={styles.userRoleRow}>
-            <View
-              style={[
-                styles.rolePill,
-                {
-                  backgroundColor: role === 'admin' ? colors.primarySoft : colors.syncingSoft,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.rolePillText,
-                  {
-                    color: role === 'admin' ? colors.primaryDark : colors.syncing,
-                  },
-                ]}
-              >
-                {role === 'admin' ? 'ADMIN' : 'PRODUCTOR'}
-              </Text>
-            </View>
-            <Text style={[styles.userDniText, { color: colors.textMuted }]}>
-              DNI {user?.dni || '---'}
-            </Text>
-          </View>
+          <Text style={[styles.userMeta, { color: colors.textSecondary }]} numberOfLines={1}>
+            {role === 'admin' ? 'Admin' : 'Productor'} - DNI {user?.dni || '---'}
+          </Text>
         </View>
       </View>
 
-      {/* 3. Menú de Navegación Vertical */}
+      {/* 3. Navegación Principal */}
       <View style={styles.navSection}>
         <ScrollView style={styles.navList} showsVerticalScrollIndicator={false}>
+          {role === 'admin' && (
+            <Text style={[styles.navGroupHeader, { color: colors.textMuted }]}>
+              OPERACIÓN AGRÍCOLA
+            </Text>
+          )}
           {navItems.map((item) => (
             <NavItemButton
               key={item.label}
@@ -397,195 +355,161 @@ export function DesktopSidebar({
             />
           ))}
 
-          {role === 'admin' && (onNewParcelLotPress || onNewAssessmentPress) && (
+          {role === 'admin' && (
+            <View style={[styles.thesisGroupSection, { borderTopColor: colors.border }]}>
+              <Text style={[styles.navGroupHeader, { color: colors.textMuted }]}>
+                INVESTIGACIÓN ACADÉMICA
+              </Text>
+              {adminThesisNavItems.map((item) => (
+                <NavItemButton
+                  key={item.label}
+                  item={item}
+                  onPress={() => router.push(item.route)}
+                />
+              ))}
+            </View>
+          )}
+
+          {role === 'admin' && onNewParcelLotPress && (
             <View style={[styles.quickActionsContainer, { borderTopColor: colors.border }]}>
-              {onNewParcelLotPress && (
-                <Pressable
-                  style={[
-                    styles.quickActionBtn,
-                    {
-                      backgroundColor: colors.primarySoft,
-                      borderColor: colors.primaryBorder,
-                    },
-                  ]}
-                  onPress={onNewParcelLotPress}
-                  accessibilityRole="button"
-                  accessibilityLabel="Nueva Parcela o Lote"
-                >
-                  <Icon name="plus" size={15} color={colors.primary} />
-                  <Text style={[styles.quickActionText, { color: colors.primaryDark }]}>
-                    Nueva Parcela / Lote
-                  </Text>
-                </Pressable>
-              )}
-              {onNewAssessmentPress && (
-                <Pressable
-                  style={[
-                    styles.quickActionBtnSec,
-                    {
-                      backgroundColor: colors.surfaceSubtle,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                  onPress={onNewAssessmentPress}
-                  accessibilityRole="button"
-                  accessibilityLabel="Evaluación SPSS"
-                >
-                  <Icon name="flask" size={15} color={colors.secondary} />
-                  <Text style={[styles.quickActionTextSec, { color: colors.secondary }]}>
-                    Evaluación SPSS
-                  </Text>
-                </Pressable>
-              )}
+              <Pressable
+                style={[
+                  styles.quickActionBtn,
+                  {
+                    backgroundColor: colors.primarySoft,
+                    borderColor: colors.primaryBorder,
+                  },
+                ]}
+                onPress={onNewParcelLotPress}
+                accessibilityRole="button"
+                accessibilityLabel="Nueva Parcela o Lote"
+              >
+                <Icon name="plus" size={15} color={colors.primary} />
+                <Text style={[styles.quickActionText, { color: colors.primary }]}>
+                  Nueva Parcela / Lote
+                </Text>
+              </Pressable>
             </View>
           )}
         </ScrollView>
       </View>
 
-      {/* 4. Pie del Sidebar: Telemetría y Cerrar Sesión */}
+      {/* 4. Pie Compacto del Sidebar: Estado, Utilidades y Sesión */}
       <View style={[styles.footer, { borderTopColor: colors.border }]}>
-        <View
-          style={[
-            styles.telemetryCard,
-            {
-              backgroundColor: colors.surfaceSubtle,
-              borderColor: colors.border,
-            },
-          ]}
-        >
+        <View style={styles.footerTopRow}>
           <View style={styles.telemetryStatusRow}>
             <View
               style={[
                 styles.telemetryDot,
                 {
-                  backgroundColor: isOnline ? colors.primary : colors.warning,
+                  backgroundColor: isOnline ? colors.online : colors.warning,
                 },
               ]}
             />
-            <Text style={[styles.telemetryStatusText, { color: colors.text }]}>
-              {pendingCount > 0
-                ? `${pendingCount} pendiente(s)`
-                : isOnline
-                ? 'Conectado'
-                : 'Sin conexión'}
+            <Text
+              style={[styles.telemetryStatusText, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
+              <CalligraphInline variant={pendingCount > 0 ? 'number' : 'text'} animation="smooth">
+                {pendingCount > 0
+                  ? `${pendingCount} pendiente(s)`
+                  : isOnline
+                  ? 'Conectado'
+                  : 'Sin conexión'}
+              </CalligraphInline>
             </Text>
           </View>
-          <Pressable
-            onPress={async () => {
-              const res = await syncNow();
-              if (res.ok) {
-                toast.success('Sincronizado', 'Datos actualizados con el servidor.');
-              } else if (res.status !== 401) {
-                toast.warning('Modo Local Activo', res.error || 'No se pudo conectar con el servidor.');
-              }
-            }}
-            disabled={isSyncing}
-            onHoverIn={() => setSyncHovered(true)}
-            onHoverOut={() => setSyncHovered(false)}
-            style={[
-              styles.telemetrySyncBtn,
-              {
-                backgroundColor: syncHovered ? colors.primarySoft : colors.surface,
-                borderColor: colors.border,
-              },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Sincronizar ahora"
-          >
-            <Icon
-              name="refresh"
-              size={14}
-              color={isSyncing ? colors.primary : colors.textSecondary}
-            />
-          </Pressable>
+
+          <View style={styles.utilityIconRow}>
+            {/* Sincronizar */}
+            <Pressable
+              onPress={async () => {
+                const res = await syncNow();
+                if (res.ok) {
+                  toast.success('Sincronizado', 'Datos actualizados con el servidor.');
+                } else if (res.status !== 401) {
+                  const rawErr = (res.error || '').trim();
+                  const isCleanMsg = rawErr.length >= 12 && !/^(.)\1{2,}$/i.test(rawErr);
+                  toast.warning(
+                    res.status === 503 ? 'Mantenimiento activo' : 'Modo local activo',
+                    isCleanMsg ? rawErr : 'Sin señal con el servidor central.'
+                  );
+                }
+              }}
+              disabled={isSyncing}
+              onHoverIn={() => setSyncHovered(true)}
+              onHoverOut={() => setSyncHovered(false)}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              style={[
+                styles.utilityIconBtn,
+                {
+                  backgroundColor: syncHovered ? colors.surfaceSubtle : 'transparent',
+                  borderColor: colors.border,
+                  ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Sincronizar ahora"
+            >
+              <Icon
+                name="sync"
+                size={15}
+                color={isSyncing ? colors.primary : colors.textSecondary}
+              />
+            </Pressable>
+
+            {/* Conmutador de Tema */}
+            <Pressable
+              onPress={toggleTheme}
+              onHoverIn={() => setThemeHovered(true)}
+              onHoverOut={() => setThemeHovered(false)}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              style={[
+                styles.utilityIconBtn,
+                {
+                  backgroundColor: themeHovered ? colors.surfaceSubtle : 'transparent',
+                  borderColor: colors.border,
+                  ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            >
+              <Icon
+                name={isDark ? 'sun' : 'moon'}
+                size={15}
+                color={isDark ? colors.warning : colors.textSecondary}
+              />
+            </Pressable>
+
+            {/* Guía Interactiva */}
+            <Pressable
+              onPress={() => {
+                if (onHelpGuidePress) {
+                  onHelpGuidePress();
+                } else {
+                  setIsGuideModalVisible(true);
+                }
+              }}
+              onHoverIn={() => setGuideHovered(true)}
+              onHoverOut={() => setGuideHovered(false)}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              style={[
+                styles.utilityIconBtn,
+                {
+                  backgroundColor: guideHovered ? colors.surfaceSubtle : 'transparent',
+                  borderColor: colors.border,
+                  ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Abrir guía interactiva del sistema"
+              testID="sidebar-help-tour-btn"
+            >
+              <Icon name="book_open" size={15} color={colors.textSecondary} />
+            </Pressable>
+          </View>
         </View>
-
-        {/* Control Accesible de Conmutación de Tema (Light / Dark) */}
-        <Pressable
-          onPress={toggleTheme}
-          onHoverIn={() => setThemeHovered(true)}
-          onHoverOut={() => setThemeHovered(false)}
-          style={[
-            styles.themeControlCard,
-            {
-              backgroundColor: themeHovered ? colors.primarySoft : colors.surfaceSubtle,
-              borderColor: colors.border,
-              ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
-            },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-        >
-          <View style={styles.themeControlLeft}>
-            <Icon
-              name={isDark ? 'sun' : 'moon'}
-              size={15}
-              color={isDark ? colors.warning : colors.textSecondary}
-            />
-            <Text style={[styles.themeControlText, { color: colors.text }]}>
-              {isDark ? 'Modo Oscuro' : 'Modo Claro'}
-            </Text>
-          </View>
-          <View
-            style={[
-              styles.themeModePill,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <Text style={[styles.themeModePillText, { color: colors.textSecondary }]}>
-              {isDark ? 'Oscuro' : 'Claro'}
-            </Text>
-          </View>
-        </Pressable>
-
-        {/* Acceso a Guía Interactiva de Primer Uso (VAL-ONBOARD-001) */}
-        <Pressable
-          onPress={() => {
-            if (onHelpGuidePress) {
-              onHelpGuidePress();
-            } else {
-              setIsGuideModalVisible(true);
-            }
-          }}
-          onHoverIn={() => setGuideHovered(true)}
-          onHoverOut={() => setGuideHovered(false)}
-          style={[
-            styles.themeControlCard,
-            {
-              backgroundColor: guideHovered ? colors.primarySoft : colors.surfaceSubtle,
-              borderColor: colors.border,
-              ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
-            },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="Abrir guía interactiva del sistema"
-          testID="sidebar-onboarding-tour-btn"
-          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-        >
-          <View style={styles.themeControlLeft}>
-            <Icon name="book_open" size={15} color={colors.primary} />
-            <Text style={[styles.themeControlText, { color: colors.text }]}>
-              Guía del Sistema
-            </Text>
-          </View>
-          <View
-            style={[
-              styles.themeModePill,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <Text style={[styles.themeModePillText, { color: colors.primaryDark }]}>
-              Tour
-            </Text>
-          </View>
-        </Pressable>
 
         <Pressable
           onPress={handleLogout}
@@ -594,15 +518,15 @@ export function DesktopSidebar({
           style={[
             styles.logoutBtn,
             {
-              backgroundColor: logoutHovered ? '#FBECEA' : colors.dangerSoft,
-              borderColor: '#F3C5C0',
+              backgroundColor: logoutHovered ? colors.dangerSoft : 'transparent',
+              borderColor: logoutHovered ? colors.dangerBorder || colors.danger : colors.border,
               ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
             },
           ]}
           accessibilityRole="button"
           accessibilityLabel="Cerrar sesión"
         >
-          <Icon name="log_out" size={15} color={colors.danger} />
+          <Icon name="logout" size={15} color={colors.danger} />
           <Text style={[styles.logoutText, { color: colors.danger }]}>
             Cerrar Sesión
           </Text>
@@ -621,8 +545,8 @@ export function DesktopSidebar({
 
 const styles = StyleSheet.create({
   sidebar: {
-    width: 260,
-    borderRightWidth: 1, // 1px hairline border
+    width: 248,
+    borderRightWidth: 1,
     flexDirection: 'column',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.md,
@@ -644,16 +568,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingBottom: Spacing.sm,
-    borderBottomWidth: 1, // 1px hairline border
+    borderBottomWidth: 1,
   },
-  userCard: {
+  userRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    borderWidth: 1, // 1px hairline border
-    borderRadius: Radius.md,
-    padding: Spacing.sm,
-    marginTop: Spacing.sm,
+    paddingVertical: Spacing.sm + 2,
+    borderBottomWidth: 1,
     marginBottom: Spacing.sm,
   },
   userInfo: {
@@ -661,29 +583,14 @@ const styles = StyleSheet.create({
   },
   userName: {
     fontFamily: Fonts.heading,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  userRoleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
-  },
-  rolePill: {
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: Radius.xs,
-  },
-  rolePillText: {
-    fontFamily: Fonts.body,
-    fontSize: 9,
-    fontWeight: '700',
-  },
-  userDniText: {
-    fontFamily: Fonts.mono,
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '600',
+    letterSpacing: -0.1,
+  },
+  userMeta: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    marginTop: 1,
   },
   navSection: {
     flex: 1,
@@ -691,52 +598,57 @@ const styles = StyleSheet.create({
   navList: {
     flex: 1,
   },
+  navGroupHeader: {
+    fontSize: 10,
+    fontFamily: Fonts.mono,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingTop: 4,
+    paddingBottom: 6,
+  },
+  thesisGroupSection: {
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+  },
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 38,
     paddingVertical: 8,
-    paddingHorizontal: Spacing.sm,
-    borderRadius: Radius.md,
-    marginBottom: 4,
+    paddingHorizontal: Spacing.sm + 2,
+    borderRadius: Radius.sm,
+    marginBottom: 2,
     position: 'relative',
   },
-  navIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: Radius.sm,
+  navIconWrap: {
+    width: 22,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.sm,
   },
-  navItemTexts: {
-    flex: 1,
-  },
   navItemLabel: {
+    flex: 1,
     fontFamily: Fonts.body,
-    fontSize: 12,
-  },
-  navItemSub: {
-    fontFamily: Fonts.body,
-    fontSize: 10,
-    fontWeight: '500',
-    marginTop: 1,
+    fontSize: 13,
+    letterSpacing: -0.1,
   },
   activeIndicatorBar: {
     position: 'absolute',
-    right: 0,
-    top: 6,
-    bottom: 6,
-    width: 3,
-    borderRadius: 1.5,
+    left: 0,
+    top: 7,
+    bottom: 7,
+    width: 2,
+    borderRadius: 1,
   },
   itemBadge: {
     paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingVertical: 1,
     borderRadius: Radius.full,
-    marginRight: 4,
+    marginLeft: 6,
   },
   itemBadgeText: {
-    color: '#FFFFFF',
     fontSize: 10,
     fontFamily: Fonts.mono,
     fontWeight: '700',
@@ -744,55 +656,41 @@ const styles = StyleSheet.create({
   quickActionsContainer: {
     marginTop: Spacing.sm,
     paddingTop: Spacing.sm,
-    borderTopWidth: 1, // 1px hairline border
+    borderTopWidth: 1,
     gap: 6,
   },
   quickActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
+    minHeight: 36,
     paddingVertical: 7,
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: Spacing.sm + 2,
     borderRadius: Radius.sm,
     borderWidth: 1,
   },
   quickActionText: {
     fontFamily: Fonts.body,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  quickActionBtnSec: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 7,
-    paddingHorizontal: Spacing.sm,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-  },
-  quickActionTextSec: {
-    fontFamily: Fonts.body,
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
   },
   footer: {
     paddingTop: Spacing.sm,
-    borderTopWidth: 1, // 1px hairline border
+    borderTopWidth: 1,
     gap: Spacing.xs + 2,
   },
-  telemetryCard: {
+  footerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderWidth: 1, // 1px hairline border
-    borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 6,
+    minHeight: 36,
   },
   telemetryStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flex: 1,
+    marginRight: Spacing.xs,
   },
   telemetryDot: {
     width: 7,
@@ -802,62 +700,35 @@ const styles = StyleSheet.create({
   telemetryStatusText: {
     fontFamily: Fonts.body,
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '500',
   },
-  telemetrySyncBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1, // 1px hairline border
+  utilityIconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  utilityIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  themeControlCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 44,
-    borderWidth: 1, // 1px hairline border
-    borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 6,
-    marginTop: Spacing.xs,
-    marginBottom: Spacing.xs,
-  },
-  themeControlLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  themeControlText: {
-    fontFamily: Fonts.body,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  themeModePill: {
-    borderWidth: 1, // 1px hairline border
-    borderRadius: Radius.xs,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  themeModePillText: {
-    fontFamily: Fonts.body,
-    fontSize: 10,
-    fontWeight: '700',
   },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 8,
+    minHeight: 36,
+    paddingVertical: 7,
     borderRadius: Radius.sm,
-    borderWidth: 1, // 1px hairline border
+    borderWidth: 1,
   },
   logoutText: {
     fontFamily: Fonts.body,
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
   },
 });
 

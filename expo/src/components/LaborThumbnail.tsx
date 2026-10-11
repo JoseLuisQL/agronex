@@ -1,7 +1,7 @@
 // expo/src/components/LaborThumbnail.tsx
 // Componente Oficial de Miniatura y Evidencia de Labores Agronómicas - Enterprise Agritech OS
 // Fallback profesional a iconografía vectorial según tipo de labor (Palto Hass Andarapa)
-// Resiliente a modo campo offline sin cobertura de red • Cero Emojis
+// Resiliente a modo campo offline sin cobertura de red - Cero Emojis
 
 import React, { useState, useEffect } from 'react';
 import {
@@ -13,9 +13,9 @@ import {
   type ImageStyle,
   type DimensionValue,
 } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { Colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
 import { Radius } from '../theme/tokens';
+import { Icon, type SemanticIconName } from '../theme/icons';
 import type { ActivityType } from '../../../packages/contracts/src';
 import {
   HarvestCrateIcon,
@@ -23,81 +23,50 @@ import {
   BiolFertilizerIcon,
   PruningShearsIcon,
   PestInspectionIcon,
-  AvocadoFruitIcon,
 } from './icons';
 import { AgroIcon } from './AgroIcon';
 import { resolveMediaUrl } from '../utils/mediaUrl';
 
 export interface LaborVisualConfig {
-  icon: keyof typeof MaterialIcons.glyphMap;
-  color: string;
-  bgColor: string;
-  borderColor: string;
+  icon: SemanticIconName;
   title: string;
 }
 
 export const LABOR_VISUAL_MAP: Record<string, LaborVisualConfig> = {
   COSECHA: {
-    icon: 'shopping-basket',
-    color: '#A25700',
-    bgColor: '#F6EDE3',
-    borderColor: '#E8D3BB',
-    title: 'Cosecha & Acopio',
+    icon: 'harvest',
+    title: 'Cosecha y Acopio',
   },
   RIEGO: {
-    icon: 'water-drop',
-    color: '#1D5C7A',
-    bgColor: '#E6F0F4',
-    borderColor: '#C6DDE8',
+    icon: 'irrigation',
     title: 'Riego Tecnificado',
   },
   FERTILIZACION: {
-    icon: 'eco',
-    color: '#1F6B43',
-    bgColor: '#E6F1EA',
-    borderColor: '#C9DED2',
+    icon: 'fertilizacion',
     title: 'Fertilización / Biol',
   },
   PODA: {
-    icon: 'content-cut',
-    color: '#6B3FA0',
-    bgColor: '#F2ECF9',
-    borderColor: '#DFD1F0',
+    icon: 'pruning',
     title: 'Poda Sanitaria',
   },
   SANIDAD: {
-    icon: 'pest-control',
-    color: '#B42318',
-    bgColor: '#FBECEA',
-    borderColor: '#F3C5C0',
+    icon: 'sanidad',
     title: 'Control Fitosanitario',
   },
   FITOSANITARIO: {
-    icon: 'pest-control',
-    color: '#B42318',
-    bgColor: '#FBECEA',
-    borderColor: '#F3C5C0',
+    icon: 'sanidad',
     title: 'Control Fitosanitario',
   },
   POSTCOSECHA: {
-    icon: 'inventory-2',
-    color: '#8A5A12',
-    bgColor: '#F7EFE1',
-    borderColor: '#E7D3B4',
-    title: 'Postcosecha & Frío',
+    icon: 'postcosecha',
+    title: 'Postcosecha y Frío',
   },
   APLICACION_INSUMOS: {
-    icon: 'science',
-    color: '#0D766E',
-    bgColor: '#E6F7F5',
-    borderColor: '#B2EBE4',
+    icon: 'insumos',
     title: 'Aplicación Insumos',
   },
   DEFAULT: {
-    icon: 'assignment',
-    color: Colors.primary,
-    bgColor: Colors.surfaceSubtle,
-    borderColor: Colors.border,
+    icon: 'clipboard_check',
     title: 'Labor Agrícola',
   },
 };
@@ -131,6 +100,7 @@ export function LaborThumbnail({
   style,
   imageStyle,
 }: LaborThumbnailProps) {
+  const { colors } = useTheme();
   const [imageError, setImageError] = useState(false);
 
   useEffect(() => {
@@ -138,17 +108,46 @@ export function LaborThumbnail({
   }, [photoUri]);
 
   const cfg = getLaborVisual(type);
+  const upperType = String(type || 'DEFAULT').toUpperCase();
+
+  const resolveColors = () => {
+    switch (upperType) {
+      case 'COSECHA':
+      case 'POSTCOSECHA':
+        return { bgColor: colors.harvestSoft, borderColor: colors.border };
+      case 'RIEGO':
+        return { bgColor: colors.irrigationSoft, borderColor: colors.border };
+      case 'FERTILIZACION':
+        return { bgColor: colors.primarySoft, borderColor: colors.border };
+      case 'PODA':
+        return { bgColor: colors.pruningSoft, borderColor: colors.border };
+      case 'SANIDAD':
+      case 'FITOSANITARIO':
+        return { bgColor: colors.dangerSoft, borderColor: colors.border };
+      case 'APLICACION_INSUMOS':
+      case 'INSUMOS':
+        return { bgColor: colors.infoSoft, borderColor: colors.border };
+      default:
+        return { bgColor: colors.surfaceSubtle, borderColor: colors.border };
+    }
+  };
+
+  const { bgColor, borderColor } = resolveColors();
   const finalWidth = width !== undefined ? width : size;
   const finalHeight = height !== undefined ? height : size;
 
-  const numericHeight = typeof finalHeight === 'number' ? finalHeight : typeof size === 'number' ? size : 46;
-  const calculatedIconSize = iconSize || Math.max(20, Math.round(numericHeight * 0.72));
+  const numericHeight =
+    typeof finalHeight === 'number'
+      ? finalHeight
+      : typeof size === 'number'
+      ? size
+      : 46;
+  const calculatedIconSize = iconSize || Math.max(20, Math.round(numericHeight * 0.68));
   const resolvedPhotoUri = resolveMediaUrl(photoUri);
   const hasValidPhoto = Boolean(resolvedPhotoUri && !imageError);
 
   const renderVectorIcon = () => {
-    const upper = String(type).toUpperCase();
-    switch (upper) {
+    switch (upperType) {
       case 'COSECHA':
         return <HarvestCrateIcon size={calculatedIconSize} />;
       case 'RIEGO':
@@ -166,7 +165,7 @@ export function LaborThumbnail({
       case 'INSUMOS':
         return <AgroIcon name="insumos" size={calculatedIconSize} />;
       default:
-        return <AgroIcon name="palta_fruto" size={calculatedIconSize} />;
+        return <Icon name={cfg.icon} size={Math.round(calculatedIconSize * 0.75)} color={colors.primary} />;
     }
   };
 
@@ -178,8 +177,8 @@ export function LaborThumbnail({
           width: finalWidth,
           height: finalHeight,
           borderRadius,
-          backgroundColor: hasValidPhoto ? Colors.surfaceContainerLow : cfg.bgColor,
-          borderColor: hasValidPhoto ? Colors.border : cfg.borderColor,
+          backgroundColor: hasValidPhoto ? colors.surfaceSubtle : bgColor,
+          borderColor: hasValidPhoto ? colors.border : borderColor,
         },
         style,
       ]}
@@ -195,6 +194,7 @@ export function LaborThumbnail({
               width: '100%',
               height: '100%',
               borderRadius,
+              backgroundColor: colors.surfaceSubtle,
             },
             imageStyle,
           ]}
@@ -216,6 +216,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   image: {
-    backgroundColor: Colors.surfaceContainerLow,
+    overflow: 'hidden',
   },
 });

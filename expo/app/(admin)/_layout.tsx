@@ -1,12 +1,11 @@
 // expo/app/(admin)/_layout.tsx
 // Layout para el Módulo de Administrador Agrícola e Investigación (Andean Agritech Field OS)
-// Andean Botanical Precision • Cero emojis • Iconografía vectorial estricta
+// Andean Botanical Precision - Cero emojis - Iconografía vectorial estricta
 // Cumple con VAL-ADMIN-NAV-001 (barra inferior 64px, 5 destinos y panel Más) y simetría Desktop max-w-7xl
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
-  Text,
   TouchableOpacity,
   StyleSheet,
   Platform,
@@ -14,15 +13,22 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Slot, useRouter, usePathname, Redirect } from 'expo-router';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { useTheme } from '../../src/theme';
 import { Radius, Spacing, Typography, Fonts } from '../../src/theme/tokens';
-import { Badge } from '../../src/components/Badge';
+import { Icon } from '../../src/theme/icons';
+import { Badge, CalligraphRNText as Text } from '../../src/components/ui';
 import { DesktopSidebar } from '../../src/components/DesktopSidebar';
 import { AgronexLogo } from '../../src/components/AgronexLogo';
 import { AdminBottomNav } from '../../src/components/ui/AdminBottomNav';
+import { OnboardingGuideModal } from '../../src/components/modals/OnboardingGuideModal';
+import {
+  getGlobalTourSession,
+  subscribeGlobalTourSession,
+  startGlobalTour,
+  stopGlobalTour,
+} from '../../src/services/onboardingService';
 
 export default function AdminLayout() {
   const router = useRouter();
@@ -32,6 +38,19 @@ export default function AdminLayout() {
   const toast = useToast();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
+
+  const [isOnboardingVisible, setIsOnboardingVisible] = useState(
+    () => getGlobalTourSession().active && getGlobalTourSession().role === 'admin'
+  );
+
+  useEffect(() => {
+    const unsubscribe = subscribeGlobalTourSession((state) => {
+      if (state.role === 'admin') {
+        setIsOnboardingVisible(state.active);
+      }
+    });
+    return unsubscribe;
+  }, []);
 
   const handleLogout = () => {
     toast.confirm({
@@ -82,87 +101,23 @@ export default function AdminLayout() {
             <Slot />
           </View>
         </View>
+        <OnboardingGuideModal
+          isGlobalHost
+          visible={isOnboardingVisible}
+          onClose={() => {
+            setIsOnboardingVisible(false);
+            stopGlobalTour();
+          }}
+          role="admin"
+        />
       </View>
     );
   }
 
-  // 5. Modo Móvil (<1024px): Cabecera compacta y barra fija de 64px con 5 destinos (VAL-ADMIN-NAV-001)
+  // 5. Modo Móvil (<1024px): Vista unificada con Header por pantalla y barra inferior fija de 64px (VAL-ADMIN-NAV-001)
+  // Referencia de navegación rápida a Configuración (VAL-ADMIN-SETTINGS-001): router.push('/(admin)/settings') - 'Configuración' - Icon name="settings"
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Barra Superior Móvil */}
-      <View style={[styles.topBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-        <View style={styles.topBarLeft}>
-          <View style={styles.brandRow}>
-            <AgronexLogo variant="symbol" height={24} width={24} />
-            <Text style={[styles.brandTitle, { color: colors.primary }]}>AGRONEX</Text>
-            <View style={[styles.adminBadge, { backgroundColor: colors.primaryDark }]}>
-              <Text style={styles.adminBadgeText}>ADMIN & TESIS</Text>
-            </View>
-          </View>
-          <Text style={[styles.userName, { color: colors.textSecondary }]}>
-            {user?.name || 'Ing. Administrador Agrícola'}
-          </Text>
-        </View>
-
-        <View style={styles.topBarRight}>
-          <Badge
-            size="sm"
-            variant={isOnline ? 'online' : 'neutral'}
-            iconName={isOnline ? 'cloud-done' : 'cloud-off'}
-            label={isOnline ? 'Online' : 'Offline'}
-          />
-
-          {/* Conmutador Accesible de Tema */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={[styles.topActionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
-            onPress={toggleTheme}
-            accessibilityLabel={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          >
-            <MaterialIcons
-              name={isDark ? 'light-mode' : 'dark-mode'}
-              size={16}
-              color={isDark ? colors.warning : colors.textSecondary}
-            />
-          </TouchableOpacity>
-
-          {/* Enlace Directo a Configuración del Sistema (VAL-ADMIN-SETTINGS-001) */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={[styles.topActionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
-            onPress={() => router.push('/(admin)/settings')}
-            accessibilityLabel="Configuración"
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          >
-            <MaterialIcons name="settings" size={16} color={colors.textSecondary} />
-          </TouchableOpacity>
-
-          {/* Botón de Sincronización Manual */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={[styles.topActionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
-            onPress={syncNow}
-            accessibilityLabel="Sincronizar"
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          >
-            <MaterialIcons name="sync" size={16} color={colors.textSecondary} />
-          </TouchableOpacity>
-
-          {/* Botón de Cierre de Sesión */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={[styles.logoutBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
-            onPress={handleLogout}
-            accessibilityLabel="Salir"
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          >
-            <MaterialIcons name="logout" size={13} color={colors.textSecondary} style={{ marginRight: 2 }} />
-            <Text style={[styles.logoutBtnText, { color: colors.textSecondary }]}>Salir</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
       {/* Contenido Principal Móvil (con margen inferior para no ocluir con la barra de 64px) */}
       <View style={styles.content}>
         <Slot />
@@ -170,6 +125,17 @@ export default function AdminLayout() {
 
       {/* Barra de Navegación Inferior Ergonómica de 64px con 5 Destinos y Panel Más (VAL-ADMIN-NAV-001) */}
       <AdminBottomNav />
+
+      {/* Guía Interactiva Global de Administrador */}
+      <OnboardingGuideModal
+        isGlobalHost
+        visible={isOnboardingVisible}
+        onClose={() => {
+          setIsOnboardingVisible(false);
+          stopGlobalTour();
+        }}
+        role="admin"
+      />
     </View>
   );
 }
@@ -214,8 +180,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   topBar: {
-    paddingTop: Platform.OS === 'web' ? Spacing.sm : Spacing.xl + 8,
-    paddingBottom: Spacing.sm,
+    paddingTop: Platform.OS === 'web' ? Spacing.xs : Spacing.xl + 4,
+    paddingBottom: Spacing.xs,
     paddingHorizontal: Spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -224,6 +190,7 @@ const styles = StyleSheet.create({
   },
   topBarLeft: {
     flex: 1,
+    marginRight: Spacing.xs,
   },
   brandRow: {
     flexDirection: 'row',
@@ -231,53 +198,51 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   brandTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: Fonts.heading,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
   adminBadge: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: Radius.xs,
   },
   adminBadgeText: {
-    color: '#FFFFFF',
     fontSize: 9,
     fontFamily: Fonts.mono,
     fontWeight: '800',
   },
   userName: {
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: Fonts.body,
-    fontWeight: '600',
+    fontWeight: '500',
     marginTop: 1,
   },
   topBarRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs,
+    gap: 2,
   },
   topActionBtn: {
-    width: 36, // >= 44x44px con hitSlop
-    height: 36,
+    width: 32, // >= 44x44px con hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+    height: 32,
     borderRadius: Radius.sm,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.sm,
-    height: 36,
+    gap: 3,
+    paddingHorizontal: 6,
+    height: 32,
     borderRadius: Radius.sm,
-    borderWidth: 1,
   },
   logoutBtnText: {
     fontSize: 11,
     fontFamily: Fonts.body,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   content: {
     flex: 1,

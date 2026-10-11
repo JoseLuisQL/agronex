@@ -378,4 +378,22 @@ describe('Cero Emojis y Cero Em-Dashes (VAL-CROSS-002)', () => {
       expect(text).not.toContain('—'); // Cero em-dashes
     }
   });
+
+  it('verifica que la vista de Detalle de Lote (lot/[id].tsx) mantiene una estructura minimalista y simétrica sin sobrecarga', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const source = fs.readFileSync(
+      path.resolve(__dirname, '../app/(productor)/lot/[id].tsx'),
+      'utf-8'
+    );
+
+    expect(source).toContain('renderIdentityAndPassportCard');
+    expect(source).toContain('passportMainRow');
+    expect(source).toContain('inlineAddBtn');
+    expect(source).not.toContain('progressBarTrack');
+    expect(source).not.toContain('progressBarFill');
+    expect(source).not.toContain('renderHeroAddButton');
+    expect(source).not.toContain('—');
+  });
 });
+

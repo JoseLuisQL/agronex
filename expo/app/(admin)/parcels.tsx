@@ -6,20 +6,17 @@
 import React, { useState, useMemo } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   Pressable,
   TextInput,
-  Modal,
   StyleSheet,
-  useWindowDimensions,
   Platform,
 } from 'react-native';
 import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { useApp } from '../../src/context/AppProvider';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useResponsive } from '../../src/theme/useResponsive';
-import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
+import { Radius, Spacing, Shadows, Fonts } from '../../src/theme/tokens';
 import { Icon } from '../../src/theme/icons';
 import {
   Card,
@@ -28,6 +25,10 @@ import {
   Header,
   EmptyState,
   GpsAccuracyChip,
+  Modal,
+  ModalHeader,
+  ModalBody,
+  CalligraphRNText as Text,
 } from '../../src/components/ui';
 import { UserAvatar } from '../../src/components/UserAvatar';
 import { QrCodeRenderer } from '../../src/components/QrCodeRenderer';
@@ -38,16 +39,26 @@ import {
   LocationPickerModal,
 } from '../../src/components/modals';
 import { isValidAltitude } from '../../src/utils/formValidation';
+import { useBranches } from '../../src/services/branchService';
 import type { ClientAction, Parcel, Lot, Producer } from '../../../packages/contracts/src';
 
 const IRRIGATION_FILTERS = ['TODAS', 'GOTEO', 'GRAVEDAD', 'ASPERSION'] as const;
 const STATUS_FILTERS = ['TODAS', 'ACTIVA', 'INACTIVA'] as const;
 
+const IRRIGATION_LABELS: Record<string, string> = {
+  TODAS: 'Riego',
+  GOTEO: 'Goteo',
+  ASPERSION: 'Aspersión',
+  GRAVEDAD: 'Gravedad',
+};
+
 export default function ParcelsScreen() {
   const router = useRouter();
   const { producerId: paramProducerId } = useLocalSearchParams<{ producerId?: string }>();
   const { snapshot, dispatch } = useApp();
-  const { colors, isDark } = useTheme();
+  const { activeBranch, activeBranchBadge } = useBranches();
+  const theme = useTheme();
+  const colors = theme.colors as typeof theme.colors & { overlay?: string };
   const { isDesktop } = useResponsive();
   const toast = useToast();
 
@@ -55,7 +66,6 @@ export default function ParcelsScreen() {
   const producers: Producer[] = snapshot?.producers || [];
   const lots: Lot[] = snapshot?.lots || [];
 
-  // Modal completo de creación tabulada (ParcelLotModal)
   const [parcelLotModalVisible, setParcelLotModalVisible] = useState(false);
   const [parcelLotModalTab, setParcelLotModalTab] = useState<'parcel' | 'lot'>('parcel');
   const [modalInitialParcelId, setModalInitialParcelId] = useState<string | undefined>(undefined);
@@ -85,11 +95,9 @@ export default function ParcelsScreen() {
   const [selectedParcelForQr, setSelectedParcelForQr] = useState<Parcel | null>(null);
   const [selectedLotIndexForQr, setSelectedLotIndexForQr] = useState(0);
 
-  // Validación altitudinal RN-04 reactiva
   const numericAltitude = Number(altitude);
   const isAltitudeValid = isValidAltitude(numericAltitude);
 
-  // Filtrado de parcelas
   const filteredParcels = useMemo(() => {
     return parcels.filter((p) => {
       if (filterProducerId && p.producerId !== filterProducerId) {
@@ -120,24 +128,17 @@ export default function ParcelsScreen() {
     });
   }, [parcels, producers, searchQuery, irrigationFilter, statusFilter, filterProducerId]);
 
-  // Cálculos estadísticos
   const stats = useMemo(() => {
     const totalCount = parcels.length;
     const activeCount = parcels.filter((p) => p.status === 'ACTIVA').length;
     const totalAreaM2 = parcels.reduce((sum, p) => sum + (p.totalAreaM2 || 0), 0);
     const totalAreaHa = (totalAreaM2 / 10000).toFixed(2);
 
-    const altitudes = parcels.map((p) => p.altitudeMsnm || 2850);
-    const minAlt = altitudes.length > 0 ? Math.min(...altitudes) : 2850;
-    const maxAlt = altitudes.length > 0 ? Math.max(...altitudes) : 2850;
+    const altitudes = parcels.map((p) => p.altitudeMsnm || activeBranch.altitudeMsnm);
     const avgAlt =
       altitudes.length > 0
         ? Math.round(altitudes.reduce((a, b) => a + b, 0) / altitudes.length)
-        : 2850;
-
-    const goteo = parcels.filter((p) => p.irrigationType === 'GOTEO').length;
-    const aspersion = parcels.filter((p) => p.irrigationType === 'ASPERSION').length;
-    const gravedad = parcels.filter((p) => p.irrigationType === 'GRAVEDAD').length;
+        : activeBranch.altitudeMsnm;
 
     const linkedLots = lots.filter((l) => l.status !== 'ELIMINADO_LOGICO');
     const totalTrees = linkedLots.reduce((sum, l) => sum + (l.treeCount || 0), 0);
@@ -147,18 +148,12 @@ export default function ParcelsScreen() {
       activeCount,
       totalAreaM2,
       totalAreaHa,
-      minAlt,
-      maxAlt,
       avgAlt,
-      goteo,
-      aspersion,
-      gravedad,
       lotCount: linkedLots.length,
       totalTrees,
     };
   }, [parcels, lots]);
 
-  // Manejar creación rápida inline con RN-04
   const handleCreateParcelInline = () => {
     setFormError(null);
 
@@ -213,8 +208,8 @@ export default function ParcelsScreen() {
 
     dispatch(action);
     toast.success(
-      'Parcela Registrada en Catastro',
-      `"${name.trim()}" (${alt} msnm) registrada con éxito en el catastro territorial (RN-04).`
+      'Parcela Registrada',
+      `"${name.trim()}" (${alt} msnm) registrada en catastro (RN-04).`
     );
 
     setName('');
@@ -223,14 +218,12 @@ export default function ParcelsScreen() {
     setShowInlineForm(false);
   };
 
-  // Abrir modal de Pasaporte QR para una parcela
   const handleOpenQrModal = (parcel: Parcel) => {
     setSelectedParcelForQr(parcel);
     setSelectedLotIndexForQr(0);
     setQrModalVisible(true);
   };
 
-  // Abrir modal para crear lote desde una parcela sin lotes
   const handleOpenLotModalFromParcel = (parcel: Parcel) => {
     setQrModalVisible(false);
     setModalInitialParcelId(parcel.id);
@@ -238,7 +231,6 @@ export default function ParcelsScreen() {
     setParcelLotModalVisible(true);
   };
 
-  // Lotes de la parcela seleccionada para el QR
   const selectedParcelLots = useMemo(() => {
     if (!selectedParcelForQr) return [];
     return lots.filter(
@@ -251,12 +243,12 @@ export default function ParcelsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header
-        title="Catastro de Parcelas"
-        subtitle={`${stats.totalCount} parcelas registradas • ${stats.totalAreaHa} Ha`}
+        title="Parcelas"
+        subtitle={`${activeBranchBadge} · ${stats.totalCount} predios · ${stats.totalAreaHa} ha`}
         showBack
         rightAction={
           <Button
-            title="+ Nueva Parcela"
+            title="Nueva"
             variant="primary"
             size="sm"
             iconName="plus"
@@ -275,100 +267,42 @@ export default function ParcelsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.mainWrapper, isDesktop && styles.mainWrapperDesktop]}>
-          {/* Barra Superior de Resumen Estadístico (Desktop & Mobile) */}
-          <View style={styles.statsContainer}>
-            <View
-              style={[
-                styles.statBox,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.statHeader}>
-                <View style={{ marginRight: 4 }}>
-                  <Icon name="parcela" size={16} color={colors.primary} />
-                </View>
-                <Text style={[styles.statLabel, { color: colors.textMuted }]}>PARCELAS</Text>
-              </View>
-              <Text style={[styles.statNumber, { color: colors.text }]}>{stats.totalCount}</Text>
-              <Text style={[styles.statFootnote, { color: colors.primary }]}>
-                {stats.activeCount} activas en padrón
+          {/* KPIs Ultra-Compactos (Consistente con Productores) */}
+          <View style={styles.kpiRow}>
+            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Icon name="land-plot" size={14} color={colors.primary} />
+              <Text style={[styles.kpiValue, { color: colors.text }]}>{stats.totalCount}</Text>
+              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
+                Total ({stats.activeCount} act.)
               </Text>
             </View>
 
-            <View
-              style={[
-                styles.statBox,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.statHeader}>
-                <View style={{ marginRight: 4 }}>
-                  <Icon name="arbol_palto" size={16} color={colors.primary} />
-                </View>
-                <Text style={[styles.statLabel, { color: colors.textMuted }]}>SUPERFICIE</Text>
-              </View>
-              <Text style={[styles.statNumber, { color: colors.text }]}>{stats.totalAreaHa} Ha</Text>
-              <Text style={[styles.statFootnote, { color: colors.textSecondary }]}>
-                {stats.totalAreaM2.toLocaleString()} m² catastrados
+            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Icon name="sprout" size={14} color={colors.primary} />
+              <Text style={[styles.kpiValue, { color: colors.text }]}>{stats.totalAreaHa} ha</Text>
+              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
+                Superficie
               </Text>
             </View>
 
-            <View
-              style={[
-                styles.statBox,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.statHeader}>
-                <View style={{ marginRight: 4 }}>
-                  <Icon name="mountain" size={16} color={colors.primary} />
-                </View>
-                <Text style={[styles.statLabel, { color: colors.textMuted }]}>ALTITUD MEDIA</Text>
-              </View>
-              <Text style={[styles.statNumber, { color: colors.text }]}>{stats.avgAlt} msnm</Text>
-              <Text style={[styles.statFootnote, { color: colors.primary }]}>
-                Rango: {stats.minAlt} a {stats.maxAlt} msnm
+            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Icon name="mountain" size={14} color={colors.primary} />
+              <Text style={[styles.kpiValue, { color: colors.text }]}>{stats.avgAlt} m</Text>
+              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
+                Altitud Media
               </Text>
             </View>
 
-            <View
-              style={[
-                styles.statBox,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.statHeader}>
-                <View style={{ marginRight: 4 }}>
-                  <Icon name="riego" size={16} color={colors.irrigation || colors.primary} />
-                </View>
-                <Text style={[styles.statLabel, { color: colors.textMuted }]}>RIEGO TECNIFICADO</Text>
-              </View>
-              <Text style={[styles.statNumber, { color: colors.text }]}>{stats.goteo} Goteo</Text>
-              <Text style={[styles.statFootnote, { color: colors.textSecondary }]}>
-                {stats.aspersion} Aspersión • {stats.gravedad} Gravedad
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.statBox,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.statHeader}>
-                <View style={{ marginRight: 4 }}>
-                  <Icon name="lote_qr" size={16} color={colors.primary} />
-                </View>
-                <Text style={[styles.statLabel, { color: colors.textMuted }]}>LOTES & QR</Text>
-              </View>
-              <Text style={[styles.statNumber, { color: colors.text }]}>{stats.lotCount} Lotes</Text>
-              <Text style={[styles.statFootnote, { color: colors.harvest || colors.primary }]}>
-                {stats.totalTrees} árboles Hass
+            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Icon name="qr-code" size={14} color={colors.primary} />
+              <Text style={[styles.kpiValue, { color: colors.text }]}>{stats.lotCount}</Text>
+              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
+                Lotes QR
               </Text>
             </View>
           </View>
 
-          {/* Barra de Búsqueda, Filtros y Acciones */}
+          {/* Buscador y Filtros Compactos (Consistente con Productores) */}
           <View
             style={[
               styles.toolbarCard,
@@ -381,21 +315,29 @@ export default function ParcelsScreen() {
                 { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
               ]}
             >
-              <View style={{ marginRight: 8 }}>
-                <Icon name="search" size={16} color={colors.textMuted} />
-              </View>
+              <Icon name="search" size={16} color={colors.textMuted} />
               <TextInput
                 style={[styles.searchInput, { color: colors.text }]}
-                placeholder="Buscar por parcela, productor, comunidad o altitud..."
+                placeholder="Buscar por parcela, productor o comunidad..."
                 placeholderTextColor={colors.textMuted}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
+                autoCorrect={false}
               />
               {searchQuery.length > 0 && (
-                <Pressable onPress={() => setSearchQuery('')} style={{ padding: 4 }}>
-                  <Icon name="close" size={14} color={colors.textMuted} />
+                <Pressable
+                  onPress={() => setSearchQuery('')}
+                  style={styles.clearSearchBtn}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Limpiar texto de búsqueda"
+                >
+                  <Icon name="x" size={15} color={colors.textMuted} />
                 </Pressable>
               )}
+              <Text style={[styles.resultCounterText, { color: colors.textMuted }]}>
+                {filteredParcels.length}/{parcels.length}
+              </Text>
             </View>
 
             {filterProducerId && (
@@ -405,12 +347,9 @@ export default function ParcelsScreen() {
                   { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder },
                 ]}
               >
-                <View style={{ marginRight: 4 }}>
-                  <Icon name="user" size={15} color={colors.primary} />
-                </View>
-                <Text style={[styles.producerFilterText, { color: colors.primaryDark }]}>
-                  Filtrando por:{' '}
-                  {producers.find((p) => p.id === filterProducerId)?.fullName || 'Productor'}
+                <Icon name="user" size={14} color={colors.primary} />
+                <Text style={[styles.producerFilterText, { color: colors.primaryDark }]} numberOfLines={1}>
+                  Titular: {producers.find((p) => p.id === filterProducerId)?.fullName || 'Productor'}
                 </Text>
                 <Pressable
                   onPress={() => setFilterProducerId(null)}
@@ -419,93 +358,102 @@ export default function ParcelsScreen() {
                     { backgroundColor: colors.surface, borderColor: colors.border },
                   ]}
                 >
-                  <Icon name="close" size={12} color={colors.textSecondary} />
+                  <Icon name="close" size={11} color={colors.textSecondary} />
                   <Text style={[styles.producerFilterClearText, { color: colors.textSecondary }]}>
-                    Quitar filtro
+                    Ver todas
                   </Text>
                 </Pressable>
               </View>
             )}
 
-            <View style={styles.filtersAndActionRow}>
-              {/* Filtros de Riego */}
-              <View style={styles.chipGroup}>
-                <Text style={[styles.filterGroupLabel, { color: colors.textSecondary }]}>Riego:</Text>
-                {IRRIGATION_FILTERS.map((opt) => {
-                  const isActive = irrigationFilter === opt;
-                  return (
-                    <Pressable
-                      key={opt}
-                      onPress={() => setIrrigationFilter(opt)}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filtersScrollRow}
+            >
+              {STATUS_FILTERS.map((st) => {
+                const isActive = statusFilter === st;
+                const isRed = st === 'INACTIVA';
+                const inactiveCount = Math.max(0, stats.totalCount - stats.activeCount);
+                return (
+                  <Pressable
+                    key={st}
+                    onPress={() => setStatusFilter(st)}
+                    hitSlop={4}
+                    style={[
+                      styles.filterChip,
+                      {
+                        backgroundColor: isActive
+                          ? isRed
+                            ? colors.danger
+                            : colors.primary
+                          : colors.surfaceSubtle,
+                        borderColor: isActive
+                          ? isRed
+                            ? colors.danger
+                            : colors.primary
+                          : colors.border,
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Filtrar por ${st}`}
+                  >
+                    <Text
                       style={[
-                        styles.filterChip,
+                        styles.filterChipText,
                         {
-                          backgroundColor: isActive ? colors.primary : colors.surfaceSubtle,
-                          borderColor: isActive ? colors.primary : colors.border,
+                          color: isActive ? colors.onPrimary : colors.textSecondary,
+                          fontWeight: isActive ? '700' : '600',
                         },
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.filterChipText,
-                          {
-                            color: isActive ? '#FFFFFF' : colors.textSecondary,
-                            fontWeight: isActive ? '700' : '500',
-                          },
-                        ]}
-                      >
-                        {opt}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+                      {st === 'TODAS'
+                        ? 'Todos'
+                        : st === 'ACTIVA'
+                        ? `Activas (${stats.activeCount})`
+                        : `Inactivas (${inactiveCount})`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
 
-              {/* Filtros de Estado */}
-              <View style={styles.chipGroup}>
-                <Text style={[styles.filterGroupLabel, { color: colors.textSecondary }]}>Estado:</Text>
-                {STATUS_FILTERS.map((opt) => {
-                  const isActive = statusFilter === opt;
-                  return (
-                    <Pressable
-                      key={opt}
-                      onPress={() => setStatusFilter(opt)}
+              <View style={[styles.filterDivider, { backgroundColor: colors.border }]} />
+
+              {IRRIGATION_FILTERS.map((opt) => {
+                const isSelected = irrigationFilter === opt;
+                return (
+                  <Pressable
+                    key={opt}
+                    onPress={() => setIrrigationFilter(opt)}
+                    hitSlop={4}
+                    style={[
+                      styles.filterChip,
+                      {
+                        backgroundColor: isSelected ? colors.primarySoft : colors.surfaceSubtle,
+                        borderColor: isSelected ? colors.primary : colors.border,
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Filtrar por riego ${opt}`}
+                  >
+                    <Text
                       style={[
-                        styles.filterChip,
+                        styles.filterChipText,
                         {
-                          backgroundColor: isActive ? colors.primary : colors.surfaceSubtle,
-                          borderColor: isActive ? colors.primary : colors.border,
+                          color: isSelected ? colors.primaryDark : colors.textSecondary,
+                          fontWeight: isSelected ? '700' : '500',
                         },
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.filterChipText,
-                          {
-                            color: isActive ? '#FFFFFF' : colors.textSecondary,
-                            fontWeight: isActive ? '700' : '500',
-                          },
-                        ]}
-                      >
-                        {opt}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Botón rápido para alternar registro rápido */}
-              <Button
-                title={showInlineForm ? 'Cerrar Registro Rápido' : 'Registro Rápido'}
-                iconName={showInlineForm ? 'close' : 'plus'}
-                variant={showInlineForm ? 'secondary' : 'outline'}
-                size="sm"
-                onPress={() => setShowInlineForm(!showInlineForm)}
-              />
-            </View>
+                      {IRRIGATION_LABELS[opt] || opt}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           </View>
 
-          {/* Formulario Rápido Inline de Parcela con Validador RN-04 */}
+          {/* Formulario Rápido Inline (Opcional) */}
           {showInlineForm && (
             <View
               style={[
@@ -513,23 +461,6 @@ export default function ParcelsScreen() {
                 { backgroundColor: colors.surface, borderColor: colors.borderStrong },
               ]}
             >
-              <View style={[styles.formHeaderRow, { borderBottomColor: colors.border }]}>
-                <View style={styles.formHeaderTitleGroup}>
-                  <View style={{ marginRight: 6 }}>
-                    <Icon name="parcela" size={18} color={colors.primary} />
-                  </View>
-                  <Text style={[styles.formTitle, { color: colors.text }]}>
-                    Registrar Parcela en Catastro Andarapa
-                  </Text>
-                </View>
-                <Badge
-                  size="sm"
-                  variant="success"
-                  iconName="verified"
-                  label="Norma RN-04 (2,000 a 3,800 msnm)"
-                />
-              </View>
-
               {formError && (
                 <View
                   style={[
@@ -537,15 +468,12 @@ export default function ParcelsScreen() {
                     { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
                   ]}
                 >
-                  <View style={{ marginRight: 6 }}>
-                    <Icon name="alert" size={15} color={colors.danger} />
-                  </View>
+                  <Icon name="alert" size={14} color={colors.danger} />
                   <Text style={[styles.errorBannerText, { color: colors.danger }]}>{formError}</Text>
                 </View>
               )}
 
               <View style={isDesktop ? styles.formGrid : styles.formColumn}>
-                {/* Columna 1 */}
                 <View style={styles.formSubCol}>
                   <View style={styles.inputField}>
                     <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
@@ -560,7 +488,7 @@ export default function ParcelsScreen() {
                           color: colors.text,
                         },
                       ]}
-                      placeholder="Ej: Parcela Los Sauces Huaycco"
+                      placeholder="Ej: Parcela Los Sauces"
                       placeholderTextColor={colors.textMuted}
                       value={name}
                       onChangeText={setName}
@@ -571,48 +499,45 @@ export default function ParcelsScreen() {
                     <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
                       DUEÑO DEL TERRENO (PRODUCTOR EMPADRONADO) *
                     </Text>
-                    <View style={styles.producerSelectRow}>
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                        <View style={styles.producerChipContainer}>
-                          {producers.map((p) => {
-                            const isSelected = (selectedProducerId || producers[0]?.id) === p.id;
-                            return (
-                              <Pressable
-                                key={p.id}
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                      <View style={styles.producerChipContainer}>
+                        {producers.map((p) => {
+                          const isSelected = (selectedProducerId || producers[0]?.id) === p.id;
+                          return (
+                            <Pressable
+                              key={p.id}
+                              style={[
+                                styles.producerChip,
+                                {
+                                  backgroundColor: isSelected ? colors.primarySoft : colors.surfaceSubtle,
+                                  borderColor: isSelected ? colors.primary : colors.border,
+                                },
+                              ]}
+                              onPress={() => setSelectedProducerId(p.id)}
+                            >
+                              <UserAvatar
+                                name={p.fullName}
+                                role="productor"
+                                size={20}
+                                showOnlinePip={false}
+                              />
+                              <Text
                                 style={[
-                                  styles.producerChip,
+                                  styles.producerChipName,
                                   {
-                                    backgroundColor: isSelected ? colors.primarySoft : colors.surfaceSubtle,
-                                    borderColor: isSelected ? colors.primary : colors.border,
+                                    color: isSelected ? colors.primaryDark : colors.text,
+                                    fontWeight: isSelected ? '700' : '500',
                                   },
                                 ]}
-                                onPress={() => setSelectedProducerId(p.id)}
+                                numberOfLines={1}
                               >
-                                <UserAvatar
-                                  name={p.fullName}
-                                  role="productor"
-                                  size={22}
-                                  showOnlinePip={false}
-                                  style={{ marginRight: 6 }}
-                                />
-                                <Text
-                                  style={[
-                                    styles.producerChipName,
-                                    {
-                                      color: isSelected ? colors.primaryDark : colors.text,
-                                      fontWeight: isSelected ? '700' : '500',
-                                    },
-                                  ]}
-                                  numberOfLines={1}
-                                >
-                                  {p.fullName}
-                                </Text>
-                              </Pressable>
-                            );
-                          })}
-                        </View>
-                      </ScrollView>
-                    </View>
+                                {p.fullName}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </ScrollView>
                   </View>
 
                   <View style={styles.inputField}>
@@ -623,8 +548,7 @@ export default function ParcelsScreen() {
                       <Badge
                         size="sm"
                         variant={isAltitudeValid ? 'success' : 'danger'}
-                        iconName={isAltitudeValid ? 'verified' : 'alert'}
-                        label={isAltitudeValid ? 'RN-04 Válido' : 'Fuera de rango (2000-3800)'}
+                        label={isAltitudeValid ? 'RN-04 OK' : 'Fuera RN-04'}
                       />
                     </View>
                     <TextInput
@@ -645,7 +569,6 @@ export default function ParcelsScreen() {
                   </View>
                 </View>
 
-                {/* Columna 2 */}
                 <View style={styles.formSubCol}>
                   <View style={styles.inputField}>
                     <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
@@ -687,18 +610,11 @@ export default function ParcelsScreen() {
                             ]}
                             onPress={() => setIrrigation(type)}
                           >
-                            <View style={{ marginRight: 4 }}>
-                              <Icon
-                                name="riego"
-                                size={13}
-                                color={isSelected ? '#FFFFFF' : colors.primary}
-                              />
-                            </View>
                             <Text
                               style={[
                                 styles.irrigationPillText,
                                 {
-                                  color: isSelected ? '#FFFFFF' : colors.textSecondary,
+                                  color: isSelected ? colors.onPrimary : colors.textSecondary,
                                   fontWeight: isSelected ? '700' : '600',
                                 },
                               ]}
@@ -712,7 +628,7 @@ export default function ParcelsScreen() {
                   </View>
 
                   <View style={styles.inputField}>
-                    <View style={styles.labelWithBadgeRow}>
+                    <View style={styles.labelWithValidation}>
                       <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
                         UBICACIÓN GPS (LATITUD, LONGITUD)
                       </Text>
@@ -785,7 +701,7 @@ export default function ParcelsScreen() {
                   onPress={() => setShowInlineForm(false)}
                 />
                 <Button
-                  title="Guardar en Catastro"
+                  title="Guardar"
                   variant="primary"
                   size="sm"
                   iconName="check_circle"
@@ -809,218 +725,320 @@ export default function ParcelsScreen() {
                 description={
                   searchQuery || irrigationFilter !== 'TODAS'
                     ? 'Intente modificar los filtros o el término de búsqueda.'
-                    : 'Aún no hay parcelas registradas en el catastro territorial de Andarapa.'
+                    : 'Aún no hay parcelas registradas en el catastro.'
                 }
-                actionLabel="+ Registrar Parcela"
+                actionLabel="Nueva Parcela"
                 onAction={() => {
                   setParcelLotModalTab('parcel');
                   setParcelLotModalVisible(true);
                 }}
               />
             </Card>
+          ) : isDesktop ? (
+            /* TABLA DE ESCRITORIO (Consistente con Productores) */
+            <Card
+              style={[
+                styles.tableCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.tableScrollContainer}
+              >
+                <View style={styles.tableInner}>
+                  <View
+                    style={[
+                      styles.tableHeader,
+                      {
+                        backgroundColor: colors.surfaceSubtle,
+                        borderBottomColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <View style={styles.colName}>
+                      <Text style={[styles.th, { color: colors.textSecondary }]}>PARCELA</Text>
+                    </View>
+                    <View style={styles.colProducer}>
+                      <Text style={[styles.th, { color: colors.textSecondary }]}>PRODUCTOR · COMUNIDAD</Text>
+                    </View>
+                    <View style={styles.colArea}>
+                      <Text style={[styles.th, { color: colors.textSecondary }]}>SUPERFICIE · ALTITUD</Text>
+                    </View>
+                    <View style={styles.colIrrigation}>
+                      <Text style={[styles.th, { color: colors.textSecondary }]}>RIEGO</Text>
+                    </View>
+                    <View style={styles.colLots}>
+                      <Text style={[styles.th, { color: colors.textSecondary }]}>LOTES QR</Text>
+                    </View>
+                    <View style={styles.colStatus}>
+                      <Text style={[styles.th, { color: colors.textSecondary }]}>ESTADO</Text>
+                    </View>
+                    <View style={styles.colActions}>
+                      <Text style={[styles.th, { color: colors.textSecondary, textAlign: 'right' }]}>
+                        ACCIONES
+                      </Text>
+                    </View>
+                  </View>
+
+                  {filteredParcels.map((parcel) => {
+                    const producer = producers.find((p) => p.id === parcel.producerId);
+                    const producerName = producer?.fullName || 'Sin titular';
+                    const producerCommunity = producer?.community || 'Andarapa';
+                    const areaHa = (parcel.totalAreaM2 / 10000).toFixed(2);
+                    const irrigationLabel =
+                      IRRIGATION_LABELS[parcel.irrigationType] || parcel.irrigationType;
+                    const parcelLots = lots.filter(
+                      (l) => l.parcelId === parcel.id && l.status !== 'ELIMINADO_LOGICO'
+                    );
+                    const primaryLotCode = parcelLots[0]?.code;
+                    const extraLotsCount = Math.max(0, parcelLots.length - 1);
+                    const isInactive = parcel.status === 'INACTIVA';
+
+                    return (
+                      <View
+                        key={parcel.id}
+                        style={[
+                          styles.tableRow,
+                          {
+                            backgroundColor: colors.surface,
+                            borderBottomColor: colors.border,
+                          },
+                          isInactive && { opacity: 0.78 },
+                        ]}
+                      >
+                        <View style={styles.colName}>
+                          <View style={styles.nameCellRow}>
+                            <View
+                              style={[
+                                styles.entityAvatarTable,
+                                {
+                                  backgroundColor: colors.primarySoft,
+                                  borderColor: colors.border,
+                                },
+                              ]}
+                            >
+                              <Icon name="land-plot" size={14} color={colors.primary} />
+                            </View>
+                            <Text
+                              style={[
+                                styles.parcelNameTable,
+                                { color: isInactive ? colors.textMuted : colors.text },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {parcel.name}
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View style={styles.colProducer}>
+                          <Text style={[styles.geoTextPrimary, { color: colors.text }]} numberOfLines={1}>
+                            {producerName} · {producerCommunity}
+                          </Text>
+                        </View>
+
+                        <View style={styles.colArea}>
+                          <Text style={[styles.monoTableText, { color: colors.textSecondary }]}>
+                            {areaHa} ha · {parcel.altitudeMsnm} m
+                          </Text>
+                        </View>
+
+                        <View style={styles.colIrrigation}>
+                          <Badge size="sm" variant="neutral" label={irrigationLabel} />
+                        </View>
+
+                        <View style={styles.colLots}>
+                          <Badge
+                            size="sm"
+                            variant={primaryLotCode ? 'success' : 'neutral'}
+                            label={
+                              primaryLotCode
+                                ? `${primaryLotCode}${extraLotsCount > 0 ? ` +${extraLotsCount}` : ''}`
+                                : 'Sin lotes'
+                            }
+                          />
+                        </View>
+
+                        <View style={styles.colStatus}>
+                          <Badge
+                            size="sm"
+                            variant={isInactive ? 'danger' : 'success'}
+                            label={isInactive ? 'INACTIVA' : 'ACTIVA'}
+                          />
+                        </View>
+
+                        <View style={styles.colActions}>
+                          <Pressable
+                            hitSlop={6}
+                            style={({ pressed }) => [
+                              styles.iconBtn,
+                              { backgroundColor: pressed ? colors.border : colors.surfaceSubtle },
+                            ]}
+                            onPress={() => router.push('/(admin)/lots' as Href)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Ver lotes de ${parcel.name}`}
+                          >
+                            <Icon name="sprout" size={13} color={colors.textSecondary} />
+                          </Pressable>
+
+                          <Pressable
+                            hitSlop={6}
+                            style={({ pressed }) => [
+                              styles.iconBtn,
+                              { backgroundColor: pressed ? colors.border : colors.surfaceSubtle },
+                            ]}
+                            onPress={() => handleOpenLotModalFromParcel(parcel)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Emitir lote en ${parcel.name}`}
+                          >
+                            <Icon name="plus" size={13} color={colors.primary} />
+                          </Pressable>
+
+                          <Pressable
+                            hitSlop={6}
+                            style={({ pressed }) => [
+                              styles.iconBtn,
+                              { backgroundColor: pressed ? colors.border : colors.primarySoft },
+                            ]}
+                            onPress={() => handleOpenQrModal(parcel)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Ver código QR de ${parcel.name}`}
+                          >
+                            <Icon name="qr-code" size={13} color={colors.primary} />
+                          </Pressable>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </ScrollView>
+            </Card>
           ) : (
-            <View style={isDesktop ? styles.parcelGridDesktop : styles.parcelListMobile}>
+            /* TARJETAS MÓVILES COMPACTAS Y SIMÉTRICAS (Idénticas a Productores) */
+            <View style={styles.cardsListMobile}>
               {filteredParcels.map((parcel) => {
                 const producer = producers.find((p) => p.id === parcel.producerId);
-                const producerName = producer?.fullName || 'Sin titular asignado';
+                const producerName = producer?.fullName || 'Sin titular';
                 const producerCommunity = producer?.community || 'Andarapa';
                 const areaHa = (parcel.totalAreaM2 / 10000).toFixed(2);
+                const irrigationLabel =
+                  IRRIGATION_LABELS[parcel.irrigationType] || parcel.irrigationType;
 
                 const parcelLots = lots.filter(
                   (l) => l.parcelId === parcel.id && l.status !== 'ELIMINADO_LOGICO'
                 );
+                const primaryLotCode = parcelLots[0]?.code;
+                const extraLotsCount = Math.max(0, parcelLots.length - 1);
+                const isInactive = parcel.status === 'INACTIVA';
 
                 return (
                   <View
                     key={parcel.id}
                     style={[
-                      styles.parcelCard,
+                      styles.parcelCardMobile,
                       {
                         backgroundColor: colors.surface,
                         borderColor: colors.border,
                       },
-                      isDesktop && styles.parcelCardDesktop,
+                      isInactive && { opacity: 0.82 },
                     ]}
                   >
-                    {/* Encabezado de Parcela */}
-                    <View style={styles.cardHeader}>
-                      <View style={{ flex: 1, marginRight: 8 }}>
-                        <View style={styles.cardTitleRow}>
-                          <View style={{ marginRight: 6 }}>
-                            <Icon name="parcela" size={18} color={colors.primary} />
-                          </View>
-                          <Text
-                            style={[styles.cardTitleText, { color: colors.text }]}
-                            numberOfLines={1}
-                          >
-                            {parcel.name}
-                          </Text>
-                        </View>
-                        {/* Coordenadas georreferenciadas WGS84 */}
-                        <View style={styles.coordsInlineRow}>
-                          <View style={{ marginRight: 4 }}>
-                            <Icon name="parcela" size={11} color={colors.textMuted} />
-                          </View>
-                          <Text style={[styles.geoText, { color: colors.textMuted }]}>
-                            WGS84: {Number(parcel.latitude).toFixed(4)}, {Number(parcel.longitude).toFixed(4)}
-                          </Text>
-                        </View>
+                    {/* Fila Principal: Icono + Nombre + Subtítulo Compacto + Estado */}
+                    <View style={styles.cardHeaderMobile}>
+                      <View
+                        style={[
+                          styles.entityAvatarMobile,
+                          {
+                            backgroundColor: colors.primarySoft,
+                            borderColor: colors.border,
+                          },
+                        ]}
+                      >
+                        <Icon name="land-plot" size={17} color={colors.primary} />
                       </View>
 
-                      {/* Badges de Altitud, Riego y Estado */}
-                      <View style={styles.headerBadges}>
-                        <Badge
-                          size="sm"
-                          variant="altitude"
-                          iconName="mountain"
-                          label={`${parcel.altitudeMsnm} msnm`}
-                        />
-                        <Badge
-                          size="sm"
-                          variant="irrigation"
-                          iconName="riego"
-                          label={parcel.irrigationType}
-                        />
-                        <Badge
-                          size="sm"
-                          variant={parcel.status === 'ACTIVA' ? 'success' : 'neutral'}
-                          label={parcel.status}
-                        />
-                      </View>
-                    </View>
-
-                    {/* Fila del Productor Titular */}
-                    <View
-                      style={[
-                        styles.producerInfoRow,
-                        {
-                          backgroundColor: colors.surfaceSubtle,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    >
-                      <UserAvatar
-                        name={producerName}
-                        role="productor"
-                        size={28}
-                        showOnlinePip={false}
-                        style={{ marginRight: 8 }}
-                      />
-                      <View style={{ flex: 1 }}>
+                      <View style={styles.cardIdentityCol}>
                         <Text
-                          style={[styles.producerNameText, { color: colors.text }]}
+                          style={[
+                            styles.cardParcelName,
+                            { color: isInactive ? colors.textMuted : colors.text },
+                          ]}
                           numberOfLines={1}
                         >
-                          {producerName}
+                          {parcel.name}
                         </Text>
                         <Text
-                          style={[styles.producerCommunityText, { color: colors.textSecondary }]}
+                          style={[styles.cardSubMeta, { color: colors.textSecondary }]}
                           numberOfLines={1}
                         >
-                          Comunidad: {producerCommunity}
+                          {producerName} · {producerCommunity} · {areaHa} ha · {parcel.altitudeMsnm} m · {irrigationLabel}
                         </Text>
                       </View>
+
+                      <Badge
+                        size="sm"
+                        variant={isInactive ? 'danger' : 'success'}
+                        label={isInactive ? 'INACTIVA' : 'ACTIVA'}
+                      />
                     </View>
 
-                    {/* Barra de Métricas Agronómicas */}
-                    <View
-                      style={[
-                        styles.metricsBar,
-                        {
-                          backgroundColor: colors.surfaceSubtle,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    >
-                      <View style={styles.metricCell}>
-                        <Text style={[styles.metricTitle, { color: colors.textMuted }]}>
-                          SUPERFICIE
-                        </Text>
-                        <Text style={[styles.metricValue, { color: colors.text }]}>
-                          {parcel.totalAreaM2.toLocaleString()} m²
-                        </Text>
-                        <Text style={[styles.metricSub, { color: colors.primary }]}>{areaHa} Ha</Text>
-                      </View>
-
-                      <View style={styles.metricCell}>
-                        <Text style={[styles.metricTitle, { color: colors.textMuted }]}>
-                          SISTEMA RIEGO
-                        </Text>
-                        <View style={styles.metricInlineVal}>
-                          <View style={{ marginRight: 3 }}>
-                            <Icon name="riego" size={12} color={colors.primary} />
-                          </View>
-                          <Text style={[styles.metricValue, { color: colors.text }]}>
-                            {parcel.irrigationType}
+                    {/* Barra Inferior de Acciones Simétrica */}
+                    <View style={[styles.cardActionsBarMobile, { borderTopColor: colors.border }]}>
+                      <View style={styles.actionsLeftMobile}>
+                        <Pressable
+                          hitSlop={6}
+                          style={({ pressed }) => [
+                            styles.mobilePillBtnOutline,
+                            {
+                              backgroundColor: pressed ? colors.border : colors.surfaceSubtle,
+                              borderColor: colors.border,
+                            },
+                          ]}
+                          onPress={() => router.push('/(admin)/lots' as Href)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Ver lotes de ${parcel.name}`}
+                        >
+                          <Icon name="sprout" size={12} color={colors.textSecondary} />
+                          <Text style={[styles.mobilePillBtnText, { color: colors.textSecondary }]}>
+                            {primaryLotCode
+                              ? `${primaryLotCode}${extraLotsCount > 0 ? ` +${extraLotsCount}` : ''}`
+                              : 'Lotes'}
                           </Text>
-                        </View>
-                        <Text style={[styles.metricSub, { color: colors.primary }]}>Tecnificado</Text>
+                        </Pressable>
                       </View>
 
-                      <View style={styles.metricCell}>
-                        <Text style={[styles.metricTitle, { color: colors.textMuted }]}>
-                          LOTES HASS
-                        </Text>
-                        <Text style={[styles.metricValue, { color: colors.text }]}>
-                          {parcelLots.length} Registrados
-                        </Text>
-                        <Text style={[styles.metricSub, { color: colors.harvest || colors.primary }]}>
-                          {parcelLots.reduce((acc, l) => acc + (l.treeCount || 0), 0)} árboles
-                        </Text>
+                      <View style={styles.actionsRightMobile}>
+                        <Pressable
+                          hitSlop={6}
+                          style={({ pressed }) => [
+                            styles.iconBtn,
+                            { backgroundColor: pressed ? colors.border : colors.surfaceSubtle },
+                          ]}
+                          onPress={() => handleOpenLotModalFromParcel(parcel)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Emitir lote en ${parcel.name}`}
+                        >
+                          <Icon name="plus" size={13} color={colors.primary} />
+                        </Pressable>
+
+                        <Pressable
+                          hitSlop={6}
+                          style={[
+                            styles.iconBtn,
+                            { backgroundColor: colors.primarySoft },
+                          ]}
+                          onPress={() => handleOpenQrModal(parcel)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Ver código QR de ${parcel.name}`}
+                        >
+                          <Icon name="qr-code" size={13} color={colors.primary} />
+                        </Pressable>
                       </View>
-                    </View>
-
-                    {/* Resumen de Lotes Asociados */}
-                    <View style={styles.lotsSection}>
-                      <Text style={[styles.lotsSectionTitle, { color: colors.textMuted }]}>
-                        LOTES ASOCIADOS ({parcelLots.length}):
-                      </Text>
-                      {parcelLots.length === 0 ? (
-                        <Text style={[styles.noLotsText, { color: colors.textMuted }]}>
-                          Sin lotes emitidos aún. Emita un lote para habilitar el Pasaporte QR.
-                        </Text>
-                      ) : (
-                        <View style={styles.lotsPillsWrap}>
-                          {parcelLots.map((lot) => (
-                            <View
-                              key={lot.id}
-                              style={[
-                                styles.lotMiniBadge,
-                                {
-                                  backgroundColor: colors.primarySoft,
-                                  borderColor: colors.primaryBorder,
-                                },
-                              ]}
-                            >
-                              <View style={{ marginRight: 4 }}>
-                                <Icon name="arbol_palto" size={12} color={colors.primary} />
-                              </View>
-                              <Text style={[styles.lotMiniBadgeText, { color: colors.primaryDark }]}>
-                                {lot.code} ({lot.variety})
-                              </Text>
-                            </View>
-                          ))}
-                        </View>
-                      )}
-                    </View>
-
-                    {/* Acciones de la Tarjeta */}
-                    <View style={[styles.cardActionsRow, { borderTopColor: colors.border }]}>
-                      <Button
-                        title="Ver Lotes"
-                        variant="ghost"
-                        size="sm"
-                        iconName="lot"
-                        onPress={() => router.push('/(admin)/lots' as Href)}
-                      />
-
-                      <Button
-                        title="Pasaporte QR"
-                        variant="primary"
-                        size="sm"
-                        iconName="lote_qr"
-                        onPress={() => handleOpenQrModal(parcel)}
-                      />
                     </View>
                   </View>
                 );
@@ -1030,190 +1048,119 @@ export default function ParcelsScreen() {
         </View>
       </ScrollView>
 
-      {/* Modal Profesional de Pasaporte QR Vectorial (VAL-ADMIN-002) */}
+      {/* Modal de Pasaporte QR Vectorial */}
       {selectedParcelForQr && (
         <Modal
           visible={qrModalVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setQrModalVisible(false)}
+          onClose={() => setQrModalVisible(false)}
+          size="sm"
         >
-          <View style={styles.modalBackdrop}>
-            <View
-              style={[
-                styles.modalCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-                isDesktop && styles.modalCardDesktop,
-              ]}
-            >
-              {/* Cabecera del Modal */}
-              <View
-                style={[
-                  styles.modalHeader,
-                  {
-                    borderBottomColor: colors.border,
-                    backgroundColor: colors.surfaceSubtle,
-                  },
-                ]}
-              >
-                <View style={styles.modalHeaderTitleGroup}>
-                  <View
-                    style={[
-                      styles.modalHeaderIconBox,
-                      {
-                        backgroundColor: colors.primarySoft,
-                        borderColor: colors.primaryBorder,
-                      },
-                    ]}
-                  >
-                    <Icon name="lote_qr" size={20} color={colors.primary} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.modalTitle, { color: colors.text }]}>
-                      Pasaporte Digital y Trazabilidad
-                    </Text>
-                    <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
-                      {selectedParcelForQr.name} • Andarapa, Apurímac
-                    </Text>
-                  </View>
-                </View>
-                <Pressable
-                  onPress={() => setQrModalVisible(false)}
-                  style={({ pressed }) => [
-                    styles.modalCloseBtn,
-                    {
-                      backgroundColor: pressed ? colors.border : colors.surface,
-                      borderColor: colors.border,
-                    },
+          <ModalHeader
+            title="Pasaporte QR"
+            subtitle={`${selectedParcelForQr.name} · Andarapa`}
+            iconName="lote_qr"
+            onClose={() => setQrModalVisible(false)}
+          />
+          <ModalBody>
+            {selectedParcelLots.length === 0 ? (
+              <View style={styles.noLotsModalBox}>
+                <View
+                  style={[
+                    styles.emptyQrIconWrapper,
+                    { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder },
                   ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cerrar modal de pasaporte QR"
                 >
-                  <Icon name="close" size={16} color={colors.textSecondary} />
-                </Pressable>
+                  <Icon name="info" size={28} color={colors.primary} />
+                </View>
+                <Text style={[styles.noLotsModalTitle, { color: colors.text }]}>
+                  Sin Lotes Asignados
+                </Text>
+                <Text style={[styles.noLotsModalDesc, { color: colors.textSecondary }]}>
+                  Emita un lote productivo para generar el pasaporte QR de esta parcela.
+                </Text>
+                <Button
+                  title="Emitir Lote QR"
+                  variant="primary"
+                  size="sm"
+                  iconName="plus"
+                  onPress={() => handleOpenLotModalFromParcel(selectedParcelForQr)}
+                  style={{ marginTop: Spacing.xs }}
+                />
               </View>
-
-              <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
-                {selectedParcelLots.length === 0 ? (
-                  <View style={styles.noLotsModalBox}>
-                    <View
-                      style={[
-                        styles.emptyQrIconWrapper,
-                        { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder },
-                      ]}
-                    >
-                      <Icon name="info" size={32} color={colors.primary} />
+            ) : (
+              <View style={styles.modalQrContent}>
+                {selectedParcelLots.length > 1 && (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View style={styles.lotTabsRow}>
+                      {selectedParcelLots.map((lot, idx) => {
+                        const isSelected = selectedLotIndexForQr === idx;
+                        return (
+                          <Pressable
+                            key={lot.id}
+                            style={[
+                              styles.lotTab,
+                              {
+                                backgroundColor: isSelected ? colors.primary : colors.surfaceSubtle,
+                                borderColor: isSelected ? colors.primary : colors.border,
+                              },
+                            ]}
+                            onPress={() => setSelectedLotIndexForQr(idx)}
+                          >
+                            <Text
+                              style={[
+                                styles.lotTabText,
+                                {
+                                  color: isSelected ? colors.onPrimary : colors.text,
+                                  fontWeight: isSelected ? '700' : '600',
+                                },
+                              ]}
+                            >
+                              {lot.code}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
                     </View>
-                    <Text style={[styles.noLotsModalTitle, { color: colors.text }]}>
-                      Parcela sin Lotes Asignados
-                    </Text>
-                    <Text style={[styles.noLotsModalDesc, { color: colors.textSecondary }]}>
-                      Los códigos QR de trazabilidad inmutable (RN-01) se vinculan directamente a los
-                      lotes productivos. Emita un lote para esta parcela para generar su pasaporte
-                      digital oficial.
-                    </Text>
-                    <Button
-                      title="Emitir Lote para esta Parcela"
-                      variant="primary"
-                      size="sm"
-                      iconName="plus"
-                      onPress={() => handleOpenLotModalFromParcel(selectedParcelForQr)}
-                      style={{ marginTop: Spacing.sm }}
-                    />
-                  </View>
-                ) : (
-                  <View style={styles.modalQrContent}>
-                    {/* Selector de Lotes si hay más de uno */}
-                    {selectedParcelLots.length > 1 && (
-                      <View style={styles.lotTabsContainer}>
-                        <Text style={[styles.lotTabsTitle, { color: colors.textMuted }]}>
-                          SELECCIONAR LOTE:
-                        </Text>
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                          <View style={styles.lotTabsRow}>
-                            {selectedParcelLots.map((lot, idx) => {
-                              const isSelected = selectedLotIndexForQr === idx;
-                              return (
-                                <Pressable
-                                  key={lot.id}
-                                  style={[
-                                    styles.lotTab,
-                                    {
-                                      backgroundColor: isSelected ? colors.primary : colors.surfaceSubtle,
-                                      borderColor: isSelected ? colors.primary : colors.border,
-                                    },
-                                  ]}
-                                  onPress={() => setSelectedLotIndexForQr(idx)}
-                                >
-                                  <View style={{ marginRight: 4 }}>
-                                    <Icon
-                                      name="lote_qr"
-                                      size={13}
-                                      color={isSelected ? '#FFFFFF' : colors.primary}
-                                    />
-                                  </View>
-                                  <Text
-                                    style={[
-                                      styles.lotTabText,
-                                      {
-                                        color: isSelected ? '#FFFFFF' : colors.text,
-                                        fontWeight: isSelected ? '700' : '600',
-                                      },
-                                    ]}
-                                  >
-                                    {lot.code}
-                                  </Text>
-                                </Pressable>
-                              );
-                            })}
-                          </View>
-                        </ScrollView>
-                      </View>
-                    )}
-
-                    {/* Renderizador de QR Vectorial Oficial con SVG */}
-                    {activeLotForQr && (
-                      <QrCodeRenderer
-                        token={activeLotForQr.qrToken}
-                        size={isDesktop ? 210 : 180}
-                        ecl="H"
-                        meta={{
-                          lotCode: activeLotForQr.code,
-                          parcelName: selectedParcelForQr.name,
-                          producerName:
-                            producers.find((p) => p.id === selectedParcelForQr.producerId)?.fullName ||
-                            'Productor Andarapa',
-                          variety: activeLotForQr.variety,
-                          altitudeMsnm: selectedParcelForQr.altitudeMsnm,
-                        }}
-                        showActions={true}
-                        showMetaCard={true}
-                        onOpenTrace={(url) => {
-                          setQrModalVisible(false);
-                          router.push(`/trace/${activeLotForQr.qrToken}` as Href);
-                        }}
-                      />
-                    )}
-                  </View>
+                  </ScrollView>
                 )}
-              </ScrollView>
-            </View>
-          </View>
+
+                {activeLotForQr && (
+                  <QrCodeRenderer
+                    token={activeLotForQr.qrToken}
+                    size={isDesktop ? 200 : 176}
+                    ecl="H"
+                    meta={{
+                      lotCode: activeLotForQr.code,
+                      parcelName: selectedParcelForQr.name,
+                      producerName:
+                        producers.find((p) => p.id === selectedParcelForQr.producerId)?.fullName ||
+                        'Productor Andarapa',
+                      variety: activeLotForQr.variety,
+                      altitudeMsnm: selectedParcelForQr.altitudeMsnm,
+                    }}
+                    showActions={true}
+                    showMetaCard={true}
+                    onOpenTrace={() => {
+                      setQrModalVisible(false);
+                      router.push(`/trace/${activeLotForQr.qrToken}` as Href);
+                    }}
+                  />
+                )}
+              </View>
+            )}
+          </ModalBody>
         </Modal>
       )}
 
-      {/* Modal Tabulado Completo de Creación de Parcelas y Lotes */}
+      {/* Modal de Alta de Parcela o Lote (Modo Enfocado) */}
       <ParcelLotModal
         visible={parcelLotModalVisible}
         onClose={() => setParcelLotModalVisible(false)}
         defaultTab={parcelLotModalTab}
+        mode={parcelLotModalTab}
         initialParcelId={modalInitialParcelId}
       />
 
-      {/* Modales para Formulario Rápido Inline */}
       <GpsPermissionModal
         visible={inlineGpsModalVisible}
         onClose={() => setInlineGpsModalVisible(false)}
@@ -1224,7 +1171,7 @@ export default function ParcelsScreen() {
           setInlineAccuracyMeters(coords.accuracyMeters);
           toast.success(
             'Ubicación GPS Capturada',
-            `Coordenadas WGS84 actualizadas. Margen: ±${coords.accuracyMeters} m.`
+            `Coordenadas WGS84 (±${coords.accuracyMeters} m).`
           );
         }}
       />
@@ -1244,7 +1191,7 @@ export default function ParcelsScreen() {
           }
           toast.success(
             'Ubicación Fijada en Mapa',
-            `Coordenadas WGS84 sincronizadas (${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)}).`
+            `Coordenadas (${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)}).`
           );
         }}
       />
@@ -1261,87 +1208,86 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.sm,
-    paddingBottom: 40,
+    paddingBottom: 36,
     alignItems: 'center',
   },
   contentDesktop: {
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.md,
-    paddingBottom: 60,
+    paddingBottom: 56,
   },
   mainWrapper: {
     width: '100%',
     maxWidth: 1120,
-    gap: Spacing.sm,
+    gap: 10,
   },
   mainWrapperDesktop: {
     maxWidth: 1240,
-    gap: Spacing.md,
+    gap: 12,
   },
 
-  // Resumen Estadístico
-  statsContainer: {
+  // KPIs Compactos (Idénticos a Productores)
+  kpiRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.xs,
+    gap: 8,
     width: '100%',
   },
-  statBox: {
+  kpiItem: {
     flex: 1,
-    minWidth: 140,
+    minWidth: '47%',
     borderWidth: 1,
-    borderRadius: Radius.lg,
-    padding: Spacing.sm,
-    ...Shadows.tactile1,
-  },
-  statHeader: {
+    borderRadius: Radius.md,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 2,
+    gap: 6,
   },
-  statLabel: {
-    fontSize: 9,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  statNumber: {
-    fontSize: 18,
+  kpiValue: {
+    fontSize: 15,
     fontFamily: Fonts.heading,
     fontWeight: '800',
   },
-  statFootnote: {
-    fontSize: 10,
-    fontFamily: Fonts.mono,
-    fontWeight: '600',
-    marginTop: 1,
+  kpiLabel: {
+    fontSize: 11,
+    fontFamily: Fonts.body,
+    flex: 1,
   },
 
-  // Barra de Búsqueda y Filtros
+  // Toolbar
   toolbarCard: {
     borderWidth: 1,
-    borderRadius: Radius.lg,
-    padding: Spacing.sm,
-    gap: Spacing.xs,
-    ...Shadows.tactile1,
+    borderRadius: Radius.md,
+    padding: 10,
+    gap: 8,
   },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 40,
+    height: 38,
     borderWidth: 1,
     borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: 10,
+    gap: 8,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
     fontFamily: Fonts.body,
   },
+  clearSearchBtn: {
+    padding: 4,
+  },
+  resultCounterText: {
+    fontSize: 11,
+    fontFamily: Fonts.mono,
+    fontWeight: '700',
+  },
   producerFilterBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: Radius.sm,
     borderWidth: 1,
@@ -1356,7 +1302,7 @@ const styles = StyleSheet.create({
   producerFilterClearBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: Radius.xs,
@@ -1367,28 +1313,14 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.body,
     fontWeight: '600',
   },
-  filtersAndActionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: Spacing.xs,
-  },
-  chipGroup: {
+  filtersScrollRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 4,
-  },
-  filterGroupLabel: {
-    fontSize: 11,
-    fontFamily: Fonts.body,
-    fontWeight: '700',
-    marginRight: 2,
+    gap: 6,
   },
   filterChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: Radius.full,
     borderWidth: 1,
   },
@@ -1396,39 +1328,26 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: Fonts.body,
   },
+  filterDivider: {
+    width: 1,
+    height: 18,
+    marginHorizontal: 2,
+  },
 
-  // Formulario
+  // Formulario Rápido Inline
   formContainer: {
     borderWidth: 1,
     borderRadius: Radius.lg,
     padding: Spacing.md,
     gap: Spacing.sm,
-    ...Shadows.tactile1,
-  },
-  formHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-    borderBottomWidth: 1,
-    paddingBottom: Spacing.xs,
-  },
-  formHeaderTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  formTitle: {
-    fontSize: 15,
-    fontFamily: Fonts.heading,
-    fontWeight: '800',
   },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
     borderWidth: 1,
     borderRadius: Radius.sm,
-    padding: Spacing.xs,
+    padding: 8,
   },
   errorBannerText: {
     fontSize: 12,
@@ -1444,16 +1363,16 @@ const styles = StyleSheet.create({
   },
   formSubCol: {
     flex: 1,
-    gap: Spacing.xs,
+    gap: 8,
   },
   inputField: {
-    gap: 3,
+    gap: 4,
   },
   inputLabel: {
     fontSize: 10,
     fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    fontWeight: '700',
+    letterSpacing: 0.3,
   },
   labelWithValidation: {
     flexDirection: 'row',
@@ -1461,16 +1380,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   textInput: {
-    height: 40,
+    height: 38,
     borderWidth: 1,
     borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: 10,
     fontSize: 13,
     fontFamily: Fonts.body,
-  },
-  producerSelectRow: {
-    height: 42,
-    justifyContent: 'center',
   },
   producerChipContainer: {
     flexDirection: 'row',
@@ -1480,6 +1395,7 @@ const styles = StyleSheet.create({
   producerChip: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderWidth: 1,
@@ -1496,10 +1412,9 @@ const styles = StyleSheet.create({
   },
   irrigationPill: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 38,
+    height: 36,
     borderWidth: 1,
     borderRadius: Radius.sm,
   },
@@ -1507,17 +1422,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: Fonts.body,
   },
-  labelWithBadgeRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
   inlineGpsActionsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.sm,
-    marginBottom: Spacing.xs,
+    gap: 6,
   },
   coordsRow: {
     flexDirection: 'row',
@@ -1526,154 +1434,184 @@ const styles = StyleSheet.create({
   formActionsRow: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: Spacing.xs,
+    gap: 8,
     borderTopWidth: 1,
-    paddingTop: Spacing.xs,
+    paddingTop: 8,
   },
 
-  // Grid de Parcelas
-  parcelGridDesktop: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-    width: '100%',
-  },
-  parcelListMobile: {
-    gap: Spacing.sm,
-    width: '100%',
-  },
-
-  // Tarjeta de Parcela
-  parcelCard: {
-    borderWidth: 1,
+  // Tabla Desktop (Idéntica a Productores)
+  tableCard: {
     borderRadius: Radius.lg,
-    padding: Spacing.sm,
-    gap: Spacing.xs,
-    ...Shadows.tactile1,
+    borderWidth: 1,
+    overflow: 'hidden',
+    padding: 0,
   },
-  parcelCardDesktop: {
-    width: '49.1%',
+  tableScrollContainer: {
+    minWidth: '100%',
   },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+  tableInner: {
+    minWidth: 1020,
+    width: '100%',
   },
-  cardTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  cardTitleText: {
-    fontSize: 15,
-    fontFamily: Fonts.heading,
-    fontWeight: '800',
-  },
-  coordsInlineRow: {
+  tableHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 2,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
   },
-  geoText: {
+  th: {
     fontSize: 10,
     fontFamily: Fonts.mono,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
-  headerBadges: {
-    alignItems: 'flex-end',
-    gap: 3,
-  },
-  producerInfoRow: {
+  tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 6,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
   },
-  producerNameText: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-    fontWeight: '700',
-  },
-  producerCommunityText: {
-    fontSize: 10,
-    fontFamily: Fonts.body,
-  },
-  metricsBar: {
-    flexDirection: 'row',
-    borderRadius: Radius.sm,
-    padding: Spacing.xs,
-    borderWidth: 1,
-  },
-  metricCell: {
+  colName: {
     flex: 1,
+    minWidth: 210,
+    paddingRight: 8,
+  },
+  nameCellRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
-  metricTitle: {
-    fontSize: 8,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+  entityAvatarTable: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  metricValue: {
+  parcelNameTable: {
+    fontSize: 13,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+    flex: 1,
+  },
+  colProducer: {
+    width: 220,
+    paddingRight: 8,
+  },
+  geoTextPrimary: {
+    fontSize: 12,
+    fontFamily: Fonts.body,
+  },
+  colArea: {
+    width: 140,
+  },
+  monoTableText: {
     fontSize: 12,
     fontFamily: Fonts.mono,
-    fontWeight: '800',
-    marginTop: 1,
   },
-  metricInlineVal: {
+  colIrrigation: {
+    width: 110,
+  },
+  colLots: {
+    width: 140,
+  },
+  colStatus: {
+    width: 100,
+  },
+  colActions: {
+    width: 120,
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 1,
+    justifyContent: 'flex-end',
+    gap: 6,
   },
-  metricSub: {
-    fontSize: 9,
-    fontFamily: Fonts.mono,
-    fontWeight: '600',
-  },
-  lotsSection: {
-    paddingVertical: 2,
-    gap: 3,
-  },
-  lotsSectionTitle: {
-    fontSize: 9,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  noLotsText: {
-    fontSize: 10,
-    fontFamily: Fonts.body,
-    fontStyle: 'italic',
-  },
-  lotsPillsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 4,
-  },
-  lotMiniBadge: {
-    flexDirection: 'row',
+  iconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: Radius.sm,
     alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: Radius.full,
+    justifyContent: 'center',
+  },
+
+  // Tarjetas Móviles (Idénticas a Productores)
+  cardsListMobile: {
+    gap: 8,
+    width: '100%',
+  },
+  parcelCardMobile: {
     borderWidth: 1,
+    borderRadius: Radius.md,
+    padding: 12,
+    gap: 10,
   },
-  lotMiniBadgeText: {
-    fontSize: 10,
-    fontFamily: Fonts.mono,
+  cardHeaderMobile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  entityAvatarMobile: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardIdentityCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  cardParcelName: {
+    fontSize: 14,
+    fontFamily: Fonts.heading,
     fontWeight: '700',
   },
-  cardActionsRow: {
+  cardSubMeta: {
+    fontSize: 11,
+    fontFamily: Fonts.body,
+  },
+  cardActionsBarMobile: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
     alignItems: 'center',
-    gap: Spacing.xs,
+    justifyContent: 'space-between',
+    paddingTop: 8,
     borderTopWidth: 1,
-    paddingTop: 6,
+    gap: 8,
+  },
+  actionsLeftMobile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  mobilePillBtnOutline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    minHeight: 32,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+  },
+  mobilePillBtnText: {
+    fontSize: 11,
+    fontFamily: Fonts.body,
+    fontWeight: '700',
+  },
+  actionsRightMobile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
 
   // Estado Vacío
   emptyContainer: {
-    padding: Spacing.xl,
+    padding: Spacing.lg,
     alignItems: 'center',
     borderWidth: 1,
     borderRadius: Radius.lg,
@@ -1682,7 +1620,6 @@ const styles = StyleSheet.create({
   // Modal QR
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(10, 36, 20, 0.65)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.sm,
@@ -1697,14 +1634,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   modalCardDesktop: {
-    maxWidth: 460,
+    maxWidth: 450,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    paddingVertical: 10,
     borderBottomWidth: 1,
   },
   modalHeaderTitleGroup: {
@@ -1728,7 +1665,7 @@ const styles = StyleSheet.create({
   },
   modalSubtitle: {
     fontSize: 11,
-    fontFamily: Fonts.mono,
+    fontFamily: Fonts.body,
   },
   modalCloseBtn: {
     width: 30,
@@ -1747,20 +1684,19 @@ const styles = StyleSheet.create({
   },
   noLotsModalBox: {
     alignItems: 'center',
-    padding: Spacing.lg,
+    padding: Spacing.md,
     gap: 6,
   },
   emptyQrIconWrapper: {
-    width: 52,
-    height: 52,
+    width: 48,
+    height: 48,
     borderRadius: Radius.full,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
   },
   noLotsModalTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: Fonts.heading,
     fontWeight: '800',
     textAlign: 'center',
@@ -1769,26 +1705,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: Fonts.body,
     textAlign: 'center',
-    lineHeight: 18,
-  },
-  lotTabsContainer: {
-    width: '100%',
-    gap: 4,
-    marginBottom: 4,
-  },
-  lotTabsTitle: {
-    fontSize: 10,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    lineHeight: 17,
   },
   lotTabsRow: {
     flexDirection: 'row',
     gap: 6,
+    marginBottom: 6,
   },
   lotTab: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderWidth: 1,

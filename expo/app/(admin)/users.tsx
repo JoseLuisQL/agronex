@@ -1,48 +1,28 @@
 // expo/app/(admin)/users.tsx
 // Gestión Integral de Usuarios, Roles RBAC y Credenciales de Acceso - AGRONEX OS
-// Andean Botanical Precision • Cero Emojis • Cero Em-Dashes • Lucide Icons
-// Búsqueda con Debounce • Filas Tabulares en Desktop • Modales de Gestión Accesibles
-// Patrón: Offline-First Radical • 0 ms de latencia visual • Control RBAC Andarapa
+// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Lucide Icons
 
 import React, { useState, useMemo } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   StyleSheet,
   TextInput,
   Pressable,
-  useWindowDimensions,
-  Platform,
 } from 'react-native';
-import {
-  Users,
-  UserPlus,
-  Shield,
-  Sprout,
-  ShieldCheck,
-  CheckCircle2,
-  Ban,
-  Search,
-  X,
-  KeyRound,
-  Pencil,
-  UserCheck,
-  UserX,
-  BadgeCheck,
-  Phone,
-} from 'lucide-react-native';
 import { useApp } from '../../src/context/AppProvider';
 import { useTheme } from '../../src/theme/ThemeProvider';
+import { Icon } from '../../src/theme/icons';
 import { useResponsive } from '../../src/theme/useResponsive';
 import { useToast } from '../../src/context/ToastContext';
-import { Radius, Spacing, Typography, Shadows, Fonts } from '../../src/theme/tokens';
+import { Radius, Spacing, Fonts } from '../../src/theme/tokens';
 import {
   Card,
   Badge,
   Button,
   Header,
   EmptyState,
+  CalligraphRNText as Text,
 } from '../../src/components/ui';
 import { UserFormModal, PasswordResetModal } from '../../src/components/modals';
 import { useDebounce } from '../../src/hooks/useDebounce';
@@ -50,7 +30,7 @@ import type { User, ClientAction } from '../../../packages/contracts/src';
 
 export default function UsersManagementScreen() {
   const { snapshot, dispatch } = useApp();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { isDesktop } = useResponsive();
   const toast = useToast();
 
@@ -59,18 +39,15 @@ export default function UsersManagementScreen() {
   const [roleFilter, setRoleFilter] = useState<'TODOS' | 'admin' | 'productor'>('TODOS');
   const [statusFilter, setStatusFilter] = useState<'TODOS' | 'ACTIVOS' | 'INACTIVOS'>('TODOS');
 
-  // Modales
   const [isFormModalVisible, setIsFormModalVisible] = useState(false);
   const [selectedUserForEdit, setSelectedUserForEdit] = useState<User | undefined>(undefined);
   const [isPasswordModalVisible, setIsPasswordModalVisible] = useState(false);
   const [selectedUserForPassword, setSelectedUserForPassword] = useState<User | null>(null);
 
-  // Lista de usuarios consolidada
   const rawUsers: User[] = useMemo(() => {
     if (snapshot?.users && snapshot.users.length > 0) {
       return snapshot.users;
     }
-    // Fallback si snapshot aún no tiene la clave users poblada
     const list: User[] = [];
     if (snapshot?.me) {
       list.push(snapshot.me);
@@ -93,14 +70,12 @@ export default function UsersManagementScreen() {
     return list;
   }, [snapshot?.users, snapshot?.me, snapshot?.producers]);
 
-  // Contadores métricos
   const totalCount = rawUsers.length;
   const adminCount = useMemo(() => rawUsers.filter((u) => u.role === 'admin').length, [rawUsers]);
   const prodCount = useMemo(() => rawUsers.filter((u) => u.role === 'productor').length, [rawUsers]);
   const activeCount = useMemo(() => rawUsers.filter((u) => u.isActive).length, [rawUsers]);
   const inactiveCount = useMemo(() => rawUsers.filter((u) => !u.isActive).length, [rawUsers]);
 
-  // Filtrado de usuarios reactivo con debounce
   const filteredUsers = useMemo(() => {
     return rawUsers.filter((u) => {
       const q = debouncedFilter.trim().toLowerCase();
@@ -139,11 +114,7 @@ export default function UsersManagementScreen() {
 
     toast.confirm({
       title: `${verb} Cuenta`,
-      message: `Desea ${verb.toLowerCase()} el acceso al sistema de ${u.name} (DNI ${u.dni})? ${
-        !nextState
-          ? 'El usuario no podrá iniciar sesión en ninguna plataforma.'
-          : 'El usuario recuperará el acceso inmediato al sistema.'
-      }`,
+      message: `Desea ${verb.toLowerCase()} el acceso al sistema de ${u.name} (DNI ${u.dni})?`,
       variant: !nextState ? 'danger' : 'primary',
       confirmText: verb,
       iconName: !nextState ? 'person-off' : 'person-outline',
@@ -183,15 +154,15 @@ export default function UsersManagementScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
-        title="Usuarios y Credenciales"
-        subtitle={`${totalCount} cuentas registradas (Control RBAC Andarapa)`}
+        title="Usuarios"
+        subtitle={`${totalCount} cuentas · Acceso RBAC`}
         showBack
         rightAction={
           <Button
-            title={isDesktop ? 'Nuevo Usuario' : 'Nuevo'}
+            title="Nuevo"
             variant="primary"
             size="sm"
-            leftIcon={<UserPlus size={15} color="#FFFFFF" strokeWidth={1.5} />}
+            leftIcon={<Icon name="user-plus" size={14} color={colors.onPrimary} />}
             onPress={handleOpenCreate}
           />
         }
@@ -202,119 +173,43 @@ export default function UsersManagementScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.mainWrapper, isDesktop && styles.mainWrapperDesktop]}>
-          {/* Tarjetas Métricas */}
-          <View style={styles.metricsGrid}>
-            <Card
-              style={[
-                styles.metricCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <View style={styles.metricHeader}>
-                <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
-                  TOTAL USUARIOS
-                </Text>
-                <View style={[styles.metricIconBox, { backgroundColor: colors.primarySoft }]}>
-                  <Users size={16} color={colors.primary} strokeWidth={1.5} />
-                </View>
-              </View>
-              <Text style={[styles.metricValue, { color: colors.text }]}>{totalCount}</Text>
-              <Text style={[styles.metricSub, { color: colors.textMuted }]}>
-                Cuentas registradas en sistema
+          {/* 4 KPIs Ultra-Compactos */}
+          <View style={styles.kpiRow}>
+            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Icon name="users" size={14} color={colors.primary} />
+              <Text style={[styles.kpiValue, { color: colors.text }]}>{totalCount}</Text>
+              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
+                Cuentas
               </Text>
-            </Card>
+            </View>
 
-            <Card
-              style={[
-                styles.metricCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <View style={styles.metricHeader}>
-                <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
-                  ADMINISTRADORES
-                </Text>
-                <View
-                  style={[
-                    styles.metricIconBox,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(56, 189, 248, 0.15)'
-                        : '#E0F2FE',
-                    },
-                  ]}
-                >
-                  <Shield size={16} color="#0284C7" strokeWidth={1.5} />
-                </View>
-              </View>
-              <Text style={[styles.metricValue, { color: '#0284C7' }]}>{adminCount}</Text>
-              <Text style={[styles.metricSub, { color: colors.textMuted }]}>
-                Gestión territorial y tesis SPSS
+            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Icon name="shield" size={14} color={colors.info} />
+              <Text style={[styles.kpiValue, { color: colors.info }]}>{adminCount}</Text>
+              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
+                Admins
               </Text>
-            </Card>
+            </View>
 
-            <Card
-              style={[
-                styles.metricCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <View style={styles.metricHeader}>
-                <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
-                  PRODUCTORES HASS
-                </Text>
-                <View style={[styles.metricIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                  <Sprout size={16} color={colors.primary} strokeWidth={1.5} />
-                </View>
-              </View>
-              <Text style={[styles.metricValue, { color: colors.primary }]}>{prodCount}</Text>
-              <Text style={[styles.metricSub, { color: colors.textMuted }]}>
-                Padrón oficial de Andarapa
+            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Icon name="sprout" size={14} color={colors.primary} />
+              <Text style={[styles.kpiValue, { color: colors.primary }]}>{prodCount}</Text>
+              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
+                Productores
               </Text>
-            </Card>
+            </View>
 
-            <Card
-              style={[
-                styles.metricCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <View style={styles.metricHeader}>
-                <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
-                  ESTADO DE ACCESO
-                </Text>
-                <View style={[styles.metricIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                  <ShieldCheck size={16} color={colors.primary} strokeWidth={1.5} />
-                </View>
-              </View>
-              <View style={styles.statusSplit}>
-                <Text style={[styles.statusSplitActive, { color: colors.primary }]}>
-                  {activeCount} Activos
-                </Text>
-                <Text style={[styles.statusSplitInactive, { color: colors.danger }]}>
-                  {inactiveCount} Inactivos
-                </Text>
-              </View>
-              <Text style={[styles.metricSub, { color: colors.textMuted }]}>
-                Disponibilidad de login
+            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Icon name="shield-check" size={14} color={colors.primary} />
+              <Text style={[styles.kpiValue, { color: colors.text }]}>{activeCount}</Text>
+              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
+                Activos ({inactiveCount} inact.)
               </Text>
-            </Card>
+            </View>
           </View>
 
-          {/* Barra de Búsqueda con Debounce y Filtros */}
-          <Card
+          {/* Barra de Búsqueda y Filtros */}
+          <View
             style={[
               styles.filterCard,
               {
@@ -323,125 +218,125 @@ export default function UsersManagementScreen() {
               },
             ]}
           >
-            <View style={[styles.filterBar, isDesktop && styles.filterBarDesktop]}>
-              {/* Input de Búsqueda */}
-              <View
-                style={[
-                  styles.searchBox,
-                  {
-                    backgroundColor: colors.surfaceSubtle,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <Search size={18} color={colors.textMuted} strokeWidth={1.5} />
-                <TextInput
-                  style={[styles.searchInput, { color: colors.text }]}
-                  placeholder="Buscar por DNI, nombre o teléfono..."
-                  placeholderTextColor={colors.textMuted}
-                  value={filter}
-                  onChangeText={setFilter}
-                  autoCorrect={false}
-                />
-                {filter.length > 0 && (
-                  <Pressable
-                    onPress={() => setFilter('')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Limpiar búsqueda"
-                  >
-                    <X size={16} color={colors.textMuted} strokeWidth={1.5} />
-                  </Pressable>
-                )}
-              </View>
-
-              {/* Filtro de Rol */}
-              <View style={styles.chipsGroup}>
-                {(['TODOS', 'admin', 'productor'] as const).map((r) => {
-                  const isActive = roleFilter === r;
-                  return (
-                    <Pressable
-                      key={r}
-                      style={({ pressed }) => [
-                        styles.filterChip,
-                        {
-                          backgroundColor: isActive
-                            ? colors.primary
-                            : pressed
-                            ? colors.border
-                            : colors.surfaceSubtle,
-                          borderColor: isActive ? colors.primary : colors.border,
-                        },
-                      ]}
-                      onPress={() => setRoleFilter(r)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Filtrar por rol ${r}`}
-                    >
-                      <Text
-                        style={[
-                          styles.filterChipText,
-                          {
-                            color: isActive ? '#FFFFFF' : colors.textSecondary,
-                            fontWeight: isActive ? '700' : '600',
-                          },
-                        ]}
-                      >
-                        {r === 'TODOS'
-                          ? 'Todos los Roles'
-                          : r === 'admin'
-                          ? 'Admins'
-                          : 'Productores'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Filtro de Estado */}
-              <View style={styles.chipsGroup}>
-                {(['TODOS', 'ACTIVOS', 'INACTIVOS'] as const).map((st) => {
-                  const isActive = statusFilter === st;
-                  const isRed = st === 'INACTIVOS';
-                  return (
-                    <Pressable
-                      key={st}
-                      style={({ pressed }) => [
-                        styles.filterChip,
-                        {
-                          backgroundColor: isActive
-                            ? isRed
-                              ? colors.danger
-                              : colors.primary
-                            : pressed
-                            ? colors.border
-                            : colors.surfaceSubtle,
-                          borderColor: isActive
-                            ? isRed
-                              ? colors.danger
-                              : colors.primary
-                            : colors.border,
-                        },
-                      ]}
-                      onPress={() => setStatusFilter(st)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Filtrar por estado ${st}`}
-                    >
-                      <Text
-                        style={[
-                          styles.filterChipText,
-                          {
-                            color: isActive ? '#FFFFFF' : colors.textSecondary,
-                            fontWeight: isActive ? '700' : '600',
-                          },
-                        ]}
-                      >
-                        {st === 'TODOS' ? 'Todos los Estados' : st}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+            <View
+              style={[
+                styles.searchBox,
+                {
+                  backgroundColor: colors.surfaceSubtle,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Icon name="search" size={16} color={colors.textMuted} />
+              <TextInput
+                style={[styles.searchInput, { color: colors.text }]}
+                placeholder="Buscar por DNI, nombre o teléfono..."
+                placeholderTextColor={colors.textMuted}
+                value={filter}
+                onChangeText={setFilter}
+                autoCorrect={false}
+              />
+              {filter.length > 0 && (
+                <Pressable
+                  onPress={() => setFilter('')}
+                  hitSlop={8}
+                  style={styles.clearSearchBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Limpiar búsqueda"
+                >
+                  <Icon name="x" size={15} color={colors.textMuted} />
+                </Pressable>
+              )}
+              <Text style={[styles.resultCounterText, { color: colors.textMuted }]}>
+                {filteredUsers.length}/{rawUsers.length}
+              </Text>
             </View>
-          </Card>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipsScrollRow}
+            >
+              {(['TODOS', 'ACTIVOS', 'INACTIVOS'] as const).map((st) => {
+                const isActive = statusFilter === st;
+                const isRed = st === 'INACTIVOS';
+                return (
+                  <Pressable
+                    key={st}
+                    hitSlop={4}
+                    style={[
+                      styles.filterChip,
+                      {
+                        backgroundColor: isActive
+                          ? isRed
+                            ? colors.danger
+                            : colors.primary
+                          : colors.surfaceSubtle,
+                        borderColor: isActive
+                          ? isRed
+                            ? colors.danger
+                            : colors.primary
+                          : colors.border,
+                      },
+                    ]}
+                    onPress={() => setStatusFilter(st)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Filtrar por estado ${st}`}
+                  >
+                    <Text
+                      style={[
+                        styles.filterChipText,
+                        {
+                          color: isActive ? colors.onPrimary : colors.textSecondary,
+                          fontWeight: isActive ? '700' : '600',
+                        },
+                      ]}
+                    >
+                      {st === 'TODOS'
+                        ? 'Todos'
+                        : st === 'ACTIVOS'
+                        ? `Activos (${activeCount})`
+                        : `Inactivos (${inactiveCount})`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+
+              <View style={[styles.filterDivider, { backgroundColor: colors.border }]} />
+
+              {(['TODOS', 'admin', 'productor'] as const).map((r) => {
+                const isActive = roleFilter === r;
+                return (
+                  <Pressable
+                    key={r}
+                    hitSlop={4}
+                    style={[
+                      styles.filterChip,
+                      {
+                        backgroundColor: isActive ? colors.primarySoft : colors.surfaceSubtle,
+                        borderColor: isActive ? colors.primary : colors.border,
+                      },
+                    ]}
+                    onPress={() => setRoleFilter(r)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Filtrar por rol ${r}`}
+                  >
+                    <Text
+                      style={[
+                        styles.filterChipText,
+                        {
+                          color: isActive ? colors.primaryDark : colors.textSecondary,
+                          fontWeight: isActive ? '700' : '500',
+                        },
+                      ]}
+                    >
+                      {r === 'TODOS' ? 'Roles' : r === 'admin' ? 'Admins' : 'Productores'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
 
           {/* Contenido: Tabla de Escritorio o Tarjetas Móviles */}
           {filteredUsers.length === 0 ? (
@@ -467,7 +362,7 @@ export default function UsersManagementScreen() {
               />
             </Card>
           ) : isDesktop ? (
-            /* TABLA PROFESIONAL DE ESCRITORIO */
+            /* TABLA DE ESCRITORIO */
             <Card
               style={[
                 styles.tableCard,
@@ -483,7 +378,6 @@ export default function UsersManagementScreen() {
                 contentContainerStyle={styles.tableScrollContainer}
               >
                 <View style={styles.tableInner}>
-                  {/* Encabezado */}
                   <View
                     style={[
                       styles.tableHeader,
@@ -497,10 +391,10 @@ export default function UsersManagementScreen() {
                       <Text style={[styles.th, { color: colors.textSecondary }]}>DNI / LOGIN</Text>
                     </View>
                     <View style={styles.colUser}>
-                      <Text style={[styles.th, { color: colors.textSecondary }]}>USUARIO / TITULAR</Text>
+                      <Text style={[styles.th, { color: colors.textSecondary }]}>USUARIO</Text>
                     </View>
                     <View style={styles.colRole}>
-                      <Text style={[styles.th, { color: colors.textSecondary }]}>ROL ASIGNADO</Text>
+                      <Text style={[styles.th, { color: colors.textSecondary }]}>ROL</Text>
                     </View>
                     <View style={styles.colPhone}>
                       <Text style={[styles.th, { color: colors.textSecondary }]}>TELÉFONO</Text>
@@ -515,8 +409,7 @@ export default function UsersManagementScreen() {
                     </View>
                   </View>
 
-                  {/* Filas */}
-                  {filteredUsers.map((u, idx) => {
+                  {filteredUsers.map((u) => {
                     const isAdmin = u.role === 'admin';
                     return (
                       <View
@@ -524,165 +417,100 @@ export default function UsersManagementScreen() {
                         style={[
                           styles.tableRow,
                           {
-                            backgroundColor: idx % 2 === 1 ? colors.surfaceSubtle : colors.surface,
+                            backgroundColor: colors.surface,
                             borderBottomColor: colors.border,
                           },
-                          !u.isActive && { opacity: 0.8 },
+                          !u.isActive && { opacity: 0.78 },
                         ]}
                       >
-                        {/* DNI */}
                         <View style={styles.colDni}>
-                          <BadgeCheck size={14} color={colors.primary} strokeWidth={1.5} />
+                          <Icon name="badge-check" size={14} color={colors.primary} />
                           <Text style={[styles.dniText, { color: colors.primary }]}>{u.dni}</Text>
                         </View>
 
-                        {/* Nombre */}
                         <View style={styles.colUser}>
                           <Text style={[styles.userNameText, { color: colors.text }]} numberOfLines={1}>
                             {u.name}
                           </Text>
-                          <Text style={[styles.userDateText, { color: colors.textMuted }]}>
-                            Alta: {u.createdAt ? u.createdAt.substring(0, 10) : '2024-01-01'}
-                          </Text>
                         </View>
 
-                        {/* Rol */}
                         <View style={styles.colRole}>
-                          <View
-                            style={[
-                              styles.roleBadgeBox,
-                              {
-                                backgroundColor: isAdmin
-                                  ? isDark
-                                    ? 'rgba(56, 189, 248, 0.15)'
-                                    : '#E0F2FE'
-                                  : colors.primarySoft,
-                                borderColor: isAdmin ? '#0284C7' : colors.primaryBorder,
-                              },
-                            ]}
-                          >
-                            {isAdmin ? (
-                              <Shield size={12} color="#0284C7" strokeWidth={1.5} />
-                            ) : (
-                              <Sprout size={12} color={colors.primary} strokeWidth={1.5} />
-                            )}
-                            <Text
-                              style={[
-                                styles.roleBadgeLabel,
-                                {
-                                  color: isAdmin ? '#0284C7' : colors.primary,
-                                },
-                              ]}
-                            >
-                              {isAdmin ? 'ADMINISTRADOR' : 'PRODUCTOR'}
-                            </Text>
-                          </View>
+                          <Badge
+                            size="sm"
+                            variant={isAdmin ? 'neutral' : 'success'}
+                            label={isAdmin ? 'ADMIN' : 'PRODUCTOR'}
+                          />
                         </View>
 
-                        {/* Teléfono */}
                         <View style={styles.colPhone}>
                           <Text style={[styles.phoneText, { color: colors.textSecondary }]}>
-                            {u.phone ? u.phone : 'No registrado'}
+                            {u.phone || '-'}
                           </Text>
                         </View>
 
-                        {/* Estado */}
                         <View style={styles.colStatus}>
-                          <View
-                            style={[
-                              styles.statusBadgeBox,
-                              {
-                                backgroundColor: u.isActive
-                                  ? colors.primarySoft
-                                  : isDark
-                                  ? 'rgba(239, 68, 68, 0.15)'
-                                  : '#FEE2E2',
-                                borderColor: u.isActive ? colors.primary : colors.danger,
-                              },
-                            ]}
-                          >
-                            {u.isActive ? (
-                              <CheckCircle2 size={11} color={colors.primary} strokeWidth={1.5} />
-                            ) : (
-                              <Ban size={11} color={colors.danger} strokeWidth={1.5} />
-                            )}
-                            <Text
-                              style={[
-                                styles.statusBadgeLabel,
-                                {
-                                  color: u.isActive ? colors.primary : colors.danger,
-                                },
-                              ]}
-                            >
-                              {u.isActive ? 'ACTIVO' : 'INACTIVO'}
-                            </Text>
-                          </View>
+                          <Badge
+                            size="sm"
+                            variant={u.isActive ? 'success' : 'danger'}
+                            label={u.isActive ? 'ACTIVO' : 'INACTIVO'}
+                          />
                         </View>
 
-                        {/* Acciones */}
                         <View style={styles.colActions}>
-                          {/* Clave */}
                           <Pressable
+                            hitSlop={6}
                             style={({ pressed }) => [
                               styles.actionBtnKey,
                               {
-                                backgroundColor: pressed
-                                  ? colors.border
-                                  : isDark
-                                  ? 'rgba(56, 189, 248, 0.15)'
-                                  : '#E0F2FE',
-                                borderColor: isDark ? 'rgba(56, 189, 248, 0.3)' : '#BAE6FD',
+                                backgroundColor: pressed ? colors.border : colors.infoSoft,
                               },
                             ]}
                             onPress={() => handleOpenPasswordReset(u)}
                             accessibilityRole="button"
-                            accessibilityLabel={`Restablecer contraseña de ${u.name}`}
+                            accessibilityLabel={`Restablecer Contraseña de ${u.name}`}
                           >
-                            <KeyRound size={12} color="#0284C7" strokeWidth={1.5} />
-                            <Text style={styles.actionBtnKeyText}>Clave</Text>
+                            <Icon name="key-round" size={12} color={colors.info} />
+                            <Text style={[styles.actionBtnKeyText, { color: colors.info }]}>
+                              Restablecer Contraseña
+                            </Text>
                           </Pressable>
 
-                          {/* Editar */}
                           <Pressable
+                            hitSlop={6}
                             style={({ pressed }) => [
                               styles.actionBtnEdit,
                               {
                                 backgroundColor: pressed ? colors.border : colors.surfaceSubtle,
-                                borderColor: colors.border,
                               },
                             ]}
                             onPress={() => handleOpenEdit(u)}
                             accessibilityRole="button"
                             accessibilityLabel={`Editar datos de ${u.name}`}
                           >
-                            <Pencil size={12} color={colors.primary} strokeWidth={1.5} />
+                            <Icon name="pencil" size={12} color={colors.primary} />
                             <Text style={[styles.actionBtnEditText, { color: colors.primary }]}>
                               Editar
                             </Text>
                           </Pressable>
 
-                          {/* Alternar Estado */}
                           <Pressable
+                            hitSlop={6}
                             style={({ pressed }) => [
                               styles.actionBtnToggle,
                               {
-                                backgroundColor: u.isActive
-                                  ? isDark
-                                    ? 'rgba(239, 68, 68, 0.15)'
-                                    : '#FEE2E2'
-                                  : colors.primarySoft,
-                                borderColor: u.isActive ? colors.danger : colors.primary,
+                                backgroundColor: u.isActive ? colors.dangerSoft : colors.primarySoft,
                               },
+                              pressed && { opacity: 0.8 },
                             ]}
                             onPress={() => handleToggleActive(u)}
                             accessibilityRole="button"
                             accessibilityLabel={u.isActive ? 'Deshabilitar cuenta' : 'Habilitar cuenta'}
                           >
-                            {u.isActive ? (
-                              <UserX size={13} color={colors.danger} strokeWidth={1.5} />
-                            ) : (
-                              <UserCheck size={13} color={colors.primary} strokeWidth={1.5} />
-                            )}
+                            <Icon
+                              name={u.isActive ? 'user-x' : 'user-check'}
+                              size={13}
+                              color={u.isActive ? colors.danger : colors.primary}
+                            />
                           </Pressable>
                         </View>
                       </View>
@@ -692,12 +520,12 @@ export default function UsersManagementScreen() {
               </ScrollView>
             </Card>
           ) : (
-            /* MODO TARJETAS MÓVILES */
+            /* TARJETAS MÓVILES COMPACTAS Y SIMÉTRICAS */
             <View style={styles.cardsGrid}>
               {filteredUsers.map((u) => {
                 const isAdmin = u.role === 'admin';
                 return (
-                  <Card
+                  <View
                     key={u.id || u.dni}
                     style={[
                       styles.userCard,
@@ -705,155 +533,110 @@ export default function UsersManagementScreen() {
                         backgroundColor: colors.surface,
                         borderColor: colors.border,
                       },
-                      !u.isActive && { opacity: 0.85 },
+                      !u.isActive && { opacity: 0.82 },
                     ]}
                   >
+                    {/* Fila Principal: Icono + Nombre + Subtítulo DNI/Rol/Tel + Estado */}
                     <View style={styles.userCardHeader}>
-                      <View style={styles.userCardHeaderLeft}>
-                        <View
-                          style={[
-                            styles.avatarBox,
-                            {
-                              backgroundColor: isAdmin
-                                ? isDark
-                                  ? 'rgba(56, 189, 248, 0.15)'
-                                  : '#E0F2FE'
-                                : colors.primarySoft,
-                            },
-                          ]}
-                        >
-                          {isAdmin ? (
-                            <Shield size={18} color="#0284C7" strokeWidth={1.5} />
-                          ) : (
-                            <Sprout size={18} color={colors.primary} strokeWidth={1.5} />
-                          )}
-                        </View>
-                        <View>
-                          <Text style={[styles.userNameCard, { color: colors.text }]}>{u.name}</Text>
-                          <View style={styles.dniRowCard}>
-                            <BadgeCheck size={12} color={colors.primary} strokeWidth={1.5} />
-                            <Text style={[styles.dniTextCard, { color: colors.primary }]}>
-                              DNI: {u.dni}
-                            </Text>
-                          </View>
-                        </View>
-                      </View>
-
                       <View
                         style={[
-                          styles.statusBadgeBox,
+                          styles.avatarBox,
                           {
-                            backgroundColor: u.isActive
-                              ? colors.primarySoft
-                              : isDark
-                              ? 'rgba(239, 68, 68, 0.15)'
-                              : '#FEE2E2',
-                            borderColor: u.isActive ? colors.primary : colors.danger,
+                            backgroundColor: isAdmin ? colors.infoSoft : colors.primarySoft,
+                            borderColor: colors.border,
                           },
                         ]}
                       >
-                        {u.isActive ? (
-                          <CheckCircle2 size={11} color={colors.primary} strokeWidth={1.5} />
-                        ) : (
-                          <Ban size={11} color={colors.danger} strokeWidth={1.5} />
-                        )}
-                        <Text
-                          style={[
-                            styles.statusBadgeLabel,
-                            {
-                              color: u.isActive ? colors.primary : colors.danger,
-                            },
-                          ]}
-                        >
-                          {u.isActive ? 'ACTIVO' : 'INACTIVO'}
-                        </Text>
+                        <Icon
+                          name={isAdmin ? 'shield' : 'user'}
+                          size={17}
+                          color={isAdmin ? colors.info : colors.primary}
+                        />
                       </View>
-                    </View>
 
-                    <View
-                      style={[
-                        styles.userCardDetails,
-                        {
-                          backgroundColor: colors.surfaceSubtle,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    >
-                      <View style={styles.detailItem}>
-                        <Text style={[styles.detailItemLabel, { color: colors.textMuted }]}>
-                          ROL ASIGNADO:
-                        </Text>
-                        <View
-                          style={[
-                            styles.roleBadgeBox,
-                            {
-                              backgroundColor: isAdmin
-                                ? isDark
-                                  ? 'rgba(56, 189, 248, 0.15)'
-                                  : '#E0F2FE'
-                                : colors.primarySoft,
-                              borderColor: isAdmin ? '#0284C7' : colors.primaryBorder,
-                            },
-                          ]}
-                        >
+                      <View style={styles.userIdentityCol}>
+                        <View style={styles.userNameInlineRow}>
                           <Text
-                            style={[
-                              styles.roleBadgeLabel,
-                              {
-                                color: isAdmin ? '#0284C7' : colors.primary,
-                              },
-                            ]}
+                            style={[styles.userNameCard, { color: !u.isActive ? colors.textMuted : colors.text }]}
+                            numberOfLines={1}
                           >
-                            {isAdmin ? 'ADMINISTRADOR' : 'PRODUCTOR HASS'}
+                            {u.name}
                           </Text>
                         </View>
-                      </View>
-                      <View style={styles.detailItem}>
-                        <Text style={[styles.detailItemLabel, { color: colors.textMuted }]}>
-                          TELÉFONO:
-                        </Text>
-                        <Text style={[styles.detailItemValue, { color: colors.text }]}>
-                          {u.phone || 'No registrado'}
+                        <Text style={[styles.userMetaSub, { color: colors.textSecondary }]} numberOfLines={1}>
+                          DNI {u.dni} · {isAdmin ? 'Admin' : 'Productor'}
+                          {u.phone ? ` · ${u.phone}` : ''}
                         </Text>
                       </View>
-                    </View>
 
-                    {/* Acciones Móviles */}
-                    <View style={styles.userCardActions}>
-                      <Button
-                        title="Clave"
-                        variant="outline"
+                      <Badge
                         size="sm"
-                        leftIcon={<KeyRound size={13} color="#0284C7" strokeWidth={1.5} />}
-                        onPress={() => handleOpenPasswordReset(u)}
-                        style={styles.cardActionFlex}
-                      />
-
-                      <Button
-                        title="Editar"
-                        variant="secondary"
-                        size="sm"
-                        leftIcon={<Pencil size={13} color={colors.primary} strokeWidth={1.5} />}
-                        onPress={() => handleOpenEdit(u)}
-                        style={styles.cardActionFlex}
-                      />
-
-                      <Button
-                        title={u.isActive ? 'Deshabilitar' : 'Habilitar'}
-                        variant={u.isActive ? 'danger' : 'primary'}
-                        size="sm"
-                        leftIcon={
-                          u.isActive ? (
-                            <UserX size={13} color="#FFFFFF" strokeWidth={1.5} />
-                          ) : (
-                            <UserCheck size={13} color="#FFFFFF" strokeWidth={1.5} />
-                          )
-                        }
-                        onPress={() => handleToggleActive(u)}
-                        style={styles.cardActionFlex}
+                        variant={u.isActive ? 'success' : 'danger'}
+                        label={u.isActive ? 'ACTIVO' : 'INACTIVO'}
                       />
                     </View>
-                  </Card>
+
+                    {/* Barra Inferior de Acciones Simétrica */}
+                    <View style={[styles.userCardActions, { borderTopColor: colors.border }]}>
+                      <View style={styles.actionsLeftGroup}>
+                        <Pressable
+                          hitSlop={6}
+                          style={({ pressed }) => [
+                            styles.mobileActionPill,
+                            {
+                              backgroundColor: pressed ? colors.border : colors.surfaceSubtle,
+                              borderColor: colors.border,
+                            },
+                          ]}
+                          onPress={() => handleOpenPasswordReset(u)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Restablecer Contraseña de ${u.name}`}
+                        >
+                          <Icon name="key-round" size={12} color={colors.textSecondary} />
+                          <Text style={[styles.mobileActionPillText, { color: colors.textSecondary }]}>
+                            Clave
+                          </Text>
+                        </Pressable>
+                      </View>
+
+                      <View style={styles.actionsRightGroup}>
+                        <Pressable
+                          hitSlop={6}
+                          style={({ pressed }) => [
+                            styles.actionBtnToggle,
+                            {
+                              backgroundColor: pressed ? colors.border : colors.surfaceSubtle,
+                            },
+                          ]}
+                          onPress={() => handleOpenEdit(u)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Editar a ${u.name}`}
+                        >
+                          <Icon name="pencil" size={13} color={colors.primary} />
+                        </Pressable>
+
+                        <Pressable
+                          hitSlop={6}
+                          style={({ pressed }) => [
+                            styles.actionBtnToggle,
+                            {
+                              backgroundColor: u.isActive ? colors.dangerSoft : colors.primarySoft,
+                              opacity: pressed ? 0.85 : 1,
+                            },
+                          ]}
+                          onPress={() => handleToggleActive(u)}
+                          accessibilityRole="button"
+                          accessibilityLabel={u.isActive ? 'Deshabilitar' : 'Habilitar'}
+                        >
+                          <Icon
+                            name={u.isActive ? 'user-x' : 'user-check'}
+                            size={13}
+                            color={u.isActive ? colors.danger : colors.primary}
+                          />
+                        </Pressable>
+                      </View>
+                    </View>
+                  </View>
                 );
               })}
             </View>
@@ -861,7 +644,6 @@ export default function UsersManagementScreen() {
         </View>
       </ScrollView>
 
-      {/* Modales */}
       <UserFormModal
         visible={isFormModalVisible}
         onClose={() => setIsFormModalVisible(false)}
@@ -885,9 +667,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: Spacing.sm + 4,
+    padding: Spacing.sm,
     alignItems: 'center',
-    paddingBottom: 80,
+    paddingBottom: 40,
   },
   scrollContentDesktop: {
     paddingHorizontal: Spacing.xl,
@@ -897,149 +679,117 @@ const styles = StyleSheet.create({
   mainWrapper: {
     width: '100%',
     maxWidth: 1120,
-    gap: Spacing.sm + 4,
+    gap: 10,
   },
   mainWrapperDesktop: {
     maxWidth: 1260,
   },
 
-  metricsGrid: {
+  // KPIs Compactos
+  kpiRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
-  },
-  metricCard: {
-    flex: 1,
-    minWidth: 150,
-    padding: Spacing.sm + 4,
-    gap: 4,
-    borderWidth: 1,
-    borderRadius: Radius.lg,
-    ...Shadows.tactile1,
-  },
-  metricHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  metricLabel: {
-    fontSize: 9,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  metricIconBox: {
-    width: 28,
-    height: 28,
-    borderRadius: Radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  metricValue: {
-    fontSize: 22,
-    fontFamily: Fonts.heading,
-    fontWeight: '800',
-    marginTop: 2,
-    lineHeight: 26,
-  },
-  metricSub: {
-    fontSize: 10,
-    fontFamily: Fonts.body,
-  },
-  statusSplit: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 8,
-    marginTop: 4,
+    width: '100%',
   },
-  statusSplitActive: {
-    fontSize: 13,
-    fontFamily: Fonts.heading,
-    fontWeight: '700',
+  kpiItem: {
+    flex: 1,
+    minWidth: '47%',
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  statusSplitInactive: {
-    fontSize: 13,
+  kpiValue: {
+    fontSize: 15,
     fontFamily: Fonts.heading,
-    fontWeight: '700',
+    fontWeight: '800',
+  },
+  kpiLabel: {
+    fontSize: 11,
+    fontFamily: Fonts.body,
+    flex: 1,
   },
 
+  // Buscador y Filtros
   filterCard: {
-    padding: Spacing.sm + 2,
+    padding: 10,
     borderWidth: 1,
-    borderRadius: Radius.lg,
-    ...Shadows.tactile1,
-  },
-  filterBar: {
-    flexDirection: 'column',
-    gap: 10,
-  },
-  filterBarDesktop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    borderRadius: Radius.md,
+    gap: 8,
   },
   searchBox: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderRadius: Radius.sm,
     paddingHorizontal: 10,
-    height: 40,
+    height: 38,
     gap: 8,
-    minWidth: 240,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
     fontFamily: Fonts.body,
   },
-  chipsGroup: {
+  clearSearchBtn: {
+    padding: 4,
+  },
+  resultCounterText: {
+    fontSize: 11,
+    fontFamily: Fonts.mono,
+    fontWeight: '700',
+  },
+  chipsScrollRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    flexWrap: 'wrap',
   },
   filterChip: {
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.full,
     borderWidth: 1,
-    minHeight: 32,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   filterChipText: {
     fontSize: 11,
     fontFamily: Fonts.body,
   },
+  filterDivider: {
+    width: 1,
+    height: 18,
+    marginHorizontal: 2,
+  },
 
+  // Tabla Desktop
   tableCard: {
     borderRadius: Radius.lg,
     borderWidth: 1,
     overflow: 'hidden',
     padding: 0,
-    ...Shadows.tactile1,
   },
   tableScrollContainer: {
     minWidth: '100%',
   },
   tableInner: {
-    minWidth: 1040,
+    minWidth: 1020,
     width: '100%',
   },
   tableHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing.md,
-    paddingVertical: 12,
-    borderBottomWidth: 1.5,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
   },
   th: {
     fontSize: 10,
     fontFamily: Fonts.mono,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   tableRow: {
     flexDirection: 'row',
@@ -1056,16 +806,16 @@ const styles = StyleSheet.create({
   },
   colUser: {
     flex: 1,
-    minWidth: 260,
+    minWidth: 230,
     justifyContent: 'center',
     paddingRight: Spacing.sm,
   },
   colRole: {
-    width: 150,
+    width: 130,
     justifyContent: 'center',
   },
   colPhone: {
-    width: 130,
+    width: 120,
     justifyContent: 'center',
   },
   colStatus: {
@@ -1073,11 +823,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   colActions: {
-    width: 190,
+    width: 280,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: 5,
+    gap: 6,
   },
   dniText: {
     fontSize: 12,
@@ -1087,72 +837,34 @@ const styles = StyleSheet.create({
   userNameText: {
     fontSize: 13,
     fontFamily: Fonts.heading,
-    fontWeight: '800',
-  },
-  userDateText: {
-    fontSize: 10,
-    fontFamily: Fonts.body,
-    marginTop: 1,
-  },
-  roleBadgeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.xs,
-    borderWidth: 1,
-    alignSelf: 'flex-start',
-  },
-  roleBadgeLabel: {
-    fontSize: 9,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   phoneText: {
     fontSize: 12,
-    fontFamily: Fonts.body,
-  },
-  statusBadgeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: Radius.xs,
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-  },
-  statusBadgeLabel: {
-    fontSize: 9,
     fontFamily: Fonts.mono,
-    fontWeight: '800',
   },
   actionBtnKey: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
     borderRadius: Radius.xs,
-    borderWidth: 1,
-    minHeight: 30,
+    height: 32,
   },
   actionBtnKeyText: {
     fontSize: 11,
     fontFamily: Fonts.mono,
     fontWeight: '800',
-    color: '#0284C7',
   },
   actionBtnEdit: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
     borderRadius: Radius.xs,
-    borderWidth: 1,
-    minHeight: 30,
+    height: 32,
   },
   actionBtnEditText: {
     fontSize: 11,
@@ -1160,31 +872,25 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   actionBtnToggle: {
-    width: 30,
-    height: 30,
-    borderRadius: Radius.xs,
+    width: 32,
+    height: 32,
+    borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
   },
 
+  // Tarjetas Móviles
   cardsGrid: {
-    gap: 10,
+    gap: 8,
     width: '100%',
   },
   userCard: {
     borderWidth: 1,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
+    borderRadius: Radius.md,
+    padding: 12,
     gap: 10,
-    ...Shadows.tactile1,
   },
   userCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  userCardHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -1192,63 +898,70 @@ const styles = StyleSheet.create({
   avatarBox: {
     width: 36,
     height: 36,
-    borderRadius: Radius.md,
+    borderRadius: 10,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  userIdentityCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  userNameInlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   userNameCard: {
     fontSize: 14,
     fontFamily: Fonts.heading,
-    fontWeight: '800',
+    fontWeight: '700',
+    flex: 1,
   },
-  dniRowCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-  },
-  dniTextCard: {
-    fontSize: 11,
-    fontFamily: Fonts.mono,
-    fontWeight: '600',
-  },
-  userCardDetails: {
-    borderWidth: 1,
-    borderRadius: Radius.sm,
-    padding: 10,
-    gap: 6,
-  },
-  detailItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  detailItemLabel: {
-    fontSize: 10,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-  },
-  detailItemValue: {
+  userMetaSub: {
     fontSize: 11,
     fontFamily: Fonts.body,
-    fontWeight: '600',
   },
   userCardActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 8,
+    borderTopWidth: 1,
     gap: 8,
-    marginTop: 4,
   },
-  cardActionFlex: {
+  actionsLeftGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     flex: 1,
+  },
+  actionsRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  mobileActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    minHeight: 32,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+  },
+  mobileActionPillText: {
+    fontSize: 11,
+    fontFamily: Fonts.body,
+    fontWeight: '700',
   },
   emptyCard: {
     borderWidth: 1,
     borderRadius: Radius.lg,
-    padding: Spacing.xl,
+    padding: Spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: Spacing.md,
-    ...Shadows.tactile1,
   },
 });

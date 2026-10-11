@@ -2,6 +2,8 @@
 // Contexto Global Modular con @nkzw/create-context-hook y Reductor Optimista Offline-First
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import createContextHook from '@nkzw/create-context-hook';
 import { apiRequest, setAuthToken } from '../api/client';
 import {
@@ -11,6 +13,7 @@ import {
   saveOutbox,
   loadRejected,
   discardRejected,
+  clearRejected,
   enqueueAction,
   enqueueUploads,
   purgeConfirmedActions,
@@ -34,8 +37,22 @@ import type {
   ClientAction,
   RejectedAction,
   SyncResponse,
+  SystemMode,
 } from '../../../packages/contracts/src';
 import { errorMessage } from '../../../packages/contracts/src';
+
+export const MAINTENANCE_STORAGE_KEY = '@agronex_system_maintenance_v1';
+export const SYSTEM_MODE_STORAGE_KEY = '@agronex_system_mode_v1';
+export const MAINTENANCE_CHANNEL_NAME = 'agronex_maintenance_channel';
+export const DEFAULT_MAINTENANCE_MESSAGE =
+  'El sistema se encuentra en mantenimiento programado. Sus registros en campo permanecen protegidos en la cola local de su dispositivo.';
+
+export interface MaintenanceStatePayload {
+  isMaintenanceMode: boolean;
+  maintenanceMessage: string;
+  systemMode?: SystemMode;
+  updatedAt: number;
+}
 
 export interface SyncResult {
   ok: boolean;
@@ -48,6 +65,9 @@ export interface AppContextValue {
   token: string | null;
   isLoadingSession: boolean;
   snapshot: Snapshot | null;
+  systemMode: SystemMode;
+  isMaintenanceMode: boolean;
+  maintenanceMessage: string;
   outbox: ClientAction[];
   pendingSyncCount: number;
   rejectedActions: RejectedAction[];
@@ -59,6 +79,13 @@ export interface AppContextValue {
   discardRejectedAction: (actionId: string) => Promise<void>;
   retryRejectedAction: (rejected: RejectedAction, modifiedPayload?: unknown) => Promise<void>;
   syncNow: () => Promise<SyncResult>;
+  applySystemModeSnapshot: (mode: SystemMode, serverSnapshot?: Snapshot) => Promise<void>;
+  applyMaintenanceState: (
+    isMaintenanceMode: boolean,
+    maintenanceMessage?: string,
+    options?: { broadcast?: boolean }
+  ) => Promise<void>;
+  refreshMaintenanceState: () => Promise<{ isMaintenanceMode: boolean; maintenanceMessage: string }>;
   login: (dni: string, password?: string) => Promise<{ ok: boolean; error?: string; user?: User }>;
   logout: () => Promise<void>;
 }
@@ -73,12 +100,17 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
   const [isOnline, setIsOnline] = useState<boolean>(isDeviceOnline());
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
+  const [maintenanceOverride, setMaintenanceOverride] = useState<MaintenanceStatePayload | null>(null);
+  const [persistedSystemMode, setPersistedSystemMode] = useState<SystemMode>('PRUEBAS');
   const toast = useToast();
 
   // Referencias mutables para evitar stale closures en listeners de red y callbacks asincronos
   const isOnlineRef = useRef<boolean>(isOnline);
   const isSyncingRef = useRef<boolean>(false);
   const userRef = useRef<User | null>(user);
+  const persistedSystemModeRef = useRef<SystemMode>(persistedSystemMode);
+  const maintenanceChannelRef = useRef<BroadcastChannel | null>(null);
+  const lastLocalMaintenanceMutationRef = useRef<number>(0);
 
   useEffect(() => {
     isOnlineRef.current = isOnline;
@@ -92,9 +124,389 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
     userRef.current = user;
   }, [user]);
 
+  useEffect(() => {
+    persistedSystemModeRef.current = persistedSystemMode;
+  }, [persistedSystemMode]);
+
+  const syncPersistedSystemMode = useCallback(
+    (nextMode?: SystemMode, options?: { broadcast?: boolean }) => {
+      if (nextMode !== 'PRODUCCION' && nextMode !== 'PRUEBAS') return;
+      persistedSystemModeRef.current = nextMode;
+      setPersistedSystemMode((prev) => (prev === nextMode ? prev : nextMode));
+      void AsyncStorage.setItem(SYSTEM_MODE_STORAGE_KEY, nextMode).catch(() => {});
+
+      if (options?.broadcast && maintenanceChannelRef.current) {
+        try {
+          maintenanceChannelRef.current.postMessage({
+            systemMode: nextMode,
+            updatedAt: Date.now(),
+          });
+        } catch {
+          // Ignorar errores de canal cerrado
+        }
+      }
+    },
+    []
+  );
+
   // 0a. Activar deteccion real de conectividad (NetInfo en nativo,
   // eventos online/offline en web) para poder resincronizar al reconectar
   useEffect(() => initNetworkMonitoring(), []);
+
+  // 0b. Aplicar y difundir el estado de Modo de Mantenimiento en tiempo real (0 ms)
+  const applyMaintenanceState = useCallback(
+    async (
+      nextActive: boolean,
+      nextMessage?: string,
+      options?: { broadcast?: boolean }
+    ): Promise<void> => {
+      const cleanMessage =
+        nextMessage !== undefined
+          ? nextMessage.trim()
+          : maintenanceOverride?.maintenanceMessage ??
+            cachedSnapshot?.config?.maintenanceMessage ??
+            '';
+      const nowTs = Date.now();
+      lastLocalMaintenanceMutationRef.current = nowTs;
+
+      const payload: MaintenanceStatePayload = {
+        isMaintenanceMode: Boolean(nextActive),
+        maintenanceMessage: cleanMessage,
+        updatedAt: nowTs,
+      };
+
+      setMaintenanceOverride(payload);
+
+      setCachedSnapshot((prev) => {
+        if (!prev) return prev;
+        if (
+          prev.config?.isMaintenanceMode === payload.isMaintenanceMode &&
+          (prev.config?.maintenanceMessage || '') === payload.maintenanceMessage
+        ) {
+          return prev;
+        }
+        const updated: Snapshot = {
+          ...prev,
+          config: {
+            ...prev.config,
+            isMaintenanceMode: payload.isMaintenanceMode,
+            maintenanceMessage: payload.maintenanceMessage,
+          },
+        };
+        const currentUser = userRef.current;
+        if (currentUser) {
+          void saveCachedSnapshot(currentUser.dni, updated);
+        }
+        return updated;
+      });
+
+      try {
+        await AsyncStorage.setItem(MAINTENANCE_STORAGE_KEY, JSON.stringify(payload));
+      } catch {
+        // Ignorar errores de almacenamiento aislado
+      }
+
+      if (options?.broadcast !== false && maintenanceChannelRef.current) {
+        try {
+          maintenanceChannelRef.current.postMessage(payload);
+        } catch {
+          // Ignorar errores de canal cerrado
+        }
+      }
+    },
+    [cachedSnapshot?.config?.maintenanceMessage, maintenanceOverride?.maintenanceMessage]
+  );
+
+  // 0c. Consultar estado de mantenimiento en vivo desde el servidor (GET /api/system/maintenance)
+  const refreshMaintenanceState = useCallback(async (): Promise<{
+    isMaintenanceMode: boolean;
+    maintenanceMessage: string;
+  }> => {
+    try {
+      const res = await apiRequest<{
+        ok: boolean;
+        systemMode?: SystemMode;
+        isMaintenanceMode: boolean;
+        maintenanceMessage?: string;
+      }>('/api/system/maintenance');
+
+      if (res.ok && res.data && typeof res.data.isMaintenanceMode === 'boolean') {
+        const serverActive = Boolean(res.data.isMaintenanceMode);
+        const serverMsg = (res.data.maintenanceMessage || '').trim();
+        const serverMode = res.data.systemMode;
+        const nowTs = Date.now();
+
+        if (serverMode === 'PRODUCCION' || serverMode === 'PRUEBAS') {
+          syncPersistedSystemMode(serverMode, { broadcast: false });
+        }
+
+        setMaintenanceOverride((prev) => {
+          if (
+            prev &&
+            prev.isMaintenanceMode === serverActive &&
+            prev.maintenanceMessage === serverMsg &&
+            prev.systemMode === serverMode
+          ) {
+            return prev;
+          }
+          const nextPayload: MaintenanceStatePayload = {
+            isMaintenanceMode: serverActive,
+            maintenanceMessage: serverMsg,
+            ...(serverMode === 'PRODUCCION' || serverMode === 'PRUEBAS'
+              ? { systemMode: serverMode }
+              : {}),
+            updatedAt: nowTs,
+          };
+          void AsyncStorage.setItem(MAINTENANCE_STORAGE_KEY, JSON.stringify(nextPayload)).catch(
+            () => {}
+          );
+          return nextPayload;
+        });
+
+        setCachedSnapshot((prev) => {
+          if (!prev) return prev;
+          const nextSystemMode =
+            serverMode === 'PRODUCCION' || serverMode === 'PRUEBAS'
+              ? serverMode
+              : prev.config?.systemMode;
+          if (
+            prev.config?.isMaintenanceMode === serverActive &&
+            (prev.config?.maintenanceMessage || '') === serverMsg &&
+            prev.config?.systemMode === nextSystemMode
+          ) {
+            return prev;
+          }
+          const updated: Snapshot = {
+            ...prev,
+            config: {
+              ...prev.config,
+              ...(nextSystemMode ? { systemMode: nextSystemMode } : {}),
+              isMaintenanceMode: serverActive,
+              maintenanceMessage: serverMsg,
+            },
+          };
+          const currentUser = userRef.current;
+          if (currentUser) {
+            void saveCachedSnapshot(currentUser.dni, updated);
+          }
+          return updated;
+        });
+
+        return {
+          isMaintenanceMode: serverActive,
+          maintenanceMessage: serverMsg || DEFAULT_MAINTENANCE_MESSAGE,
+        };
+      }
+    } catch {
+      // Silencioso en modo offline o sin backend
+    }
+
+    // Fallback a almacenamiento local compartido si el backend no respondió
+    try {
+      const [storedRaw, storedMode] = await Promise.all([
+        AsyncStorage.getItem(MAINTENANCE_STORAGE_KEY),
+        AsyncStorage.getItem(SYSTEM_MODE_STORAGE_KEY),
+      ]);
+      if (storedMode === 'PRODUCCION' || storedMode === 'PRUEBAS') {
+        syncPersistedSystemMode(storedMode, { broadcast: false });
+      }
+      if (storedRaw) {
+        const parsed = JSON.parse(storedRaw) as Partial<MaintenanceStatePayload>;
+        if (parsed.systemMode === 'PRODUCCION' || parsed.systemMode === 'PRUEBAS') {
+          syncPersistedSystemMode(parsed.systemMode, { broadcast: false });
+        }
+        if (typeof parsed.isMaintenanceMode === 'boolean') {
+          const fallbackPayload: MaintenanceStatePayload = {
+            isMaintenanceMode: parsed.isMaintenanceMode,
+            maintenanceMessage: (parsed.maintenanceMessage || '').trim(),
+            ...(parsed.systemMode ? { systemMode: parsed.systemMode } : {}),
+            updatedAt: parsed.updatedAt || Date.now(),
+          };
+          setMaintenanceOverride((prev) => {
+            if (
+              prev &&
+              prev.isMaintenanceMode === fallbackPayload.isMaintenanceMode &&
+              prev.maintenanceMessage === fallbackPayload.maintenanceMessage
+            ) {
+              return prev;
+            }
+            return fallbackPayload;
+          });
+          return {
+            isMaintenanceMode: fallbackPayload.isMaintenanceMode,
+            maintenanceMessage:
+              fallbackPayload.maintenanceMessage || DEFAULT_MAINTENANCE_MESSAGE,
+          };
+        }
+      }
+    } catch {
+      // Ignorar errores de parseo
+    }
+
+    const fallbackActive = Boolean(
+      maintenanceOverride?.isMaintenanceMode ?? cachedSnapshot?.config?.isMaintenanceMode
+    );
+    const fallbackMessage =
+      maintenanceOverride?.maintenanceMessage ||
+      cachedSnapshot?.config?.maintenanceMessage ||
+      DEFAULT_MAINTENANCE_MESSAGE;
+
+    return {
+      isMaintenanceMode: fallbackActive,
+      maintenanceMessage: fallbackMessage,
+    };
+  }, [
+    cachedSnapshot?.config?.isMaintenanceMode,
+    cachedSnapshot?.config?.maintenanceMessage,
+    maintenanceOverride?.isMaintenanceMode,
+    maintenanceOverride?.maintenanceMessage,
+    syncPersistedSystemMode,
+  ]);
+
+  // 0d. Suscripción en tiempo real a BroadcastChannel, evento storage y polling ligero
+  useEffect(() => {
+    let isMounted = true;
+
+    // Hidratar estado de mantenimiento y modo del sistema persistido inmediatamente al montar
+    (async () => {
+      try {
+        const [storedRaw, storedMode] = await Promise.all([
+          AsyncStorage.getItem(MAINTENANCE_STORAGE_KEY),
+          AsyncStorage.getItem(SYSTEM_MODE_STORAGE_KEY),
+        ]);
+        if (!isMounted) return;
+
+        if (storedMode === 'PRODUCCION' || storedMode === 'PRUEBAS') {
+          syncPersistedSystemMode(storedMode, { broadcast: false });
+        }
+
+        if (storedRaw) {
+          const parsed = JSON.parse(storedRaw) as Partial<MaintenanceStatePayload>;
+          if (parsed.systemMode === 'PRODUCCION' || parsed.systemMode === 'PRUEBAS') {
+            syncPersistedSystemMode(parsed.systemMode, { broadcast: false });
+          }
+          if (typeof parsed.isMaintenanceMode === 'boolean') {
+            setMaintenanceOverride({
+              isMaintenanceMode: parsed.isMaintenanceMode,
+              maintenanceMessage: (parsed.maintenanceMessage || '').trim(),
+              ...(parsed.systemMode ? { systemMode: parsed.systemMode } : {}),
+              updatedAt: parsed.updatedAt || Date.now(),
+            });
+          }
+        }
+      } catch {
+        // Ignorar
+      }
+    })();
+
+    // Canal BroadcastChannel para propagación instantánea entre pestañas/ventanas web
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        const channel = new BroadcastChannel(MAINTENANCE_CHANNEL_NAME);
+        maintenanceChannelRef.current = channel;
+        channel.onmessage = (event: MessageEvent) => {
+          const data = event?.data as Partial<MaintenanceStatePayload> | undefined;
+          if (!data) return;
+          if (data.systemMode === 'PRODUCCION' || data.systemMode === 'PRUEBAS') {
+            syncPersistedSystemMode(data.systemMode, { broadcast: false });
+          }
+          if (typeof data.isMaintenanceMode === 'boolean') {
+            void applyMaintenanceState(
+              data.isMaintenanceMode,
+              data.maintenanceMessage || '',
+              { broadcast: false }
+            );
+          }
+        };
+      } catch {
+        maintenanceChannelRef.current = null;
+      }
+    }
+
+    // Listener de evento storage en Web para cambios en localStorage entre pestañas
+    const handleStorageEvent = (event: StorageEvent) => {
+      if (
+        event.key === SYSTEM_MODE_STORAGE_KEY &&
+        (event.newValue === 'PRODUCCION' || event.newValue === 'PRUEBAS')
+      ) {
+        syncPersistedSystemMode(event.newValue, { broadcast: false });
+        return;
+      }
+      if (event.key === MAINTENANCE_STORAGE_KEY && event.newValue) {
+        try {
+          const parsed = JSON.parse(event.newValue) as Partial<MaintenanceStatePayload>;
+          if (parsed.systemMode === 'PRODUCCION' || parsed.systemMode === 'PRUEBAS') {
+            syncPersistedSystemMode(parsed.systemMode, { broadcast: false });
+          }
+          if (typeof parsed.isMaintenanceMode === 'boolean') {
+            void applyMaintenanceState(
+              parsed.isMaintenanceMode,
+              parsed.maintenanceMessage || '',
+              { broadcast: false }
+            );
+          }
+        } catch {
+          // Ignorar
+        }
+      }
+    };
+
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.addEventListener('storage', handleStorageEvent);
+    }
+
+    return () => {
+      isMounted = false;
+      if (maintenanceChannelRef.current) {
+        try {
+          maintenanceChannelRef.current.close();
+        } catch {
+          // Ignorar
+        }
+        maintenanceChannelRef.current = null;
+      }
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.removeEventListener('storage', handleStorageEvent);
+      }
+    };
+  }, [applyMaintenanceState, syncPersistedSystemMode]);
+
+  // 0e. Polling en tiempo real cada 3 segundos (incluyendo pantalla de login para reflejar cambios de entorno/mantenimiento)
+  useEffect(() => {
+    void refreshMaintenanceState();
+
+    const intervalId = setInterval(() => {
+      void refreshMaintenanceState();
+    }, 3000);
+    (intervalId as unknown as { unref?: () => void })?.unref?.();
+
+    const handleWindowFocus = () => {
+      void refreshMaintenanceState();
+    };
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void refreshMaintenanceState();
+      }
+    };
+
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.addEventListener('focus', handleWindowFocus);
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+      }
+    }
+
+    return () => {
+      clearInterval(intervalId);
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleWindowFocus);
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', handleVisibilityChange);
+        }
+      }
+    };
+  }, [user, refreshMaintenanceState]);
 
   // 0. Cargar sesión persistida en AsyncStorage al iniciar (Persistencia de Sesión Offline-First)
   useEffect(() => {
@@ -140,7 +552,15 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
         loadRejected(user.dni),
       ]);
       if (isMounted) {
-        if (localSnap) setCachedSnapshot(localSnap);
+        if (localSnap) {
+          setCachedSnapshot(localSnap);
+          if (
+            localSnap.config?.systemMode === 'PRODUCCION' ||
+            localSnap.config?.systemMode === 'PRUEBAS'
+          ) {
+            syncPersistedSystemMode(localSnap.config.systemMode, { broadcast: false });
+          }
+        }
         if (localOutbox) setOutbox(localOutbox);
         if (localRejected) setRejectedActions(localRejected);
       }
@@ -149,13 +569,38 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
     return () => {
       isMounted = false;
     };
-  }, [user]);
+  }, [user, syncPersistedSystemMode]);
 
   // 3. Reductor Optimista Funcional Puro: Cero bloqueo de red (0 ms de latencia visual)
   const snapshot = useMemo(() => {
     if (!cachedSnapshot || !user) return cachedSnapshot;
     return applyOutbox(cachedSnapshot, outbox, user);
   }, [cachedSnapshot, outbox, user]);
+
+  const systemMode: SystemMode = useMemo(() => {
+    if (
+      snapshot?.config?.systemMode === 'PRODUCCION' ||
+      snapshot?.config?.systemMode === 'PRUEBAS'
+    ) {
+      return snapshot.config.systemMode;
+    }
+    return persistedSystemMode;
+  }, [snapshot?.config?.systemMode, persistedSystemMode]);
+
+  const isMaintenanceMode: boolean = useMemo(() => {
+    if (maintenanceOverride && typeof maintenanceOverride.isMaintenanceMode === 'boolean') {
+      return maintenanceOverride.isMaintenanceMode;
+    }
+    return Boolean(snapshot?.config?.isMaintenanceMode);
+  }, [maintenanceOverride, snapshot?.config?.isMaintenanceMode]);
+
+  const maintenanceMessage: string = useMemo(() => {
+    const candidate =
+      maintenanceOverride?.maintenanceMessage ??
+      snapshot?.config?.maintenanceMessage ??
+      '';
+    return candidate.trim() || DEFAULT_MAINTENANCE_MESSAGE;
+  }, [maintenanceOverride?.maintenanceMessage, snapshot?.config?.maintenanceMessage]);
 
   // 4. Sincronización con el Servidor
   const triggerSync = useCallback(
@@ -179,6 +624,19 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
           isOnlineRef.current = true;
           setIsOnline(true);
           setCachedSnapshot(result.snapshot);
+          if (
+            result.snapshot.config?.systemMode === 'PRODUCCION' ||
+            result.snapshot.config?.systemMode === 'PRUEBAS'
+          ) {
+            syncPersistedSystemMode(result.snapshot.config.systemMode, { broadcast: true });
+          }
+          if (typeof result.snapshot.config?.isMaintenanceMode === 'boolean') {
+            void applyMaintenanceState(
+              Boolean(result.snapshot.config.isMaintenanceMode),
+              result.snapshot.config.maintenanceMessage || '',
+              { broadcast: true }
+            );
+          }
           setOutbox(result.remainingOutbox || []);
           if (result.rejected) {
             setRejectedActions(result.rejected);
@@ -187,6 +645,18 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
           // VAL-MOTION-001: Retroalimentación acústica opcional en sincronización exitosa
           playSoundFeedback('sync_success').catch(() => {});
           return { ok: true, status: 200 };
+        } else if (result.status === 503) {
+          // Modo de mantenimiento detectado en respuesta 503 del servidor: activar vista en tiempo real
+          void applyMaintenanceState(
+            true,
+            result.error || DEFAULT_MAINTENANCE_MESSAGE,
+            { broadcast: true }
+          );
+          return {
+            ok: false,
+            error: result.error || DEFAULT_MAINTENANCE_MESSAGE,
+            status: 503,
+          };
         } else if (result.status === 401) {
           // Sesion iniciada offline o token invalido/expirado: el outbox se
           // conserva intacto hasta que el usuario vuelva a iniciar sesion
@@ -215,7 +685,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
         setIsSyncing(false);
       }
     },
-    [toast]
+    [applyMaintenanceState, syncPersistedSystemMode, toast]
   );
 
   // 1. Escuchar cambios de conectividad de red con referencia mutable para evitar stale closure
@@ -337,6 +807,19 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
           setToken(newToken);
           setUser(newUser);
           setCachedSnapshot(initialSnap);
+          if (
+            initialSnap?.config?.systemMode === 'PRODUCCION' ||
+            initialSnap?.config?.systemMode === 'PRUEBAS'
+          ) {
+            syncPersistedSystemMode(initialSnap.config.systemMode, { broadcast: true });
+          }
+          if (typeof initialSnap?.config?.isMaintenanceMode === 'boolean') {
+            void applyMaintenanceState(
+              Boolean(initialSnap.config.isMaintenanceMode),
+              initialSnap.config.maintenanceMessage || '',
+              { broadcast: true }
+            );
+          }
           await saveCachedSnapshot(newUser.dni, initialSnap);
           await saveAuthSession(newUser, newToken);
           const [currentOutbox, currentRejected] = await Promise.all([
@@ -359,7 +842,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
         // 2. Solo ante fallo de red genuino (status 0 o sin internet), permitir sesión offline previa
         if (res.status === 0 || !isOnline) {
           let cachedSnap = await loadCachedSnapshot(dni);
-          if (!cachedSnap) {
+          if (!cachedSnap && persistedSystemModeRef.current !== 'PRODUCCION') {
             const seed = getInitialSeedSnapshot(dni);
             if (seed) {
               cachedSnap = seed;
@@ -370,6 +853,12 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
           if (cachedSnap && cachedSnap.me) {
             setUser(cachedSnap.me);
             setCachedSnapshot(cachedSnap);
+            if (
+              cachedSnap.config?.systemMode === 'PRODUCCION' ||
+              cachedSnap.config?.systemMode === 'PRUEBAS'
+            ) {
+              syncPersistedSystemMode(cachedSnap.config.systemMode, { broadcast: false });
+            }
             await saveAuthSession(cachedSnap.me, null);
             const [currentOutbox, currentRejected] = await Promise.all([
               loadOutbox(dni),
@@ -389,7 +878,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
         return { ok: false, error: errorMessage(err) };
       }
     },
-    [isOnline]
+    [applyMaintenanceState, isOnline, syncPersistedSystemMode]
   );
 
   // 7. Cierre de Sesión
@@ -417,11 +906,118 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
     return triggerSync(currentUser, { force: true });
   }, [triggerSync, toast]);
 
+  // 8. Conmutación en Tiempo Real de Modo del Sistema (PRODUCCION / PRUEBAS) con Purga Total de Caché Local
+  const applySystemModeSnapshot = useCallback(
+    async (mode: SystemMode, serverSnapshot?: Snapshot): Promise<void> => {
+      syncPersistedSystemMode(mode, { broadcast: true });
+
+      const currentUser = userRef.current;
+      if (!currentUser) return;
+
+      const nowIso = new Date().toISOString();
+      const todayKey = nowIso.split('T')[0];
+      const baseConfig = {
+        minAltitudeAndarapa: 2000,
+        maxAltitudeAndarapa: 3800,
+        minDryMatterHass: 21.5,
+        publicTraceUrlBase: 'https://agronex.pe/trace/',
+        spssExportVersion: '27.0',
+        isMaintenanceMode: cachedSnapshot?.config?.isMaintenanceMode ?? false,
+        maintenanceMessage: cachedSnapshot?.config?.maintenanceMessage ?? '',
+      };
+
+      let nextSnapshot: Snapshot;
+      if (serverSnapshot) {
+        nextSnapshot = {
+          ...serverSnapshot,
+          config: {
+            ...serverSnapshot.config,
+            systemMode: mode,
+            isMaintenanceMode: serverSnapshot.config?.isMaintenanceMode ?? false,
+            maintenanceMessage: serverSnapshot.config?.maintenanceMessage ?? '',
+          },
+        };
+      } else if (mode === 'PRODUCCION') {
+        nextSnapshot = {
+          serverTimeISO: nowIso,
+          todayKey,
+          me: currentUser,
+          producers: [],
+          parcels: [],
+          lots: [],
+          activities: [],
+          evidences: [],
+          assessments: [],
+          users: [currentUser],
+          config: {
+            ...baseConfig,
+            systemMode: 'PRODUCCION',
+          },
+        };
+      } else {
+        const seed = getInitialSeedSnapshot(currentUser.dni);
+        nextSnapshot = seed
+          ? {
+              ...seed,
+              config: {
+                ...seed.config,
+                systemMode: 'PRUEBAS',
+                isMaintenanceMode: cachedSnapshot?.config?.isMaintenanceMode ?? false,
+                maintenanceMessage: cachedSnapshot?.config?.maintenanceMessage ?? '',
+              },
+            }
+          : {
+              serverTimeISO: nowIso,
+              todayKey,
+              me: currentUser,
+              producers: [],
+              parcels: [],
+              lots: [],
+              activities: [],
+              evidences: [],
+              assessments: [],
+              users: [currentUser],
+              config: {
+                ...baseConfig,
+                systemMode: 'PRUEBAS',
+              },
+            };
+      }
+
+      // 8.1 Purga inmediata en memoria (0 ms de latencia visual en todas las pantallas)
+      setOutbox([]);
+      setRejectedActions([]);
+      setCachedSnapshot(nextSnapshot);
+      setLastSyncTime(new Date().toLocaleTimeString('es-PE'));
+
+      // 8.2 Persistir el nuevo estado limpio en AsyncStorage
+      await Promise.all([
+        saveOutbox(currentUser.dni, []),
+        clearRejected(currentUser.dni),
+        saveCachedSnapshot(currentUser.dni, nextSnapshot),
+      ]);
+
+      // 8.3 Si no vino snapshot directo del servidor y hay red, sincronizar en segundo plano
+      if (!serverSnapshot && isOnlineRef.current) {
+        void triggerSync(currentUser, { force: true });
+      }
+    },
+    [
+      cachedSnapshot?.config?.maintenanceMessage,
+      cachedSnapshot?.config?.isMaintenanceMode,
+      syncPersistedSystemMode,
+      triggerSync,
+    ]
+  );
+
   return {
     user,
     token,
     isLoadingSession,
     snapshot,
+    systemMode,
+    isMaintenanceMode,
+    maintenanceMessage,
     outbox,
     pendingSyncCount: outbox.length,
     rejectedActions,
@@ -433,6 +1029,9 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
     discardRejectedAction,
     retryRejectedAction,
     syncNow: manualSync,
+    applySystemModeSnapshot,
+    applyMaintenanceState,
+    refreshMaintenanceState,
     login,
     logout,
   };

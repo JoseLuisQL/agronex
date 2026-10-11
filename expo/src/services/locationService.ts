@@ -84,6 +84,69 @@ export function estimateAndarapaAltitude(lat: number, lng: number): number {
 }
 
 /**
+ * Calcula la distancia geodésica en metros entre dos coordenadas WGS84 (Fórmula de Haversine)
+ * Funciona 100% en línea y fuera de línea sin requerir servicios externos
+ */
+export function calculateGeodesicDistanceMeters(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  if ([lat1, lng1, lat2, lng2].some((v) => isNaN(v) || v === null || v === undefined)) {
+    return 0;
+  }
+  const R = 6371000; // Radio medio terrestre WGS84 en metros
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c);
+}
+
+/**
+ * Formatea una distancia geodésica en metros o kilómetros para lectura clara en campo
+ */
+export function formatGeodesicDistance(distanceMeters: number): string {
+  if (isNaN(distanceMeters) || distanceMeters < 0) return '0 m';
+  if (distanceMeters < 1000) {
+    return `${Math.round(distanceMeters)} m`;
+  }
+  return `${(distanceMeters / 1000).toFixed(2)} km`;
+}
+
+/**
+ * Identifica el sector agrícola de Andarapa más cercano a unas coordenadas WGS84 (100% Offline)
+ */
+export function resolveNearestAndarapaSector(
+  lat: number,
+  lng: number
+): { name: string; latitude: number; longitude: number; altitudeMsnm: number; distanceMeters: number } {
+  let nearest = {
+    ...ANDARAPA_SECTORS[0],
+    distanceMeters: calculateGeodesicDistanceMeters(
+      lat,
+      lng,
+      ANDARAPA_SECTORS[0].latitude,
+      ANDARAPA_SECTORS[0].longitude
+    ),
+  };
+
+  for (let i = 1; i < ANDARAPA_SECTORS.length; i++) {
+    const sec = ANDARAPA_SECTORS[i];
+    const dist = calculateGeodesicDistanceMeters(lat, lng, sec.latitude, sec.longitude);
+    if (dist < nearest.distanceMeters) {
+      nearest = { ...sec, distanceMeters: dist };
+    }
+  }
+
+  return nearest;
+}
+
+/**
  * Solicita permisos de ubicación satelital y captura coordenadas WGS84 con telemetría de precisión
  */
 export async function acquireCurrentGpsPosition(): Promise<GpsAcquisitionResult> {

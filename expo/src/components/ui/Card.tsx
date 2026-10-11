@@ -1,7 +1,7 @@
 // expo/src/components/ui/Card.tsx
-// Primitiva de Tarjeta Agronómica - Andean Botanical Precision (Enterprise Agritech OS)
-// Borde hairline de 1px constante y elevación táctil sobria sin sombras pesadas o desenfocadas
-// Soporte de estados interactivos (hover en web, pulsación de resorte Reanimated, accesibilidad)
+// Primitiva de Tarjeta Agronomica - Andean Botanical Precision (Enterprise Agritech OS)
+// Borde hairline de 1px constante y elevacion tactil sobria sin sombras pesadas o desenfocadas
+// Soporte de estados interactivos (hover en web, pulsacion de resorte Reanimated, accesibilidad)
 
 import React, { useState, forwardRef, useCallback } from 'react';
 import {
@@ -37,15 +37,15 @@ export type CardVariant =
   | 'outlined';
 
 export interface CardProps extends Omit<ViewProps, 'style'> {
-  /** Variante semántica de diseño */
+  /** Variante semantica de diseno */
   variant?: CardVariant;
-  /** Espaciado interno (token Spacing o número) */
+  /** Espaciado interno (token Spacing o numero) */
   padding?: SpacingKey | number;
-  /** Radio de curvatura (token Radius o número) */
+  /** Radio de curvatura (token Radius o numero) */
   radius?: RadiusKey | number;
-  /** Activar comportamiento interactivo explícito */
+  /** Activar comportamiento interactivo explicito */
   interactive?: boolean;
-  /** Callback al presionar (convierte automáticamente la tarjeta en interactiva) */
+  /** Callback al presionar (convierte automaticamente la tarjeta en interactiva) */
   onPress?: (event: GestureResponderEvent) => void;
   /** Callback secundario al mantener presionado */
   onLongPress?: (event: GestureResponderEvent) => void;
@@ -57,7 +57,7 @@ export interface CardProps extends Omit<ViewProps, 'style'> {
   accessibilityRole?: PressableProps['accessibilityRole'];
   /** Etiqueta de accesibilidad */
   accessibilityLabel?: string;
-  /** Indicación de ayuda de accesibilidad */
+  /** Indicacion de ayuda de accesibilidad */
   accessibilityHint?: string;
 }
 
@@ -94,7 +94,7 @@ function getVariantStyles(variant: CardVariant, colors: ThemeColors): CardVarian
     case 'warning':
       return {
         backgroundColor: colors.surface,
-        borderColor: colors.harvestSoft || '#E7D3B4',
+        borderColor: colors.harvestSoft || colors.border,
         borderWidth: 1,
         shadow: Shadows.card,
       };
@@ -161,7 +161,7 @@ export const Card = forwardRef<View, CardProps>(function Card(
   },
   ref
 ) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
   const [isHovered, setIsHovered] = useState(false);
 
@@ -170,7 +170,7 @@ export const Card = forwardRef<View, CardProps>(function Card(
   const rad = resolveRadius(radius);
   const variantStyle = getVariantStyles(variant, colors);
 
-  // Micro-interacción de pulsación Reanimated
+  // Micro-interaccion de pulsacion Reanimated
   const scale = useSharedValue<number>(ScalePresets.normal);
   const opacity = useSharedValue<number>(1);
 
@@ -200,7 +200,7 @@ export const Card = forwardRef<View, CardProps>(function Card(
       opacity.value = withTiming(1, { duration: 0 });
     } else {
       opacity.value = 1;
-      scale.value = withSpring(ScalePresets.normal, getSpringConfig('press', false));
+      scale.value = withSpring(ScalePresets.normal, getSpringConfig('gentle', false));
     }
   }, [isClickable, reducedMotion, scale, opacity]);
 

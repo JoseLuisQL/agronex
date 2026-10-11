@@ -384,5 +384,23 @@ describe('Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001
       expect(sorted[1].id).toBe('3'); // Oct 05
       expect(sorted[2].id).toBe('1'); // Oct 01
     });
+
+    it('verifica que la barra de telemetría (dashboard-telemetry-bar) sea minimalista, simétrica y soporte Online/Offline en tiempo real', () => {
+      const fs = require('fs');
+      const path = require('path');
+      const source = fs.readFileSync(
+        path.resolve(__dirname, '../app/(productor)/index.tsx'),
+        'utf-8'
+      );
+
+      expect(source).toContain('dashboard-telemetry-bar');
+      expect(source).toContain('telemetry-weather-btn');
+      expect(source).toContain('telemetry-connectivity-pill');
+      expect(source).toContain('realtimeConnectivityMeta');
+      expect(source).toContain('handleConnectivityControlPress');
+      expect(source).toContain('handleWeatherTelemetryPress');
+      expect(source).not.toContain('telemetryScrollContent');
+      expect(source).not.toContain('—');
+    });
   });
 });
