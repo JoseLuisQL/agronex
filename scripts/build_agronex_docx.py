@@ -149,6 +149,11 @@ def add_page_number_to_section(section):
     p.paragraph_format.space_before = Pt(0)
     p.paragraph_format.space_after = Pt(0)
 
+    # Evitar duplicar el campo PAGE si la seccion comparte pie de pagina
+    for child in list(p._p):
+        if child.tag.endswith("fldSimple") and child.get(qn("w:instr")) == "PAGE":
+            return
+
     fldSimple = OxmlElement("w:fldSimple")
     fldSimple.set(qn("w:instr"), "PAGE")
     r = OxmlElement("w:r")
