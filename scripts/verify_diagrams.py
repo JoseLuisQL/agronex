@@ -80,6 +80,9 @@ def test_verify_zero_emojis_and_emdashes():
         Path("scripts/generate_all_figures.py"),
         Path("scripts/database_and_code_figures.py"),
         Path("scripts/ui_screenshot_figures.py"),
+        Path("scripts/render_modern_figures.py"),
+        Path("scripts/diagram_templates_uml.py"),
+        Path("scripts/diagram_templates_db.py"),
     ]
     errors = []
 

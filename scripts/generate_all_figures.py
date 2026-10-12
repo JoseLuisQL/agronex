@@ -1505,6 +1505,15 @@ except ImportError:
         generate_figura_26,
     )
 
+# Importar motor moderno Chromium si esta disponible
+try:
+    from scripts.render_modern_figures import MODERN_FIGURE_DISPATCHER
+except ImportError:
+    try:
+        from render_modern_figures import MODERN_FIGURE_DISPATCHER
+    except ImportError:
+        MODERN_FIGURE_DISPATCHER = {}
+
 GENERATORS = {
     1: generate_figura_01,
     2: generate_figura_02,
@@ -1535,6 +1544,10 @@ GENERATORS = {
     27: generate_figura_27,
     28: generate_figura_28,
 }
+
+# Sobrescribir con generadores modernos Chromium para figuras 1-11 y 28
+for fig_num, modern_fn in MODERN_FIGURE_DISPATCHER.items():
+    GENERATORS[fig_num] = modern_fn
 
 
 def main():
