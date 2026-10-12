@@ -377,9 +377,9 @@ def generate_figura_09(out_dir: Path) -> Dict[str, Any]:
     outer = FancyBboxPatch(
         (0.12, 0.12), 9.76, 4.76,
         boxstyle="round,pad=0.04,rounding_size=0.10",
-        facecolor="#FAFBFD",
-        edgecolor="#C9DED2",
-        linewidth=1.3,
+        facecolor="#FFFFFF",
+        edgecolor="none",
+        linewidth=0,
     )
     ax.add_patch(outer)
 
@@ -575,9 +575,9 @@ def generate_figura_10(out_dir: Path) -> Dict[str, Any]:
     outer = FancyBboxPatch(
         (0.12, 0.12), 9.76, 5.26,
         boxstyle="round,pad=0.04,rounding_size=0.10",
-        facecolor="#FAFBFD",
-        edgecolor="#C9DED2",
-        linewidth=1.3,
+        facecolor="#FFFFFF",
+        edgecolor="none",
+        linewidth=0,
     )
     ax.add_patch(outer)
 
@@ -803,9 +803,9 @@ def generate_figura_11(out_dir: Path) -> Dict[str, Any]:
     outer = FancyBboxPatch(
         (0.12, 0.12), 9.76, 5.26,
         boxstyle="round,pad=0.04,rounding_size=0.10",
-        facecolor="#FAFBFD",
-        edgecolor="#C9DED2",
-        linewidth=1.3,
+        facecolor="#FFFFFF",
+        edgecolor="none",
+        linewidth=0,
     )
     ax.add_patch(outer)
 

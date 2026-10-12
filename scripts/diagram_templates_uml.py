@@ -54,14 +54,17 @@ def get_html_figura_01() -> str:
   body {{
     width: 975px;
     height: 180px;
-    padding: 5px 8px;
+    padding: 0;
+    margin: 0;
+    background: #FFFFFF;
   }}
   .card-container {{
-    width: 959px;
-    height: 170px;
-    border: 1.5px solid #C9DED2;
-    border-radius: 8px;
-    background: #FAFBFD;
+    width: 975px;
+    height: 180px;
+    border: none;
+    border-radius: 0;
+    background: #FFFFFF;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     padding: 5px 8px 3px 8px;
@@ -278,14 +281,17 @@ def get_html_figura_02() -> str:
   body {{
     width: 975px;
     height: 960px;
-    padding: 10px;
+    padding: 0;
+    margin: 0;
+    background: #FFFFFF;
   }}
   .card-container {{
-    width: 955px;
-    height: 940px;
-    border: 1.5px solid #C9DED2;
-    border-radius: 10px;
-    background: #FAFBFD;
+    width: 975px;
+    height: 960px;
+    border: none;
+    border-radius: 0;
+    background: #FFFFFF;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     padding: 10px;
@@ -626,14 +632,17 @@ def get_html_figura_03() -> str:
   body {{
     width: 975px;
     height: 720px;
-    padding: 10px;
+    padding: 0;
+    margin: 0;
+    background: #FFFFFF;
   }}
   .card-container {{
-    width: 955px;
-    height: 700px;
-    border: 1.5px solid #C9DED2;
-    border-radius: 10px;
-    background: #FAFBFD;
+    width: 975px;
+    height: 720px;
+    border: none;
+    border-radius: 0;
+    background: #FFFFFF;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     padding: 10px;
@@ -972,14 +981,17 @@ def get_html_figura_04() -> str:
   body {{
     width: 975px;
     height: 750px;
-    padding: 10px;
+    padding: 0;
+    margin: 0;
+    background: #FFFFFF;
   }}
   .card-container {{
-    width: 955px;
-    height: 730px;
-    border: 1.5px solid #C9DED2;
-    border-radius: 10px;
-    background: #FAFBFD;
+    width: 975px;
+    height: 750px;
+    border: none;
+    border-radius: 0;
+    background: #FFFFFF;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     padding: 10px;
@@ -1218,14 +1230,17 @@ def get_html_figura_05() -> str:
   body {{
     width: 975px;
     height: 960px;
-    padding: 10px;
+    padding: 0;
+    margin: 0;
+    background: #FFFFFF;
   }}
   .card-container {{
-    width: 955px;
-    height: 940px;
-    border: 1.5px solid #C9DED2;
-    border-radius: 10px;
-    background: #FAFBFD;
+    width: 975px;
+    height: 960px;
+    border: none;
+    border-radius: 0;
+    background: #FFFFFF;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     padding: 10px;
@@ -1538,14 +1553,17 @@ def get_html_figura_06() -> str:
   body {{
     width: 975px;
     height: 960px;
-    padding: 10px;
+    padding: 0;
+    margin: 0;
+    background: #FFFFFF;
   }}
   .card-container {{
-    width: 955px;
-    height: 940px;
-    border: 1.5px solid #C9DED2;
-    border-radius: 10px;
-    background: #FAFBFD;
+    width: 975px;
+    height: 960px;
+    border: none;
+    border-radius: 0;
+    background: #FFFFFF;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     padding: 10px;
@@ -1860,14 +1878,17 @@ def get_html_figura_07() -> str:
   body {{
     width: 975px;
     height: 750px;
-    padding: 10px;
+    padding: 0;
+    margin: 0;
+    background: #FFFFFF;
   }}
   .card-container {{
-    width: 955px;
-    height: 730px;
-    border: 1.5px solid #C9DED2;
-    border-radius: 10px;
-    background: #FAFBFD;
+    width: 975px;
+    height: 750px;
+    border: none;
+    border-radius: 0;
+    background: #FFFFFF;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     padding: 10px;
@@ -2088,14 +2109,17 @@ def get_html_figura_08() -> str:
   body {{
     width: 975px;
     height: 810px;
-    padding: 10px;
+    padding: 0;
+    margin: 0;
+    background: #FFFFFF;
   }}
   .card-container {{
-    width: 955px;
-    height: 790px;
-    border: 1.5px solid #C9DED2;
-    border-radius: 10px;
-    background: #FAFBFD;
+    width: 975px;
+    height: 810px;
+    border: none;
+    border-radius: 0;
+    background: #FFFFFF;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     padding: 10px;
@@ -2353,14 +2377,17 @@ def get_html_figura_28() -> str:
   body {{
     width: 975px;
     height: 720px;
-    padding: 10px;
+    padding: 0;
+    margin: 0;
+    background: #FFFFFF;
   }}
   .card-container {{
-    width: 955px;
-    height: 700px;
-    border: 1.5px solid #C9DED2;
-    border-radius: 10px;
-    background: #FAFBFD;
+    width: 975px;
+    height: 720px;
+    border: none;
+    border-radius: 0;
+    background: #FFFFFF;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     padding: 10px;

@@ -255,21 +255,21 @@ def render_figura_08(out_dir: Path) -> Dict[str, Any]:
 
 
 def render_figura_09(out_dir: Path) -> Dict[str, Any]:
-    """Figura 9: Modelo conceptual entidad-relacion (ER) en tarjeta DBeaver / Workbench."""
+    """Figura 9: Modelo conceptual entidad-relacion (ER) con estetica realista de Microsoft SQL Server (SSMS)."""
     html = get_html_figura_09()
-    return render_html_to_png(html, out_dir / "figura_09.png", viewport_width=975, viewport_height=720)
+    return render_html_to_png(html, out_dir / "figura_09.png", viewport_width=975, viewport_height=740)
 
 
 def render_figura_10(out_dir: Path) -> Dict[str, Any]:
-    """Figura 10: Modelo logico relacional en 3FN en tarjeta DBeaver / Workbench."""
+    """Figura 10: Modelo logico relacional en 3FN con estetica realista de Microsoft SQL Server (SSMS)."""
     html = get_html_figura_10()
     return render_html_to_png(html, out_dir / "figura_10.png", viewport_width=975, viewport_height=780)
 
 
 def render_figura_11(out_dir: Path) -> Dict[str, Any]:
-    """Figura 11: Modelo fisico en PostgreSQL 17 en tarjeta DBeaver / Workbench."""
+    """Figura 11: Modelo fisico en PostgreSQL 17 con estetica realista de Microsoft SQL Server (SSMS)."""
     html = get_html_figura_11()
-    return render_html_to_png(html, out_dir / "figura_11.png", viewport_width=975, viewport_height=795)
+    return render_html_to_png(html, out_dir / "figura_11.png", viewport_width=975, viewport_height=800)
 
 
 def render_figura_28(out_dir: Path) -> Dict[str, Any]:

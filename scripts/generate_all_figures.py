@@ -47,7 +47,7 @@ TEXT_MUTED = "#515E53"
 
 # Backgrounds and pastels
 BG_WHITE = "#FFFFFF"
-BG_CARD = "#FAFBFD"
+BG_CARD = "#FFFFFF"
 PASTEL_BLUE = "#E3F2FD"
 BORDER_BLUE = "#1976D2"
 PASTEL_GREEN = "#E8F5E9"
@@ -128,9 +128,9 @@ def generate_figura_01(out_dir: Path) -> Dict[str, Any]:
     outer = FancyBboxPatch(
         (0.12, 0.12), 9.76, 4.76,
         boxstyle="round,pad=0.04,rounding_size=0.12",
-        facecolor="#FAFBFD",
-        edgecolor="#C9DED2",
-        linewidth=1.3,
+        facecolor="#FFFFFF",
+        edgecolor="none",
+        linewidth=0,
     )
     ax.add_patch(outer)
 
