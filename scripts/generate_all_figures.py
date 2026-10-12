@@ -1469,6 +1469,17 @@ try:
         generate_figura_17,
         generate_figura_27,
     )
+    from scripts.ui_screenshot_figures import (
+        generate_figura_18,
+        generate_figura_19,
+        generate_figura_20,
+        generate_figura_21,
+        generate_figura_22,
+        generate_figura_23,
+        generate_figura_24,
+        generate_figura_25,
+        generate_figura_26,
+    )
 except ImportError:
     from database_and_code_figures import (
         generate_figura_09,
@@ -1481,6 +1492,17 @@ except ImportError:
         generate_figura_16,
         generate_figura_17,
         generate_figura_27,
+    )
+    from ui_screenshot_figures import (
+        generate_figura_18,
+        generate_figura_19,
+        generate_figura_20,
+        generate_figura_21,
+        generate_figura_22,
+        generate_figura_23,
+        generate_figura_24,
+        generate_figura_25,
+        generate_figura_26,
     )
 
 GENERATORS = {
@@ -1501,6 +1523,15 @@ GENERATORS = {
     15: generate_figura_15,
     16: generate_figura_16,
     17: generate_figura_17,
+    18: generate_figura_18,
+    19: generate_figura_19,
+    20: generate_figura_20,
+    21: generate_figura_21,
+    22: generate_figura_22,
+    23: generate_figura_23,
+    24: generate_figura_24,
+    25: generate_figura_25,
+    26: generate_figura_26,
     27: generate_figura_27,
     28: generate_figura_28,
 }
@@ -1511,8 +1542,8 @@ def main():
     parser.add_argument(
         "--figures",
         type=str,
-        default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,27,28",
-        help="Lista de números de figuras separados por comas a generar (ej. 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,27,28).",
+        default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28",
+        help="Lista de números de figuras separados por comas a generar (ej. 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28).",
     )
     parser.add_argument(
         "--out-dir",

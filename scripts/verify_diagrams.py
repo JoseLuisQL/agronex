@@ -16,7 +16,7 @@ import numpy as np
 from pathlib import Path
 from PIL import Image
 
-ASSIGNED_FIGURES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 27, 28]
+ASSIGNED_FIGURES = list(range(1, 29))
 FIGURES_DIR = Path("docs/figures")
 
 
@@ -79,6 +79,7 @@ def test_verify_zero_emojis_and_emdashes():
     gen_files = [
         Path("scripts/generate_all_figures.py"),
         Path("scripts/database_and_code_figures.py"),
+        Path("scripts/ui_screenshot_figures.py"),
     ]
     errors = []
 
