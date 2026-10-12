@@ -1456,6 +1456,33 @@ def generate_figura_28(out_dir: Path) -> Dict[str, Any]:
 # ============================================================================
 # Registro de generadores y despachador CLI
 # ============================================================================
+try:
+    from scripts.database_and_code_figures import (
+        generate_figura_09,
+        generate_figura_10,
+        generate_figura_11,
+        generate_figura_12,
+        generate_figura_13,
+        generate_figura_14,
+        generate_figura_15,
+        generate_figura_16,
+        generate_figura_17,
+        generate_figura_27,
+    )
+except ImportError:
+    from database_and_code_figures import (
+        generate_figura_09,
+        generate_figura_10,
+        generate_figura_11,
+        generate_figura_12,
+        generate_figura_13,
+        generate_figura_14,
+        generate_figura_15,
+        generate_figura_16,
+        generate_figura_17,
+        generate_figura_27,
+    )
+
 GENERATORS = {
     1: generate_figura_01,
     2: generate_figura_02,
@@ -1465,6 +1492,16 @@ GENERATORS = {
     6: generate_figura_06,
     7: generate_figura_07,
     8: generate_figura_08,
+    9: generate_figura_09,
+    10: generate_figura_10,
+    11: generate_figura_11,
+    12: generate_figura_12,
+    13: generate_figura_13,
+    14: generate_figura_14,
+    15: generate_figura_15,
+    16: generate_figura_16,
+    17: generate_figura_17,
+    27: generate_figura_27,
     28: generate_figura_28,
 }
 
@@ -1474,8 +1511,8 @@ def main():
     parser.add_argument(
         "--figures",
         type=str,
-        default="1,2,3,4,5,6,7,8,28",
-        help="Lista de números de figuras separados por comas a generar (ej. 1,2,3,4,5,6,7,8,28).",
+        default="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,27,28",
+        help="Lista de números de figuras separados por comas a generar (ej. 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,27,28).",
     )
     parser.add_argument(
         "--out-dir",

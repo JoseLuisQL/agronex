@@ -9,5 +9,7 @@ build/
 *.log
 .DS_Store
 uploads/
+__pycache__/
+*.pyc
 
 .zcode/

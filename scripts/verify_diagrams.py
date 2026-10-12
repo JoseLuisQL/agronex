@@ -16,7 +16,7 @@ import numpy as np
 from pathlib import Path
 from PIL import Image
 
-ASSIGNED_FIGURES = [1, 2, 3, 4, 5, 6, 7, 8, 28]
+ASSIGNED_FIGURES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 27, 28]
 FIGURES_DIR = Path("docs/figures")
 
 
@@ -75,22 +75,27 @@ def test_verify_diagram_dpi_and_dimensions():
 
 
 def test_verify_zero_emojis_and_emdashes():
-    """Verifica que el generador no use emojis ni em-dashes."""
-    gen_file = Path("scripts/generate_all_figures.py")
-    if not gen_file.exists():
-        print(f"ERROR: {gen_file} no existe", file=sys.stderr)
-        sys.exit(1)
-
-    content = gen_file.read_text(encoding="utf-8")
+    """Verifica que los generadores no usen emojis ni em-dashes."""
+    gen_files = [
+        Path("scripts/generate_all_figures.py"),
+        Path("scripts/database_and_code_figures.py"),
+    ]
     errors = []
 
-    if "\u2014" in content:
-        errors.append("Se detectaron em-dashes (\\u2014) en scripts/generate_all_figures.py")
+    for gen_file in gen_files:
+        if not gen_file.exists():
+            print(f"ERROR: {gen_file} no existe", file=sys.stderr)
+            sys.exit(1)
 
-    for i, line in enumerate(content.splitlines(), start=1):
-        for char in line:
-            if ord(char) > 0x1F000:
-                errors.append(f"Emoji detectado en linea {i}: {char}")
+        content = gen_file.read_text(encoding="utf-8")
+
+        if "\u2014" in content:
+            errors.append(f"Se detectaron em-dashes (\\u2014) en {gen_file}")
+
+        for i, line in enumerate(content.splitlines(), start=1):
+            for char in line:
+                if ord(char) > 0x1F000:
+                    errors.append(f"Emoji detectado en {gen_file} linea {i}: {char}")
 
     if errors:
         for e in errors:
