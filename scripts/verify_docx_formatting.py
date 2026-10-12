@@ -120,22 +120,32 @@ def test_headings_and_structure(doc: docx.Document):
         "3.1 Estructura del Proyecto y Stack Tecnologico",
         "3.2 Fragmentos de Codigo Principales",
         "3.3 Interfaces de Usuario Desarrolladas",
+        # Seccion 4 (Pruebas)
+        "4. Pruebas",
+        "4.1 Pruebas Unitarias y de Integracion",
+        "4.2 Pruebas de API",
+        "4.3 Pruebas de Aceptacion",
+        # Seccion 5 (Despliegue)
+        "5. Despliegue (Lanzamiento)",
+        "5.1 Conclusiones de Ingenieria de Software XP",
+        # Referencias
+        "Referencias",
     ]
 
     for h in required_headings:
         if h not in full_text:
             raise AssertionError(f"Encabezado estructural no encontrado: '{h}'")
 
-    print("      OK: Todos los encabezados de las Secciones 1, 2 y 3 estan presentes en el documento.")
+    print("      OK: Todos los encabezados de las Secciones 1 a 5 y Referencias estan presentes en el documento.")
 
 
 def test_tables_and_formatting(doc: docx.Document):
-    print("[5/7] Verificando Tablas 1 a 16 y formatos APA / XP Grid (VAL-DOCX-002, VAL-DOCX-003, VAL-DOCX-004)...")
-    if len(doc.tables) < 16:
-        raise AssertionError(f"Se esperaban al menos 16 tablas, pero se encontraron {len(doc.tables)}")
+    print("[5/8] Verificando Tablas 1 a 19 y formatos APA / XP Grid (VAL-DOCX-002, VAL-DOCX-003, VAL-DOCX-004, VAL-DOCX-005)...")
+    if len(doc.tables) != 19:
+        raise AssertionError(f"Se esperaban exactamente 19 tablas, pero se encontraron {len(doc.tables)}")
 
     full_text = "\n".join([p.text for p in doc.paragraphs])
-    for t_num in range(1, 17):
+    for t_num in range(1, 20):
         label = f"Tabla {t_num}"
         if label not in full_text:
             raise AssertionError(f"Etiqueta de tabla no encontrada: '{label}'")
@@ -239,11 +249,43 @@ def test_tables_and_formatting(doc: docx.Document):
         if tech not in t16_text:
             raise AssertionError(f"Tecnologia no encontrada en Tabla 16: '{tech}'")
 
-    print("      OK: Tablas 1 a 16 verificadas con datos exhaustivos y formatos exactos APA / XP Grid.")
+    # Verificar Tabla 17: Resumen cuantitativo de pruebas (Bun Test)
+    t17 = doc.tables[16]
+    if len(t17.rows) != 13:  # 1 cabecera + 11 suites + 1 fila resumen total
+        raise AssertionError(f"Tabla 17 debe tener 13 filas (cabecera + 11 suites + total), tiene {len(t17.rows)}")
+    t17_text = " ".join([cell.text for row in t17.rows for cell in row.cells])
+    for metric in ["623", "100 %", "39", "Total de la suite", "packages/contracts", "Hono", "Durable Objects"]:
+        if metric not in t17_text:
+            raise AssertionError(f"Metrica o suite no encontrada en Tabla 17: '{metric}'")
+    if "applyOutbox.test.ts" not in full_text:
+        raise AssertionError("Snippet de prueba 'applyOutbox.test.ts' no referenciado en el texto")
+
+    # Verificar Tabla 18: Verificaciones de seguridad y robustez API REST
+    t18 = doc.tables[17]
+    if len(t18.rows) != 9:  # 1 cabecera + 8 verificaciones de seguridad
+        raise AssertionError(f"Tabla 18 debe tener 9 filas (1 cabecera + 8 verificaciones), tiene {len(t18.rows)}")
+    t18_text = " ".join([cell.text for row in t18.rows for cell in row.cells])
+    for sec_term in ["bcrypt", "JWT", "RBAC", "403", "429", "applied_actions", "SAVEPOINT", "503", "MIME"]:
+        if sec_term not in t18_text:
+            raise AssertionError(f"Termino de seguridad no encontrado en Tabla 18: '{sec_term}'")
+
+    # Verificar Tabla 19: Pruebas de aceptacion de HUs en campo
+    t19 = doc.tables[18]
+    if len(t19.rows) != 8:  # 1 cabecera + 7 pruebas de aceptacion
+        raise AssertionError(f"Tabla 19 debe tener 8 filas (1 cabecera + 7 pruebas), tiene {len(t19.rows)}")
+    t19_text = " ".join([cell.text for row in t19.rows for cell in row.cells])
+    for acc_term in ["HU-01", "HU-03", "HU-04", "HU-07", "HU-08", "HU-10", "HU-12", "AsyncStorage", "Aprobado"]:
+        if acc_term not in t19_text:
+            raise AssertionError(f"Criterio de aceptacion no encontrado en Tabla 19: '{acc_term}'")
+    for field_term in ["Andarapa", "N=14", "Huancas"]:
+        if field_term not in full_text:
+            raise AssertionError(f"Termino de validacion de campo no encontrado en el texto: '{field_term}'")
+
+    print("      OK: Tablas 1 a 19 verificadas con datos exhaustivos y formatos exactos APA / XP Grid.")
 
 
 def test_figures_and_captions(doc: docx.Document):
-    print("[6/7] Verificando Figuras 1 a 26, leyendas y notas...")
+    print("[6/8] Verificando Figuras 1 a 28, leyendas y notas...")
     full_text = "\n".join([p.text for p in doc.paragraphs])
 
     expected_figures = [
@@ -273,6 +315,8 @@ def test_figures_and_captions(doc: docx.Document):
         (24, "Interfaz de modulo de investigacion cientifica y exportacion SPSS/Excel"),
         (25, "Interfaz de configuracion del sistema y conmutador de entorno"),
         (26, "Interfaz publica de trazabilidad por escaneo de codigo QR y pasaporte digital"),
+        (27, "Prueba unitaria del motor de reglas agronomicas y reductor optimista (applyOutbox.test.ts)"),
+        (28, "Diagrama de despliegue del sistema AGRONEX"),
     ]
 
     for num, title_snippet in expected_figures:
@@ -285,14 +329,70 @@ def test_figures_and_captions(doc: docx.Document):
     # Verificar presencia de elementos de dibujo/imagen OpenXML
     doc_xml = doc._element.xml
     drawing_count = doc_xml.count("<w:drawing>")
-    if drawing_count < 26:
-        raise AssertionError(f"Se esperaban al menos 26 imagenes incrustadas (<w:drawing>), se encontraron {drawing_count}")
+    if drawing_count < 28:
+        raise AssertionError(f"Se esperaban al menos 28 imagenes incrustadas (<w:drawing>), se encontraron {drawing_count}")
 
-    print(f"      OK: Figuras 1 a 26 presentes con leyendas APA 7, imagenes incrustadas ({drawing_count}) y notas.")
+    print(f"      OK: Figuras 1 a 28 presentes con leyendas APA 7, imagenes incrustadas ({drawing_count}) y notas.")
+
+
+def test_section_5_and_references(doc: docx.Document):
+    print("[7/8] Verificando Seccion 5 (Despliegue) y Referencias APA 7 (VAL-DOCX-006)...")
+    full_text = "\n".join([p.text for p in doc.paragraphs])
+
+    # 5 pilares de infraestructura virtualizada
+    pillars = [
+        "Entornos virtualizados y aislamiento de red",
+        "Despliegue del backend dual y persistencia relacional",
+        "Despliegue del frontend web y proxy inverso SSL",
+        "Distribucion movil nativa para trabajo en campo",
+        "Configuracion de seguridad perimetral y gobernanza",
+    ]
+    for pillar in pillars:
+        if pillar not in full_text:
+            raise AssertionError(f"Pilar de infraestructura no encontrado en Seccion 5: '{pillar}'")
+
+    # Conclusiones XP
+    if "5.1 Conclusiones de Ingenieria de Software XP" not in full_text:
+        raise AssertionError("Subseccion de Conclusiones XP no encontrada")
+
+    # Referencias bibliograficas APA 7
+    expected_citations = [
+        "Beck, K.",
+        "Fowler, M.",
+        "ISO/IEC 25010",
+        "INACAL",
+        "Pressman, R.",
+        "Sommerville, I.",
+    ]
+    for citation in expected_citations:
+        if citation not in full_text:
+            raise AssertionError(f"Cita bibliografica no encontrada en Referencias: '{citation}'")
+
+    # Validar sangria francesa de 0.5 in en referencias
+    ref_found = False
+    ref_paras = []
+    for p in doc.paragraphs:
+        if p.text.strip() == "Referencias":
+            ref_found = True
+            continue
+        if ref_found and p.text.strip():
+            ref_paras.append(p)
+
+    if len(ref_paras) < 5:
+        raise AssertionError(f"Se esperaban al menos 5 parrafos de referencias bibliograficas, se encontraron {len(ref_paras)}")
+
+    for idx, rp in enumerate(ref_paras, start=1):
+        pf = rp.paragraph_format
+        if pf.left_indent is None or abs(pf.left_indent - Inches(0.5)) > 1000:
+            raise AssertionError(f"Referencia {idx}: left_indent no es 0.5 in ({pf.left_indent})")
+        if pf.first_line_indent is None or abs(pf.first_line_indent - Inches(-0.5)) > 1000:
+            raise AssertionError(f"Referencia {idx}: first_line_indent no es -0.5 in ({pf.first_line_indent})")
+
+    print(f"      OK: Seccion 5 completa (5 pilares, conclusiones) y {len(ref_paras)} referencias con sangria francesa de 0.5 in.")
 
 
 def test_zero_emojis_and_zero_emdashes(doc: docx.Document):
-    print("[7/7] Verificando politica estricta de CERO EMOJIS y CERO EM-DASHES (VAL-CROSS-002)...")
+    print("[8/8] Verificando politica estricta de CERO EMOJIS y CERO EM-DASHES (VAL-CROSS-002)...")
     violations = []
 
     # Escaneo de parrafos
@@ -333,6 +433,7 @@ def main():
         test_headings_and_structure(doc)
         test_tables_and_formatting(doc)
         test_figures_and_captions(doc)
+        test_section_5_and_references(doc)
         test_zero_emojis_and_zero_emdashes(doc)
         print("\n=======================================================")
         print("  TODAS LAS VERIFICACIONES DEL DOCUMENTO DOCX PASARON  ")

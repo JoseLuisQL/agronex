@@ -101,7 +101,7 @@ def build_section_2_design(doc):
         title_text="Diagrama de componentes del sistema AGRONEX",
         image_filename="figura_03.png",
         note_text="Elaboracion propia con base en el estandar UML 2.5. Ilustra los subsistemas desacoplados del sistema AGRONEX: el cliente multiplataforma Expo (Android/Web), el backend principal en VPS con Hono sobre Bun, el backend Edge con Cloudflare Durable Objects y la base de datos relacional PostgreSQL 17.",
-        width_inches=5.6,
+        width_inches=4.8,
     )
 
     add_apa_paragraph(
@@ -126,7 +126,7 @@ def build_section_2_design(doc):
         title_text="Arquitectura general por capas del sistema AGRONEX",
         image_filename="figura_04.png",
         note_text="Elaboracion propia. Representa la organizacion en cuatro capas logicas del sistema: Presentacion, Dominio / Offline-First, Servicios e Integracion Dual-Backend, y Persistencia Relacional y Local particionada.",
-        width_inches=5.6,
+        width_inches=4.8,
     )
 
     # ------------------------------------------------------------------------
@@ -164,7 +164,7 @@ def build_section_2_design(doc):
         title_text="Diagrama de actividad del proceso de registro de labores de campo offline",
         image_filename="figura_05.png",
         note_text="Elaboracion propia con base en el estandar UML 2.5. Modela las actividades ejecutadas por el productor agricola en zonas sin cobertura celular, el reductor optimista que proyecta el estado en 0 ms de latencia visual y la persistencia local en la cola outbox.",
-        width_inches=5.0,
+        width_inches=4.2,
     )
 
     # 2.2.2 Ciclo de Sincronizacion Transaccional
@@ -191,7 +191,7 @@ def build_section_2_design(doc):
         title_text="Diagrama de actividad del ciclo de sincronizacion transaccional por lotes",
         image_filename="figura_06.png",
         note_text="Elaboracion propia con base en el estandar UML 2.5. Describe el ciclo de transmision en lote hacia POST /api/sync, la apertura de transaccion con Savepoints individuales, la verificacion de idempotencia en applied_actions y la purga selectiva de la cola outbox.",
-        width_inches=5.0,
+        width_inches=4.2,
     )
 
     # 2.2.3 Autenticacion y Carga de Snapshot
@@ -216,7 +216,7 @@ def build_section_2_design(doc):
         title_text="Diagrama de secuencia de la autenticacion y carga de Snapshot particionado",
         image_filename="figura_07.png",
         note_text="Elaboracion propia con base en el estandar UML 2.5. Detalla el intercambio de mensajes entre la aplicacion cliente, el servicio de autenticacion en Hono, la base de datos PostgreSQL 17 y la particion local en AsyncStorage indexada por DNI.",
-        width_inches=5.6,
+        width_inches=4.8,
     )
 
     # 2.2.4 Sincronizacion de Mutaciones con Deduplicacion
@@ -241,7 +241,7 @@ def build_section_2_design(doc):
         title_text="Diagrama de secuencia de la sincronizacion de mutaciones con Savepoints",
         image_filename="figura_08.png",
         note_text="Elaboracion propia con base en el estandar UML 2.5. Muestra el procesamiento atomico de cada ClientAction dentro de un bloque SAVEPOINT individual, la deduplicacion idempotente en applied_actions y la respuesta con el Snapshot canonico consolidado.",
-        width_inches=5.4,
+        width_inches=4.6,
     )
 
     # ------------------------------------------------------------------------
@@ -281,7 +281,7 @@ def build_section_2_design(doc):
         title_text="Modelo conceptual (entidad-relacion) del sistema AGRONEX",
         image_filename="figura_09.png",
         note_text="Elaboracion propia. Modela las entidades principales del dominio agronomico (Usuarios, Productores, Parcelas, Lotes, Actividades, Evidencias, Evaluaciones Cientificas y Feedback) y sus cardinalidades fundamentales.",
-        width_inches=5.6,
+        width_inches=4.8,
     )
 
     # 2.3.2 Modelo Logico Relacional
@@ -305,7 +305,7 @@ def build_section_2_design(doc):
         title_text="Modelo logico (relacional) del nucleo del sistema AGRONEX",
         image_filename="figura_10.png",
         note_text="Elaboracion propia. Estructura relacional normalizada en Tercera Forma Normal (3FN), detallando llaves primarias (PK), llaves foraneas (FK) y atributos normalizados sin redundancias.",
-        width_inches=5.5,
+        width_inches=4.6,
     )
 
     # 2.3.3 Modelo Fisico en PostgreSQL 17
@@ -331,7 +331,7 @@ def build_section_2_design(doc):
         title_text="Modelo fisico del sistema AGRONEX (implementacion en PostgreSQL 17)",
         image_filename="figura_11.png",
         note_text="Elaboracion propia con base en PostgreSQL 17. Presenta la definicion fisica de tablas, tipos de datos nativos, indices B-Tree de cobertura y restricciones CHECK para el control de integridad agronomica.",
-        width_inches=5.4,
+        width_inches=4.6,
     )
 
     # 2.3.4 Tipos Enumerados Definidos

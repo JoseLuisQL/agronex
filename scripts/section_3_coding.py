@@ -201,7 +201,7 @@ def build_section_3_coding(doc):
         title_text="Arbol de estructura del backend (Bun + Hono + TypeScript)",
         image_filename="figura_12.png",
         note_text="Elaboracion propia en entorno VS Code. Detalla la jerarquia modular de server/src con rutas de autenticacion, sincronizacion por lotes, despachador transaccional, esquema SQL y middlewares de seguridad.",
-        width_inches=5.2,
+        width_inches=4.4,
     )
 
     add_apa_paragraph(
@@ -221,7 +221,7 @@ def build_section_3_coding(doc):
         title_text="Arbol de estructura del frontend (Expo SDK 54 / React Native 0.81.5)",
         image_filename="figura_13.png",
         note_text="Elaboracion propia en entorno VS Code. Muestra la organizacion de expo/app con rutas protegidas por roles (auth, productor, admin, trace), primitivas accesibles de interfaz y contexto modular de sincronizacion.",
-        width_inches=5.2,
+        width_inches=4.4,
     )
 
     # ------------------------------------------------------------------------
@@ -257,7 +257,7 @@ def build_section_3_coding(doc):
         title_text="Reductor funcional optimista puro (applyOutbox.ts)",
         image_filename="figura_14.png",
         note_text="Elaboracion propia a partir del codigo fuente de expo/src/context/applyOutbox.ts. Muestra el despachador inmutable que proyecta las acciones de la outbox sobre el snapshot en memoria con latencia visual de 0 ms.",
-        width_inches=5.8,
+        width_inches=5.0,
     )
 
     # 3.2.2 Validacion Estricta de Reglas Agronomicas
@@ -281,7 +281,7 @@ def build_section_3_coding(doc):
         title_text="Validacion estricta de reglas agronomicas (validation.ts / agronomicRules.ts)",
         image_filename="figura_15.png",
         note_text="Elaboracion propia a partir de packages/contracts/src/validation.ts. Muestra las aserciones de validacion de las reglas agronomicas RN-01 a RN-05 con esquemas Zod ejecutados de forma simetrica en cliente y servidor.",
-        width_inches=5.8,
+        width_inches=5.0,
     )
 
     # 3.2.3 Despachador Transaccional con Savepoints
@@ -305,7 +305,7 @@ def build_section_3_coding(doc):
         title_text="Despachador transaccional con Savepoints y deduplicacion (actions.ts)",
         image_filename="figura_16.png",
         note_text="Elaboracion propia a partir de server/src/routes/actions.ts. Ilustra el aislamiento por Savepoints de cada ClientAction en PostgreSQL 17, garantizando atomisidad por accion e idempotencia mediante deduplicacion.",
-        width_inches=5.8,
+        width_inches=5.0,
     )
 
     # 3.2.4 Middleware de Autenticacion Simetrica JWT
@@ -328,7 +328,7 @@ def build_section_3_coding(doc):
         title_text="Middleware de autenticacion simetrica con verificacion JWT (auth.middleware.ts)",
         image_filename="figura_17.png",
         note_text="Elaboracion propia a partir de server/src/middleware/auth.middleware.ts. Modela la validacion criptografica del token de portador, extraccion del rol RBAC del usuario y proteccion simetrica de endpoints.",
-        width_inches=5.8,
+        width_inches=5.0,
     )
 
     # ------------------------------------------------------------------------
@@ -368,7 +368,7 @@ def build_section_3_coding(doc):
         title_text="Interfaz de inicio de sesion del sistema AGRONEX",
         image_filename="figura_18.png",
         note_text="Captura de pantalla real de app/(auth)/login.tsx. Muestra el formulario de inicio de sesion con validacion de DNI, selector de credenciales de prueba y soporte accesible de tema claro y oscuro.",
-        width_inches=5.6,
+        width_inches=4.6,
     )
 
     # 3.3.2 Consola del Productor y Cuaderno de Campo
@@ -508,7 +508,7 @@ def build_section_3_coding(doc):
         title_text="Interfaz de modulo de investigacion cientifica y exportacion SPSS/Excel",
         image_filename="figura_24.png",
         note_text="Captura de pantalla real de app/(admin)/research.tsx. Muestra el entorno de captura de instrumentos de medicion cuasiexperimental pretest y posttest con opciones de exportacion hacia SPSS y Excel.",
-        width_inches=6.0,
+        width_inches=4.8,
     )
 
     # 3.3.8 Configuracion del Sistema y Conmutador de Entorno

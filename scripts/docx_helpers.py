@@ -149,7 +149,7 @@ def add_page_number_to_section(section):
 # Helpers de redaccion y tipografia APA 7
 # ============================================================================
 
-def add_apa_paragraph(doc, text: str, space_before: float = 0, space_after: float = 2) -> Any:
+def add_apa_paragraph(doc, text: str, space_before: float = 0, space_after: float = 0) -> Any:
     """Anade un parrafo en estilo APA 7: doble interlineado y sangria de primera linea de 0.5 in."""
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -162,7 +162,7 @@ def add_apa_paragraph(doc, text: str, space_before: float = 0, space_after: floa
     return p
 
 
-def add_h1(doc, text: str, space_before: float = 16, space_after: float = 10) -> Any:
+def add_h1(doc, text: str, space_before: float = 12, space_after: float = 6) -> Any:
     """Anade un encabezado de Nivel 1 (H1) en Times New Roman Bold 13 pt, azul institucional."""
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -175,7 +175,7 @@ def add_h1(doc, text: str, space_before: float = 16, space_after: float = 10) ->
     return p
 
 
-def add_h2(doc, text: str, space_before: float = 14, space_after: float = 8) -> Any:
+def add_h2(doc, text: str, space_before: float = 10, space_after: float = 4) -> Any:
     """Anade un encabezado de Nivel 2 (H2) en Times New Roman Bold 12 pt, azul acero."""
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -188,7 +188,7 @@ def add_h2(doc, text: str, space_before: float = 14, space_after: float = 8) -> 
     return p
 
 
-def add_h3(doc, text: str, space_before: float = 12, space_after: float = 6) -> Any:
+def add_h3(doc, text: str, space_before: float = 8, space_after: float = 3) -> Any:
     """Anade un encabezado de Nivel 3 (H3) en Times New Roman Bold Italic 12 pt, gris carbon."""
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -206,7 +206,7 @@ def add_table_label_and_title(doc, label_text: str, title_text: str):
     p_label = doc.add_paragraph()
     p_label.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p_label.paragraph_format.first_line_indent = Inches(0)
-    p_label.paragraph_format.space_before = Pt(10)
+    p_label.paragraph_format.space_before = Pt(6)
     p_label.paragraph_format.space_after = Pt(0)
     p_label.paragraph_format.keep_with_next = True
     r_label = p_label.add_run(label_text)
@@ -216,7 +216,7 @@ def add_table_label_and_title(doc, label_text: str, title_text: str):
     p_title.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p_title.paragraph_format.first_line_indent = Inches(0)
     p_title.paragraph_format.space_before = Pt(0)
-    p_title.paragraph_format.space_after = Pt(6)
+    p_title.paragraph_format.space_after = Pt(4)
     p_title.paragraph_format.keep_with_next = True
     r_title = p_title.add_run(title_text)
     format_run(r_title, font_name="Times New Roman", size_pt=12.0, italic=True)
@@ -227,8 +227,8 @@ def add_table_note(doc, note_body: str):
     p_note = doc.add_paragraph()
     p_note.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p_note.paragraph_format.first_line_indent = Inches(0)
-    p_note.paragraph_format.space_before = Pt(3)
-    p_note.paragraph_format.space_after = Pt(12)
+    p_note.paragraph_format.space_before = Pt(2)
+    p_note.paragraph_format.space_after = Pt(6)
     r_lbl = p_note.add_run("Nota. ")
     format_run(r_lbl, font_name="Times New Roman", size_pt=10.5, italic=True)
     r_txt = p_note.add_run(note_body)
@@ -240,7 +240,7 @@ def add_figure_label_and_title(doc, label_text: str, title_text: str):
     p_label = doc.add_paragraph()
     p_label.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p_label.paragraph_format.first_line_indent = Inches(0)
-    p_label.paragraph_format.space_before = Pt(12)
+    p_label.paragraph_format.space_before = Pt(6)
     p_label.paragraph_format.space_after = Pt(0)
     p_label.paragraph_format.keep_with_next = True
     r_label = p_label.add_run(label_text)
@@ -250,7 +250,7 @@ def add_figure_label_and_title(doc, label_text: str, title_text: str):
     p_title.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p_title.paragraph_format.first_line_indent = Inches(0)
     p_title.paragraph_format.space_before = Pt(0)
-    p_title.paragraph_format.space_after = Pt(6)
+    p_title.paragraph_format.space_after = Pt(3)
     p_title.paragraph_format.keep_with_next = True
     r_title = p_title.add_run(title_text)
     format_run(r_title, font_name="Times New Roman", size_pt=12.0, italic=True)
@@ -261,8 +261,8 @@ def add_figure_note(doc, note_body: str):
     p_note = doc.add_paragraph()
     p_note.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p_note.paragraph_format.first_line_indent = Inches(0)
-    p_note.paragraph_format.space_before = Pt(4)
-    p_note.paragraph_format.space_after = Pt(14)
+    p_note.paragraph_format.space_before = Pt(2)
+    p_note.paragraph_format.space_after = Pt(6)
     r_lbl = p_note.add_run("Nota. ")
     format_run(r_lbl, font_name="Times New Roman", size_pt=10.5, italic=True)
     r_txt = p_note.add_run(note_body)
@@ -292,8 +292,8 @@ def add_figure_with_image_and_note(
     p_img = doc.add_paragraph()
     p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_img.paragraph_format.first_line_indent = Inches(0)
-    p_img.paragraph_format.space_before = Pt(4)
-    p_img.paragraph_format.space_after = Pt(4)
+    p_img.paragraph_format.space_before = Pt(2)
+    p_img.paragraph_format.space_after = Pt(2)
     p_img.paragraph_format.keep_with_next = True
     r_img = p_img.add_run()
     r_img.add_picture(str(fig_path), width=Inches(width_inches))
@@ -311,6 +311,7 @@ def create_apa_3line_table(
     rows_data: List[List[str]],
     col_widths: List[Any],
     alignments: Optional[List[WD_ALIGN_PARAGRAPH]] = None,
+    bold_last_row: bool = False,
 ):
     """
     Construye una tabla bajo el estandar formal APA 7 de tres lineas:
@@ -379,7 +380,12 @@ def create_apa_3line_table(
             p.paragraph_format.space_after = Pt(0)
             p.paragraph_format.line_spacing = 1.0
             r = p.add_run(val)
-            format_run(r, font_name="Times New Roman", size_pt=10.5)
+            format_run(
+                r,
+                font_name="Times New Roman",
+                size_pt=10.5,
+                bold=(is_last and bold_last_row),
+            )
 
     return table
 
@@ -543,3 +549,58 @@ def create_xp_card_table(
         format_run(r_txt, font_name="Times New Roman", size_pt=10.0)
 
     return table
+
+
+def add_apa_bullet_item(doc, bold_lead: str, regular_text: str, space_before: float = 0, space_after: float = 2) -> Any:
+    """
+    Anade un elemento de lista tecnica en estilo APA 7 con sangria colgante:
+    - Termino inicial en Negrita 12 pt seguido de descripcion en Regular 12 pt.
+    - Interlineado doble (2.0).
+    """
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.left_indent = Inches(0.75)
+    p.paragraph_format.first_line_indent = Inches(-0.25)
+    p.paragraph_format.line_spacing = 2.0
+    p.paragraph_format.space_before = Pt(space_before)
+    p.paragraph_format.space_after = Pt(space_after)
+
+    r_b = p.add_run(f"- {bold_lead}: ")
+    format_run(r_b, font_name="Times New Roman", size_pt=12.0, bold=True)
+    r_t = p.add_run(regular_text)
+    format_run(r_t, font_name="Times New Roman", size_pt=12.0, bold=False)
+    return p
+
+
+def add_apa_reference(
+    doc,
+    authors_and_year: str,
+    italic_title: str,
+    edition_and_source: str,
+    space_before: float = 0,
+    space_after: float = 4,
+) -> Any:
+    """
+    Anade una referencia bibliografica en formato estricto APA 7ma Edicion:
+    - Sangria francesa (hanging indent) de 0.5 pulgadas (left_indent = 0.5 in, first_line_indent = -0.5 in).
+    - Interlineado doble (line_spacing = 2.0).
+    - Tipografia Times New Roman 12 pt, con el titulo de la obra en cursiva.
+    """
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.left_indent = Inches(0.5)
+    p.paragraph_format.first_line_indent = Inches(-0.5)
+    p.paragraph_format.line_spacing = 2.0
+    p.paragraph_format.space_before = Pt(space_before)
+    p.paragraph_format.space_after = Pt(space_after)
+
+    r_auth = p.add_run(authors_and_year)
+    format_run(r_auth, font_name="Times New Roman", size_pt=12.0, bold=False, italic=False)
+
+    r_title = p.add_run(italic_title)
+    format_run(r_title, font_name="Times New Roman", size_pt=12.0, bold=False, italic=True)
+
+    r_src = p.add_run(edition_and_source)
+    format_run(r_src, font_name="Times New Roman", size_pt=12.0, bold=False, italic=False)
+    return p
+

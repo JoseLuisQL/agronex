@@ -36,6 +36,11 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from section_2_design import build_section_2_design
 from section_3_coding import build_section_3_coding
+from section_4_5_references import (
+    build_section_4_testing,
+    build_section_5_deployment,
+    build_references_section,
+)
 
 # Paleta editorial institucional APA / UNAJMA
 COLOR_NAVY_INSTITUTIONAL = RGBColor(31, 58, 95)   # #1F3A5F - Titulos principales y H1
@@ -164,7 +169,7 @@ def add_page_number_to_section(section):
 # Helpers de redaccion y tipografia APA 7
 # ============================================================================
 
-def add_apa_paragraph(doc, text: str, space_before: float = 0, space_after: float = 2) -> Any:
+def add_apa_paragraph(doc, text: str, space_before: float = 0, space_after: float = 0) -> Any:
     """Anade un parrafo en estilo APA 7: doble interlineado y sangria de primera linea de 0.5 in."""
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -177,7 +182,7 @@ def add_apa_paragraph(doc, text: str, space_before: float = 0, space_after: floa
     return p
 
 
-def add_h1(doc, text: str, space_before: float = 16, space_after: float = 10) -> Any:
+def add_h1(doc, text: str, space_before: float = 12, space_after: float = 6) -> Any:
     """Anade un encabezado de Nivel 1 (H1) en Times New Roman Bold 13 pt, azul institucional."""
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -190,7 +195,7 @@ def add_h1(doc, text: str, space_before: float = 16, space_after: float = 10) ->
     return p
 
 
-def add_h2(doc, text: str, space_before: float = 14, space_after: float = 8) -> Any:
+def add_h2(doc, text: str, space_before: float = 10, space_after: float = 4) -> Any:
     """Anade un encabezado de Nivel 2 (H2) en Times New Roman Bold 12 pt, azul acero."""
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -203,7 +208,7 @@ def add_h2(doc, text: str, space_before: float = 14, space_after: float = 8) -> 
     return p
 
 
-def add_h3(doc, text: str, space_before: float = 12, space_after: float = 6) -> Any:
+def add_h3(doc, text: str, space_before: float = 8, space_after: float = 3) -> Any:
     """Anade un encabezado de Nivel 3 (H3) en Times New Roman Bold Italic 12 pt, gris carbon."""
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -221,7 +226,7 @@ def add_table_label_and_title(doc, label_text: str, title_text: str):
     p_label = doc.add_paragraph()
     p_label.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p_label.paragraph_format.first_line_indent = Inches(0)
-    p_label.paragraph_format.space_before = Pt(10)
+    p_label.paragraph_format.space_before = Pt(6)
     p_label.paragraph_format.space_after = Pt(0)
     p_label.paragraph_format.keep_with_next = True
     r_label = p_label.add_run(label_text)
@@ -231,7 +236,7 @@ def add_table_label_and_title(doc, label_text: str, title_text: str):
     p_title.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p_title.paragraph_format.first_line_indent = Inches(0)
     p_title.paragraph_format.space_before = Pt(0)
-    p_title.paragraph_format.space_after = Pt(6)
+    p_title.paragraph_format.space_after = Pt(4)
     p_title.paragraph_format.keep_with_next = True
     r_title = p_title.add_run(title_text)
     format_run(r_title, font_name="Times New Roman", size_pt=12.0, italic=True)
@@ -242,8 +247,8 @@ def add_table_note(doc, note_body: str):
     p_note = doc.add_paragraph()
     p_note.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p_note.paragraph_format.first_line_indent = Inches(0)
-    p_note.paragraph_format.space_before = Pt(3)
-    p_note.paragraph_format.space_after = Pt(12)
+    p_note.paragraph_format.space_before = Pt(2)
+    p_note.paragraph_format.space_after = Pt(6)
     r_lbl = p_note.add_run("Nota. ")
     format_run(r_lbl, font_name="Times New Roman", size_pt=10.5, italic=True)
     r_txt = p_note.add_run(note_body)
@@ -255,7 +260,7 @@ def add_figure_label_and_title(doc, label_text: str, title_text: str):
     p_label = doc.add_paragraph()
     p_label.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p_label.paragraph_format.first_line_indent = Inches(0)
-    p_label.paragraph_format.space_before = Pt(12)
+    p_label.paragraph_format.space_before = Pt(6)
     p_label.paragraph_format.space_after = Pt(0)
     p_label.paragraph_format.keep_with_next = True
     r_label = p_label.add_run(label_text)
@@ -265,7 +270,7 @@ def add_figure_label_and_title(doc, label_text: str, title_text: str):
     p_title.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p_title.paragraph_format.first_line_indent = Inches(0)
     p_title.paragraph_format.space_before = Pt(0)
-    p_title.paragraph_format.space_after = Pt(6)
+    p_title.paragraph_format.space_after = Pt(3)
     p_title.paragraph_format.keep_with_next = True
     r_title = p_title.add_run(title_text)
     format_run(r_title, font_name="Times New Roman", size_pt=12.0, italic=True)
@@ -276,8 +281,8 @@ def add_figure_note(doc, note_body: str):
     p_note = doc.add_paragraph()
     p_note.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p_note.paragraph_format.first_line_indent = Inches(0)
-    p_note.paragraph_format.space_before = Pt(4)
-    p_note.paragraph_format.space_after = Pt(14)
+    p_note.paragraph_format.space_before = Pt(2)
+    p_note.paragraph_format.space_after = Pt(6)
     r_lbl = p_note.add_run("Nota. ")
     format_run(r_lbl, font_name="Times New Roman", size_pt=10.5, italic=True)
     r_txt = p_note.add_run(note_body)
@@ -1257,32 +1262,22 @@ def build_intro_and_section_1(doc):
 
 
 # ============================================================================
-# Ganchos modulares para secciones posteriores
-# ============================================================================
-
-def build_section_4_testing(doc):
-    """Gancho modular para Seccion 4 (Pruebas) - a ser implementado por worker subsiguiente."""
-    pass
-
-
-def build_section_5_deployment(doc):
-    """Gancho modular para Seccion 5 (Despliegue) - a ser implementado por worker subsiguiente."""
-    pass
-
-
-def build_references_section(doc):
-    """Gancho modular para Referencias bibliograficas APA 7 - a ser implementado por worker subsiguiente."""
-    pass
-
-
-# ============================================================================
 # Funcion Principal de Ensamblaje
 # ============================================================================
+
+def configure_normal_style(doc):
+    """Configura la fuente base del estilo Normal del documento bajo estandar APA 7ma Edicion."""
+    normal_style = doc.styles["Normal"]
+    normal_style.font.name = "Times New Roman"
+    normal_style.font.size = Pt(12.0)
+    normal_style.font.color.rgb = COLOR_TEXT_BLACK
+
 
 def build_agronex_docx(output_path: Path = OUTPUT_DOCX_PATH) -> Path:
     """Ensambla el documento DOCX completo y lo guarda en la ruta indicada."""
     print("=== Iniciando Ensamblador OpenXML de AGRONEX (DOCX) ===")
     doc = docx.Document()
+    configure_normal_style(doc)
 
     # 1. Portada Institucional UNAJMA
     print("  -> Construyendo Portada Institucional UNAJMA...")
@@ -1300,9 +1295,16 @@ def build_agronex_docx(output_path: Path = OUTPUT_DOCX_PATH) -> Path:
     print("  -> Construyendo Seccion 3 (Codificacion)...")
     build_section_3_coding(doc)
 
-    # 5. Ganchos modulares de secciones posteriores (mantenidos para extension futura)
+    # 5. Seccion 4 (Pruebas)
+    print("  -> Construyendo Seccion 4 (Pruebas)...")
     build_section_4_testing(doc)
+
+    # 6. Seccion 5 (Despliegue)
+    print("  -> Construyendo Seccion 5 (Despliegue)...")
     build_section_5_deployment(doc)
+
+    # 7. Referencias bibliograficas APA 7
+    print("  -> Construyendo Referencias bibliograficas APA 7...")
     build_references_section(doc)
 
     # Guardar documento
