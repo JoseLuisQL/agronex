@@ -407,3 +407,39 @@ Antes de abrir un Pull Request, ejecute y verifique exitosamente los siguientes 
 
 3. **Cumplimiento Estricto de la Regla Anti-Emojis (Regla 7 de AGENTS.md)**:
    Queda terminantemente prohibido el uso de caracteres emoji en cualquier parte del codigo fuente, interfaces de usuario, logs de consola, mensajes de commit o documentacion.
+
+---
+
+## 8. Documentacion de Desarrollo de Software XP (DOCX y PDF)
+
+El proyecto cuenta con la documentacion academica completa de ingenieria de software desarrollada bajo la metodologia **Extreme Programming (XP)**, homologada con el estandar de tesis de la **Universidad Nacional Jose Maria Arguedas (UNAJMA)**:
+
+### Entregables Principales:
+- `AGRONEX_Desarrollo_Software_XP.docx`: Documento editable en Microsoft Word OpenXML, estructurado segun **APA 7ma Edicion** (papel US Letter, margenes de 1 pulgada, tipografia Times New Roman 12 pt, interlineado doble, sangria de 0.5 pulgadas, tablas de 3 lineas y fichas de historias de usuario en cuadricula formal XP Grid).
+- `AGRONEX_Desarrollo_Software_XP.pdf`: Documento final exportado mediante el motor nativo de **Microsoft Word 16.0 COM Automation** (53 paginas, 19 tablas academicas, 28 figuras tecnicas vectoriales y de 300 DPI, capa de texto buscable y paginacion continua centrada).
+
+### Estructura del Documento:
+1. **Portada Institucional UNAJMA**: Facultad de Ingenieria, Escuela Profesional de Ingenieria de Sistemas, titulo formal, vinculacion a la tesis de impacto en Andarapa 2026, y campos de autor y asesor.
+2. **Introduccion Metodologica**: Justificacion de Extreme Programming (XP) en el entorno agrotecnologico andino y Figura 1 (Ciclo de vida XP).
+3. **Seccion 1. Planificacion (Fase 1 XP)**: Requerimientos funcionales RF-001 a RF-016 (Tabla 1), no funcionales bajo ISO/IEC 25010 (Tabla 2), matriz RBAC de roles (Tabla 3), catalogo de 12 historias de usuario (Tabla 4), fichas detalladas de HU-01, HU-03, HU-07, HU-08 y HU-12 en cuadricula XP Grid con criterios Gherkin (Tablas 5 a 9), plan de 5 iteraciones de 2 semanas (Tabla 10) y diagrama de casos de uso general UML (Figura 2).
+4. **Seccion 2. Diseno (Fase 2 XP)**: Metafora del sistema ("El Cuaderno de Campo Digital y Pasaporte Agricola Vivo"), arquitectura por componentes y capas (Figuras 3 y 4), diagramas de actividad y secuencia de registro offline y sincronizacion atomica con savepoints (Figuras 5 a 8), modelos de base de datos conceptual, logico relacional 3FN y fisico en PostgreSQL 17 (Figuras 9 a 11), tipos ENUM (Tabla 11), diccionarios de datos detallados (Tablas 12 a 14) y relaciones por llave foranea (Tabla 15).
+5. **Seccion 3. Codificacion (Fase 3 XP)**: Practicas tecnicas XP, stack tecnologico integral (Tabla 16), arboles de estructura de backend y frontend (Figuras 12 y 13), fragmentos de codigo fuente explicados en sintaxis Monokai y marco macOS (Figuras 14 a 17), y catalogo ilustrado de las 9 interfaces de usuario con capturas reales del sistema a 300 DPI (Figuras 18 a 26).
+6. **Seccion 4. Pruebas (Fase 4 XP)**: Resumen cuantitativo de la bateria de 623 pruebas en Bun Test con 100% de aprobacion (Tabla 17), codigo de prueba unitaria de reductor optimista (Figura 27), 8 verificaciones de seguridad y robustez de la API REST (Tabla 18), y pruebas de aceptacion de campo con productores en Andarapa (Tabla 19).
+7. **Seccion 5. Despliegue (Fase 5 XP)**: Diagrama de despliegue de infraestructura UML (Figura 28), los 5 pilares de produccion virtualizada (Docker, Bun/Hono, PostgreSQL 17, Cloudflare Edge DO, Traefik SSL, Android APK y Web SPA), conclusiones de ingenieria y lecciones aprendidas.
+8. **Referencias Bibliograficas**: Normas APA 7ma edicion con sangria francesa de 0.5 pulgadas.
+
+### Comandos de Regeneracion y Auditoria:
+```bash
+# 1. Regenerar las 28 figuras tecnicas a 300 DPI
+python scripts/generate_all_figures.py
+
+# 2. Ensamblar el documento DOCX con formato APA 7
+python scripts/build_agronex_docx.py
+
+# 3. Exportar a PDF mediante Word COM Automation
+python scripts/export_agronex_pdf.py
+
+# 4. Ejecutar auditoria integral de calidad editorial
+python scripts/verify_agronex_document.py
+```
+

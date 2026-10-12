@@ -352,7 +352,7 @@ def build_section_2_design(doc):
         "Principales tipos enumerados definidos en la base de datos",
     )
     t11_headers = ["Tipo ENUM / Dominio", "Valores Permitidos", "Descripcion Agronomica / Tecnica"]
-    t11_widths = [Inches(1.50), Inches(2.20), Inches(2.80)]
+    t11_widths = [2160, 3168, 4032]  # Suma exacta: 9,360 dxa (1.5 in, 2.2 in, 2.8 in)
     t11_aligns = [WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.LEFT]
     t11_data = [
         [
@@ -421,7 +421,7 @@ def build_section_2_design(doc):
         "Diccionario de datos - entidad producers y users",
     )
     t12_headers = ["Campo", "Tipo de Dato", "Longitud", "Nulo", "Clave", "Descripcion"]
-    t12_widths = [Inches(1.10), Inches(0.95), Inches(0.70), Inches(0.55), Inches(0.60), Inches(2.60)]
+    t12_widths = [1584, 1368, 1008, 792, 864, 3744]  # Suma exacta: 9,360 dxa (6.5 in)
     t12_aligns = [
         WD_ALIGN_PARAGRAPH.LEFT,
         WD_ALIGN_PARAGRAPH.CENTER,
@@ -460,7 +460,7 @@ def build_section_2_design(doc):
         "Diccionario de datos - entidad parcels y lots",
     )
     t13_headers = ["Campo", "Tipo de Dato", "Longitud", "Nulo", "Clave", "Descripcion"]
-    t13_widths = [Inches(1.10), Inches(0.95), Inches(0.70), Inches(0.55), Inches(0.60), Inches(2.60)]
+    t13_widths = [1584, 1368, 1008, 792, 864, 3744]  # Suma exacta: 9,360 dxa (6.5 in)
     t13_aligns = [
         WD_ALIGN_PARAGRAPH.LEFT,
         WD_ALIGN_PARAGRAPH.CENTER,
@@ -505,7 +505,7 @@ def build_section_2_design(doc):
         "Diccionario de datos - entidad activities y evidences",
     )
     t14_headers = ["Campo", "Tipo de Dato", "Longitud", "Nulo", "Clave", "Descripcion"]
-    t14_widths = [Inches(1.10), Inches(0.95), Inches(0.70), Inches(0.55), Inches(0.60), Inches(2.60)]
+    t14_widths = [1584, 1368, 1008, 792, 864, 3744]  # Suma exacta: 9,360 dxa (6.5 in)
     t14_aligns = [
         WD_ALIGN_PARAGRAPH.LEFT,
         WD_ALIGN_PARAGRAPH.CENTER,
@@ -570,7 +570,7 @@ def build_section_2_design(doc):
         "Accion ON DELETE",
         "Justificacion Agronomica / Tecnica",
     ]
-    t15_widths = [Inches(1.00), Inches(0.90), Inches(0.95), Inches(0.75), Inches(0.85), Inches(2.05)]
+    t15_widths = [1440, 1296, 1368, 1080, 1224, 2952]  # Suma exacta: 9,360 dxa (6.5 in)
     t15_aligns = [
         WD_ALIGN_PARAGRAPH.LEFT,
         WD_ALIGN_PARAGRAPH.LEFT,

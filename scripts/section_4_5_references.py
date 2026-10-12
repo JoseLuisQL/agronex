@@ -74,7 +74,7 @@ def build_section_4_testing(doc):
         "Resumen de pruebas unitarias y de integracion del sistema",
     )
     t17_headers = ["Conjunto de pruebas (Dominio / Modulo)", "Archivos", "Casos", "Resultado"]
-    t17_widths = [Inches(3.40), Inches(0.85), Inches(0.85), Inches(1.40)]
+    t17_widths = [4896, 1224, 1224, 2016]  # Suma exacta: 9,360 dxa (3.4 in, 0.85 in, 0.85 in, 1.4 in)
     t17_aligns = [
         WD_ALIGN_PARAGRAPH.LEFT,
         WD_ALIGN_PARAGRAPH.CENTER,
@@ -213,7 +213,7 @@ def build_section_4_testing(doc):
         "Verificaciones de seguridad y robustez sobre la API REST",
     )
     t18_headers = ["Escenario de prueba de seguridad", "Resultado esperado", "Resultado obtenido"]
-    t18_widths = [Inches(2.85), Inches(2.25), Inches(1.40)]
+    t18_widths = [4104, 3240, 2016]  # Suma exacta: 9,360 dxa (2.85 in, 2.25 in, 1.4 in)
     t18_aligns = [
         WD_ALIGN_PARAGRAPH.LEFT,
         WD_ALIGN_PARAGRAPH.LEFT,
@@ -290,7 +290,7 @@ def build_section_4_testing(doc):
         "Pruebas de aceptacion de las historias de usuario principales",
     )
     t19_headers = ["HU", "Escenario de aceptacion en campo", "Resultado esperado", "Estado"]
-    t19_widths = [Inches(0.75), Inches(2.35), Inches(2.40), Inches(1.00)]
+    t19_widths = [1080, 3384, 3456, 1440]  # Suma exacta: 9,360 dxa (0.75 in, 2.35 in, 2.40 in, 1.00 in)
     t19_aligns = [
         WD_ALIGN_PARAGRAPH.CENTER,
         WD_ALIGN_PARAGRAPH.LEFT,

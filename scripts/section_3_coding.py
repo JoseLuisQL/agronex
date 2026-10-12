@@ -79,7 +79,7 @@ def build_section_3_coding(doc):
         "Stack tecnologico del sistema multiplataforma AGRONEX",
     )
     t16_headers = ["Capa Arquitectonica", "Tecnologia / Libreria", "Version", "Rol en el Sistema"]
-    t16_widths = [Inches(1.40), Inches(1.50), Inches(0.80), Inches(2.80)]
+    t16_widths = [2016, 2160, 1152, 4032]  # Suma exacta: 9,360 dxa (1.4 in, 1.5 in, 0.8 in, 2.8 in)
     t16_aligns = [WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT]
     t16_data = [
         [

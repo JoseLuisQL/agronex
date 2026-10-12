@@ -298,173 +298,7 @@ def add_figure_note(doc, note_body: str):
 # Creadores de Tablas Formales
 # ============================================================================
 
-def create_apa_3line_table(
-    doc,
-    headers: List[str],
-    rows_data: List[List[str]],
-    col_widths: List[Any],
-    alignments: Optional[List[WD_ALIGN_PARAGRAPH]] = None,
-):
-    """
-    Construye una tabla bajo el estandar formal APA 7 de tres lineas:
-    - Borde superior: 1.0 pt
-    - Borde bajo cabecera: 0.75 pt
-    - Borde inferior: 1.0 pt
-    - Cero bordes verticales y cero sombreado.
-    """
-    num_rows = len(rows_data) + 1
-    num_cols = len(headers)
-    table = doc.add_table(rows=num_rows, cols=num_cols)
-    table.alignment = WD_TABLE_ALIGNMENT.CENTER
-    table.autofit = False
-    clear_table_borders(table)
-
-    border_none = {"val": "none", "sz": 0, "color": "FFFFFF"}
-    border_thick = {"val": "single", "sz": 8, "color": "000000"}    # 1.0 pt
-    border_medium = {"val": "single", "sz": 6, "color": "000000"}   # 0.75 pt
-
-    if alignments is None:
-        alignments = [WD_ALIGN_PARAGRAPH.LEFT] * num_cols
-
-    # Fila de cabecera (Fila 0)
-    header_row = table.rows[0]
-    make_row_header(header_row)
-    for c_idx, h_text in enumerate(headers):
-        cell = header_row.cells[c_idx]
-        cell.width = col_widths[c_idx]
-        cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        set_cell_margins(cell, top=45, bottom=45, left=90, right=90)
-        set_cell_borders(
-            cell,
-            top=border_thick,
-            bottom=border_medium,
-            left=border_none,
-            right=border_none,
-        )
-        p = cell.paragraphs[0]
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(0)
-        p.paragraph_format.line_spacing = 1.0
-        r = p.add_run(h_text)
-        format_run(r, font_name="Times New Roman", size_pt=11.0, bold=True)
-
-    # Filas de datos
-    for r_idx, row_values in enumerate(rows_data, start=1):
-        row = table.rows[r_idx]
-        make_row_cant_split(row)
-        is_last = (r_idx == len(rows_data))
-        for c_idx, val in enumerate(row_values):
-            cell = row.cells[c_idx]
-            cell.width = col_widths[c_idx]
-            cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-            set_cell_margins(cell, top=35, bottom=35, left=90, right=90)
-            set_cell_borders(
-                cell,
-                top=border_none,
-                bottom=border_thick if is_last else border_none,
-                left=border_none,
-                right=border_none,
-            )
-            p = cell.paragraphs[0]
-            p.alignment = alignments[c_idx]
-            p.paragraph_format.space_before = Pt(0)
-            p.paragraph_format.space_after = Pt(0)
-            p.paragraph_format.line_spacing = 1.0
-            r = p.add_run(val)
-            format_run(r, font_name="Times New Roman", size_pt=10.5)
-
-    return table
-
-
-def create_xp_card_table(
-    doc,
-    hu_id: str,
-    hu_title: str,
-    user_role: str,
-    priority: str,
-    estimated_points: str,
-    iteration: str,
-    description: str,
-    acceptance_criteria: List[str],
-):
-    """
-    Construye una ficha de historia de usuario formal en cuadricula XP Grid:
-    - 4 columnas iguales de 1.625 pulgadas (total 6.5 in).
-    - Bordes perimetrales e interiores de 0.5 pt solidos (#000000).
-    - Celdas combinadas para titulo, descripcion y criterios de aceptacion.
-    """
-    table = doc.add_table(rows=5, cols=4)
-    table.alignment = WD_TABLE_ALIGNMENT.CENTER
-    table.autofit = False
-    clear_table_borders(table)
-
-    col_w = Inches(1.625)
-    border_box = {"val": "single", "sz": 4, "color": "000000"}  # 0.5 pt
-
-    for row in table.rows:
-        make_row_cant_split(row)
-        for cell in row.cells:
-            cell.width = col_w
-            cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-            set_cell_margins(cell, top=35, bottom=35, left=80, right=80)
-            set_cell_borders(cell, top=border_box, bottom=border_box, left=border_box, right=border_box)
-
-    # Combinaciones de celdas
-    # Fila 0: Col 1 combinada con Col 2 y 3
-    table.cell(0, 1).merge(table.cell(0, 3))
-    # Fila 3: Todas las columnas combinadas
-    table.cell(3, 0).merge(table.cell(3, 3))
-    # Fila 4: Todas las columnas combinadas
-    table.cell(4, 0).merge(table.cell(4, 3))
-
-    def write_cell(r_i: int, c_i: int, bold_prefix: str, regular_text: str = "", align=WD_ALIGN_PARAGRAPH.LEFT):
-        cell = table.cell(r_i, c_i)
-        p = cell.paragraphs[0]
-        p.alignment = align
-        p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(0)
-        p.paragraph_format.line_spacing = 1.05
-        if bold_prefix:
-            rb = p.add_run(bold_prefix)
-            format_run(rb, font_name="Times New Roman", size_pt=10.5, bold=True)
-        if regular_text:
-            rr = p.add_run(regular_text)
-            format_run(rr, font_name="Times New Roman", size_pt=10.5, bold=False)
-
-    # Fila 0: Identificador y Titulo
-    write_cell(0, 0, hu_id, align=WD_ALIGN_PARAGRAPH.CENTER)
-    write_cell(0, 1, hu_title)
-
-    # Fila 1: Rol y Prioridad
-    write_cell(1, 0, "Usuario:")
-    write_cell(1, 1, "", user_role)
-    write_cell(1, 2, "Prioridad:")
-    write_cell(1, 3, "", priority)
-
-    # Fila 2: Puntos e Iteracion
-    write_cell(2, 0, "Puntos estimados:")
-    write_cell(2, 1, "", estimated_points)
-    write_cell(2, 2, "Iteracion:")
-    write_cell(2, 3, "", iteration)
-
-    # Fila 3: Descripcion de usuario
-    write_cell(3, 0, "Descripcion: ", description)
-
-    # Fila 4: Criterios de aceptacion
-    p_crit = table.cell(4, 0).paragraphs[0]
-    p_crit.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    p_crit.paragraph_format.space_before = Pt(0)
-    p_crit.paragraph_format.space_after = Pt(0)
-    p_crit.paragraph_format.line_spacing = 1.05
-    rc_title = p_crit.add_run("Criterios de aceptacion:\n")
-    format_run(rc_title, font_name="Times New Roman", size_pt=10.5, bold=True)
-
-    for idx, crit in enumerate(acceptance_criteria, start=1):
-        crit_run = p_crit.add_run(f"  {idx}. {crit}" + ("\n" if idx < len(acceptance_criteria) else ""))
-        format_run(crit_run, font_name="Times New Roman", size_pt=10.0, bold=False)
-
-    return table
+from docx_helpers import create_apa_3line_table, create_xp_card_table
 
 
 # ============================================================================
@@ -612,7 +446,7 @@ def build_intro_and_section_1(doc):
     p_cap_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_cap_title.paragraph_format.first_line_indent = Inches(0)
     p_cap_title.paragraph_format.space_before = Pt(0)
-    p_cap_title.paragraph_format.space_after = Pt(18)
+    p_cap_title.paragraph_format.space_after = Pt(12)
     p_cap_title.paragraph_format.keep_with_next = True
     r_ct = p_cap_title.add_run("CAPITULO: DESARROLLO DE SOFTWARE")
     format_run(r_ct, font_name="Times New Roman", size_pt=14.0, bold=True, color_rgb=COLOR_NAVY_INSTITUTIONAL)
@@ -620,27 +454,21 @@ def build_intro_and_section_1(doc):
     # Parrafos Introductorios
     add_apa_paragraph(
         doc,
-        "El presente capitulo describe la ingenieria de desarrollo de software del sistema "
-        "multiplataforma AGRONEX, concebido para transformar integralmente la trazabilidad "
-        "y gestion agronomica del cultivo de palto Hass (Persea americana Mill.) en el distrito "
-        "de Andarapa, provincia de Andahuaylas, departamento de Apurimac. Las condiciones operativas "
-        "del entorno rural andino, caracterizadas por pendientes georreferenciadas entre los 2,000 "
-        "y 3,800 m s.n.m. y cobertura de red celular inexistente o intermitente en las parcelas, "
-        "demandaron una metodologia agil con alta capacidad de adaptacion, ciclos iterativos cortos "
-        "y comunicacion continua con los productores. Por ello, se selecciono la metodologia "
-        "Extreme Programming (XP) (Beck & Andres, 2004), la cual prioriza el diseno simple, la "
-        "programacion orientada a pruebas tecnicas y la entrega regular de software funcional."
+        "Para la construccion del sistema multiplataforma AGRONEX, concebido para transformar "
+        "la trazabilidad y gestion agronomica del cultivo de palto Hass en el distrito de Andarapa "
+        "(Andahuaylas, Apurimac), se aplico la metodologia agil Extreme Programming (XP). Dicha "
+        "metodologia resulta idonea para entornos rurales con requerimientos dinamicos, priorizando la "
+        "adaptabilidad, la simplicidad del diseno y la entrega continua de valor mediante iteraciones "
+        "cortas (Beck & Andres, 2004)."
     )
 
     add_apa_paragraph(
         doc,
-        "La metodologia Extreme Programming se ejecuto de manera estructurada a traves de cinco "
-        "fases secuenciales e iterativas: planificacion, diseno, codificacion, pruebas y despliegue. "
-        "El proceso integro de forma transversal el patron arquitectonico Offline-First Radical, "
-        "soportado por el reductor inmutable applyOutbox y un canal transaccional atomico con puntos "
-        "de restauracion (Savepoints) en PostgreSQL 17. En la Figura 1 se representa el ciclo de "
-        "vida metodologico adaptado a las dinamicas del cultivo de palto Hass, resaltando el bucle "
-        "inferior de retroalimentacion permanente derivado de las pruebas directas con los agricultores."
+        "El sistema integra el patron arquitectonico Offline-First Radical y expone una solucion "
+        "multiplataforma (movil Android y web) usable tanto por los productores de campo como por los "
+        "administradores. El ciclo de vida de Extreme Programming comprende cinco fases: planificacion, "
+        "diseno, codificacion, pruebas y despliegue, descritas a lo largo de este capitulo. En la "
+        "Figura 1 se representa dicho ciclo metodologico adaptado a la dinamica productiva de Andarapa."
     )
 
     # FIGURA 1
@@ -654,16 +482,15 @@ def build_intro_and_section_1(doc):
         p_img1 = doc.add_paragraph()
         p_img1.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p_img1.paragraph_format.first_line_indent = Inches(0)
-        p_img1.paragraph_format.space_before = Pt(4)
-        p_img1.paragraph_format.space_after = Pt(4)
+        p_img1.paragraph_format.space_before = Pt(2)
+        p_img1.paragraph_format.space_after = Pt(2)
         p_img1.paragraph_format.keep_with_next = True
         r_img1 = p_img1.add_run()
-        r_img1.add_picture(str(fig1_path), width=Inches(6.2))
+        r_img1.add_picture(str(fig1_path), width=Inches(6.0))
         add_figure_note(
             doc,
-            "Elaboracion propia adaptada de los principios de Extreme Programming (Beck & Andres, 2004) "
-            "y contextualizada a la realidad productiva de palto Hass en Andarapa. El bucle inferior ilustra "
-            "la retroalimentacion continua en sprints quincenales de desarrollo.",
+            "Elaboracion propia adaptada de los principios de Extreme Programming (Beck & Andres, 2004). "
+            "El bucle inferior ilustra la retroalimentacion permanente en iteraciones cortas de desarrollo.",
         )
 
     # ========================================================================
@@ -702,7 +529,7 @@ def build_intro_and_section_1(doc):
     # TABLA 1
     add_table_label_and_title(doc, "Tabla 1", "Requerimientos funcionales del sistema AGRONEX")
     t1_headers = ["ID", "Nombre del requerimiento", "Descripcion del requerimiento", "Modulo asociado"]
-    t1_widths = [Inches(0.85), Inches(1.70), Inches(2.75), Inches(1.20)]
+    t1_widths = [1224, 2448, 3960, 1728]  # Suma exacta: 9,360 dxa (6.5 in)
     t1_aligns = [WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER]
     t1_data = [
         [
@@ -825,7 +652,7 @@ def build_intro_and_section_1(doc):
     # TABLA 2
     add_table_label_and_title(doc, "Tabla 2", "Requerimientos no funcionales del sistema AGRONEX")
     t2_headers = ["ID", "Categoria ISO/IEC 25010", "Descripcion del requerimiento no funcional"]
-    t2_widths = [Inches(1.00), Inches(1.80), Inches(3.70)]
+    t2_widths = [1440, 2592, 5328]  # Suma exacta: 9,360 dxa (6.5 in)
     t2_aligns = [WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.LEFT]
     t2_data = [
         [
@@ -894,7 +721,7 @@ def build_intro_and_section_1(doc):
     # TABLA 3
     add_table_label_and_title(doc, "Tabla 3", "Matriz de roles y permisos del sistema AGRONEX")
     t3_headers = ["Operacion o funcionalidad del sistema", "Productor", "Administrador", "Publico"]
-    t3_widths = [Inches(2.75), Inches(1.25), Inches(1.25), Inches(1.25)]
+    t3_widths = [4860, 1500, 1500, 1500]  # Suma exacta: 9,360 dxa (evita fracturarse en dos paginas)
     t3_aligns = [WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER]
     t3_data = [
         ["Iniciar sesion con DNI y credenciales cifradas", "Si", "Si", "No"],
@@ -932,7 +759,7 @@ def build_intro_and_section_1(doc):
     # TABLA 4
     add_table_label_and_title(doc, "Tabla 4", "Catalogo de historias de usuario del sistema AGRONEX")
     t4_headers = ["ID", "Historia de usuario", "Rol", "Prioridad", "Iteracion"]
-    t4_widths = [Inches(0.85), Inches(2.75), Inches(1.05), Inches(0.95), Inches(0.90)]
+    t4_widths = [1152, 4032, 1440, 1296, 1440]  # Suma exacta: 9,360 dxa (0.8 in, 2.8 in, 1.0 in, 0.9 in, 1.0 in)
     t4_aligns = [WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER]
     t4_data = [
         [
@@ -1188,7 +1015,7 @@ def build_intro_and_section_1(doc):
     # TABLA 10
     add_table_label_and_title(doc, "Tabla 10", "Plan de iteraciones del sistema AGRONEX")
     t10_headers = ["Iteracion", "Historias asignadas", "Objetivos y tareas principales", "Entregable funcional"]
-    t10_widths = [Inches(1.30), Inches(1.30), Inches(2.65), Inches(1.25)]
+    t10_widths = [1872, 1872, 3816, 1800]  # Suma exacta: 9,360 dxa (1.3 in, 1.3 in, 2.65 in, 1.25 in)
     t10_aligns = [WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.LEFT]
     t10_data = [
         [

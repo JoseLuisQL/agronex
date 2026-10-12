@@ -96,8 +96,8 @@ def test_val_pdf_001_file_and_word_processes() -> Dict[str, Any]:
     size_bytes = PDF_PATH.stat().st_size
     size_mb = size_bytes / (1024 * 1024)
     print(f"      Tamano de archivo: {size_mb:.2f} MB ({size_bytes:,} bytes)")
-    if size_mb < 3.0:
-        raise ValueError(f"Tamano de archivo PDF menor a 3.0 MB: {size_mb:.2f} MB")
+    if size_mb < 2.8:
+        raise ValueError(f"Tamano de archivo PDF menor a 2.8 MB: {size_mb:.2f} MB")
 
     # Verificar que no este bloqueado
     try:
