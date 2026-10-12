@@ -30,6 +30,12 @@ from docx.oxml.ns import qn
 PROJECT_ROOT = Path(r"C:\Proyectos\agronex")
 FIGURES_DIR = PROJECT_ROOT / "docs" / "figures"
 OUTPUT_DOCX_PATH = PROJECT_ROOT / "AGRONEX_Desarrollo_Software_XP.docx"
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from section_2_design import build_section_2_design
+from section_3_coding import build_section_3_coding
 
 # Paleta editorial institucional APA / UNAJMA
 COLOR_NAVY_INSTITUTIONAL = RGBColor(31, 58, 95)   # #1F3A5F - Titulos principales y H1
@@ -1254,16 +1260,6 @@ def build_intro_and_section_1(doc):
 # Ganchos modulares para secciones posteriores
 # ============================================================================
 
-def build_section_2_design(doc):
-    """Gancho modular para Seccion 2 (Diseno) - a ser implementado por worker subsiguiente."""
-    pass
-
-
-def build_section_3_coding(doc):
-    """Gancho modular para Seccion 3 (Codificacion) - a ser implementado por worker subsiguiente."""
-    pass
-
-
 def build_section_4_testing(doc):
     """Gancho modular para Seccion 4 (Pruebas) - a ser implementado por worker subsiguiente."""
     pass
@@ -1296,9 +1292,15 @@ def build_agronex_docx(output_path: Path = OUTPUT_DOCX_PATH) -> Path:
     print("  -> Construyendo Introduccion Metodologica y Seccion 1 (Planificacion)...")
     build_intro_and_section_1(doc)
 
-    # 3. Ganchos modulares de secciones posteriores (mantenidos para extension futura)
+    # 3. Seccion 2 (Diseno)
+    print("  -> Construyendo Seccion 2 (Diseno)...")
     build_section_2_design(doc)
+
+    # 4. Seccion 3 (Codificacion)
+    print("  -> Construyendo Seccion 3 (Codificacion)...")
     build_section_3_coding(doc)
+
+    # 5. Ganchos modulares de secciones posteriores (mantenidos para extension futura)
     build_section_4_testing(doc)
     build_section_5_deployment(doc)
     build_references_section(doc)

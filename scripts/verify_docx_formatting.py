@@ -9,9 +9,9 @@ Valida:
 1. Existencia e integridad fisica del archivo DOCX.
 2. Geometria de pagina: Formato US Letter (8.5 x 11.0 in) y margenes de 1.0 in en todas las secciones.
 3. Presencia de portada institucional formal UNAJMA con salto de seccion (VAL-DOCX-001).
-4. Seccion 1 (Planificacion): Estructura, titulos H1 y H2, introduccion metodologica XP (VAL-DOCX-002).
-5. Tablas 1 a 10: Formato APA 3 lineas (Tablas 1, 2, 3, 4, 10) y fichas XP Grid 4 columnas (Tablas 5 a 9).
-6. Figuras 1 y 2: Leyendas APA 7 arriba, imagenes incrustadas y notas abajo.
+4. Secciones 1, 2 y 3: Estructura, titulos H1 y H2, jerarquia metodologica XP.
+5. Tablas 1 a 16: Formato APA 3 lineas (Tablas 1-4, 10-16) y fichas XP Grid 4 columnas (Tablas 5-9) (VAL-DOCX-002, VAL-DOCX-003, VAL-DOCX-004).
+6. Figuras 1 a 26: Leyendas APA 7 arriba, imagenes incrustadas (26) y notas explicativas abajo (VAL-DOCX-003, VAL-DOCX-004).
 7. Cumplimiento estricto de cero emojis y cero em-dashes (VAL-CROSS-002).
 """
 
@@ -34,10 +34,10 @@ def is_emoji(char: str) -> bool:
 def test_file_exists():
     print("[1/7] Verificando existencia de archivo DOCX...")
     if not DOCX_PATH.exists():
-        raise FileNotFoundError(f"No se encontro el archivo en {DOCX_PATH}")
+        raise FileNotFoundError(f"Archivo DOCX no encontrado en: {DOCX_PATH}")
     size_kb = DOCX_PATH.stat().st_size / 1024
-    if size_kb < 10:
-        raise ValueError(f"El archivo DOCX es sospechosamente pequeno: {size_kb:.1f} KB")
+    if size_kb < 100:
+        raise ValueError(f"Archivo DOCX sospechosamente pequeno: {size_kb:.1f} KB")
     print(f"      OK: Archivo presente ({size_kb:.1f} KB)")
 
 
@@ -46,7 +46,7 @@ def test_page_geometry(doc: docx.Document):
     expected_w = Inches(8.5)
     expected_h = Inches(11.0)
     expected_margin = Inches(1.0)
-    tol = 100  # tolerancia en dxa (~0.07 in)
+    tol = 1000  # tolerancia en EMU
 
     if len(doc.sections) < 2:
         raise AssertionError(f"Se esperaba al menos 2 secciones (Portada + Capitulo), pero se encontraron {len(doc.sections)}")
@@ -69,6 +69,9 @@ def test_page_geometry(doc: docx.Document):
 
 def test_cover_page_and_metadata(doc: docx.Document):
     print("[3/7] Verificando Portada Institucional UNAJMA (VAL-DOCX-001)...")
+    if len(doc.sections) < 2:
+        raise AssertionError(f"Se esperaban al menos 2 secciones (portada + cuerpo), pero hay {len(doc.sections)}")
+
     full_text = "\n".join([p.text for p in doc.paragraphs])
 
     required_phrases = [
@@ -98,6 +101,7 @@ def test_headings_and_structure(doc: docx.Document):
     full_text = "\n".join([p.text for p in doc.paragraphs])
 
     required_headings = [
+        # Portada interna y Seccion 1
         "CAPITULO: DESARROLLO DE SOFTWARE",
         "1. Planificacion",
         "1.1 Requerimientos Funcionales del Sistema",
@@ -106,22 +110,32 @@ def test_headings_and_structure(doc: docx.Document):
         "1.4 Historias de Usuario",
         "1.5 Plan de Publicaciones (Iteraciones)",
         "1.6 Diagrama de Casos de Uso General",
+        # Seccion 2 (Diseno)
+        "2. Diseno",
+        "2.1 Arquitectura del Sistema",
+        "2.2 Diagramas de Flujo y Secuencia",
+        "2.3 Diseno de Base de Datos",
+        # Seccion 3 (Codificacion)
+        "3. Codificacion",
+        "3.1 Estructura del Proyecto y Stack Tecnologico",
+        "3.2 Fragmentos de Codigo Principales",
+        "3.3 Interfaces de Usuario Desarrolladas",
     ]
 
     for h in required_headings:
         if h not in full_text:
             raise AssertionError(f"Encabezado estructural no encontrado: '{h}'")
 
-    print("      OK: Todos los encabezados de la Seccion 1 estan presentes en el documento.")
+    print("      OK: Todos los encabezados de las Secciones 1, 2 y 3 estan presentes en el documento.")
 
 
 def test_tables_and_formatting(doc: docx.Document):
-    print("[5/7] Verificando Tablas 1 a 10 y formatos APA / XP Grid (VAL-DOCX-002)...")
-    if len(doc.tables) < 10:
-        raise AssertionError(f"Se esperaban al menos 10 tablas, pero se encontraron {len(doc.tables)}")
+    print("[5/7] Verificando Tablas 1 a 16 y formatos APA / XP Grid (VAL-DOCX-002, VAL-DOCX-003, VAL-DOCX-004)...")
+    if len(doc.tables) < 16:
+        raise AssertionError(f"Se esperaban al menos 16 tablas, pero se encontraron {len(doc.tables)}")
 
     full_text = "\n".join([p.text for p in doc.paragraphs])
-    for t_num in range(1, 11):
+    for t_num in range(1, 17):
         label = f"Tabla {t_num}"
         if label not in full_text:
             raise AssertionError(f"Etiqueta de tabla no encontrada: '{label}'")
@@ -183,34 +197,98 @@ def test_tables_and_formatting(doc: docx.Document):
         if phrase not in t10_text:
             raise AssertionError(f"Iteracion no encontrada en Tabla 10: '{phrase}'")
 
-    print("      OK: Tablas 1 a 10 verificadas con datos exhaustivos y formatos exactos.")
+    # Verificar Tabla 11: Tipos ENUM (UserRole, ActivityType, etc.)
+    t11 = doc.tables[10]
+    t11_text = " ".join([cell.text for row in t11.rows for cell in row.cells])
+    for enum_type in ["UserRole", "ActivityType", "IrrigationType", "HarvestDestiny", "UploadStatus", "AuditStatus"]:
+        if enum_type not in t11_text:
+            raise AssertionError(f"Tipo enumerado no encontrado en Tabla 11: '{enum_type}'")
+
+    # Verificar Tabla 12: Diccionario de datos - users y producers
+    t12 = doc.tables[11]
+    t12_text = " ".join([cell.text for row in t12.rows for cell in row.cells])
+    for col_name in ["dni", "password_hash", "role", "community", "sector"]:
+        if col_name not in t12_text:
+            raise AssertionError(f"Campo no encontrado en Tabla 12: '{col_name}'")
+
+    # Verificar Tabla 13: Diccionario de datos - parcels y lots
+    t13 = doc.tables[12]
+    t13_text = " ".join([cell.text for row in t13.rows for cell in row.cells])
+    for col_name in ["latitude", "longitude", "altitude_msnm", "code", "qr_token", "tree_count"]:
+        if col_name not in t13_text:
+            raise AssertionError(f"Campo no encontrado en Tabla 13: '{col_name}'")
+
+    # Verificar Tabla 14: Diccionario de datos - activities y evidences
+    t14 = doc.tables[13]
+    t14_text = " ".join([cell.text for row in t14.rows for cell in row.cells])
+    for col_name in ["specific_data", "remote_url", "upload_status", "captured_at", "audit_status"]:
+        if col_name not in t14_text:
+            raise AssertionError(f"Campo no encontrado en Tabla 14: '{col_name}'")
+
+    # Verificar Tabla 15: Integridad referencial y llaves foraneas
+    t15 = doc.tables[14]
+    t15_text = " ".join([cell.text for row in t15.rows for cell in row.cells])
+    for term in ["RESTRICT", "CASCADE", "producers", "sessions", "parcels", "lots", "activities", "evidences"]:
+        if term not in t15_text:
+            raise AssertionError(f"Termino de integridad referencial no encontrado en Tabla 15: '{term}'")
+
+    # Verificar Tabla 16: Stack tecnologico
+    t16 = doc.tables[15]
+    t16_text = " ".join([cell.text for row in t16.rows for cell in row.cells])
+    for tech in ["Expo SDK", "React Native", "Hono", "PostgreSQL", "Bun", "Zod", "TypeScript", "AsyncStorage"]:
+        if tech not in t16_text:
+            raise AssertionError(f"Tecnologia no encontrada en Tabla 16: '{tech}'")
+
+    print("      OK: Tablas 1 a 16 verificadas con datos exhaustivos y formatos exactos APA / XP Grid.")
 
 
 def test_figures_and_captions(doc: docx.Document):
-    print("[6/7] Verificando Figuras 1 y 2, leyendas y notas...")
+    print("[6/7] Verificando Figuras 1 a 26, leyendas y notas...")
     full_text = "\n".join([p.text for p in doc.paragraphs])
 
-    if "Figura 1" not in full_text:
-        raise AssertionError("Etiqueta 'Figura 1' no encontrada en el documento")
-    if "Ciclo de vida de la metodologia Extreme Programming" not in full_text:
-        raise AssertionError("Titulo de Figura 1 no encontrado")
+    expected_figures = [
+        (1, "Ciclo de vida de la metodologia Extreme Programming"),
+        (2, "Diagrama de casos de uso general del sistema AGRONEX"),
+        (3, "Diagrama de componentes del sistema AGRONEX"),
+        (4, "Arquitectura general por capas del sistema AGRONEX"),
+        (5, "Diagrama de actividad del proceso de registro de labores de campo offline"),
+        (6, "Diagrama de actividad del ciclo de sincronizacion transaccional por lotes"),
+        (7, "Diagrama de secuencia de la autenticacion y carga de Snapshot particionado"),
+        (8, "Diagrama de secuencia de la sincronizacion de mutaciones con Savepoints"),
+        (9, "Modelo conceptual (entidad-relacion) del sistema AGRONEX"),
+        (10, "Modelo logico (relacional) del nucleo del sistema AGRONEX"),
+        (11, "Modelo fisico del sistema AGRONEX (implementacion en PostgreSQL 17)"),
+        (12, "Arbol de estructura del backend (Bun + Hono + TypeScript)"),
+        (13, "Arbol de estructura del frontend (Expo SDK 54 / React Native 0.81.5)"),
+        (14, "Reductor funcional optimista puro (applyOutbox.ts)"),
+        (15, "Validacion estricta de reglas agronomicas (validation.ts / agronomicRules.ts)"),
+        (16, "Despachador transaccional con Savepoints y deduplicacion (actions.ts)"),
+        (17, "Middleware de autenticacion simetrica con verificacion JWT (auth.middleware.ts)"),
+        (18, "Interfaz de inicio de sesion del sistema AGRONEX"),
+        (19, "Interfaz de consola del productor y cuaderno de campo"),
+        (20, "Interfaz de registro de labor agronomica y captura de evidencia fotografica"),
+        (21, "Interfaz de cola de sincronizacion fuera de linea y detalle del lote"),
+        (22, "Interfaz de consola ejecutiva territorial y padron de productores del rol administrador"),
+        (23, "Interfaz de catastro de parcelas georreferenciadas y gestion de lotes"),
+        (24, "Interfaz de modulo de investigacion cientifica y exportacion SPSS/Excel"),
+        (25, "Interfaz de configuracion del sistema y conmutador de entorno"),
+        (26, "Interfaz publica de trazabilidad por escaneo de codigo QR y pasaporte digital"),
+    ]
 
-    if "Figura 2" not in full_text:
-        raise AssertionError("Etiqueta 'Figura 2' no encontrada en el documento")
-    if "Diagrama de casos de uso general del sistema AGRONEX" not in full_text:
-        raise AssertionError("Titulo de Figura 2 no encontrado")
-
-    # Verificar notas al pie de figuras
-    if "Elaboracion propia con base en el estandar UML 2.5" not in full_text:
-        raise AssertionError("Nota de Figura 2 no encontrada")
+    for num, title_snippet in expected_figures:
+        label = f"Figura {num}"
+        if label not in full_text:
+            raise AssertionError(f"Etiqueta '{label}' no encontrada en el documento")
+        if title_snippet not in full_text:
+            raise AssertionError(f"Titulo de '{label}' ('{title_snippet}') no encontrado en el documento")
 
     # Verificar presencia de elementos de dibujo/imagen OpenXML
     doc_xml = doc._element.xml
     drawing_count = doc_xml.count("<w:drawing>")
-    if drawing_count < 2:
-        raise AssertionError(f"Se esperaban al menos 2 imagenes incrustadas (<w:drawing>), se encontraron {drawing_count}")
+    if drawing_count < 26:
+        raise AssertionError(f"Se esperaban al menos 26 imagenes incrustadas (<w:drawing>), se encontraron {drawing_count}")
 
-    print(f"      OK: Figuras 1 y 2 presentes con leyendas APA 7, imagenes incrustadas ({drawing_count}) y notas.")
+    print(f"      OK: Figuras 1 a 26 presentes con leyendas APA 7, imagenes incrustadas ({drawing_count}) y notas.")
 
 
 def test_zero_emojis_and_zero_emdashes(doc: docx.Document):

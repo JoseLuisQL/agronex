@@ -1,0 +1,545 @@
+#!/usr/bin/env python3
+"""
+scripts/docx_helpers.py
+=======================
+Modulo compartido de funciones auxiliares de formato OpenXML, estilos APA 7ma
+Edicion, creacion de tablas formales y maquetacion de figuras tecnicas para
+el ensamblador documental de AGRONEX.
+"""
+
+from pathlib import Path
+from typing import List, Tuple, Dict, Any, Optional
+
+import docx
+from docx.shared import Inches, Pt, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+
+# Rutas canonicas
+PROJECT_ROOT = Path(r"C:\Proyectos\agronex")
+FIGURES_DIR = PROJECT_ROOT / "docs" / "figures"
+OUTPUT_DOCX_PATH = PROJECT_ROOT / "AGRONEX_Desarrollo_Software_XP.docx"
+
+# Paleta editorial institucional APA / UNAJMA
+COLOR_NAVY_INSTITUTIONAL = RGBColor(31, 58, 95)   # #1F3A5F - Titulos principales y H1
+COLOR_STEEL_BLUE = RGBColor(46, 108, 181)        # #2E6CB5 - Subtitulos H2
+COLOR_CHARCOAL_GREY = RGBColor(64, 64, 64)       # #404040 - Subtitulos H3 y enfasis
+COLOR_TEXT_BLACK = RGBColor(0, 0, 0)             # #000000 - Texto de lectura y tablas
+
+
+# ============================================================================
+# Helpers OpenXML de formato y estilo
+# ============================================================================
+
+def format_run(
+    run,
+    font_name: str = "Times New Roman",
+    size_pt: float = 12.0,
+    bold: bool = False,
+    italic: bool = False,
+    color_rgb: RGBColor = COLOR_TEXT_BLACK,
+):
+    """Aplica formato de fuente, tamano, peso y color a un fragmento de texto (Run)."""
+    run.font.name = font_name
+    run.font.size = Pt(size_pt)
+    run.bold = bold
+    run.italic = italic
+    run.font.color.rgb = color_rgb
+
+
+def set_cell_borders(cell, top=None, bottom=None, left=None, right=None):
+    """Establece bordes XML especificos para una celda de tabla."""
+    tcPr = cell._tc.get_or_add_tcPr()
+    tcBorders = tcPr.first_child_found_in("w:tcBorders")
+    if tcBorders is None:
+        tcBorders = OxmlElement("w:tcBorders")
+        tcPr.append(tcBorders)
+
+    borders = {"top": top, "bottom": bottom, "left": left, "right": right}
+    for edge, spec in borders.items():
+        if spec is None:
+            continue
+        edge_el = tcBorders.find(qn(f"w:{edge}"))
+        if edge_el is None:
+            edge_el = OxmlElement(f"w:{edge}")
+            tcBorders.append(edge_el)
+        edge_el.set(qn("w:val"), spec.get("val", "single"))
+        edge_el.set(qn("w:sz"), str(spec.get("sz", 4)))
+        edge_el.set(qn("w:space"), "0")
+        edge_el.set(qn("w:color"), spec.get("color", "000000"))
+
+
+def set_cell_margins(cell, top: int = 50, bottom: int = 50, left: int = 100, right: int = 100):
+    """Establece margenes interiores (padding) en dxa para una celda de tabla."""
+    tcPr = cell._tc.get_or_add_tcPr()
+    tcMar = tcPr.first_child_found_in("w:tcMar")
+    if tcMar is None:
+        tcMar = OxmlElement("w:tcMar")
+        tcPr.append(tcMar)
+    for m_name, val in [("top", top), ("bottom", bottom), ("left", left), ("right", right)]:
+        node = tcMar.find(qn(f"w:{m_name}"))
+        if node is None:
+            node = OxmlElement(f"w:{m_name}")
+            tcMar.append(node)
+        node.set(qn("w:w"), str(val))
+        node.set(qn("w:type"), "dxa")
+
+
+def clear_table_borders(table):
+    """Elimina bordes por defecto a nivel de tabla OpenXML."""
+    tblPr = table._tbl.tblPr
+    tblBorders = tblPr.first_child_found_in("w:tblBorders")
+    if tblBorders is None:
+        tblBorders = OxmlElement("w:tblBorders")
+        tblPr.append(tblBorders)
+    for b_name in ["top", "left", "bottom", "right", "insideH", "insideV"]:
+        b = tblBorders.find(qn(f"w:{b_name}"))
+        if b is None:
+            b = OxmlElement(f"w:{b_name}")
+            tblBorders.append(b)
+        b.set(qn("w:val"), "none")
+        b.set(qn("w:sz"), "0")
+        b.set(qn("w:space"), "0")
+        b.set(qn("w:color"), "auto")
+
+
+def make_row_header(row):
+    """Configura la fila para repetirse como cabecera en saltos de pagina y evitar division interna."""
+    trPr = row._tr.get_or_add_trPr()
+    tblHeader = OxmlElement("w:tblHeader")
+    trPr.append(tblHeader)
+    cantSplit = OxmlElement("w:cantSplit")
+    trPr.append(cantSplit)
+
+
+def make_row_cant_split(row):
+    """Evita que una fila de datos se corte arbitrariamente entre dos paginas."""
+    trPr = row._tr.get_or_add_trPr()
+    cantSplit = OxmlElement("w:cantSplit")
+    trPr.append(cantSplit)
+
+
+def add_page_number_to_section(section):
+    """Inserta el campo dinamico de numeracion de pagina en el pie de pagina."""
+    footer = section.footer
+    p = footer.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(0)
+
+    fldSimple = OxmlElement("w:fldSimple")
+    fldSimple.set(qn("w:instr"), "PAGE")
+    r = OxmlElement("w:r")
+    rPr = OxmlElement("w:rPr")
+    rFonts = OxmlElement("w:rFonts")
+    rFonts.set(qn("w:ascii"), "Times New Roman")
+    rFonts.set(qn("w:hAnsi"), "Times New Roman")
+    rPr.append(rFonts)
+    sz = OxmlElement("w:sz")
+    sz.set(qn("w:val"), "24")  # 12 pt
+    rPr.append(sz)
+    r.append(rPr)
+    fldSimple.append(r)
+    p._p.append(fldSimple)
+
+
+# ============================================================================
+# Helpers de redaccion y tipografia APA 7
+# ============================================================================
+
+def add_apa_paragraph(doc, text: str, space_before: float = 0, space_after: float = 2) -> Any:
+    """Anade un parrafo en estilo APA 7: doble interlineado y sangria de primera linea de 0.5 in."""
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.first_line_indent = Inches(0.5)
+    p.paragraph_format.line_spacing = 2.0
+    p.paragraph_format.space_before = Pt(space_before)
+    p.paragraph_format.space_after = Pt(space_after)
+    r = p.add_run(text)
+    format_run(r, font_name="Times New Roman", size_pt=12.0)
+    return p
+
+
+def add_h1(doc, text: str, space_before: float = 16, space_after: float = 10) -> Any:
+    """Anade un encabezado de Nivel 1 (H1) en Times New Roman Bold 13 pt, azul institucional."""
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.first_line_indent = Inches(0)
+    p.paragraph_format.space_before = Pt(space_before)
+    p.paragraph_format.space_after = Pt(space_after)
+    p.paragraph_format.keep_with_next = True
+    r = p.add_run(text)
+    format_run(r, font_name="Times New Roman", size_pt=13.0, bold=True, color_rgb=COLOR_NAVY_INSTITUTIONAL)
+    return p
+
+
+def add_h2(doc, text: str, space_before: float = 14, space_after: float = 8) -> Any:
+    """Anade un encabezado de Nivel 2 (H2) en Times New Roman Bold 12 pt, azul acero."""
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.first_line_indent = Inches(0)
+    p.paragraph_format.space_before = Pt(space_before)
+    p.paragraph_format.space_after = Pt(space_after)
+    p.paragraph_format.keep_with_next = True
+    r = p.add_run(text)
+    format_run(r, font_name="Times New Roman", size_pt=12.0, bold=True, color_rgb=COLOR_STEEL_BLUE)
+    return p
+
+
+def add_h3(doc, text: str, space_before: float = 12, space_after: float = 6) -> Any:
+    """Anade un encabezado de Nivel 3 (H3) en Times New Roman Bold Italic 12 pt, gris carbon."""
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.first_line_indent = Inches(0)
+    p.paragraph_format.space_before = Pt(space_before)
+    p.paragraph_format.space_after = Pt(space_after)
+    p.paragraph_format.keep_with_next = True
+    r = p.add_run(text)
+    format_run(r, font_name="Times New Roman", size_pt=12.0, bold=True, italic=True, color_rgb=COLOR_CHARCOAL_GREY)
+    return p
+
+
+def add_table_label_and_title(doc, label_text: str, title_text: str):
+    """Anade la etiqueta de tabla (Negrita) y el titulo descriptivo (Cursiva) segun APA 7."""
+    p_label = doc.add_paragraph()
+    p_label.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_label.paragraph_format.first_line_indent = Inches(0)
+    p_label.paragraph_format.space_before = Pt(10)
+    p_label.paragraph_format.space_after = Pt(0)
+    p_label.paragraph_format.keep_with_next = True
+    r_label = p_label.add_run(label_text)
+    format_run(r_label, font_name="Times New Roman", size_pt=12.0, bold=True)
+
+    p_title = doc.add_paragraph()
+    p_title.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_title.paragraph_format.first_line_indent = Inches(0)
+    p_title.paragraph_format.space_before = Pt(0)
+    p_title.paragraph_format.space_after = Pt(6)
+    p_title.paragraph_format.keep_with_next = True
+    r_title = p_title.add_run(title_text)
+    format_run(r_title, font_name="Times New Roman", size_pt=12.0, italic=True)
+
+
+def add_table_note(doc, note_body: str):
+    """Anade la nota al pie de tabla: 'Nota.' en cursiva seguida del texto en regular."""
+    p_note = doc.add_paragraph()
+    p_note.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_note.paragraph_format.first_line_indent = Inches(0)
+    p_note.paragraph_format.space_before = Pt(3)
+    p_note.paragraph_format.space_after = Pt(12)
+    r_lbl = p_note.add_run("Nota. ")
+    format_run(r_lbl, font_name="Times New Roman", size_pt=10.5, italic=True)
+    r_txt = p_note.add_run(note_body)
+    format_run(r_txt, font_name="Times New Roman", size_pt=10.5)
+
+
+def add_figure_label_and_title(doc, label_text: str, title_text: str):
+    """Anade la etiqueta de figura (Negrita) y el titulo descriptivo (Cursiva) segun APA 7."""
+    p_label = doc.add_paragraph()
+    p_label.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_label.paragraph_format.first_line_indent = Inches(0)
+    p_label.paragraph_format.space_before = Pt(12)
+    p_label.paragraph_format.space_after = Pt(0)
+    p_label.paragraph_format.keep_with_next = True
+    r_label = p_label.add_run(label_text)
+    format_run(r_label, font_name="Times New Roman", size_pt=12.0, bold=True)
+
+    p_title = doc.add_paragraph()
+    p_title.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_title.paragraph_format.first_line_indent = Inches(0)
+    p_title.paragraph_format.space_before = Pt(0)
+    p_title.paragraph_format.space_after = Pt(6)
+    p_title.paragraph_format.keep_with_next = True
+    r_title = p_title.add_run(title_text)
+    format_run(r_title, font_name="Times New Roman", size_pt=12.0, italic=True)
+
+
+def add_figure_note(doc, note_body: str):
+    """Anade la nota al pie de figura: 'Nota.' en cursiva seguida del texto en regular."""
+    p_note = doc.add_paragraph()
+    p_note.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_note.paragraph_format.first_line_indent = Inches(0)
+    p_note.paragraph_format.space_before = Pt(4)
+    p_note.paragraph_format.space_after = Pt(14)
+    r_lbl = p_note.add_run("Nota. ")
+    format_run(r_lbl, font_name="Times New Roman", size_pt=10.5, italic=True)
+    r_txt = p_note.add_run(note_body)
+    format_run(r_txt, font_name="Times New Roman", size_pt=10.5)
+
+
+def add_figure_with_image_and_note(
+    doc,
+    label_text: str,
+    title_text: str,
+    image_filename: str,
+    note_text: str,
+    width_inches: float = 6.2,
+):
+    """
+    Inserta de forma integrada y segura una figura completa bajo estandar APA 7:
+    1. Etiqueta (Negrita 12 pt) y titulo descriptivo (Cursiva 12 pt) arriba.
+    2. Imagen centrada con keep_with_next habilitado para evitar orfandad.
+    3. Nota explicativa abajo ('Nota.' en cursiva + texto regular 10.5 pt).
+    """
+    fig_path = FIGURES_DIR / image_filename
+    if not fig_path.exists():
+        raise FileNotFoundError(f"Figura requerida no encontrada: {fig_path}")
+
+    add_figure_label_and_title(doc, label_text, title_text)
+
+    p_img = doc.add_paragraph()
+    p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_img.paragraph_format.first_line_indent = Inches(0)
+    p_img.paragraph_format.space_before = Pt(4)
+    p_img.paragraph_format.space_after = Pt(4)
+    p_img.paragraph_format.keep_with_next = True
+    r_img = p_img.add_run()
+    r_img.add_picture(str(fig_path), width=Inches(width_inches))
+
+    add_figure_note(doc, note_text)
+
+
+# ============================================================================
+# Creadores de Tablas Formales
+# ============================================================================
+
+def create_apa_3line_table(
+    doc,
+    headers: List[str],
+    rows_data: List[List[str]],
+    col_widths: List[Any],
+    alignments: Optional[List[WD_ALIGN_PARAGRAPH]] = None,
+):
+    """
+    Construye una tabla bajo el estandar formal APA 7 de tres lineas:
+    - Borde superior: 1.0 pt
+    - Borde bajo cabecera: 0.75 pt
+    - Borde inferior: 1.0 pt
+    - Cero bordes verticales y cero sombreado.
+    """
+    num_rows = len(rows_data) + 1
+    num_cols = len(headers)
+    table = doc.add_table(rows=num_rows, cols=num_cols)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
+    clear_table_borders(table)
+
+    border_none = {"val": "none", "sz": 0, "color": "FFFFFF"}
+    border_thick = {"val": "single", "sz": 8, "color": "000000"}    # 1.0 pt
+    border_medium = {"val": "single", "sz": 6, "color": "000000"}   # 0.75 pt
+
+    if alignments is None:
+        alignments = [WD_ALIGN_PARAGRAPH.LEFT] * num_cols
+
+    # Fila de cabecera (Fila 0)
+    header_row = table.rows[0]
+    make_row_header(header_row)
+    for c_idx, h_text in enumerate(headers):
+        cell = header_row.cells[c_idx]
+        cell.width = col_widths[c_idx]
+        cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+        set_cell_margins(cell, top=45, bottom=45, left=90, right=90)
+        set_cell_borders(
+            cell,
+            top=border_thick,
+            bottom=border_medium,
+            left=border_none,
+            right=border_none,
+        )
+        p = cell.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.line_spacing = 1.0
+        r = p.add_run(h_text)
+        format_run(r, font_name="Times New Roman", size_pt=11.0, bold=True)
+
+    # Filas de datos
+    for r_idx, row_values in enumerate(rows_data, start=1):
+        row = table.rows[r_idx]
+        make_row_cant_split(row)
+        is_last = (r_idx == len(rows_data))
+        for c_idx, val in enumerate(row_values):
+            cell = row.cells[c_idx]
+            cell.width = col_widths[c_idx]
+            cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+            set_cell_margins(cell, top=35, bottom=35, left=90, right=90)
+            set_cell_borders(
+                cell,
+                top=border_none,
+                bottom=border_thick if is_last else border_none,
+                left=border_none,
+                right=border_none,
+            )
+            p = cell.paragraphs[0]
+            p.alignment = alignments[c_idx]
+            p.paragraph_format.space_before = Pt(0)
+            p.paragraph_format.space_after = Pt(0)
+            p.paragraph_format.line_spacing = 1.0
+            r = p.add_run(val)
+            format_run(r, font_name="Times New Roman", size_pt=10.5)
+
+    return table
+
+
+def create_xp_card_table(
+    doc,
+    hu_id: str,
+    hu_title: str,
+    user_role: str,
+    priority: str,
+    points: str,
+    iteration: str,
+    description: str,
+    acceptance_criteria: List[str],
+):
+    """
+    Construye una tarjeta formal de Historia de Usuario (XP Story Card) en
+    cuadricula completa de 4 columnas iguales (1.625 in cada una / ancho total 6.5 in).
+    """
+    table = doc.add_table(rows=5, cols=4)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
+
+    grid_col_width = Inches(1.625)
+    border_grid = {"val": "single", "sz": 4, "color": "000000"}  # 0.5 pt
+
+    for row in table.rows:
+        make_row_cant_split(row)
+        for cell in row.cells:
+            cell.width = grid_col_width
+            set_cell_margins(cell, top=40, bottom=40, left=70, right=70)
+            set_cell_borders(
+                cell,
+                top=border_grid,
+                bottom=border_grid,
+                left=border_grid,
+                right=border_grid,
+            )
+
+    def write_cell(r_i: int, c_i: int, bold_prefix: str, regular_text: str = "", align=WD_ALIGN_PARAGRAPH.LEFT):
+        cell = table.rows[r_i].cells[c_i]
+        p = cell.paragraphs[0]
+        p.alignment = align
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.line_spacing = 1.0
+        p.paragraph_format.first_line_indent = Inches(0)
+        if bold_prefix:
+            r_b = p.add_run(bold_prefix)
+            format_run(r_b, font_name="Times New Roman", size_pt=10.5, bold=True)
+        if regular_text:
+            r_t = p.add_run(regular_text)
+            format_run(r_t, font_name="Times New Roman", size_pt=10.5)
+        return p
+
+    # Fila 1: ID (Col 0) y Titulo (Cols 1-3 merged)
+    write_cell(0, 0, f"Numero: {hu_id}", align=WD_ALIGN_PARAGRAPH.CENTER)
+    c_title = table.rows[0].cells[1]
+    c_title.merge(table.rows[0].cells[2]).merge(table.rows[0].cells[3])
+    p_t = c_title.paragraphs[0]
+    p_t.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_t.paragraph_format.line_spacing = 1.0
+    p_t.paragraph_format.space_before = Pt(0)
+    p_t.paragraph_format.space_after = Pt(0)
+    p_t.paragraph_format.first_line_indent = Inches(0)
+    r_tb = p_t.add_run("Nombre historia: ")
+    format_run(r_tb, font_name="Times New Roman", size_pt=10.5, bold=True)
+    r_tt = p_t.add_run(hu_title)
+    format_run(r_tt, font_name="Times New Roman", size_pt=10.5)
+
+    # Fila 2: Usuario (Cols 0-1 merged) y Prioridad (Cols 2-3 merged)
+    c_user = table.rows[1].cells[0]
+    c_user.merge(table.rows[1].cells[1])
+    p_u = c_user.paragraphs[0]
+    p_u.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_u.paragraph_format.line_spacing = 1.0
+    p_u.paragraph_format.space_before = Pt(0)
+    p_u.paragraph_format.space_after = Pt(0)
+    p_u.paragraph_format.first_line_indent = Inches(0)
+    r_ub = p_u.add_run("Usuario: ")
+    format_run(r_ub, font_name="Times New Roman", size_pt=10.5, bold=True)
+    r_ut = p_u.add_run(user_role)
+    format_run(r_ut, font_name="Times New Roman", size_pt=10.5)
+
+    c_prio = table.rows[1].cells[2]
+    c_prio.merge(table.rows[1].cells[3])
+    p_p = c_prio.paragraphs[0]
+    p_p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_p.paragraph_format.line_spacing = 1.0
+    p_p.paragraph_format.space_before = Pt(0)
+    p_p.paragraph_format.space_after = Pt(0)
+    p_p.paragraph_format.first_line_indent = Inches(0)
+    r_pb = p_p.add_run("Prioridad en negocio: ")
+    format_run(r_pb, font_name="Times New Roman", size_pt=10.5, bold=True)
+    r_pt = p_p.add_run(priority)
+    format_run(r_pt, font_name="Times New Roman", size_pt=10.5)
+
+    # Fila 3: Puntos (Cols 0-1 merged) e Iteracion (Cols 2-3 merged)
+    c_pts = table.rows[2].cells[0]
+    c_pts.merge(table.rows[2].cells[1])
+    p_pts = c_pts.paragraphs[0]
+    p_pts.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_pts.paragraph_format.line_spacing = 1.0
+    p_pts.paragraph_format.space_before = Pt(0)
+    p_pts.paragraph_format.space_after = Pt(0)
+    p_pts.paragraph_format.first_line_indent = Inches(0)
+    r_ptsb = p_pts.add_run("Puntos estimados: ")
+    format_run(r_ptsb, font_name="Times New Roman", size_pt=10.5, bold=True)
+    r_ptst = p_pts.add_run(points)
+    format_run(r_ptst, font_name="Times New Roman", size_pt=10.5)
+
+    c_it = table.rows[2].cells[2]
+    c_it.merge(table.rows[2].cells[3])
+    p_it = c_it.paragraphs[0]
+    p_it.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_it.paragraph_format.line_spacing = 1.0
+    p_it.paragraph_format.space_before = Pt(0)
+    p_it.paragraph_format.space_after = Pt(0)
+    p_it.paragraph_format.first_line_indent = Inches(0)
+    r_itb = p_it.add_run("Iteracion asignada: ")
+    format_run(r_itb, font_name="Times New Roman", size_pt=10.5, bold=True)
+    r_itt = p_it.add_run(iteration)
+    format_run(r_itt, font_name="Times New Roman", size_pt=10.5)
+
+    # Fila 4: Descripcion (Cols 0-3 merged)
+    c_desc = table.rows[3].cells[0]
+    c_desc.merge(table.rows[3].cells[1]).merge(table.rows[3].cells[2]).merge(table.rows[3].cells[3])
+    p_desc = c_desc.paragraphs[0]
+    p_desc.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_desc.paragraph_format.line_spacing = 1.0
+    p_desc.paragraph_format.space_before = Pt(2)
+    p_desc.paragraph_format.space_after = Pt(2)
+    p_desc.paragraph_format.first_line_indent = Inches(0)
+    r_db = p_desc.add_run("Descripcion: ")
+    format_run(r_db, font_name="Times New Roman", size_pt=10.5, bold=True)
+    r_dt = p_desc.add_run(description)
+    format_run(r_dt, font_name="Times New Roman", size_pt=10.5)
+
+    # Fila 5: Criterios de Aceptacion (Cols 0-3 merged)
+    c_crit = table.rows[4].cells[0]
+    c_crit.merge(table.rows[4].cells[1]).merge(table.rows[4].cells[2]).merge(table.rows[4].cells[3])
+    p_crit_hdr = c_crit.paragraphs[0]
+    p_crit_hdr.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_crit_hdr.paragraph_format.line_spacing = 1.0
+    p_crit_hdr.paragraph_format.space_before = Pt(2)
+    p_crit_hdr.paragraph_format.space_after = Pt(2)
+    p_crit_hdr.paragraph_format.first_line_indent = Inches(0)
+    r_cb = p_crit_hdr.add_run("Criterios de aceptacion:")
+    format_run(r_cb, font_name="Times New Roman", size_pt=10.5, bold=True)
+
+    for item in acceptance_criteria:
+        p_item = c_crit.add_paragraph()
+        p_item.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p_item.paragraph_format.line_spacing = 1.0
+        p_item.paragraph_format.space_before = Pt(1)
+        p_item.paragraph_format.space_after = Pt(1)
+        p_item.paragraph_format.first_line_indent = Inches(0.15)
+        r_bullet = p_item.add_run("- ")
+        format_run(r_bullet, font_name="Times New Roman", size_pt=10.0, bold=True)
+        r_txt = p_item.add_run(item)
+        format_run(r_txt, font_name="Times New Roman", size_pt=10.0)
+
+    return table
