@@ -92,12 +92,12 @@ def test_val_pdf_001_file_and_word_processes() -> Dict[str, Any]:
     if not PDF_PATH.exists():
         raise FileNotFoundError(f"Archivo PDF no encontrado en: {PDF_PATH}")
 
-    # Verificar tamano de archivo > 3 MB
+    # Verificar tamano de archivo > 2.5 MB (calibrado tras optimizacion de lienzo blanco puro)
     size_bytes = PDF_PATH.stat().st_size
     size_mb = size_bytes / (1024 * 1024)
     print(f"      Tamano de archivo: {size_mb:.2f} MB ({size_bytes:,} bytes)")
-    if size_mb < 2.8:
-        raise ValueError(f"Tamano de archivo PDF menor a 2.8 MB: {size_mb:.2f} MB")
+    if size_mb < 2.5:
+        raise ValueError(f"Tamano de archivo PDF menor a 2.5 MB: {size_mb:.2f} MB")
 
     # Verificar que no este bloqueado
     try:

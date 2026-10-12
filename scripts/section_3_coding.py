@@ -338,61 +338,59 @@ def build_section_3_coding(doc):
 
     add_apa_paragraph(
         doc,
-        "El diseno de la interfaz de usuario se rige por el sistema visual «Andean Botanical Precision», "
-        "concebido expresamente para soportar las condiciones de operacion en campo del distrito de Andarapa. "
-        "Sus directivas no negociables incluyen: prohibicion estricta de caracteres emoji, prohibicion de guiones "
-        "largos (em-dashes), iconografia vectorial profesional unificada mediante Lucide con grosor uniforme de "
-        "1.5 pt, areas tactiles minimas de 44x44 pixeles para manipulacion comoda con guantes o dedos humedos, y "
-        "contraste solar superior a 7:1 (WCAG AAA) para lectura nitida bajo alta radiacion solar a 2,850 m s.n.m. "
-        "Asimismo, se garantiza simetria responsiva entre dispositivos moviles (<1024 px) y pantallas de "
-        "escritorio (>=1024 px). A continuacion, se describen las 9 pantallas funcionales del sistema."
+        "El sistema AGRONEX implementa una arquitectura de interfaz de usuario de simetria dual multiplataforma, "
+        "articulada en dos entornos operacionales complementarios: una aplicacion Movil Android nativa (APK para "
+        "productores en campo) y una aplicacion Web Responsive de escritorio (SPA para administracion territorial en "
+        "pantallas >=1024 px). Ambas soluciones comparten el sistema «Andean Botanical Precision» bajo normas de cero "
+        "emojis, cero em-dashes, iconografia Lucide de 1.5 pt y areas tactiles de 44x44 px. En campo, la version Movil "
+        "Android opera bajo Offline-First con AsyncStorage particionado por DNI, reductor puro applyOutbox (0 ms de "
+        "latencia), camara y GPS. En gabinete, la version Web Responsive activa DesktopSidebar (260 px) y contenedor "
+        "max-w-7xl para catastro WGS84, regla RN-04, padron, investigacion SPSS/Excel, control de entorno y trazabilidad "
+        "QR. A continuacion se describen las 9 interfaces funcionales sobre lienzo blanco puro."
     )
 
     # 3.3.1 Inicio de Sesion
-    add_h3(doc, "3.3.1 Pantalla de Inicio de Sesion y Acceso por Roles")
+    add_h3(doc, "3.3.1 Pantalla de Inicio de Sesion y Acceso por Roles (Movil y Escritorio)")
 
     add_apa_paragraph(
         doc,
-        "La pantalla de inicio de sesion (app/(auth)/login.tsx) permite a los productores y administradores "
-        "acceder al sistema ingresando su DNI y contrasena segura. Para agilizar los talleres de capacitacion "
-        "y pruebas de campo en Andarapa, se incorporo un selector interactivo de cuentas demostrativas que "
-        "precarga credenciales autorizadas con un solo toque. La pantalla cuenta con anillo de foco visible, "
-        "botones con respuesta elastica Reanimated y conmutador accesible de tema claro y oscuro en la cabecera. "
-        "En la Figura 18 se aprecia la captura de la interfaz de inicio de sesion."
+        "La pantalla de inicio de sesion (app/(auth)/login.tsx) gestiona la autenticacion y el control RBAC. En la "
+        "aplicacion Movil Android (APK), los agricultores ingresan con DNI y contrasena, disponiendo de un selector de "
+        "cuentas demostrativas que agiliza capacitaciones en campo sin digitacion compleja. En la aplicacion Web Responsive "
+        "de escritorio, los supervisores acceden mediante un portal web de alta resolucion con validacion criptografica "
+        "JWT, redireccion automatica por rol y selector de tema claro y oscuro. En la Figura 18 se exhibe esta interfaz dual."
     )
 
     # FIGURA 18
     add_figure_with_image_and_note(
         doc=doc,
         label_text="Figura 18",
-        title_text="Interfaz de inicio de sesion del sistema AGRONEX",
+        title_text="Interfaz de inicio de sesion del sistema AGRONEX (Movil Android APK y Web Escritorio SPA)",
         image_filename="figura_18.png",
-        note_text="Captura de pantalla real de app/(auth)/login.tsx. Muestra el formulario de inicio de sesion con validacion de DNI, selector de credenciales de prueba y soporte accesible de tema claro y oscuro.",
-        width_inches=4.6,
+        note_text="Capturas reales de expo/app/(auth)/login.tsx sobre lienzo blanco puro. Composicion lado a lado: (a) [Movil Android APK] terminal movil para productores de campo, y (b) [Web Escritorio SPA] portal web para administracion territorial.",
+        width_inches=4.4,
     )
 
     # 3.3.2 Consola del Productor y Cuaderno de Campo
-    add_h3(doc, "3.3.2 Consola Principal del Productor y Cuaderno de Campo Digital")
+    add_h3(doc, "3.3.2 Consola Principal del Productor y Cuaderno de Campo Digital (Movil y Escritorio)")
 
     add_apa_paragraph(
         doc,
-        "La consola principal del productor (app/(productor)/index.tsx) y la vista de detalle del lote "
-        "(app/(productor)/lot/[id].tsx) conforman el cuaderno de campo digital del agricultor. En el panel "
-        "superior se despliega el resumen de parcelas y lotes a su cargo, junto con telemetria en tiempo real "
-        "del estado de red y sincronizacion. En la seccion inferior se habilitan accesos rapidos para el registro "
-        "inmediato de las siete labores culturales, mientras que el visor del lote detalla la variedad botanica Hass, "
-        "el patron portainjerto, el conteo de arboles y el codigo inmutable del predio. La Figura 19 presenta "
-        "ambas vistas en composicion dual."
+        "La consola del productor (app/(productor)/index.tsx) y el visor de lote (app/(productor)/lot/[id].tsx) conforman "
+        "el cuaderno digital. En la aplicacion Movil Android (APK), el productor dispone de un tablero tactil con resumen "
+        "de parcelas, telemetria de conectividad y accesos rapidos de 44x44 px para registrar labores. En la aplicacion "
+        "Web Responsive de escritorio, los supervisores inspeccionan el expediente agronomico del predio: variedad Hass, "
+        "patron portainjerto, arboles, codigo inmutable RN-01 y token QR permanente. La Figura 19 ilustra ambas pantallas."
     )
 
     # FIGURA 19
     add_figure_with_image_and_note(
         doc=doc,
         label_text="Figura 19",
-        title_text="Interfaz de consola del productor y cuaderno de campo",
+        title_text="Interfaz de consola del productor y cuaderno de campo digital (Movil Android APK y Web Escritorio SPA)",
         image_filename="figura_19.png",
-        note_text="Capturas de pantalla reales de app/(productor)/index.tsx y app/(productor)/lot/[id].tsx. Ilustran el panel principal del productor con metricas de campo y el visor detallado del lote agronomico.",
-        width_inches=6.2,
+        note_text="Capturas de pantalla reales sobre lienzo blanco puro. Composicion dual: (a) [Movil Android APK] consola del productor en campo (app/(productor)/index.tsx), y (b) [Web Escritorio SPA] cuaderno de campo con visor de lote y QR (app/(productor)/lot/[id].tsx).",
+        width_inches=5.2,
     )
 
     # 3.3.3 Registro de Labor y Evidencia Fotografica
@@ -400,68 +398,62 @@ def build_section_3_coding(doc):
 
     add_apa_paragraph(
         doc,
-        "El formulario modal de registro de labores (app/(productor)/register-activity.tsx) permite documentar "
-        "cualquiera de las siete labores tecnicas: riego, fertilizacion, poda, sanidad, cosecha, postcosecha y "
-        "aplicacion de insumos foliares. Los campos del formulario se adaptan dinamicamente segun la labor "
-        "seleccionada, realizando validacion matematica instantanea de dosis y materias secas. Seguidamente, el "
-        "productor puede adjuntar fotografias de evidencia capturadas con la camara del telefono, registrando la "
-        "georreferenciacion y la marca temporal de campo. En la Figura 20 se ilustran el formulario y el paso de captura."
+        "El formulario modal (app/(productor)/register-activity.tsx) documenta las siete labores tecnicas de palto Hass. "
+        "En la aplicacion Movil Android (APK), los campos se adaptan dinamicamente y validan con Zod dosis, volumenes y materia "
+        "seca RN-03 (>= 21.5%), capturando fotos con camara y GPS directo. En la aplicacion Web Responsive de escritorio, los "
+        "auditores examinan las evidencias en alta definicion con estampa temporal de campo. La Figura 20 muestra este modulo."
     )
 
     # FIGURA 20
     add_figure_with_image_and_note(
         doc=doc,
         label_text="Figura 20",
-        title_text="Interfaz de registro de labor agronomica y captura de evidencia fotografica",
+        title_text="Interfaz de registro de labor agronomica y captura de evidencia fotografica (Movil Android APK y Web Escritorio SPA)",
         image_filename="figura_20.png",
-        note_text="Capturas de pantalla reales de app/(productor)/register-activity.tsx. Muestran el formulario modal de registro de labores de campo con selector de tipo de labor y la interfaz de carga de evidencias fotograficas.",
-        width_inches=6.2,
+        note_text="Capturas reales de app/(productor)/register-activity.tsx sobre lienzo blanco puro. Composicion dual: (a) [Movil Android APK] formulario modal de 7 labores, y (b) [Web Escritorio SPA] visor de evidencias fotograficas con metadatos GPS.",
+        width_inches=5.2,
     )
 
     # 3.3.4 Cola de Sincronizacion Fuera de Linea
-    add_h3(doc, "3.3.4 Cola de Sincronizacion Fuera de Linea y Detalle del Lote")
+    add_h3(doc, "3.3.4 Cola de Sincronizacion Fuera de Linea e Inspeccion Tecnica de Evidencias")
 
     add_apa_paragraph(
         doc,
-        "La pantalla de cola fuera de linea (app/(productor)/offline-queue.tsx) otorga al productor total "
-        "transparencia sobre las operaciones locales pendientes de transmision al servidor. Cada tarjeta detalla "
-        "el tipo de labor, la fecha, el lote asociado y el estado del registro. La interfaz incluye un indicador "
-        "activo de conectividad que notifica si el dispositivo opera en modo sin red o en linea, asi como un "
-        "boton de sincronizacion manual que permite forzar el vaciado de la cola en cuanto se recupera la cobertura "
-        "movil. La Figura 21 muestra la pantalla de cola de sincronizacion fuera de linea."
+        "La pantalla de cola fuera de linea (app/(productor)/offline-queue.tsx) otorga control sobre las transacciones locales. "
+        "En la aplicacion Movil Android (APK), el productor monitorea las tarjetas Outbox en AsyncStorage con reintentos backoff y "
+        "envio manual forzado al conectar a red. En la aplicacion Web Responsive de escritorio, los auditores usan el modal "
+        "EvidenceInspectModal.tsx para verificar nitidez, hash criptografico y geolocalizacion. La Figura 21 expone estas vistas."
     )
 
     # FIGURA 21
     add_figure_with_image_and_note(
         doc=doc,
         label_text="Figura 21",
-        title_text="Interfaz de cola de sincronizacion fuera de linea y detalle del lote",
+        title_text="Interfaz de cola de sincronizacion fuera de linea y detalle del lote (Movil Android APK y Web Escritorio SPA)",
         image_filename="figura_21.png",
-        note_text="Capturas de pantalla reales de app/(productor)/offline-queue.tsx. Describen la lista de acciones en cola de sincronizacion local, telemetria de conectividad y control manual de transmision transaccional.",
-        width_inches=6.2,
+        note_text="Capturas de pantalla reales sobre lienzo blanco puro. Composicion dual: (a) [Movil Android APK] cola Outbox FIFO y telemetria de red (app/(productor)/offline-queue.tsx), y (b) [Web Escritorio SPA] modal de inspeccion tecnica de evidencias.",
+        width_inches=5.2,
     )
 
     # 3.3.5 Consola Territorial y Padron de Productores
-    add_h3(doc, "3.3.5 Consola Territorial y Padron de Productores")
+    add_h3(doc, "3.3.5 Consola Territorial y Padron Oficial de Productores en Escritorio y Movil")
 
     add_apa_paragraph(
         doc,
-        "La consola ejecutiva del administrador (app/(admin)/index.tsx) y el padron de productores "
-        "(app/(admin)/producers.tsx) estan concebidos para la gestion territorial en estaciones de trabajo y "
-        "computadoras portatiles. En resoluciones mayores a 1024 pixeles se activa la barra lateral de navegacion "
-        "fija (DesktopSidebar) y el contenedor centrado max-w-7xl. El tablero exhibe cuatro indicadores clave: "
-        "total de productores empadronados, parcelas georreferenciadas, lotes registrados y porcentaje de labores "
-        "auditadas, ademas del directorio interactivo de agricultores. La Figura 22 ilustra ambas interfaces."
+        "La gobernanza del valle se gestiona desde app/(admin)/index.tsx y app/(admin)/producers.tsx. En la aplicacion Web "
+        "Responsive de escritorio, el tablero activa DesktopSidebar y contenedor max-w-7xl con indicadores clave: productores, "
+        "parcelas, lotes y porcentaje de labores auditadas. En la aplicacion Movil Android (APK), los directivos en recorrido rural "
+        "consultan el padron en lista tactil compacta para supervision in situ. En la Figura 22 se presentan ambas consolas."
     )
 
     # FIGURA 22
     add_figure_with_image_and_note(
         doc=doc,
         label_text="Figura 22",
-        title_text="Interfaz de consola ejecutiva territorial y padron de productores del rol administrador",
+        title_text="Interfaz de consola ejecutiva territorial y padron de productores del rol administrador (Web Escritorio SPA y Movil Android APK)",
         image_filename="figura_22.png",
-        note_text="Capturas de pantalla reales de app/(admin)/index.tsx y app/(admin)/producers.tsx. Muestran el tablero de mando ejecutivo con indicadores territoriales y el padron oficial de productores de Andarapa.",
-        width_inches=6.2,
+        note_text="Capturas reales sobre lienzo blanco puro. Composicion dual: (a) [Web Escritorio SPA] tablero de mando territorial con KPIs (app/(admin)/index.tsx), y (b) [Movil Android APK] padron oficial de productores de Andarapa (app/(admin)/producers.tsx).",
+        width_inches=5.2,
     )
 
     # 3.3.6 Catastro Georreferenciado y Administracion de Lotes
@@ -469,91 +461,81 @@ def build_section_3_coding(doc):
 
     add_apa_paragraph(
         doc,
-        "Los modulos de catastro de parcelas (app/(admin)/parcels.tsx) y gestion de lotes (app/(admin)/lots.tsx) "
-        "facilitan la organizacion espacial del valle. Al ingresar una parcela se capturan las coordenadas GPS "
-        "y se valida obligatoriamente la regla RN-04 para confirmar que el terreno se encuentre en la franja "
-        "ecologica de 2,000 a 3,800 m s.n.m. En la gestion de lotes, el administrador asigna el codigo inmutable "
-        "y supervisa la generacion automatica del token QR permanente utilizado en las etiquetas de comercializacion. "
-        "En la Figura 23 se visualiza la administracion catastral de parcelas y lotes."
+        "La administracion predial opera en app/(admin)/parcels.tsx y lots.tsx. En la aplicacion Movil Android (APK), el agrónomo "
+        "registra vertices y altitud con el chip GPS del movil, ejecutando la regla RN-04 (2,000 a 3,800 m s.n.m.). En la aplicacion "
+        "Web Responsive de escritorio, los tecnicos usan el selector cartografico interactivo MapPickerModal.tsx en gabinete, trazando "
+        "poligonos WGS84, asignando codigos inmutables y generando tokens QR. En la Figura 23 se visualiza esta administracion predial."
     )
 
     # FIGURA 23
     add_figure_with_image_and_note(
         doc=doc,
         label_text="Figura 23",
-        title_text="Interfaz de catastro de parcelas georreferenciadas y gestion de lotes",
+        title_text="Interfaz de catastro de parcelas georreferenciadas y gestion de lotes (Movil Android APK y Web Escritorio SPA)",
         image_filename="figura_23.png",
-        note_text="Capturas de pantalla reales de app/(admin)/parcels.tsx y app/(admin)/lots.tsx. Ilustran la gestion catastral de parcelas georreferenciadas con validacion altitudinal y el control de lotes con codigos inmutables.",
-        width_inches=6.2,
+        note_text="Capturas de pantalla reales sobre lienzo blanco puro. Composicion dual: (a) [Movil Android APK] captura GPS en terreno con validacion altitudinal RN-04 (app/(admin)/parcels.tsx), y (b) [Web Escritorio SPA] selector cartografico interactivo (MapPickerModal.tsx).",
+        width_inches=5.2,
     )
 
     # 3.3.7 Investigacion Cientifica y Exportacion SPSS/Excel
-    add_h3(doc, "3.3.7 Modulo de Investigacion Cientifica y Exportacion SPSS/Excel")
+    add_h3(doc, "3.3.7 Modulo de Investigacion Cientifica y Motores de Exportacion SPSS/Excel")
 
     add_apa_paragraph(
         doc,
-        "El modulo de investigacion cientifica (app/(admin)/research.tsx) responde directamente al rigor "
-        "academico y metodologico de la tesis universitaria vinculada al proyecto. Permite registrar las "
-        "evaluaciones pretest y posttest aplicadas a los 14 productores de la muestra cuasiexperimental de "
-        "Andarapa sobre las dimensiones de trazabilidad y gestion. La pantalla incluye motores de exportacion "
-        "que generan matrices de datos directas para el paquete estadistico IBM SPSS (.sps) y libros de calculo "
-        "Excel (.xlsx), posibilitando la prueba de hipotesis mediante estadistica inferencial (Wilcoxon). En la "
-        "Figura 24 se aprecia la interfaz de investigacion cientifica."
+        "El modulo de investigacion cientifica (app/(admin)/research.tsx) opera en la aplicacion Web Responsive de escritorio a "
+        "ancho completo, respaldando el rigor academico de la tesis en Andarapa. Registra las evaluaciones pretest y posttest de "
+        "los 14 productores de la muestra en trazabilidad y gestion, e integra motores analiticos que generan matrices directas para "
+        "IBM SPSS (.sps) y hojas de calculo Excel (.xlsx) para pruebas inferenciales de Wilcoxon. En la Figura 24 se aprecia este panel."
     )
 
     # FIGURA 24
     add_figure_with_image_and_note(
         doc=doc,
         label_text="Figura 24",
-        title_text="Interfaz de modulo de investigacion cientifica y exportacion SPSS/Excel",
+        title_text="Interfaz de modulo de investigacion cientifica y exportacion SPSS/Excel ([Web Escritorio SPA])",
         image_filename="figura_24.png",
-        note_text="Captura de pantalla real de app/(admin)/research.tsx. Muestra el entorno de captura de instrumentos de medicion cuasiexperimental pretest y posttest con opciones de exportacion hacia SPSS y Excel.",
-        width_inches=4.8,
+        note_text="Captura real a ancho completo sobre lienzo blanco puro de app/(admin)/research.tsx. Modela en [Web Escritorio SPA] la consola cuasiexperimental con matriz N=14 (pretest y posttest) y exportacion a SPSS y Excel.",
+        width_inches=4.4,
     )
 
     # 3.3.8 Configuracion del Sistema y Conmutador de Entorno
-    add_h3(doc, "3.3.8 Configuracion del Sistema, Conmutador de Entorno y Telemetria")
+    add_h3(doc, "3.3.8 Configuracion del Sistema, Conmutador de Entorno y Seguridad Transaccional")
 
     add_apa_paragraph(
         doc,
-        "La consola de configuracion del sistema (app/(admin)/settings.tsx) provee funciones avanzadas de "
-        "administracion del entorno operativo. Incorpora un selector de temas (Claro, Oscuro o Deteccion Automatica), "
-        "un conmutador de modo de mantenimiento que responde temporalmente con codigo HTTP 503 para proteger la cola "
-        "outbox sin perdida de datos, y un interruptor transaccional de entorno que permite conmutar entre el padron "
-        "de pruebas cientificas (con datos demostrativos de Andarapa) y un entorno de produccion limpio. Cada conmutacion "
-        "se audita de forma indeleble en la tabla system_audit_logs. La Figura 25 exhibe este panel."
+        "La consola de configuracion (app/(admin)/settings.tsx) centraliza el control del sistema. En la aplicacion Web Responsive "
+        "de escritorio, permite alternar temas, activar modo mantenimiento (HTTP 503 para proteger la cola Outbox movil) y conmutar "
+        "transaccionalmente entre el entorno demostrativo y produccion limpia. En la aplicacion Movil Android (APK), operaciones criticas "
+        "requieren confirmacion modal con rollback seguro y registro indeleble en system_audit_logs. La Figura 25 exhibe este modulo."
     )
 
     # FIGURA 25
     add_figure_with_image_and_note(
         doc=doc,
         label_text="Figura 25",
-        title_text="Interfaz de configuracion del sistema y conmutador de entorno",
+        title_text="Interfaz de configuracion del sistema y conmutador de entorno (Web Escritorio SPA y Movil Android APK)",
         image_filename="figura_25.png",
-        note_text="Capturas de pantalla reales de app/(admin)/settings.tsx. Describen el selector de temas, el conmutador de entorno pruebas/produccion, el control de modo mantenimiento y el visor de registros de auditoria.",
-        width_inches=6.2,
+        note_text="Capturas reales de app/(admin)/settings.tsx sobre lienzo blanco puro. Composicion dual: (a) [Web Escritorio SPA] panel de configuracion y conmutador de entorno, y (b) [Movil Android APK] dialogo de confirmacion con proteccion transaccional.",
+        width_inches=5.2,
     )
 
     # 3.3.9 Portal Publico de Trazabilidad QR y Pasaporte Digital
-    add_h3(doc, "3.3.9 Portal Publico de Trazabilidad QR y Pasaporte Digital")
+    add_h3(doc, "3.3.9 Portal Publico de Trazabilidad QR y Pasaporte Digital Interactivo")
 
     add_apa_paragraph(
         doc,
-        "El portal publico de trazabilidad (app/trace/[token].tsx) es la cara visible del sistema hacia los "
-        "mercados y consumidores finales. Se accede de forma universal y sin requerir credenciales al escanear "
-        "el codigo QR adherido a los empaques de palto Hass. La interfaz exhibe el pasaporte digital interactivo "
-        "del lote, detallando la comunidad de origen (Huancas, Chuspi, etc.), altitud de cultivo, linea de tiempo "
-        "auditada de labores de campo, evidencias fotograficas en alta definicion, certificacion oficial del "
-        "porcentaje de materia seca para exportacion (RN-03 >= 21.5%) y un formulario para emitir retroalimentacion. "
-        "En la Figura 26 se presenta la ficha publica de trazabilidad."
+        "El portal publico (app/trace/[token].tsx) materializa la transparencia comercial del palto Hass. Accesible sin credenciales "
+        "al escanear el codigo QR del empaque, en la aplicacion Web Responsive de escritorio expone la ficha de certificacion con el "
+        "sello de materia seca exportable (RN-03 >= 21.5%) y mapa de cultivo. En terminales moviles Android, despliega el pasaporte "
+        "digital interactivo con bitacora de labores, fotos de campo y formulario de retroalimentacion. La Figura 26 presenta esta vista."
     )
 
     # FIGURA 26
     add_figure_with_image_and_note(
         doc=doc,
         label_text="Figura 26",
-        title_text="Interfaz publica de trazabilidad por escaneo de codigo QR y pasaporte digital",
+        title_text="Interfaz publica de trazabilidad por escaneo de codigo QR y pasaporte digital (Web Escritorio SPA y Movil Android APK)",
         image_filename="figura_26.png",
-        note_text="Capturas de pantalla reales de app/trace/[token].tsx. Ilustran el pasaporte digital interactivo del lote de palto Hass con sello de certificacion de materia seca y bitacora de labores auditadas.",
-        width_inches=6.2,
+        note_text="Capturas de pantalla reales de app/trace/[token].tsx sobre lienzo blanco puro. Composicion dual: (a) [Web Escritorio SPA] ficha publica con sello de certificacion de materia seca RN-03, y (b) [Movil Android APK] pasaporte digital interactivo con evidencias.",
+        width_inches=5.2,
     )

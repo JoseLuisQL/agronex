@@ -195,8 +195,8 @@ def export_docx_to_pdf_word_com(
     pdf_size_mb = round(pdf_size_bytes / (1024 * 1024), 2)
     print(f"[*] PDF generado exitosamente: {pdf_path} ({pdf_size_mb} MB) en {wall_time_s} segundos.")
 
-    if pdf_size_mb < 2.8:
-        raise ValueError(f"El tamano del PDF es menor a 2.8 MB ({pdf_size_mb} MB).")
+    if pdf_size_mb < 2.5:
+        raise ValueError(f"El tamano del PDF es menor a 2.5 MB ({pdf_size_mb} MB).")
 
     return {
         "status": "PASS",

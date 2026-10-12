@@ -271,7 +271,8 @@ def build_section_2_design(doc):
         "Lotes de palto Hass (1:N). Sobre cada Lote se registran multiples Actividades (1:N), las cuales a su "
         "vez pueden documentarse mediante cero o varias Evidencias fotograficas (1:N). Adicionalmente, las "
         "entidades de Investigacion Cientifica y Feedback de Consumidores vinculan la medicion cuasiexperimental "
-        "de la tesis y la participacion ciudadana. En la Figura 9 se visualiza el modelo entidad-relacion."
+        "de la tesis y la participacion ciudadana. En la Figura 9 se visualiza el modelo entidad-relacion sobre "
+        "lienzo blanco puro, modelado con estetica de diagramas de base de datos de SQL Server (SSMS)."
     )
 
     # FIGURA 9
@@ -280,8 +281,8 @@ def build_section_2_design(doc):
         label_text="Figura 9",
         title_text="Modelo conceptual (entidad-relacion) del sistema AGRONEX",
         image_filename="figura_09.png",
-        note_text="Elaboracion propia. Modela las entidades principales del dominio agronomico (Usuarios, Productores, Parcelas, Lotes, Actividades, Evidencias, Evaluaciones Cientificas y Feedback) y sus cardinalidades fundamentales.",
-        width_inches=4.8,
+        note_text="Elaboracion propia sobre lienzo blanco puro con estetica de diagrama de base de datos estilo SQL Server (SSMS). Modela las entidades del dominio agronomico (Usuarios, Productores, Parcelas, Lotes, Actividades, Evidencias, Evaluaciones Cientificas y Feedback) con llaves doradas de clave primaria y conectores ortogonales de cardinalidad llave a infinito.",
+        width_inches=3.9,
     )
 
     # 2.3.2 Modelo Logico Relacional
@@ -295,7 +296,7 @@ def build_section_2_design(doc):
         "universales (PK) de tipo UUID para todas las tablas, permitiendo la generacion descentralizada de "
         "identificadores en clientes offline sin riesgo de colision. Las relaciones se materializan mediante "
         "claves foraneas (FK) estrictas con restricciones de integridad. En la Figura 10 se presenta el "
-        "esquema relacional normalizado del nucleo del sistema."
+        "esquema relacional normalizado del nucleo del sistema bajo estetica de diagramas SQL Server (SSMS)."
     )
 
     # FIGURA 10
@@ -304,8 +305,8 @@ def build_section_2_design(doc):
         label_text="Figura 10",
         title_text="Modelo logico (relacional) del nucleo del sistema AGRONEX",
         image_filename="figura_10.png",
-        note_text="Elaboracion propia. Estructura relacional normalizada en Tercera Forma Normal (3FN), detallando llaves primarias (PK), llaves foraneas (FK) y atributos normalizados sin redundancias.",
-        width_inches=4.6,
+        note_text="Elaboracion propia sobre lienzo blanco puro con estetica de diagrama de base de datos estilo SQL Server (SSMS). Estructura relacional normalizada en Tercera Forma Normal (3FN), detallando llaves primarias doradas (PK), llaves foraneas (FK) y relaciones ortogonales de integridad referencial.",
+        width_inches=3.9,
     )
 
     # 2.3.3 Modelo Fisico en PostgreSQL 17
@@ -321,7 +322,7 @@ def build_section_2_design(doc):
         "labores sin dispersar el esquema. Adicionalmente, se configuran restricciones CHECK a nivel de columna "
         "(altitud entre 2,000 y 3,800 m s.n.m. para RN-04, conteo de arboles mayor a cero y roles validos) e "
         "indices B-Tree parciales para acelerar consultas de actividades activas y tokens QR. En la Figura 11 "
-        "se aprecia el modelo fisico de la base de datos."
+        "se aprecia el modelo fisico de la base de datos bajo estetica de diagramas SQL Server (SSMS)."
     )
 
     # FIGURA 11
@@ -330,8 +331,8 @@ def build_section_2_design(doc):
         label_text="Figura 11",
         title_text="Modelo fisico del sistema AGRONEX (implementacion en PostgreSQL 17)",
         image_filename="figura_11.png",
-        note_text="Elaboracion propia con base en PostgreSQL 17. Presenta la definicion fisica de tablas, tipos de datos nativos, indices B-Tree de cobertura y restricciones CHECK para el control de integridad agronomica.",
-        width_inches=4.6,
+        note_text="Elaboracion propia sobre lienzo blanco puro con base en PostgreSQL 17 y estetica de diagrama relacional estilo SQL Server (SSMS). Presenta la definicion fisica de tablas, tipos de datos nativos, indices B-Tree y restricciones CHECK (RN-03 y RN-04) con llaves doradas y conectores normalizados.",
+        width_inches=3.9,
     )
 
     # 2.3.4 Tipos Enumerados Definidos
