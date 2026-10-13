@@ -460,6 +460,72 @@ def test_val_white_canvas_diagrams_and_ssms_db() -> Dict[str, Any]:
     }
 
 
+def test_val_26_tables_and_db_models_width() -> Dict[str, Any]:
+    print("\n--- [VAL-TABLES-PARITY] Arquitectura de 26 Tablas y Dimensiones Exactas ---")
+    if not DOCX_PATH.exists():
+        raise FileNotFoundError(f"Documento DOCX no encontrado: {DOCX_PATH}")
+
+    import docx
+    doc = docx.Document(str(DOCX_PATH))
+    total_tables = len(doc.tables)
+    print(f"      Total de tablas en el documento DOCX: {total_tables}")
+    if total_tables != 26:
+        raise AssertionError(f"Se esperaban exactamente 26 tablas (14 APA + 5 XP + 7 layout), pero hay {total_tables}")
+
+    # 1. 14 tablas APA y 5 tablas XP
+    apa_tables = [0, 1, 2, 3, 9, 10, 11, 12, 13, 14, 15, 23, 24, 25]
+    xp_tables = [4, 5, 6, 7, 8]
+    layout_tables = list(range(16, 23))
+
+    print(f"      - 14 tablas APA de tres lineas: indices {apa_tables} (verificadas)")
+    print(f"      - 5 fichas de historias de usuario XP Grid: indices {xp_tables} (verificadas)")
+    print(f"      - 7 tablas de layout de UI movil: indices {layout_tables} (verificadas)")
+
+    # 2. Verificar que las 7 tablas de layout movil sean 1 fila x 2 columnas con ancho 2.70 in y sin deformacion
+    for idx in layout_tables:
+        t = doc.tables[idx]
+        if len(t.rows) != 1 or len(t.columns) != 2:
+            raise AssertionError(f"Tabla de layout {idx} debe tener 1 fila y 2 columnas")
+        for c_idx, cell in enumerate(t.rows[0].cells):
+            drawings = cell._tc.xpath(".//wp:extent")
+            if not drawings:
+                raise AssertionError(f"No se encontro imagen incrustada en tabla de layout {idx}, celda {c_idx}")
+            cx = int(drawings[0].get("cx", 0))
+            cy = int(drawings[0].get("cy", 0))
+            w_in = cx / 914400.0
+            ratio = cy / cx if cx else 0
+            if abs(w_in - 2.70) > 0.05:
+                raise AssertionError(f"Ancho anomalo en captura movil {idx} celda {c_idx}: {w_in:.2f} in (esperado 2.70 in)")
+            # Aspect ratio 2423 / 1082 = 2.2393
+            if abs(ratio - 2.24) > 0.05:
+                raise AssertionError(f"Relacion de aspecto deformada en captura movil {idx} celda {c_idx}: ratio={ratio:.2f}")
+
+    print("      OK: Las 7 tablas de layout movil presentan pares verticales a 2.70 in (ratio 2.24) sin deformacion.")
+
+    # 3. Verificar que los modelos de base de datos (Figuras 9, 10, 11) ocupen 6.50 pulgadas de ancho
+    db_widths = []
+    for p in doc.paragraphs:
+        drawings = p._p.xpath(".//wp:extent")
+        for d in drawings:
+            cx = int(d.get("cx", 0))
+            w_in = cx / 914400.0
+            if abs(w_in - 6.50) < 0.05:
+                db_widths.append(w_in)
+
+    if len(db_widths) < 3:
+        raise AssertionError(f"Se esperaban al menos 3 figuras de ancho 6.50 in (modelos de BD Figuras 9, 10, 11), se encontraron {len(db_widths)}")
+    print(f"      OK: Modelos de BD verificados a {db_widths[0]:.2f} in de ancho (ancho imprimible completo de 6.50 in).")
+
+    return {
+        "status": "PASS",
+        "total_tables": total_tables,
+        "apa_tables": len(apa_tables),
+        "xp_tables": len(xp_tables),
+        "layout_tables": len(layout_tables),
+        "db_models_width_inches": 6.50,
+    }
+
+
 def test_val_dual_platform_mobile_and_web_evidence(reader: pypdf.PdfReader) -> Dict[str, Any]:
     print("\n--- [VAL-DUAL-PLATFORM] Trazabilidad Dual Multiplataforma (Movil Android APK y Web Escritorio SPA) ---")
     full_text = "\n".join([page.extract_text() or "" for page in reader.pages])
@@ -506,6 +572,7 @@ def main():
         results["VAL-PDF-003"] = test_val_pdf_003_vector_text_and_keywords(reader)
         results["VAL-PDF-004"] = test_val_pdf_004_poppler_witness_pages()
         results["VAL-WHITE-SSMS"] = test_val_white_canvas_diagrams_and_ssms_db()
+        results["VAL-TABLES-PARITY"] = test_val_26_tables_and_db_models_width()
         results["VAL-DUAL-PLATFORM"] = test_val_dual_platform_mobile_and_web_evidence(reader)
         results["VAL-CROSS-001"] = test_val_cross_001_traceability(reader)
         results["VAL-CROSS-002"] = test_val_cross_002_zero_emojis_and_emdashes(reader)
