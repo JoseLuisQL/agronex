@@ -528,111 +528,111 @@ def build_intro_and_section_1(doc):
 
     # TABLA 1
     add_table_label_and_title(doc, "Tabla 1", "Requerimientos funcionales del sistema AGRONEX")
-    t1_headers = ["ID", "Nombre del requerimiento", "Descripcion del requerimiento", "Modulo asociado"]
+    t1_headers = ["ID", "Nombre del requerimiento", "Descripción del requerimiento", "Módulo asociado"]
     t1_widths = [1224, 2448, 3960, 1728]  # Suma exacta: 9,360 dxa (6.5 in)
     t1_aligns = [WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER]
     t1_data = [
         [
             "RF-001",
-            "Iniciar sesion y autenticacion segura",
-            "El sistema debe autenticar a productores y administradores mediante credenciales validadas con bcrypt (costo >= 10) y emitir tokens JWT simetricos con particionado local por DNI.",
-            "Autenticacion",
+            "Iniciar sesión y autenticación segura",
+            "Autentica usuarios con credenciales validadas con bcrypt y emite tokens JWT simétricos con particionado por DNI.",
+            "Autenticación",
         ],
         [
             "RF-002",
-            "Gestion del padron de productores",
-            "El sistema debe permitir al administrador registrar, listar, editar y auditar los datos filiales de los productores agropecuarios de la muestra experimental en Andarapa.",
+            "Gestión del padrón de productores",
+            "Permite al administrador registrar, listar, editar y auditar los datos del padrón de productores en Andarapa.",
             "Productores",
         ],
         [
             "RF-003",
-            "Catastro y georreferenciacion de parcelas",
-            "El sistema debe registrar parcelas con coordenadas geograficas y altitud obligatoriamente validada en el rango de 2,000 a 3,800 m s.n.m. bajo la regla RN-04.",
+            "Catastro y georreferenciación de parcelas",
+            "Registra parcelas con coordenadas GPS y valida altitud en el rango de 2,000 a 3,800 m s.n.m. (RN-04).",
             "Catastro",
         ],
         [
             "RF-004",
-            "Asignacion de lotes y codigos inmutables",
-            "El sistema debe crear lotes de palto Hass asignando un codigo correlativo inmutable y un token criptografico UUID v4 permanente para trazabilidad fisica (RN-01).",
+            "Asignación de lotes y códigos inmutables",
+            "Crea lotes de palto asignando código correlativo inmutable y token QR UUID v4 para trazabilidad (RN-01).",
             "Lotes y QR",
         ],
         [
             "RF-005",
             "Registro de labor de riego tecnificado",
-            "El sistema debe registrar labores de riego indicando metodo (goteo, aspersion, gravedad), volumen hidrico aplicado y duracion en horas de la jornada.",
+            "Registra labores de riego con método (goteo, aspersión, gravedad), volumen hídrico y duración en horas.",
             "Labores Campo",
         ],
         [
             "RF-006",
-            "Registro de labor de fertilizacion y nutricion",
-            "El sistema debe registrar aplicaciones de macro y micronutrientes con dosis, formulacion N-P-K, unidad de medida y metodo de incorporacion al suelo o follaje.",
+            "Registro de labor de fertilización y nutrición",
+            "Registra fertilizaciones con dosis, formulación N-P-K, unidad de medida y método de incorporación.",
             "Labores Campo",
         ],
         [
             "RF-007",
             "Registro de poda y manejo cultural",
-            "El sistema debe registrar podas sanitarias, de formacion o produccion, aclareo de ramas y deshierbe manual con fecha y operario responsable.",
+            "Registra podas sanitarias, de formación o producción, aclareo y deshierbe con fecha y responsable.",
             "Labores Campo",
         ],
         [
             "RF-008",
             "Registro de control fitosanitario y plagas",
-            "El sistema debe registrar tratamientos contra plagas y enfermedades del palto, producto comercial, dosis, periodo de carencia e ingrediente activo.",
+            "Registra tratamientos contra plagas y enfermedades, producto, dosis, periodo de carencia e ingrediente activo.",
             "Labores Campo",
         ],
         [
             "RF-009",
             "Registro de cosecha y control de materia seca",
-            "El sistema debe registrar peso cosechado, destino del fruto y validar estrictamente que la materia seca sea mayor o igual al 21.5% para exportacion (RN-03).",
+            "Registra cosecha y valida estrictamente materia seca mayor o igual al 21.5% para exportación (RN-03).",
             "Cosecha",
         ],
         [
             "RF-010",
-            "Registro de postcosecha y seleccion",
-            "El sistema debe registrar el acopio, clasificacion por calibres comerciales, desinfeccion y despacho de fruta desde el centro de empaque.",
+            "Registro de postcosecha y selección",
+            "Registra acopio, clasificación por calibres, desinfección y despacho de fruta desde centro de empaque.",
             "Labores Campo",
         ],
         [
             "RF-011",
-            "Registro de aplicacion de insumos foliares",
-            "El sistema debe registrar aplicaciones de bioestimulantes, enmiendas organicas y compost con volumen administrado y objetivo de la aplicacion.",
+            "Registro de aplicación de insumos foliares",
+            "Registra aplicaciones de bioestimulantes, enmiendas orgánicas y compost con volumen y objetivo.",
             "Labores Campo",
         ],
         [
             "RF-012",
-            "Captura y persistencia de evidencias fotograficas",
-            "El sistema debe permitir capturar hasta tres fotografias georreferenciadas por labor, comprimirlas localmente y asociarlas a la cola offline.",
+            "Captura y persistencia de evidencias fotográficas",
+            "Permite capturar hasta tres fotos georreferenciadas por labor, comprimidas y asociadas a la outbox.",
             "Multimedia",
         ],
         [
             "RF-013",
-            "Motor offline-first y sincronizacion outbox",
-            "El sistema debe operar sin red con respuesta visual en 0 ms mediante el reductor applyOutbox y sincronizar en lote mediante POST /api/sync.",
-            "Sincronizacion",
+            "Motor offline-first y sincronización outbox",
+            "Opera sin red con respuesta en 0 ms con applyOutbox y sincroniza en lote mediante POST /api/sync.",
+            "Sincronización",
         ],
         [
             "RF-014",
-            "Portal publico de trazabilidad por codigo QR",
-            "El sistema debe permitir escanear el QR y consultar la ficha tecnica, altitud, origen y certificacion de materia seca sin requerir autenticacion.",
-            "Portal Publico",
+            "Portal público de trazabilidad por código QR",
+            "Permite escanear el QR y consultar ficha técnica, altitud, origen y certificación sin autenticación.",
+            "Portal Público",
         ],
         [
             "RF-015",
-            "Telemetria territorial e investigacion cientifica",
-            "El sistema debe generar consolidados estadisticos, exportaciones en Excel y matrices para SPSS de evaluaciones pretest y posttest en Andarapa.",
-            "Investigacion",
+            "Telemetría territorial e investigación científica",
+            "Genera consolidados estadísticos, exportaciones a Excel y matrices SPSS para evaluaciones pretest y posttest.",
+            "Investigación",
         ],
         [
             "RF-016",
-            "Conmutacion de entorno y modo mantenimiento",
-            "El sistema debe permitir alternar entre el entorno de demostracion (N=14) y produccion limpia, asi como activar modo mantenimiento con HTTP 503.",
-            "Configuracion",
+            "Conmutación de entorno y modo mantenimiento",
+            "Permite alternar entre entorno demostrativo y producción limpia, y activar modo mantenimiento con HTTP 503.",
+            "Configuración",
         ],
     ]
     create_apa_3line_table(doc, t1_headers, t1_data, t1_widths, t1_aligns)
     add_table_note(
         doc,
-        "Elaboracion propia con base en el analisis de necesidades agronomicas de los productores de palto Hass de Andarapa y el estandar IEEE 830.",
+        "Elaboración propia con base en el análisis de necesidades agronómicas de los productores de palto Hass de Andarapa y el estándar IEEE 830.",
     )
 
     # 1.2 Requerimientos No Funcionales
@@ -641,65 +641,61 @@ def build_intro_and_section_1(doc):
     add_apa_paragraph(
         doc,
         "Los requerimientos no funcionales definen los estandares de calidad, rendimiento, seguridad, "
-        "portabilidad y confiabilidad técnica que gobiernan la operacion de la plataforma. Fueron "
-        "categorizados conforme a la norma internacional ISO/IEC 25010 (Systems and software Quality "
-        "Requirements and Evaluation - SQuaRE). En el entorno rural andino resultan criticas la "
-        "eficiencia de respuesta visual instantanea, la tolerancia a desconexiones de red prolongadas "
-        "y la precision estricta en el formateo visual. En la Tabla 2 se describen los ocho requerimientos "
-        "no funcionales del sistema AGRONEX."
+        "portabilidad y confiabilidad técnica conforme a la norma internacional ISO/IEC 25010. "
+        "En la Tabla 2 se describen los ocho requerimientos no funcionales del sistema AGRONEX."
     )
 
     # TABLA 2
     add_table_label_and_title(doc, "Tabla 2", "Requerimientos no funcionales del sistema AGRONEX")
-    t2_headers = ["ID", "Categoria ISO/IEC 25010", "Descripcion del requerimiento no funcional"]
+    t2_headers = ["ID", "Categoría ISO/IEC 25010", "Descripción del requerimiento no funcional"]
     t2_widths = [1440, 2592, 5328]  # Suma exacta: 9,360 dxa (6.5 in)
     t2_aligns = [WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.LEFT]
     t2_data = [
         [
             "RNF-001",
-            "Eficiencia de desempeno (Latencia visual 0 ms)",
-            "La interfaz movil debe actualizarse en 0 milisegundos ante cualquier registro en campo mediante el reductor funcional puro applyOutbox, eliminando bloqueos de interfaz por peticiones de red.",
+            "Eficiencia de desempeño (Latencia visual 0 ms)",
+            "Actualización de interfaz móvil en 0 ms ante registros en campo mediante applyOutbox, eliminando bloqueos de red.",
         ],
         [
             "RNF-002",
-            "Seguridad (Criptografia y RBAC simetrico)",
-            "El sistema debe almacenar contrasenas con bcrypt (costo >= 10), verificar tokens JWT de manera simetrica en VPS y Cloudflare Edge, y aislar estrictamente los datos entre productores.",
+            "Seguridad (Criptografía y RBAC simétrico)",
+            "Contraseñas con bcrypt (costo >= 10), verificación JWT simétrica en VPS y Cloudflare Edge, y aislamiento entre productores.",
         ],
         [
             "RNF-003",
             "Confiabilidad e Idempotencia transaccional",
-            "El canal unificado POST /api/sync debe ejecutar transacciones atomicas con SAVEPOINTs y deduplicar acciones mediante la tabla applied_actions, tolerando reintentos sin duplicidad.",
+            "Canal POST /api/sync con transacciones atómicas mediante SAVEPOINTs y deduplicación en applied_actions.",
         ],
         [
             "RNF-004",
             "Usabilidad (Andean Botanical Precision)",
-            "El diseno visual debe garantizar contraste solar superior a 7:1 (WCAG AAA) para lectura bajo radiacion andina a 2,850 m s.n.m., con politica estricta de cero emojis y cero em-dashes.",
+            "Contraste solar superior a 7:1 (WCAG AAA) a 2,850 m s.n.m., con política estricta de cero emojis y cero em-dashes.",
         ],
         [
             "RNF-005",
-            "Portabilidad multiplataforma simetrica",
-            "El cliente debe compilarse de forma identica como APK nativa para Android y como SPA web utilizando Expo SDK 54, React Native 0.81.5 y enrutamiento por archivos con Expo Router v6.",
+            "Portabilidad multiplataforma simétrica",
+            "Compilación idéntica como APK Android y SPA web con Expo SDK 54, React Native 0.81.5 y enrutamiento por archivos.",
         ],
         [
             "RNF-006",
-            "Mantenibilidad y Calidad de codigo",
-            "El codigo fuente debe estar tipado estrictamente en TypeScript 5.8 con validacion unificada Zod en packages/contracts y respaldado por una bateria de mas de 600 pruebas unitarias.",
+            "Mantenibilidad y Calidad de código",
+            "Tipado estricto en TypeScript 5.8 sin any, validación unificada Zod en packages/contracts y suite de 623 pruebas.",
         ],
         [
             "RNF-007",
-            "Integridad de datos agronomicos",
-            "La base de datos PostgreSQL 17 debe validar mediante restricciones CHECK la altitud (2,000 a 3,800 m s.n.m.), materia seca (>= 21.5% en cosecha exportable) y fechas no futuras (RN-02).",
+            "Integridad de datos agronómicos",
+            "Restricciones CHECK en PostgreSQL 17 para altitud (2,000 a 3,800 m s.n.m.), materia seca (>= 21.5%) y fechas no futuras.",
         ],
         [
             "RNF-008",
             "Capacidad y Concurrencia de red",
-            "La arquitectura Bun y Hono en VPS debe procesar simultaneamente lotes de hasta 100 acciones por segundo con un consumo de memoria RAM inferior a 128 MB en el proceso de ejecucion.",
+            "Procesamiento de lotes de hasta 100 acciones por segundo con Bun y Hono, con consumo de RAM inferior a 128 MB.",
         ],
     ]
     create_apa_3line_table(doc, t2_headers, t2_data, t2_widths, t2_aligns)
     add_table_note(
         doc,
-        "Elaboracion propia con base en el modelo de calidad de software establecido en la norma internacional ISO/IEC 25010.",
+        "Elaboración propia con base en el modelo de calidad de software establecido en la norma internacional ISO/IEC 25010.",
     )
 
     # 1.3 Definicion de Actores y Roles
@@ -720,30 +716,31 @@ def build_intro_and_section_1(doc):
 
     # TABLA 3
     add_table_label_and_title(doc, "Tabla 3", "Matriz de roles y permisos del sistema AGRONEX")
-    t3_headers = ["Operacion o funcionalidad del sistema", "Productor", "Administrador", "Publico"]
-    t3_widths = [4860, 1500, 1500, 1500]  # Suma exacta: 9,360 dxa (evita fracturarse en dos paginas)
+    t3_headers = ["Operación o funcionalidad del sistema", "Productor", "Administrador", "Público"]
+    t3_widths = [4860, 1500, 1500, 1500]  # Suma exacta: 9,360 dxa (evita fracturarse en dos páginas)
     t3_aligns = [WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER]
     t3_data = [
-        ["Iniciar sesion con DNI y credenciales cifradas", "Si", "Si", "No"],
-        ["Consultar parcelas y lotes asignados propios", "Si", "Si (todos)", "No"],
-        ["Registrar labores agronomicas en campo offline", "Si", "Si", "No"],
-        ["Capturar y adjuntar evidencias fotograficas", "Si", "Si", "No"],
-        ["Sincronizar cola outbox local hacia el backend", "Si", "Si", "No"],
-        ["Registrar nuevos productores y parcelas en catastro", "No", "Si", "No"],
-        ["Asignar codigos de lote y generar codigos QR", "No", "Si", "No"],
-        ["Auditar, aprobar o rechazar evidencias de campo", "No", "Si", "No"],
-        ["Consultar ficha publica de trazabilidad mediante QR", "Si", "Si", "Si"],
-        ["Exportar informacion a Excel y matrices para SPSS", "No", "Si", "No"],
-        ["Conmutar entorno de datos (Pruebas vs Produccion)", "No", "Si", "No"],
-        ["Activar modo de mantenimiento tecnico del sistema", "No", "Si", "No"],
+        ["Iniciar sesión con DNI y credenciales cifradas", "Sí", "Sí", "No"],
+        ["Consultar parcelas y lotes asignados propios", "Sí", "Sí (todos)", "No"],
+        ["Registrar labores agronómicas en campo offline", "Sí", "Sí", "No"],
+        ["Capturar y adjuntar evidencias fotográficas", "Sí", "Sí", "No"],
+        ["Sincronizar cola outbox local hacia el backend", "Sí", "Sí", "No"],
+        ["Registrar nuevos productores y parcelas en catastro", "No", "Sí", "No"],
+        ["Asignar códigos de lote y generar códigos QR", "No", "Sí", "No"],
+        ["Auditar, aprobar o rechazar evidencias de campo", "No", "Sí", "No"],
+        ["Consultar ficha pública de trazabilidad mediante QR", "Sí", "Sí", "Sí"],
+        ["Exportar información a Excel y matrices para SPSS", "No", "Sí", "No"],
+        ["Conmutar entorno de datos (Pruebas vs Producción)", "No", "Sí", "No"],
+        ["Activar modo de mantenimiento técnico del sistema", "No", "Sí", "No"],
     ]
     create_apa_3line_table(doc, t3_headers, t3_data, t3_widths, t3_aligns)
     add_table_note(
         doc,
-        "Elaboracion propia segun el modelo de control de acceso basado en roles (RBAC) implementado en la arquitectura de seguridad de AGRONEX.",
+        "Elaboración propia según el modelo de control de acceso basado en roles (RBAC) implementado en la arquitectura de seguridad de AGRONEX.",
     )
 
-    # 1.4 Historias de Usuario
+    # 1.4 Historias de Usuario (Salto de pagina coincidente con Vitmaterna p[37])
+    doc.add_page_break()
     add_h2(doc, "1.4 Historias de Usuario")
 
     add_apa_paragraph(
@@ -757,100 +754,100 @@ def build_intro_and_section_1(doc):
     )
 
     # TABLA 4
-    add_table_label_and_title(doc, "Tabla 4", "Catalogo de historias de usuario del sistema AGRONEX")
-    t4_headers = ["ID", "Historia de usuario", "Rol", "Prioridad", "Iteracion"]
+    add_table_label_and_title(doc, "Tabla 4", "Catálogo de historias de usuario del sistema AGRONEX")
+    t4_headers = ["ID", "Historia de usuario", "Rol", "Prioridad", "Iteración"]
     t4_widths = [1152, 4032, 1440, 1296, 1440]  # Suma exacta: 9,360 dxa (0.8 in, 2.8 in, 1.0 in, 0.9 in, 1.0 in)
     t4_aligns = [WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER]
     t4_data = [
         [
             "HU-01",
-            "Iniciar sesion y autenticacion segura con particionado local por DNI",
+            "Iniciar sesión y autenticación segura con particionado local por DNI",
             "Todos (Auth)",
             "Alta",
-            "Iteracion 1 (3 SP)",
+            "Iteración 1 (3 SP)",
         ],
         [
             "HU-02",
-            "Consultar parcelas georreferenciadas y detalle agronomico del lote",
+            "Consultar parcelas georreferenciadas y detalle agronómico del lote",
             "Productor",
             "Alta",
-            "Iteracion 1 (5 SP)",
+            "Iteración 1 (5 SP)",
         ],
         [
             "HU-03",
-            "Registro offline de labores agronomicas con validacion en tiempo real",
+            "Registro offline de labores agronómicas con validación en tiempo real",
             "Productor",
             "Alta",
-            "Iteracion 2 (8 SP)",
+            "Iteración 2 (8 SP)",
         ],
         [
             "HU-04",
-            "Capturar evidencias fotograficas de labores y compresion local",
+            "Capturar evidencias fotográficas de labores y compresión local",
             "Productor",
             "Media",
-            "Iteracion 2 (5 SP)",
+            "Iteración 2 (5 SP)",
         ],
         [
             "HU-05",
-            "Gestion del padron territorial de productores y asignacion de fincas",
+            "Gestión del padrón territorial de productores y asignación de fincas",
             "Administrador",
             "Alta",
-            "Iteracion 2 (5 SP)",
+            "Iteración 2 (5 SP)",
         ],
         [
             "HU-06",
-            "Catastro de parcelas con validacion altitudinal y delimitacion de lotes",
+            "Catastro de parcelas con validación altitudinal y delimitación de lotes",
             "Administrador",
             "Alta",
-            "Iteracion 3 (5 SP)",
+            "Iteración 3 (5 SP)",
         ],
         [
             "HU-07",
-            "Sincronizacion atomica por lotes (Outbox a Snapshot) transaccional",
+            "Sincronización atómica por lotes (Outbox a Snapshot) transaccional",
             "Productor",
             "Alta",
-            "Iteracion 3 (8 SP)",
+            "Iteración 3 (8 SP)",
         ],
         [
             "HU-08",
-            "Trazabilidad publica mediante codigo QR permanente y pasaporte digital",
+            "Trazabilidad pública mediante código QR permanente y pasaporte digital",
             "Consumidor",
             "Alta",
-            "Iteracion 4 (5 SP)",
+            "Iteración 4 (5 SP)",
         ],
         [
             "HU-09",
-            "Auditoria tecnica, revision de evidencias y anulacion logica de lotes",
+            "Auditoría técnica, revisión de evidencias y anulación lógica de lotes",
             "Administrador",
             "Media",
-            "Iteracion 4 (5 SP)",
+            "Iteración 4 (5 SP)",
         ],
         [
             "HU-10",
-            "Tablero ejecutivo territorial e indicadores de rendimiento agricola",
+            "Tablero ejecutivo territorial e indicadores de rendimiento agrícola",
             "Administrador",
             "Media",
-            "Iteracion 4 (5 SP)",
+            "Iteración 4 (5 SP)",
         ],
         [
             "HU-11",
-            "Modulo de investigacion cuasiexperimental y exportacion a matrices SPSS",
+            "Módulo de investigación cuasiexperimental y exportación a matrices SPSS",
             "Administrador",
             "Media",
-            "Iteracion 5 (5 SP)",
+            "Iteración 5 (5 SP)",
         ],
         [
             "HU-12",
-            "Auditoria, telemetria y control de entornos (Pruebas vs Produccion)",
+            "Auditoría, telemetría y control de entornos (Pruebas vs Producción)",
             "Administrador",
             "Media",
-            "Iteracion 5 (5 SP)",
+            "Iteración 5 (5 SP)",
         ],
     ]
     create_apa_3line_table(doc, t4_headers, t4_data, t4_widths, t4_aligns)
     add_table_note(
         doc,
-        "Elaboracion propia segun la tecnica de historias de usuario de la metodologia Extreme Programming.",
+        "Elaboración propia según la técnica de historias de usuario de la metodología Extreme Programming.",
     )
 
     add_apa_paragraph(
@@ -866,136 +863,136 @@ def build_intro_and_section_1(doc):
     add_table_label_and_title(
         doc,
         "Tabla 5",
-        "Historia de usuario HU-01: Iniciar sesion y autenticacion segura con particionado local por DNI",
+        "Historia de usuario HU-01: Iniciar sesión y autenticación segura con particionado local por DNI",
     )
     create_xp_card_table(
         doc,
         hu_id="HU-01",
-        hu_title="Iniciar sesion y autenticacion segura con particionado local por DNI",
+        hu_title="Iniciar sesión y autenticación segura con particionado local por DNI",
         user_role="Productor / Administrador",
         priority="Alta",
         estimated_points="3 (aprox. 1 semana)",
-        iteration="Iteracion 1",
-        description="Como usuario del sistema (productor o administrador), quiero iniciar sesion ingresando mi numero de DNI y contrasena, para acceder a la informacion agronomica de forma segura y trabajar con almacenamiento local particionado.",
+        iteration="Iteración 1",
+        description="Como usuario del sistema (productor o administrador), quiero iniciar sesión ingresando mi número de DNI y contraseña, para acceder a la información agronómica de forma segura y trabajar con almacenamiento local particionado.",
         acceptance_criteria=[
-            "Dado un DNI registrado de 8 digitos y contrasena valida, el sistema verifica las credenciales mediante bcrypt (costo >= 10), emite un token JWT simetrico y carga el Snapshot en AsyncStorage bajo agro_snap_v1_{dni}.",
-            "Dado un intento de acceso con credenciales incorrectas, el sistema responde con codigo HTTP 401 y muestra un mensaje accesible sin revelar si el fallo proviene del usuario o la contrasena.",
-            "Cuando el usuario cierra sesion, el sistema purga el token de memoria y conserva la particion local en disco sin mezclar datos con otros usuarios del mismo dispositivo.",
-            "El aplicativo mantiene la sesion operativa abierta sin solicitar credenciales cuando el terminal se encuentra sin cobertura de red celular en campo.",
+            "Dado un DNI registrado de 8 dígitos y contraseña válida, el sistema verifica las credenciales mediante bcrypt (costo >= 10), emite un token JWT simétrico y carga el Snapshot en AsyncStorage bajo agro_snap_v1_{dni}.",
+            "Dado un intento de acceso con credenciales incorrectas, el sistema responde con código HTTP 401 y muestra un mensaje accesible sin revelar si el fallo proviene del usuario o la contraseña.",
+            "Cuando el usuario cierra sesión, el sistema purga el token de memoria y conserva la partición local en disco sin mezclar datos con otros usuarios del mismo dispositivo.",
+            "El aplicativo mantiene la sesión operativa abierta sin solicitar credenciales cuando el terminal se encuentra sin cobertura de red celular en campo.",
         ],
     )
     add_table_note(
         doc,
-        "Elaboracion propia, segun el formato de ficha de historia de usuario de Extreme Programming.",
+        "Elaboración propia, según el formato de ficha de historia de usuario de Extreme Programming.",
     )
 
     # TABLA 6: Ficha HU-03
     add_table_label_and_title(
         doc,
         "Tabla 6",
-        "Historia de usuario HU-03: Registro offline de labores agronomicas con validacion tecnica en tiempo real",
+        "Historia de usuario HU-03: Registro offline de labores agronómicas con validación técnica en tiempo real",
     )
     create_xp_card_table(
         doc,
         hu_id="HU-03",
-        hu_title="Registro offline de labores agronomicas con validacion tecnica en tiempo real",
-        user_role="Productor Agricola",
+        hu_title="Registro offline de labores agronómicas con validación técnica en tiempo real",
+        user_role="Productor Agrícola",
         priority="Alta",
         estimated_points="8 (aprox. 2 semanas)",
-        iteration="Iteracion 2",
-        description="Como productor de palto Hass, quiero registrar cualquiera de las 7 labores agronomicas directamente en campo sin conexion a internet, para mantener actualizado mi cuaderno de campo digital con respuesta visual en 0 ms.",
+        iteration="Iteración 2",
+        description="Como productor de palto Hass, quiero registrar cualquiera de las 7 labores agronómicas directamente en campo sin conexión a internet, para mantener actualizado mi cuaderno de campo digital con respuesta visual en 0 ms.",
         acceptance_criteria=[
-            "Dado que el dispositivo no tiene senal celular, cuando el productor guarda una labor, el sistema valida los campos mediante Zod y encola la mutacion en la outbox con latencia de 0 ms mediante applyOutbox.",
-            "En labores de COSECHA, el sistema valida que el porcentaje de materia seca sea mayor o igual al 21.5% (RN-03) para calificar como fruto apto para exportacion.",
+            "Dado que el dispositivo no tiene señal celular, cuando el productor guarda una labor, el sistema valida los campos mediante Zod y encola la mutación en la outbox con latencia de 0 ms mediante applyOutbox.",
+            "En labores de COSECHA, el sistema valida que el porcentaje de materia seca sea mayor o igual al 21.5% (RN-03) para calificar como fruto apto para exportación.",
             "El sistema bloquea estrictamente el ingreso de fechas de labor posteriores a la fecha actual en la zona horaria America/Lima conforme a la regla RN-02.",
-            "El formulario exige campos tecnicos obligatorios segun la labor (volumen en riego, formulacion N-P-K en fertilizacion, producto y carencia en sanidad).",
-            "La labor registrada se muestra de inmediato en la linea de tiempo del lote con un distintivo visual de estado pendiente de sincronizacion.",
+            "El formulario exige campos técnicos obligatorios según la labor (volumen en riego, formulación N-P-K en fertilización, producto y carencia en sanidad).",
+            "La labor registrada se muestra de inmediato en la línea de tiempo del lote con un distintivo visual de estado pendiente de sincronización.",
         ],
     )
     add_table_note(
         doc,
-        "Elaboracion propia, segun el formato de ficha de historia de usuario de Extreme Programming.",
+        "Elaboración propia, según el formato de ficha de historia de usuario de Extreme Programming.",
     )
 
     # TABLA 7: Ficha HU-07
     add_table_label_and_title(
         doc,
         "Tabla 7",
-        "Historia de usuario HU-07: Sincronizacion atomica por lotes (Outbox a Snapshot) con resolucion transaccional",
+        "Historia de usuario HU-07: Sincronización atómica por lotes (Outbox a Snapshot) con resolución transaccional",
     )
     create_xp_card_table(
         doc,
         hu_id="HU-07",
-        hu_title="Sincronizacion atomica por lotes (Outbox a Snapshot) con resolucion transaccional",
+        hu_title="Sincronización atómica por lotes (Outbox a Snapshot) con resolución transaccional",
         user_role="Productor / Administrador",
         priority="Alta",
         estimated_points="8 (aprox. 2 semanas)",
-        iteration="Iteracion 3",
-        description="Como productor con labores acumuladas en campo, quiero que el sistema detecte la conexion a internet y sincronice las mutaciones en lote mediante POST /api/sync, para consolidar mis datos en el servidor central sin duplicidades.",
+        iteration="Iteración 3",
+        description="Como productor con labores acumuladas en campo, quiero que el sistema detecte la conexión a internet y sincronice las mutaciones en lote mediante POST /api/sync, para consolidar mis datos en el servidor central sin duplicidades.",
         acceptance_criteria=[
-            "Al detectar conectividad Wi-Fi o movil, el motor empaqueta las acciones locales en ClientAction[] y las remite en lote al endpoint unificado POST /api/sync.",
-            "El backend procesa el lote dentro de una transaccion withTx aislando cada accion con SAVEPOINT action_sp_{index} y deduplicando mediante la tabla applied_actions.",
-            "Si una accion individual falla por validacion, se revierte unicamente su punto de restauracion (SAVEPOINT) respondiendo ok: false, confirmando las acciones validas restantes.",
-            "Al recibir la confirmacion del servidor y el nuevo Snapshot consolidado, el cliente purga de la outbox solo las acciones confirmadas y actualiza el almacenamiento local.",
+            "Al detectar conectividad Wi-Fi o móvil, el motor empaqueta las acciones locales en ClientAction[] y las remite en lote al endpoint unificado POST /api/sync.",
+            "El backend procesa el lote dentro de una transacción withTx aislando cada acción con SAVEPOINT action_sp_{index} y deduplicando mediante la tabla applied_actions.",
+            "Si una acción individual falla por validación, se revierte únicamente su punto de restauración (SAVEPOINT) respondiendo ok: false, confirmando las acciones válidas restantes.",
+            "Al recibir la confirmación del servidor y el nuevo Snapshot consolidado, el cliente purga de la outbox solo las acciones confirmadas y actualiza el almacenamiento local.",
         ],
     )
     add_table_note(
         doc,
-        "Elaboracion propia, segun el formato de ficha de historia de usuario de Extreme Programming.",
+        "Elaboración propia, según el formato de ficha de historia de usuario de Extreme Programming.",
     )
 
     # TABLA 8: Ficha HU-08
     add_table_label_and_title(
         doc,
         "Tabla 8",
-        "Historia de usuario HU-08: Trazabilidad publica mediante codigo QR permanente y token inmutable",
+        "Historia de usuario HU-08: Trazabilidad pública mediante código QR permanente y token inmutable",
     )
     create_xp_card_table(
         doc,
         hu_id="HU-08",
-        hu_title="Trazabilidad publica mediante codigo QR permanente y token inmutable",
-        user_role="Consumidor / Publico / Auditor",
+        hu_title="Trazabilidad pública mediante código QR permanente y token inmutable",
+        user_role="Consumidor / Público / Auditor",
         priority="Alta",
         estimated_points="5 (aprox. 1 semana)",
-        iteration="Iteracion 4",
-        description="Como consumidor o auditor de calidad en destino comercial, quiero escanear el codigo QR impreso en la jaba de palto Hass para consultar el pasaporte digital del lote, verificando su origen geografico, altitud y conformidad tecnica.",
+        iteration="Iteración 4",
+        description="Como consumidor o auditor de calidad en destino comercial, quiero escanear el código QR impreso en la jaba de palto Hass para consultar el pasaporte digital del lote, verificando su origen geográfico, altitud y conformidad técnica.",
         acceptance_criteria=[
-            "Al escanear el codigo QR o acceder a la ruta /trace/[token], el sistema presenta la ficha tecnica de trazabilidad sin exigir credenciales ni autenticacion.",
-            "El portal muestra el codigo inmutable del lote (RN-01), fecha de floracion, altitud de la parcela (2,000 a 3,800 m s.n.m.), variedad Hass y coordenadas GPS.",
-            "La pantalla exhibe la linea de tiempo de labores culturales ejecutadas, destacando la certificacion de materia seca en cosecha (>= 21.5%) y fotos aprobadas.",
-            "El portal permite al consumidor registrar una calificacion cualitativa de retroalimentacion (feedback) que se enlaza de forma segura al lote auditado.",
+            "Al escanear el código QR o acceder a la ruta /trace/[token], el sistema presenta la ficha técnica de trazabilidad sin exigir credenciales ni autenticación.",
+            "El portal muestra el código inmutable del lote (RN-01), fecha de floración, altitud de la parcela (2,000 a 3,800 m s.n.m.), variedad Hass y coordenadas GPS.",
+            "La pantalla exhibe la línea de tiempo de labores culturales ejecutadas, destacando la certificación de materia seca en cosecha (>= 21.5%) y fotos aprobadas.",
+            "El portal permite al consumidor registrar una calificación cualitativa de retroalimentación (feedback) que se enlaza de forma segura al lote auditado.",
         ],
     )
     add_table_note(
         doc,
-        "Elaboracion propia, segun el formato de ficha de historia de usuario de Extreme Programming.",
+        "Elaboración propia, según el formato de ficha de historia de usuario de Extreme Programming.",
     )
 
     # TABLA 9: Ficha HU-12
     add_table_label_and_title(
         doc,
         "Tabla 9",
-        "Historia de usuario HU-12: Auditoria, telemetria y control de entornos (Pruebas vs Produccion Limpia)",
+        "Historia de usuario HU-12: Auditoría, telemetría y control de entornos (Pruebas vs Producción Limpia)",
     )
     create_xp_card_table(
         doc,
         hu_id="HU-12",
-        hu_title="Auditoria, telemetria y control de entornos (Pruebas vs Produccion Limpia)",
+        hu_title="Auditoría, telemetría y control de entornos (Pruebas vs Producción Limpia)",
         user_role="Administrador del Sistema",
         priority="Media",
         estimated_points="5 (aprox. 1 semana)",
-        iteration="Iteracion 5",
-        description="Como administrador del sistema, quiero disponer de un modulo de control para alternar entre el entorno de demostracion experimental (N=14) y produccion limpia, asi como activar el modo mantenimiento y supervisar la telemetria del servidor.",
+        iteration="Iteración 5",
+        description="Como administrador del sistema, quiero disponer de un módulo de control para alternar entre el entorno de demostración experimental (N=14) y producción limpia, así como activar el modo mantenimiento y supervisar la telemetría del servidor.",
         acceptance_criteria=[
-            "Desde la pantalla settings.tsx, el administrador puede conmutar entre el entorno de pruebas cuasiexperimental y produccion limpia tras confirmacion modal explicita.",
-            "Toda conmutacion de entorno o cambio de configuracion se registra de manera inmutable en system_audit_logs con marca de tiempo, usuario y detalle operativo.",
-            "Al activar el modo de mantenimiento tecnico, el backend retorna codigo HTTP 503 a las peticiones de sincronizacion, garantizando que la outbox retenga sus datos.",
-            "El modulo presenta telemetria operativa del tamano de la base de datos, memoria del VPS, total de acciones aplicadas y latencia promedio de respuesta.",
+            "Desde la pantalla settings.tsx, el administrador puede conmutar entre el entorno de pruebas cuasiexperimental y producción limpia tras confirmación modal explícita.",
+            "Toda conmutación de entorno o cambio de configuración se registra de manera inmutable en system_audit_logs con marca de tiempo, usuario y detalle operativo.",
+            "Al activar el modo de mantenimiento técnico, el backend retorna código HTTP 503 a las peticiones de sincronización, garantizando que la outbox retenga sus datos.",
+            "El módulo presenta telemetría operativa del tamaño de la base de datos, memoria del VPS, total de acciones aplicadas y latencia promedio de respuesta.",
         ],
     )
     add_table_note(
         doc,
-        "Elaboracion propia, segun el formato de ficha de historia de usuario de Extreme Programming.",
+        "Elaboración propia, según el formato de ficha de historia de usuario de Extreme Programming.",
     )
 
     # 1.5 Plan de Publicaciones (Iteraciones)
@@ -1014,45 +1011,45 @@ def build_intro_and_section_1(doc):
 
     # TABLA 10
     add_table_label_and_title(doc, "Tabla 10", "Plan de iteraciones del sistema AGRONEX")
-    t10_headers = ["Iteracion", "Historias asignadas", "Objetivos y tareas principales", "Entregable funcional"]
+    t10_headers = ["Iteración", "Historias asignadas", "Objetivos y tareas principales", "Entregable funcional"]
     t10_widths = [1872, 1872, 3816, 1800]  # Suma exacta: 9,360 dxa (1.3 in, 1.3 in, 2.65 in, 1.25 in)
     t10_aligns = [WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.LEFT]
     t10_data = [
         [
-            "1.a Iteracion (2 semanas)",
+            "1.a Iteración (2 semanas)",
             "HU-01, HU-02 (8 SP)",
-            "Configuracion del monorepo, esquema relacional en PostgreSQL 17, arquitectura Dual-Backend (Hono VPS y Cloudflare Edge), autenticacion con JWT y bcrypt, particionado de almacenamiento por DNI y consulta basica de fincas.",
-            "Modulo de autenticacion y visor inicial de parcelas.",
+            "Monorepo, esquema relacional PostgreSQL 17, Dual-Backend (Hono VPS y Edge), JWT y bcrypt, particionado por DNI y consulta de parcelas.",
+            "Módulo de autenticación y visor inicial de parcelas.",
         ],
         [
-            "2.a Iteracion (2 semanas)",
+            "2.a Iteración (2 semanas)",
             "HU-03, HU-04, HU-05 (18 SP)",
-            "Desarrollo del reductor funcional optimista puro applyOutbox (0 ms de latencia), captura de las 7 labores agronomicas, validacion de reglas RN-02 y RN-04, captura y compresion de evidencias fotograficas, y padron de productores.",
-            "Cuaderno de campo digital offline y padron de agricultores.",
+            "Reductor applyOutbox (0 ms), registro de 7 labores, validación RN-02 y RN-04, compresión de evidencias fotográficas y padrón de productores.",
+            "Cuaderno de campo digital offline y padrón de agricultores.",
         ],
         [
-            "3.a Iteracion (2 semanas)",
+            "3.a Iteración (2 semanas)",
             "HU-06, HU-07 (13 SP)",
-            "Catastro georreferenciado con delimitacion de lotes y validacion altitudinal (RN-04), asignacion de codigos inmutables (RN-01), motor de sincronizacion por lotes POST /api/sync con Savepoints e idempotencia.",
-            "Motor de sincronizacion transaccional y catastro territorial.",
+            "Catastro georreferenciado, delimitación de lotes (RN-04), códigos inmutables (RN-01), y sincronización POST /api/sync con Savepoints e idempotencia.",
+            "Motor de sincronización transaccional y catastro territorial.",
         ],
         [
-            "4.a Iteracion (2 semanas)",
+            "4.a Iteración (2 semanas)",
             "HU-08, HU-09, HU-10 (15 SP)",
-            "Portal publico de trazabilidad por codigo QR (/trace/[token]), generacion de etiquetas fisicas para empaque, auditoria tecnica de labores con anulacion logica (RN-05) y tablero ejecutivo territorial con cuatro indicadores.",
-            "Pasaporte digital QR y consola de auditoria agronomica.",
+            "Portal público QR (/trace/[token]), etiquetas de empaque, auditoría de labores con anulación lógica (RN-05) y consola ejecutiva territorial.",
+            "Pasaporte digital QR y consola de auditoría agronómica.",
         ],
         [
-            "5.a Iteracion (2 semanas)",
+            "5.a Iteración (2 semanas)",
             "HU-11, HU-12 (10 SP)",
-            "Modulo de investigacion cuasiexperimental para la tesis (instrumentos pretest y posttest N=14, exportacion SPSS y Excel), conmutador de entornos (Pruebas vs Produccion), modo mantenimiento HTTP 503 y suite de 623 pruebas.",
+            "Módulo cuasiexperimental de investigación (N=14, SPSS y Excel), conmutador de entorno, modo mantenimiento HTTP 503 y suite de pruebas.",
             "Sistema multiplataforma completo desplegado y validado.",
         ],
     ]
     create_apa_3line_table(doc, t10_headers, t10_data, t10_widths, t10_aligns)
     add_table_note(
         doc,
-        "Elaboracion propia con base en la planificacion temporal de iteraciones de Extreme Programming.",
+        "Elaboración propia con base en la planificación temporal de iteraciones de Extreme Programming.",
     )
 
     # 1.6 Diagrama de Casos de Uso General

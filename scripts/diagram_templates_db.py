@@ -8,7 +8,7 @@ a resolucion ultra alta 5K (~5300x4100 px) para los diagramas de base de datos d
 
 Estandares de estetica SQL Server Management Studio (SSMS):
 - Cabecera de tabla sobria en azul institucional #366092 con icono y nombre de entidad
-- Grilla tabular con alternancia estricta de filas: #FFFFFF y #F4F8FC sobre lienzo #F7FAFC
+- Grilla tabular con alternancia estricta de filas: #FFFFFF y #F4F8FC sobre lienzo #FFFFFF
 - Icono de llave dorada para claves primarias (PK)
 - Icono de llave azul para claves foraneas (FK)
 - Conectores ortogonales #5A6E82 con tick en extremo PK (1) y flecha abierta en extremo FK (N)
@@ -30,7 +30,7 @@ COMMON_HEAD = """
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    background: #F7FAFC;
+    background: #FFFFFF;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     color: #1A1A1A;
     -webkit-font-smoothing: antialiased;
@@ -39,15 +39,15 @@ COMMON_HEAD = """
 </style>
 """
 
-GOLD_KEY_SVG = '<svg width="20" height="13" viewBox="0 0 13 9" style="vertical-align:middle;display:inline-block;"><circle cx="3.2" cy="4.5" r="2.6" fill="#DAA520" stroke="#8B6508" stroke-width="0.7"/><circle cx="3.2" cy="4.5" r="1" fill="#FFFFFF"/><path d="M 5.8 4.5 L 11.5 4.5 L 11.5 7 L 10 7 L 10 4.5 L 8.6 4.5 L 8.6 7 L 7.3 7 L 7.3 4.5" fill="none" stroke="#8B6508" stroke-width="1.1"/><path d="M 5.8 4.5 L 11.3 4.5 L 11.3 6.8 L 10.2 6.8 L 10.2 4.5 L 8.8 4.5 L 8.8 6.8 L 7.5 6.8 L 7.5 4.5" fill="none" stroke="#DAA520" stroke-width="0.7"/></svg>'
+GOLD_KEY_SVG = '<svg class="ssms-key-icon" width="20" height="13" viewBox="0 0 13 9" style="vertical-align:middle;display:inline-block;"><circle cx="3.2" cy="4.5" r="2.6" fill="#DAA520" stroke="#8B6508" stroke-width="0.7"/><circle cx="3.2" cy="4.5" r="1" fill="#FFFFFF"/><path d="M 5.8 4.5 L 11.5 4.5 L 11.5 7 L 10 7 L 10 4.5 L 8.6 4.5 L 8.6 7 L 7.3 7 L 7.3 4.5" fill="none" stroke="#8B6508" stroke-width="1.1"/><path d="M 5.8 4.5 L 11.3 4.5 L 11.3 6.8 L 10.2 6.8 L 10.2 4.5 L 8.8 4.5 L 8.8 6.8 L 7.5 6.8 L 7.5 4.5" fill="none" stroke="#DAA520" stroke-width="0.7"/></svg>'
 
-BLUE_KEY_SVG = '<svg width="20" height="13" viewBox="0 0 13 9" style="vertical-align:middle;display:inline-block;"><circle cx="3.2" cy="4.5" r="2.6" fill="#366092" stroke="#1F3A5F" stroke-width="0.7"/><circle cx="3.2" cy="4.5" r="1" fill="#FFFFFF"/><path d="M 5.8 4.5 L 11.5 4.5 L 11.5 7 L 10 7 L 10 4.5 L 8.6 4.5 L 8.6 7 L 7.3 7 L 7.3 4.5" fill="none" stroke="#1F3A5F" stroke-width="1.1"/><path d="M 5.8 4.5 L 11.3 4.5 L 11.3 6.8 L 10.2 6.8 L 10.2 4.5 L 8.8 4.5 L 8.8 6.8 L 7.5 6.8 L 7.5 4.5" fill="none" stroke="#366092" stroke-width="0.7"/></svg>'
+BLUE_KEY_SVG = '<svg class="ssms-inf-icon" width="20" height="13" viewBox="0 0 13 9" style="vertical-align:middle;display:inline-block;"><circle cx="3.2" cy="4.5" r="2.6" fill="#366092" stroke="#1F3A5F" stroke-width="0.7"/><circle cx="3.2" cy="4.5" r="1" fill="#FFFFFF"/><path d="M 5.8 4.5 L 11.5 4.5 L 11.5 7 L 10 7 L 10 4.5 L 8.6 4.5 L 8.6 7 L 7.3 7 L 7.3 4.5" fill="none" stroke="#1F3A5F" stroke-width="1.1"/><path d="M 5.8 4.5 L 11.3 4.5 L 11.3 6.8 L 10.2 6.8 L 10.2 4.5 L 8.8 4.5 L 8.8 6.8 L 7.5 6.8 L 7.5 4.5" fill="none" stroke="#366092" stroke-width="0.7"/></svg>'
 
 SSMS_STYLES = """
   .canvas-container {
     width: 2650px;
     height: 2050px;
-    background: #F7FAFC;
+    background: #FFFFFF;
     border: none;
     box-shadow: none;
     display: flex;
@@ -76,7 +76,7 @@ SSMS_STYLES = """
     width: 2594px;
     height: 1910px;
     position: relative;
-    background: #F7FAFC;
+    background: #FFFFFF;
   }
   .ssms-table {
     position: absolute;
@@ -287,7 +287,7 @@ def get_html_figura_09() -> str:
     height: 2050px;
     padding: 0;
     margin: 0;
-    background: #F7FAFC;
+    background: #FFFFFF;
   }}
 {SSMS_STYLES}
 </style>
@@ -622,7 +622,7 @@ def get_html_figura_10() -> str:
     height: 2050px;
     padding: 0;
     margin: 0;
-    background: #F7FAFC;
+    background: #FFFFFF;
   }}
 {SSMS_STYLES}
 </style>
@@ -980,7 +980,7 @@ def get_html_figura_11() -> str:
     height: 2050px;
     padding: 0;
     margin: 0;
-    background: #F7FAFC;
+    background: #FFFFFF;
   }}
 {SSMS_STYLES}
 </style>

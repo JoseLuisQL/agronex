@@ -140,9 +140,9 @@ def test_headings_and_structure(doc: docx.Document):
 
 
 def test_tables_and_formatting(doc: docx.Document):
-    print("[5/8] Verificando Tablas 1 a 19 y formatos APA / XP Grid (VAL-DOCX-002, VAL-DOCX-003, VAL-DOCX-004, VAL-DOCX-005)...")
-    if len(doc.tables) != 19:
-        raise AssertionError(f"Se esperaban exactamente 19 tablas, pero se encontraron {len(doc.tables)}")
+    print("[5/8] Verificando 26 tablas totales (19 formales APA / XP Grid + 7 layout móvil) (VAL-DOCX-002, VAL-DOCX-003, VAL-DOCX-004, VAL-DOCX-005)...")
+    if len(doc.tables) != 26:
+        raise AssertionError(f"Se esperaban exactamente 26 tablas (19 formales + 7 layout móvil), pero se encontraron {len(doc.tables)}")
 
     full_text = "\n".join([p.text for p in doc.paragraphs])
     for t_num in range(1, 20):
@@ -194,7 +194,7 @@ def test_tables_and_formatting(doc: docx.Document):
         card_text = " ".join([cell.text for row in t_card.rows for cell in row.cells])
         if expected_hu not in card_text:
             raise AssertionError(f"Ficha {idx + 1} debe contener '{expected_hu}'")
-        if "Criterios de aceptacion" not in card_text:
+        if "Criterios de aceptaci" not in card_text:
             raise AssertionError(f"Ficha {idx + 1} no incluye criterios de aceptacion")
 
     # Verificar Tabla 10: Plan de Iteraciones (5 iteraciones)
@@ -203,7 +203,7 @@ def test_tables_and_formatting(doc: docx.Document):
         raise AssertionError(f"Tabla 10 debe tener 6 filas (1 cabecera + 5 iteraciones), tiene {len(t10.rows)}")
     t10_text = " ".join([cell.text for row in t10.rows for cell in row.cells])
     for it_num in range(1, 6):
-        phrase = f"{it_num}.a Iteracion"
+        phrase = f"{it_num}.a Iteraci"
         if phrase not in t10_text:
             raise AssertionError(f"Iteracion no encontrada en Tabla 10: '{phrase}'")
 
@@ -249,8 +249,16 @@ def test_tables_and_formatting(doc: docx.Document):
         if tech not in t16_text:
             raise AssertionError(f"Tecnologia no encontrada en Tabla 16: '{tech}'")
 
-    # Verificar Tabla 17: Resumen cuantitativo de pruebas (Bun Test)
-    t17 = doc.tables[16]
+    # Verificar 7 Tablas invisibles de layout para capturas moviles (Indices 16 a 22)
+    layout_tables = doc.tables[16:23]
+    if len(layout_tables) != 7:
+        raise AssertionError(f"Se esperaban 7 tablas de layout de capturas moviles, se encontraron {len(layout_tables)}")
+    for l_idx, lt in enumerate(layout_tables, start=1):
+        if len(lt.rows) != 1 or len(lt.columns) != 2:
+            raise AssertionError(f"Tabla de layout {l_idx} debe tener 1 fila y 2 columnas, tiene {len(lt.rows)}x{len(lt.columns)}")
+
+    # Verificar Tabla 17: Resumen cuantitativo de pruebas (Bun Test) -> Index 23
+    t17 = doc.tables[23]
     if len(t17.rows) != 13:  # 1 cabecera + 11 suites + 1 fila resumen total
         raise AssertionError(f"Tabla 17 debe tener 13 filas (cabecera + 11 suites + total), tiene {len(t17.rows)}")
     t17_text = " ".join([cell.text for row in t17.rows for cell in row.cells])
@@ -260,8 +268,8 @@ def test_tables_and_formatting(doc: docx.Document):
     if "applyOutbox.test.ts" not in full_text:
         raise AssertionError("Snippet de prueba 'applyOutbox.test.ts' no referenciado en el texto")
 
-    # Verificar Tabla 18: Verificaciones de seguridad y robustez API REST
-    t18 = doc.tables[17]
+    # Verificar Tabla 18: Verificaciones de seguridad y robustez API REST -> Index 24
+    t18 = doc.tables[24]
     if len(t18.rows) != 9:  # 1 cabecera + 8 verificaciones de seguridad
         raise AssertionError(f"Tabla 18 debe tener 9 filas (1 cabecera + 8 verificaciones), tiene {len(t18.rows)}")
     t18_text = " ".join([cell.text for row in t18.rows for cell in row.cells])
@@ -269,8 +277,8 @@ def test_tables_and_formatting(doc: docx.Document):
         if sec_term not in t18_text:
             raise AssertionError(f"Termino de seguridad no encontrado en Tabla 18: '{sec_term}'")
 
-    # Verificar Tabla 19: Pruebas de aceptacion de HUs en campo
-    t19 = doc.tables[18]
+    # Verificar Tabla 19: Pruebas de aceptacion de HUs en campo -> Index 25
+    t19 = doc.tables[25]
     if len(t19.rows) != 8:  # 1 cabecera + 7 pruebas de aceptacion
         raise AssertionError(f"Tabla 19 debe tener 8 filas (1 cabecera + 7 pruebas), tiene {len(t19.rows)}")
     t19_text = " ".join([cell.text for row in t19.rows for cell in row.cells])
@@ -281,7 +289,7 @@ def test_tables_and_formatting(doc: docx.Document):
         if field_term not in full_text:
             raise AssertionError(f"Termino de validacion de campo no encontrado en el texto: '{field_term}'")
 
-    print("      OK: Tablas 1 a 19 verificadas con datos exhaustivos y formatos exactos APA / XP Grid.")
+    print("      OK: 26 tablas verificadas (14 APA 3-lineas + 5 XP Grid + 7 layout de capturas moviles) con datos exhaustivos.")
 
 
 def test_figures_and_captions(doc: docx.Document):

@@ -24,6 +24,7 @@ from docx_helpers import (
     add_table_note,
     create_apa_3line_table,
     add_figure_with_image_and_note,
+    add_figure_with_dual_mobile_table_and_note,
 )
 
 
@@ -33,29 +34,16 @@ def build_section_3_coding(doc):
     # ========================================================================
     # 3. CODIFICACION (FASE 3 XP)
     # ========================================================================
+    doc.add_page_break()
     add_h1(doc, "3. Codificacion")
 
     add_apa_paragraph(
         doc,
         "La fase de codificacion en Extreme Programming constituye el nucleo donde las decisiones de "
-        "diseno se materializan en software ejecutable mediante practicas rigurosas de ingenieria. En "
-        "AGRONEX se adoptaron las directivas fundamentales de XP propuestas por Beck (2000): programacion en "
-        "parejas (Pair Programming), estandares uniformes de codificacion (Coding Standards), desarrollo "
-        "guiado por pruebas (Test-Driven Development - TDD), diseno simple y propiedad colectiva del codigo. "
-        "La programacion en parejas reunio de manera permanente a especialistas en desarrollo de software con "
-        "expertos en agronomia del valle de Andarapa, permitiendo validar las reglas de negocio en tiempo real "
-        "directamente en el codigo fuente."
-    )
-
-    add_apa_paragraph(
-        doc,
-        "Los estandares de codificacion impusieron una politica de cero tolerancia al tipo any en TypeScript, "
-        "asegurando tipado estricto de extremo a extremo desde los contratos compartidos en packages/contracts "
-        "hasta los controladores de base de datos. Asimismo, se establecio una arquitectura inmutable para el "
-        "manejo de estado en el cliente, donde las mutaciones offline no alteran directamente el objeto en "
-        "memoria sino que generan proyecciones optimistas mediante funciones puras. En los apartados siguientes "
-        "se presenta la organizacion del codigo, el stack tecnologico formal, los fragmentos medulares del sistema "
-        "y el catalogo completo de interfaces graficas construidas."
+        "diseno se materializan en software ejecutable mediante practicas rigurosas de ingenieria: programacion "
+        "en parejas (Pair Programming), estandares de codificacion sin tipo any en TypeScript, desarrollo "
+        "guiado por pruebas (TDD) y diseno simple (Beck, 2000; Beck & Andres, 2004). En los siguientes apartados "
+        "se detallan el stack tecnologico, la estructura del codigo, los fragmentos medulares y las pantallas del sistema."
     )
 
     # ------------------------------------------------------------------------
@@ -65,20 +53,17 @@ def build_section_3_coding(doc):
 
     add_apa_paragraph(
         doc,
-        "La seleccion tecnologica de AGRONEX obedece a criterios de rendimiento nativo, capacidad de "
-        "ejecucion offline y portabilidad entre dispositivos moviles Android y navegadores web modernos. Se "
-        "evitaron librerias sobrecargadas o generadores de codigo pesados, priorizando dependencias probadas de "
-        "alta velocidad de ejecucion y bajo consumo de memoria. En la Tabla 16 se sintetiza el stack tecnologico "
-        "oficial y aprobado para las capas de frontend, backend, base de datos y validacion de datos."
+        "La seleccion tecnologica de AGRONEX prioriza rendimiento nativo, soporte offline radical y portabilidad "
+        "simetrica entre el aplicativo Movil Android APK y el portal Web Escritorio SPA. En la Tabla 16 se sintetiza el stack tecnologico."
     )
 
     # TABLA 16
     add_table_label_and_title(
         doc,
         "Tabla 16",
-        "Stack tecnologico del sistema multiplataforma AGRONEX",
+        "Stack tecnológico del sistema multiplataforma AGRONEX",
     )
-    t16_headers = ["Capa Arquitectonica", "Tecnologia / Libreria", "Version", "Rol en el Sistema"]
+    t16_headers = ["Capa Arquitectónica", "Tecnología / Librería", "Versión", "Rol en el Sistema"]
     t16_widths = [2016, 2160, 1152, 4032]  # Suma exacta: 9,360 dxa (1.4 in, 1.5 in, 0.8 in, 2.8 in)
     t16_aligns = [WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT]
     t16_data = [
@@ -86,13 +71,13 @@ def build_section_3_coding(doc):
             "Frontend Multiplataforma",
             "Expo SDK",
             "v54.0.0",
-            "Framework integral para compilacion nativa de Android APK y despliegue Web SPA.",
+            "Framework integral para compilación nativa de Android APK y despliegue Web SPA.",
         ],
         [
             "Frontend Multiplataforma",
             "React Native",
             "v0.81.5",
-            "Motor de renderizado de componentes nativos con puente de ejecucion de alto rendimiento.",
+            "Motor de renderizado de componentes nativos con puente de ejecución de alto rendimiento.",
         ],
         [
             "Enrutamiento Declarativo",
@@ -101,16 +86,16 @@ def build_section_3_coding(doc):
             "Enrutamiento basado en archivos con soporte para rutas agrupadas por rol (app/).",
         ],
         [
-            "Estado y Cache de Red",
+            "Estado y Caché de Red",
             "TanStack Query",
             "v5.0.0",
-            "Gestion asincrona de cache, reintentos de red e invalidacion reactiva de consultas.",
+            "Gestión asíncrona de caché, reintentos de red e invalidación reactiva de consultas.",
         ],
         [
             "Contexto Modular",
             "@nkzw/create-context-hook",
             "v1.1.0",
-            "Gestion de contexto modular para sesion, sincronizacion outbox y conmutacion de temas.",
+            "Gestión de contexto modular para sesión, sincronización outbox y conmutación de temas.",
         ],
         [
             "Persistencia Local",
@@ -119,22 +104,22 @@ def build_section_3_coding(doc):
             "Almacenamiento seguro particionado por DNI (agro_snap_v1_{dni}) para soporte offline total.",
         ],
         [
-            "Iconografia Vectorial",
+            "Iconografía Vectorial",
             "Lucide React Native",
             "v0.475.0",
-            "Iconografia profesional con trazo uniforme de 1.5 pt en cumplimiento de Cero Emojis.",
+            "Iconografía profesional con trazo uniforme de 1.5 pt en cumplimiento de Cero Emojis.",
         ],
         [
-            "Animacion y Gestos",
+            "Animación y Gestos",
             "React Native Reanimated",
             "v3.16.0",
-            "Fisica de resortes en hilo de UI respetando preferencias de movimiento reducido.",
+            "Física de resortes en hilo de UI respetando preferencias de movimiento reducido.",
         ],
         [
             "Backend VPS Runtime",
             "Bun",
             "v1.2.0+",
-            "Runtime rapido para servidor web Hono y ejecucion de pruebas de contratos y reglas.",
+            "Runtime rápido para servidor web Hono y ejecución de pruebas de contratos y reglas.",
         ],
         [
             "Framework Web Backend",
@@ -152,7 +137,7 @@ def build_section_3_coding(doc):
             "Driver Nativo SQL",
             "pg (node-postgres)",
             "v8.13.0",
-            "Pool de conexiones de alto desempeno con helper withTx para control de savepoints.",
+            "Pool de conexiones de alto desempeño con helper withTx para control de savepoints.",
         ],
         [
             "Backend Serverless Edge",
@@ -161,28 +146,28 @@ def build_section_3_coding(doc):
             "Actor stateful AgronexStore para redundancia distribuida y baja latencia de borde.",
         ],
         [
-            "Validacion de Datos",
+            "Validación de Datos",
             "Zod",
             "v3.24.0",
-            "Esquemas de validacion estricta y sincronica para reglas de negocio RN-01 a RN-05.",
+            "Esquemas de validación estricta y sincrónica para reglas de negocio RN-01 a RN-05.",
         ],
         [
             "Lenguaje Unificado",
             "TypeScript",
             "v5.8.0",
-            "Tipado estricto end-to-end garantizando cero uso de any en toda la base de codigo.",
+            "Tipado estricto end-to-end garantizando cero uso de any en toda la base de código.",
         ],
         [
             "Motor de Pruebas",
             "Bun Test",
             "Integrado",
-            "Suite de ejecucion para 623 pruebas unitarias, contratos y simulaciones de campo.",
+            "Suite de ejecución para 623 pruebas unitarias, contratos y simulaciones de campo.",
         ],
     ]
     create_apa_3line_table(doc, t16_headers, t16_data, t16_widths, t16_aligns)
     add_table_note(
         doc,
-        "Elaboracion propia. Detalla las versiones y funciones de cada tecnologia aprobada en el stack inmutable de AGRONEX.",
+        "Elaboración propia. Detalla las versiones y funciones de cada tecnología aprobada en el stack inmutable de AGRONEX.",
     )
 
     add_apa_paragraph(
@@ -231,23 +216,8 @@ def build_section_3_coding(doc):
 
     add_apa_paragraph(
         doc,
-        "Con el proposito de evidenciar la implementacion practica de los patrones arquitectonicos y las "
-        "reglas de negocio aprobadas para el proyecto, a continuacion se analizan cuatro fragmentos de codigo "
-        "fuente medulares: el reductor optimista inmutable, la validacion estricta de reglas agronomicas, el "
-        "despachador transaccional con Savepoints y el middleware simetrico de autenticacion JWT."
-    )
-
-    # 3.2.1 Reductor Funcional Optimista Puro
-    add_h3(doc, "3.2.1 Reductor Funcional Optimista Puro (applyOutbox.ts)")
-
-    add_apa_paragraph(
-        doc,
-        "El archivo applyOutbox.ts alberga la funcion pura responsable de proporcionar 0 ms de latencia "
-        "visual en campo. Cada vez que el productor interactua con la interfaz registrando o modificando "
-        "una labor, la accion se encola en outbox y se ejecuta el reductor: este toma una copia profunda del "
-        "Snapshot base consolidado y le proyecta secuencialmente las mutaciones locales pendientes, "
-        "devolviendo una nueva estructura inmutable sin mutar el estado anterior. En la Figura 14 se presenta "
-        "el fragmento de codigo del reductor funcional."
+        "A continuacion se presentan fragmentos representativos del codigo fuente del sistema, "
+        "los cuales materializan los patrones de arquitectura offline-first, validacion y seguridad."
     )
 
     # FIGURA 14
@@ -260,18 +230,10 @@ def build_section_3_coding(doc):
         width_inches=5.0,
     )
 
-    # 3.2.2 Validacion Estricta de Reglas Agronomicas
-    add_h3(doc, "3.2.2 Validacion Estricta de Reglas Agronomicas (validation.ts)")
-
     add_apa_paragraph(
         doc,
-        "Las cinco reglas de negocio agronomico de Andarapa (RN-01 a RN-05) se implementaron formalmente "
-        "en el paquete unificado packages/contracts utilizando esquemas Zod. Esto garantiza que la misma regla "
-        "se ejecute de forma simetrica tanto en el cliente durante la captura offline como en el servidor antes "
-        "de persistir en PostgreSQL 17. En particular, se validan la inmutabilidad de codigos de lote (RN-01), "
-        "la prohibicion de fechas futuras en zona horaria America/Lima (RN-02), el umbral de materia seca "
-        "mayor o igual al 21.5% para cosecha exportable (RN-03), el rango altitudinal de 2,000 a 3,800 m s.n.m. (RN-04) "
-        "y la anulacion logica obligatoria para lotes con historial (RN-05). La Figura 15 exhibe estas reglas."
+        "El codigo de la Figura 15 muestra la implementacion de las reglas agronomicas (RN-01 a RN-05) "
+        "mediante esquemas Zod en TypeScript, ejecutadas de forma simetrica en cliente y servidor."
     )
 
     # FIGURA 15
@@ -284,18 +246,10 @@ def build_section_3_coding(doc):
         width_inches=5.0,
     )
 
-    # 3.2.3 Despachador Transaccional con Savepoints
-    add_h3(doc, "3.2.3 Despachador Transaccional con Savepoints y Deduplicacion (actions.ts)")
-
     add_apa_paragraph(
         doc,
-        "En el archivo server/src/routes/actions.ts se encuentra el motor de sincronizacion backend. Para "
-        "garantizar que un lote de 20 acciones no sea abortado en su totalidad si una sola accion presenta "
-        "un conflicto de validacion, cada ClientAction se aísla dentro de un SAVEPOINT action_sp_${index}. El "
-        "despachador consulta la tabla applied_actions con el UUID de la accion; si ya fue procesada, responde "
-        "ok: true de inmediato sin duplicar inserciones. Si es nueva, ejecuta la operacion SQL y marca la "
-        "accion. Si ocurre un fallo, ejecuta ROLLBACK TO SAVEPOINT devolviendo un error clasificado en "
-        "errorKind sin afectar al resto de mutaciones. En la Figura 16 se expone este fragmento."
+        "El codigo de la Figura 16 muestra el despachador transaccional con Savepoints y deduplicacion, "
+        "que aisla cada accion en PostgreSQL 17 garantizando idempotencia en applied_actions."
     )
 
     # FIGURA 16
@@ -308,17 +262,10 @@ def build_section_3_coding(doc):
         width_inches=5.0,
     )
 
-    # 3.2.4 Middleware de Autenticacion Simetrica JWT
-    add_h3(doc, "3.2.4 Middleware de Autenticacion Simetrica JWT (auth.middleware.ts)")
-
     add_apa_paragraph(
         doc,
-        "El archivo server/src/middleware/auth.middleware.ts implementa la verificacion de seguridad para "
-        "todas las rutas protegidas. Extrae el token de portador (Bearer) del encabezado Authorization o el "
-        "token de sesion X-AGRO-Token, valida la firma criptografica utilizando la variable de entorno "
-        "JWT_SECRET, e inyecta en el contexto de Hono el objeto de usuario con su rol RBAC correspondiente. "
-        "Este patron se replica simetricamente en el actor Cloudflare Durable Objects, impidiendo accesos no "
-        "autorizados a nivel de borde. La Figura 17 muestra el codigo del middleware."
+        "El codigo de la Figura 17 muestra el middleware de autenticacion simetrica JWT, que verifica "
+        "el token de portador e inyecta el rol RBAC del usuario protegiendo los endpoints del sistema."
     )
 
     # FIGURA 17
@@ -334,31 +281,14 @@ def build_section_3_coding(doc):
     # ------------------------------------------------------------------------
     # 3.3 Interfaces de Usuario Desarrolladas
     # ------------------------------------------------------------------------
+    doc.add_page_break()
     add_h2(doc, "3.3 Interfaces de Usuario Desarrolladas")
 
     add_apa_paragraph(
         doc,
-        "El sistema AGRONEX implementa una arquitectura de interfaz de usuario de simetria dual multiplataforma, "
-        "articulada en dos entornos operacionales complementarios: una aplicacion Movil Android nativa (APK para "
-        "productores en campo) y una aplicacion Web Responsive de escritorio (SPA para administracion territorial en "
-        "pantallas >=1024 px). Ambas soluciones comparten el sistema «Andean Botanical Precision» bajo normas de cero "
-        "emojis, cero em-dashes, iconografia Lucide de 1.5 pt y areas tactiles de 44x44 px. En campo, la version Movil "
-        "Android opera bajo Offline-First con AsyncStorage particionado por DNI, reductor puro applyOutbox (0 ms de "
-        "latencia), camara y GPS. En gabinete, la version Web Responsive activa DesktopSidebar (260 px) y contenedor "
-        "max-w-7xl para catastro WGS84, regla RN-04, padron, investigacion SPSS/Excel, control de entorno y trazabilidad "
-        "QR. A continuacion se describen las 9 interfaces funcionales sobre lienzo blanco puro."
-    )
-
-    # 3.3.1 Inicio de Sesion
-    add_h3(doc, "3.3.1 Pantalla de Inicio de Sesion y Acceso por Roles (Movil y Escritorio)")
-
-    add_apa_paragraph(
-        doc,
-        "La pantalla de inicio de sesion (app/(auth)/login.tsx) gestiona la autenticacion y el control RBAC. En la "
-        "aplicacion Movil Android (APK), los agricultores ingresan con DNI y contrasena, disponiendo de un selector de "
-        "cuentas demostrativas que agiliza capacitaciones en campo sin digitacion compleja. En la aplicacion Web Responsive "
-        "de escritorio, los supervisores acceden mediante un portal web de alta resolucion con validacion criptografica "
-        "JWT, redireccion automatica por rol y selector de tema claro y oscuro. En la Figura 18 se exhibe esta interfaz dual."
+        "Como resultado de la codificacion se construyeron las interfaces con simetria dual entre Movil Android APK "
+        "y Web Escritorio SPA bajo el diseno Andean Botanical Precision con estricta politica de cero emojis y cero em-dashes. "
+        "La Figura 18 presenta la pantalla de inicio de sesion (app/(auth)/login.tsx) con control de acceso por roles."
     )
 
     # FIGURA 18
@@ -371,121 +301,95 @@ def build_section_3_coding(doc):
         width_inches=4.4,
     )
 
-    # 3.3.2 Consola del Productor y Cuaderno de Campo
-    add_h3(doc, "3.3.2 Consola Principal del Productor y Cuaderno de Campo Digital (Movil y Escritorio)")
-
     add_apa_paragraph(
         doc,
-        "La consola del productor (app/(productor)/index.tsx) y el visor de lote (app/(productor)/lot/[id].tsx) conforman "
-        "el cuaderno digital. En la aplicacion Movil Android (APK), el productor dispone de un tablero tactil con resumen "
-        "de parcelas, telemetria de conectividad y accesos rapidos de 44x44 px para registrar labores. En la aplicacion "
-        "Web Responsive de escritorio, los supervisores inspeccionan el expediente agronomico del predio: variedad Hass, "
-        "patron portainjerto, arboles, codigo inmutable RN-01 y token QR permanente. La Figura 19 ilustra ambas pantallas."
+        "La Figura 19 presenta la consola en el terminal Movil Android APK y el cuaderno digital en Web Escritorio SPA "
+        "con visor de lote, token QR inmutable (RN-01) y resumen agronomico de predios en Andarapa."
     )
 
     # FIGURA 19
-    add_figure_with_image_and_note(
+    add_figure_with_dual_mobile_table_and_note(
         doc=doc,
         label_text="Figura 19",
-        title_text="Interfaz de consola del productor y cuaderno de campo digital (Movil Android APK y Web Escritorio SPA)",
-        image_filename="figura_19.png",
-        note_text="Capturas de pantalla reales sobre lienzo blanco puro. Composicion dual: (a) [Movil Android APK] consola del productor en campo (app/(productor)/index.tsx), y (b) [Web Escritorio SPA] cuaderno de campo con visor de lote y QR (app/(productor)/lot/[id].tsx).",
-        width_inches=5.2,
+        title_text="Interfaz de consola del productor y cuaderno de campo digital",
+        image_a_filename="figura_19_a.png",
+        image_b_filename="figura_19_b.png",
+        note_text="Capturas de pantalla reales sobre lienzo blanco puro. A la izquierda: consola del productor con resumen de predios (app/(productor)/index.tsx); a la derecha: cuaderno de campo con visor de lote y token QR (app/(productor)/lot/[id].tsx).",
+        width_inches=2.70,
     )
-
-    # 3.3.3 Registro de Labor y Evidencia Fotografica
-    add_h3(doc, "3.3.3 Registro de Labores Agronomicas y Captura de Evidencias Fotograficas")
 
     add_apa_paragraph(
         doc,
-        "El formulario modal (app/(productor)/register-activity.tsx) documenta las siete labores tecnicas de palto Hass. "
-        "En la aplicacion Movil Android (APK), los campos se adaptan dinamicamente y validan con Zod dosis, volumenes y materia "
-        "seca RN-03 (>= 21.5%), capturando fotos con camara y GPS directo. En la aplicacion Web Responsive de escritorio, los "
-        "auditores examinan las evidencias en alta definicion con estampa temporal de campo. La Figura 20 muestra este modulo."
+        "La Figura 20 muestra el registro de labores agronomicas y la captura de evidencias fotograficas "
+        "con validacion de materia seca RN-03 (>= 21.5%) y metadatos de georreferenciacion."
     )
 
     # FIGURA 20
-    add_figure_with_image_and_note(
+    add_figure_with_dual_mobile_table_and_note(
         doc=doc,
         label_text="Figura 20",
-        title_text="Interfaz de registro de labor agronomica y captura de evidencia fotografica (Movil Android APK y Web Escritorio SPA)",
-        image_filename="figura_20.png",
-        note_text="Capturas reales de app/(productor)/register-activity.tsx sobre lienzo blanco puro. Composicion dual: (a) [Movil Android APK] formulario modal de 7 labores, y (b) [Web Escritorio SPA] visor de evidencias fotograficas con metadatos GPS.",
-        width_inches=5.2,
+        title_text="Interfaz de registro de labor agronomica y captura de evidencia fotografica",
+        image_a_filename="figura_20_a.png",
+        image_b_filename="figura_20_b.png",
+        note_text="Capturas de pantalla reales sobre lienzo blanco puro. A la izquierda: formulario modal con validación de 7 labores de campo; a la derecha: captura y auditoría de evidencias fotográficas con georreferenciación.",
+        width_inches=2.70,
     )
-
-    # 3.3.4 Cola de Sincronizacion Fuera de Linea
-    add_h3(doc, "3.3.4 Cola de Sincronizacion Fuera de Linea e Inspeccion Tecnica de Evidencias")
 
     add_apa_paragraph(
         doc,
-        "La pantalla de cola fuera de linea (app/(productor)/offline-queue.tsx) otorga control sobre las transacciones locales. "
-        "En la aplicacion Movil Android (APK), el productor monitorea las tarjetas Outbox en AsyncStorage con reintentos backoff y "
-        "envio manual forzado al conectar a red. En la aplicacion Web Responsive de escritorio, los auditores usan el modal "
-        "EvidenceInspectModal.tsx para verificar nitidez, hash criptografico y geolocalizacion. La Figura 21 expone estas vistas."
+        "La Figura 21 presenta la cola de sincronizacion fuera de linea (Outbox) con politicas FIFO "
+        "en AsyncStorage y la inspeccion tecnica de evidencias fotograficas."
     )
 
     # FIGURA 21
-    add_figure_with_image_and_note(
+    add_figure_with_dual_mobile_table_and_note(
         doc=doc,
         label_text="Figura 21",
-        title_text="Interfaz de cola de sincronizacion fuera de linea y detalle del lote (Movil Android APK y Web Escritorio SPA)",
-        image_filename="figura_21.png",
-        note_text="Capturas de pantalla reales sobre lienzo blanco puro. Composicion dual: (a) [Movil Android APK] cola Outbox FIFO y telemetria de red (app/(productor)/offline-queue.tsx), y (b) [Web Escritorio SPA] modal de inspeccion tecnica de evidencias.",
-        width_inches=5.2,
+        title_text="Interfaz de cola de sincronizacion fuera de linea y detalle del lote",
+        image_a_filename="figura_21_a.png",
+        image_b_filename="figura_21_b.png",
+        note_text="Capturas de pantalla reales sobre lienzo blanco puro. A la izquierda: bandeja local Outbox con políticas FIFO de reintento; a la derecha: modal de inspección técnica de evidencias y control de calidad.",
+        width_inches=2.70,
     )
-
-    # 3.3.5 Consola Territorial y Padron de Productores
-    add_h3(doc, "3.3.5 Consola Territorial y Padron Oficial de Productores en Escritorio y Movil")
 
     add_apa_paragraph(
         doc,
-        "La gobernanza del valle se gestiona desde app/(admin)/index.tsx y app/(admin)/producers.tsx. En la aplicacion Web "
-        "Responsive de escritorio, el tablero activa DesktopSidebar y contenedor max-w-7xl con indicadores clave: productores, "
-        "parcelas, lotes y porcentaje de labores auditadas. En la aplicacion Movil Android (APK), los directivos en recorrido rural "
-        "consultan el padron en lista tactil compacta para supervision in situ. En la Figura 22 se presentan ambas consolas."
+        "La Figura 22 muestra el padron oficial en Movil Android APK y la consola ejecutiva territorial "
+        "en Web Escritorio SPA con KPIs agronomicos de la muestra de productores de Andarapa (N=14)."
     )
 
     # FIGURA 22
-    add_figure_with_image_and_note(
+    add_figure_with_dual_mobile_table_and_note(
         doc=doc,
         label_text="Figura 22",
-        title_text="Interfaz de consola ejecutiva territorial y padron de productores del rol administrador (Web Escritorio SPA y Movil Android APK)",
-        image_filename="figura_22.png",
-        note_text="Capturas reales sobre lienzo blanco puro. Composicion dual: (a) [Web Escritorio SPA] tablero de mando territorial con KPIs (app/(admin)/index.tsx), y (b) [Movil Android APK] padron oficial de productores de Andarapa (app/(admin)/producers.tsx).",
-        width_inches=5.2,
+        title_text="Interfaz de consola ejecutiva territorial y padron de productores del rol administrador",
+        image_a_filename="figura_22_a.png",
+        image_b_filename="figura_22_b.png",
+        note_text="Capturas de pantalla reales sobre lienzo blanco puro. A la izquierda: consola territorial con tablero de mando y KPIs; a la derecha: padrón oficial de productores de Andarapa (N=14).",
+        width_inches=2.70,
     )
-
-    # 3.3.6 Catastro Georreferenciado y Administracion de Lotes
-    add_h3(doc, "3.3.6 Catastro Georreferenciado de Parcelas y Administracion de Lotes")
 
     add_apa_paragraph(
         doc,
-        "La administracion predial opera en app/(admin)/parcels.tsx y lots.tsx. En la aplicacion Movil Android (APK), el agrónomo "
-        "registra vertices y altitud con el chip GPS del movil, ejecutando la regla RN-04 (2,000 a 3,800 m s.n.m.). En la aplicacion "
-        "Web Responsive de escritorio, los tecnicos usan el selector cartografico interactivo MapPickerModal.tsx en gabinete, trazando "
-        "poligonos WGS84, asignando codigos inmutables y generando tokens QR. En la Figura 23 se visualiza esta administracion predial."
+        "La Figura 23 presenta el catastro georreferenciado de parcelas con validacion altitudinal RN-04 "
+        "y el selector cartografico interactivo para delimitacion predial y asignacion de lotes."
     )
 
     # FIGURA 23
-    add_figure_with_image_and_note(
+    add_figure_with_dual_mobile_table_and_note(
         doc=doc,
         label_text="Figura 23",
-        title_text="Interfaz de catastro de parcelas georreferenciadas y gestion de lotes (Movil Android APK y Web Escritorio SPA)",
-        image_filename="figura_23.png",
-        note_text="Capturas de pantalla reales sobre lienzo blanco puro. Composicion dual: (a) [Movil Android APK] captura GPS en terreno con validacion altitudinal RN-04 (app/(admin)/parcels.tsx), y (b) [Web Escritorio SPA] selector cartografico interactivo (MapPickerModal.tsx).",
-        width_inches=5.2,
+        title_text="Interfaz de catastro de parcelas georreferenciadas y gestion de lotes",
+        image_a_filename="figura_23_a.png",
+        image_b_filename="figura_23_b.png",
+        note_text="Capturas de pantalla reales sobre lienzo blanco puro. A la izquierda: registro de coordenadas GPS en terreno con validación altitudinal RN-04; a la derecha: selector cartográfico interactivo para delimitación predial.",
+        width_inches=2.70,
     )
-
-    # 3.3.7 Investigacion Cientifica y Exportacion SPSS/Excel
-    add_h3(doc, "3.3.7 Modulo de Investigacion Cientifica y Motores de Exportacion SPSS/Excel")
 
     add_apa_paragraph(
         doc,
-        "El modulo de investigacion cientifica (app/(admin)/research.tsx) opera en la aplicacion Web Responsive de escritorio a "
-        "ancho completo, respaldando el rigor academico de la tesis en Andarapa. Registra las evaluaciones pretest y posttest de "
-        "los 14 productores de la muestra en trazabilidad y gestion, e integra motores analiticos que generan matrices directas para "
-        "IBM SPSS (.sps) y hojas de calculo Excel (.xlsx) para pruebas inferenciales de Wilcoxon. En la Figura 24 se aprecia este panel."
+        "La Figura 24 muestra el modulo de investigacion cientifica con la matriz cuasiexperimental N=14 "
+        "(pretest y posttest) y los motores de exportacion directa a IBM SPSS (.sps) y hojas Excel (.xlsx)."
     )
 
     # FIGURA 24
@@ -498,44 +402,36 @@ def build_section_3_coding(doc):
         width_inches=4.4,
     )
 
-    # 3.3.8 Configuracion del Sistema y Conmutador de Entorno
-    add_h3(doc, "3.3.8 Configuracion del Sistema, Conmutador de Entorno y Seguridad Transaccional")
-
     add_apa_paragraph(
         doc,
-        "La consola de configuracion (app/(admin)/settings.tsx) centraliza el control del sistema. En la aplicacion Web Responsive "
-        "de escritorio, permite alternar temas, activar modo mantenimiento (HTTP 503 para proteger la cola Outbox movil) y conmutar "
-        "transaccionalmente entre el entorno demostrativo y produccion limpia. En la aplicacion Movil Android (APK), operaciones criticas "
-        "requieren confirmacion modal con rollback seguro y registro indeleble en system_audit_logs. La Figura 25 exhibe este modulo."
+        "La Figura 25 presenta el panel de configuracion del sistema, el conmutador de entorno (Pruebas vs "
+        "Produccion Limpia) y el modo de mantenimiento tecnico con proteccion transaccional HTTP 503."
     )
 
     # FIGURA 25
-    add_figure_with_image_and_note(
+    add_figure_with_dual_mobile_table_and_note(
         doc=doc,
         label_text="Figura 25",
-        title_text="Interfaz de configuracion del sistema y conmutador de entorno (Web Escritorio SPA y Movil Android APK)",
-        image_filename="figura_25.png",
-        note_text="Capturas reales de app/(admin)/settings.tsx sobre lienzo blanco puro. Composicion dual: (a) [Web Escritorio SPA] panel de configuracion y conmutador de entorno, y (b) [Movil Android APK] dialogo de confirmacion con proteccion transaccional.",
-        width_inches=5.2,
+        title_text="Interfaz de configuracion del sistema y conmutador de entorno",
+        image_a_filename="figura_25_a.png",
+        image_b_filename="figura_25_b.png",
+        note_text="Capturas de pantalla reales sobre lienzo blanco puro. A la izquierda: panel de configuración y conmutador de entorno; a la derecha: diálogo modal de confirmación con protección transaccional y modo mantenimiento.",
+        width_inches=2.70,
     )
-
-    # 3.3.9 Portal Publico de Trazabilidad QR y Pasaporte Digital
-    add_h3(doc, "3.3.9 Portal Publico de Trazabilidad QR y Pasaporte Digital Interactivo")
 
     add_apa_paragraph(
         doc,
-        "El portal publico (app/trace/[token].tsx) materializa la transparencia comercial del palto Hass. Accesible sin credenciales "
-        "al escanear el codigo QR del empaque, en la aplicacion Web Responsive de escritorio expone la ficha de certificacion con el "
-        "sello de materia seca exportable (RN-03 >= 21.5%) y mapa de cultivo. En terminales moviles Android, despliega el pasaporte "
-        "digital interactivo con bitacora de labores, fotos de campo y formulario de retroalimentacion. La Figura 26 presenta esta vista."
+        "La Figura 26 exhibe el portal publico de trazabilidad por codigo QR y el pasaporte digital "
+        "interactivo con sello de certificacion de materia seca exportable (RN-03 >= 21.5%) y bitacora de labores."
     )
 
     # FIGURA 26
-    add_figure_with_image_and_note(
+    add_figure_with_dual_mobile_table_and_note(
         doc=doc,
         label_text="Figura 26",
-        title_text="Interfaz publica de trazabilidad por escaneo de codigo QR y pasaporte digital (Web Escritorio SPA y Movil Android APK)",
-        image_filename="figura_26.png",
-        note_text="Capturas de pantalla reales de app/trace/[token].tsx sobre lienzo blanco puro. Composicion dual: (a) [Web Escritorio SPA] ficha publica con sello de certificacion de materia seca RN-03, y (b) [Movil Android APK] pasaporte digital interactivo con evidencias.",
-        width_inches=5.2,
+        title_text="Interfaz publica de trazabilidad por escaneo de codigo QR y pasaporte digital",
+        image_a_filename="figura_26_a.png",
+        image_b_filename="figura_26_b.png",
+        note_text="Capturas de pantalla reales sobre lienzo blanco puro. A la izquierda: ficha pública con sello de certificación exportable de materia seca RN-03; a la derecha: pasaporte digital interactivo con bitácora de labores y evidencias.",
+        width_inches=2.70,
     )
