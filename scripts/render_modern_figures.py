@@ -178,8 +178,8 @@ def render_html_to_png(
         if std_val < 5.0:
             raise ValueError(f"La imagen {output_path.name} parece estar en blanco (std={std_val:.2f})")
 
-        if not (1800 <= w <= 2000):
-            print(f"ADVERTENCIA: Ancho {w}px fuera de rango 1800-2000px en {output_path.name}")
+        if not (1800 <= w <= 2000 or 5200 <= w <= 5500):
+            print(f"ADVERTENCIA: Ancho {w}px fuera de rango (1800-2000px o 5200-5500px) en {output_path.name}")
 
         if dpi_x < 290:
             raise ValueError(f"DPI menor a 300 ({dpi_x}) en {output_path.name}")
@@ -255,21 +255,21 @@ def render_figura_08(out_dir: Path) -> Dict[str, Any]:
 
 
 def render_figura_09(out_dir: Path) -> Dict[str, Any]:
-    """Figura 9: Modelo conceptual entidad-relacion (ER) con estetica realista de Microsoft SQL Server (SSMS)."""
+    """Figura 9: Modelo conceptual entidad-relacion (ER) con estetica exacta de Microsoft SQL Server (SSMS) en resolucion 5K (5300x4100 px)."""
     html = get_html_figura_09()
-    return render_html_to_png(html, out_dir / "figura_09.png", viewport_width=975, viewport_height=740)
+    return render_html_to_png(html, out_dir / "figura_09.png", viewport_width=2650, viewport_height=2050, scale=2)
 
 
 def render_figura_10(out_dir: Path) -> Dict[str, Any]:
-    """Figura 10: Modelo logico relacional en 3FN con estetica realista de Microsoft SQL Server (SSMS)."""
+    """Figura 10: Modelo logico relacional en 3FN con estetica exacta de Microsoft SQL Server (SSMS) en resolucion 5K (5300x4100 px)."""
     html = get_html_figura_10()
-    return render_html_to_png(html, out_dir / "figura_10.png", viewport_width=975, viewport_height=780)
+    return render_html_to_png(html, out_dir / "figura_10.png", viewport_width=2650, viewport_height=2050, scale=2)
 
 
 def render_figura_11(out_dir: Path) -> Dict[str, Any]:
-    """Figura 11: Modelo fisico en PostgreSQL 17 con estetica realista de Microsoft SQL Server (SSMS)."""
+    """Figura 11: Modelo fisico en PostgreSQL 17 con estetica exacta de Microsoft SQL Server (SSMS) en resolucion 5K (5300x4100 px)."""
     html = get_html_figura_11()
-    return render_html_to_png(html, out_dir / "figura_11.png", viewport_width=975, viewport_height=800)
+    return render_html_to_png(html, out_dir / "figura_11.png", viewport_width=2650, viewport_height=2050, scale=2)
 
 
 def render_figura_28(out_dir: Path) -> Dict[str, Any]:
@@ -357,8 +357,12 @@ def verify_all_28_figures(out_dir: Path) -> bool:
             aspect = f"{w/h:.2f}:1"
             print(f"[PASS] {fname:14s} | {w:4d}x{h:4d} px ({aspect:7s}) | {dpi_x:3d} DPI | std={std_val:5.2f}")
 
-            if not (1800 <= w <= 2000):
-                print(f"  [WARN] Ancho fuera de rango: {w}px", file=sys.stderr)
+            if num in (9, 10, 11):
+                if not (5200 <= w <= 5500):
+                    print(f"  [WARN] Ancho 5K fuera de rango: {w}px", file=sys.stderr)
+            else:
+                if not (1800 <= w <= 2000):
+                    print(f"  [WARN] Ancho fuera de rango: {w}px", file=sys.stderr)
             if dpi_x < 290:
                 print(f"  [FAIL] DPI menor a 300: {dpi_x}", file=sys.stderr)
                 all_ok = False

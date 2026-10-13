@@ -49,9 +49,13 @@ def test_verify_diagram_dpi_and_dimensions():
             dpi_info = im.info.get("dpi", (0, 0))
             dpi_x = round(dpi_info[0]) if dpi_info else 0
 
-            # Validar ancho (1800 a 2000 px)
-            if not (1800 <= w <= 2000):
-                errors.append(f"{fname}: Ancho {w}px fuera del rango permitido (1800-2000px)")
+            # Validar ancho (1800 a 2000 px para estandar; 5200 a 5500 px para modelos de base de datos 5K SSMS)
+            if num in (9, 10, 11):
+                if not (5200 <= w <= 5500):
+                    errors.append(f"{fname}: Ancho 5K {w}px fuera del rango permitido (5200-5500px)")
+            else:
+                if not (1800 <= w <= 2000):
+                    errors.append(f"{fname}: Ancho {w}px fuera del rango permitido (1800-2000px)")
 
             # Validar DPI (>= 290)
             if dpi_x < 290:
@@ -71,7 +75,65 @@ def test_verify_diagram_dpi_and_dimensions():
             print(f"  - {err}", file=sys.stderr)
         sys.exit(1)
 
-    print("\n=== TODOS LOS DIAGRAMAS CUMPLEN LAS ESPECIFICACIONES (300 DPI, 1950px, PNG) ===")
+    print("\n=== TODOS LOS DIAGRAMAS CUMPLEN LAS ESPECIFICACIONES (300 DPI, 1950px / 5K, PNG) ===")
+
+
+def test_verify_vertical_mobile_screens():
+    """Verifica que las capturas móviles verticales individuales cumplan 1082x2423 px y 300 DPI."""
+    vertical_files = [
+        "figura_18_mobile.png",
+        "figura_19_a.png", "figura_19_b.png",
+        "figura_20_a.png", "figura_20_b.png",
+        "figura_21_a.png", "figura_21_b.png",
+        "figura_22_a.png", "figura_22_b.png",
+        "figura_23_a.png", "figura_23_b.png",
+        "figura_24_mobile.png",
+        "figura_25_a.png", "figura_25_b.png",
+        "figura_26_a.png", "figura_26_b.png",
+    ]
+    errors = []
+    print("\n=== Iniciando verificacion de capturas moviles verticales (1082x2423 px, 300 DPI) ===")
+
+    for fname in vertical_files:
+        fpath = FIGURES_DIR / fname
+        if not fpath.exists():
+            errors.append(f"Archivo inexistente: {fpath}")
+            continue
+
+        try:
+            with Image.open(fpath) as im:
+                if im.format != "PNG":
+                    errors.append(f"{fname}: Formato invalido ({im.format}), se requiere PNG")
+                im.verify()
+        except Exception as e:
+            errors.append(f"{fname}: Fallo al verificar integridad estructural: {e}")
+            continue
+
+        with Image.open(fpath) as im:
+            w, h = im.size
+            dpi_info = im.info.get("dpi", (0, 0))
+            dpi_x = round(dpi_info[0]) if dpi_info else 0
+
+            if not (1080 <= w <= 1084 and 2420 <= h <= 2426):
+                errors.append(f"{fname}: Dimensiones {w}x{h} px fuera de 1082x2423 px")
+
+            if dpi_x < 290:
+                errors.append(f"{fname}: DPI {dpi_x} insuficiente (requerido >= 300)")
+
+            arr = np.array(im.convert("RGB"))
+            std_val = float(np.std(arr))
+            if std_val < 5.0:
+                errors.append(f"{fname}: Imagen en blanco detectada (std={std_val:.2f})")
+
+            print(f"[PASS] {fname:22s} Dimensiones: {w}x{h} px | DPI: {dpi_x} | std: {std_val:.2f}")
+
+    if errors:
+        print("\n=== ERRORES EN CAPTURAS VERTICALES ===", file=sys.stderr)
+        for err in errors:
+            print(f"  - {err}", file=sys.stderr)
+        sys.exit(1)
+
+    print("\n=== TODAS LAS CAPTURAS VERTICALES CUMPLEN 1082x2423 px Y 300 DPI ===")
 
 
 def test_verify_zero_emojis_and_emdashes():
@@ -111,6 +173,7 @@ def test_verify_zero_emojis_and_emdashes():
 
 def main():
     test_verify_diagram_dpi_and_dimensions()
+    test_verify_vertical_mobile_screens()
     test_verify_zero_emojis_and_emdashes()
 
 

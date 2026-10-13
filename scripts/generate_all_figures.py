@@ -1479,6 +1479,7 @@ try:
         generate_figura_24,
         generate_figura_25,
         generate_figura_26,
+        generate_vertical_mobile_screens,
     )
 except ImportError:
     from database_and_code_figures import (
@@ -1503,6 +1504,7 @@ except ImportError:
         generate_figura_24,
         generate_figura_25,
         generate_figura_26,
+        generate_vertical_mobile_screens,
     )
 
 # Importar motor moderno Chromium si esta disponible
@@ -1587,6 +1589,13 @@ def main():
             print(f"[SKIP] Figura {num:02d}: No implementada en esta fase", file=sys.stderr)
 
     print(f"\nExito total: {len(results)} figuras generadas y validadas con Pillow a 300 DPI.")
+
+    # Generar automaticamente capturas verticales de UI si se generaron las figuras de UI
+    ui_figures_requested = any(n in fig_nums for n in range(18, 27))
+    if ui_figures_requested:
+        print("\n--- Generando capturas móviles verticales (1082x2423 px a 300 DPI) para maquetación DOCX ---")
+        vert_res = generate_vertical_mobile_screens(out_dir)
+        print(f"[OK] {len(vert_res)} capturas móviles individuales generadas exitosamente en {out_dir}")
 
 
 if __name__ == "__main__":
