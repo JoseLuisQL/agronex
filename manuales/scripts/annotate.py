@@ -55,7 +55,6 @@ def annotate_role(role: str):
     with open(json_path, "r", encoding="utf-8") as f:
         data = json.load(f)
 
-    font = get_font(13)
     generated_count = 0
 
     print(f"\n=== Anotando capturas para el rol: {role.upper()} ===")
@@ -75,6 +74,12 @@ def annotate_role(role: str):
             draw = ImageDraw.Draw(overlay)
             img_w, img_h = base_img.size
 
+            # Escala adaptable segun resolucion (escritorio >= 1000px vs movil < 1000px)
+            is_desktop = img_w >= 1000
+            badge_radius = 16 if is_desktop else 12
+            font = get_font(15 if is_desktop else 13)
+            box_width = 3
+
             for b in boxes:
                 n = b.get("n", 1)
                 x = int(b.get("x", 0))
@@ -92,10 +97,9 @@ def annotate_role(role: str):
                 # Borde sutil blanco de fondo para contraste sobre fondos oscuros
                 draw.rounded_rectangle([(x1 - 1, y1 - 1), (x2 + 1, y2 + 1)], radius=6, outline=(255, 255, 255, 180), width=1)
                 # Borde principal de alto contraste
-                draw.rounded_rectangle([(x1, y1), (x2, y2)], radius=6, outline=(*CALLOUT_COLOR, 240), width=3)
+                draw.rounded_rectangle([(x1, y1), (x2, y2)], radius=6, outline=(*CALLOUT_COLOR, 240), width=box_width)
 
                 # 2. Dibujar circulo con numero de llamada (Badge)
-                badge_radius = 12
                 # Posicion por defecto: esquina superior izquierda del recuadro
                 bx = max(badge_radius + 2, min(x1, img_w - badge_radius - 4))
                 by = max(badge_radius + 2, min(y1, img_h - badge_radius - 4))

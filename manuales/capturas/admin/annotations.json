@@ -1,0 +1,119 @@
+[
+  {
+    "imagen": "01-login.png",
+    "cajas": [
+      { "n": 1, "x": 552, "y": 344, "w": 336, "h": 44, "label": "Campo Documento de Identidad (DNI) del Administrador" },
+      { "n": 2, "x": 552, "y": 429, "w": 336, "h": 43, "label": "Campo Contraseña de acceso con caracteres enmascarados" },
+      { "n": 3, "x": 552, "y": 490, "w": 336, "h": 45, "label": "Botón principal Ingresar al Sistema" },
+      { "n": 4, "x": 725, "y": 560, "w": 163, "h": 65, "label": "Acceso rápido Administrador para entornos de verificación" }
+    ]
+  },
+  {
+    "imagen": "02-panel.png",
+    "cajas": [
+      { "n": 1, "x": 8, "y": 10, "w": 245, "h": 880, "label": "Barra lateral de navegación ejecutiva con módulos del sistema y perfil" },
+      { "n": 2, "x": 265, "y": 10, "w": 1160, "h": 60, "label": "Cabecera territorial con altitud distrital, clima y sincronización" },
+      { "n": 3, "x": 265, "y": 150, "w": 1160, "h": 110, "label": "Tarjetas de indicadores clave (KPI): Productores, Parcelas, Árboles y Materia Seca" },
+      { "n": 4, "x": 265, "y": 280, "w": 1160, "h": 300, "label": "Secciones de Padrón Territorial y módulo de Auditoría de Campo en tiempo real" }
+    ]
+  },
+  {
+    "imagen": "03-productores.png",
+    "cajas": [
+      { "n": 1, "x": 1325, "y": 10, "w": 100, "h": 45, "label": "Botón Nuevo para registro y empadronamiento de agricultores" },
+      { "n": 2, "x": 265, "y": 68, "w": 1160, "h": 90, "label": "Métricas del padrón territorial (14 productores, 5 comunidades, 1 parcelas, 1 lotes)" },
+      { "n": 3, "x": 265, "y": 170, "w": 1160, "h": 105, "label": "Barra de búsqueda textual y filtros rápidos por comunidad" },
+      { "n": 4, "x": 265, "y": 295, "w": 1160, "h": 590, "label": "Tabla catastral de productores con acciones Ver Ficha, Editar y Baja" }
+    ]
+  },
+  {
+    "imagen": "04-parcelas.png",
+    "cajas": [
+      { "n": 1, "x": 1325, "y": 10, "w": 100, "h": 45, "label": "Botón Nuevo para alta catastral de parcelas georreferenciadas" },
+      { "n": 2, "x": 265, "y": 68, "w": 1160, "h": 90, "label": "Métricas catastrales: superficie total y validación de altitud RN-04" },
+      { "n": 3, "x": 265, "y": 170, "w": 1160, "h": 105, "label": "Motor de búsqueda y filtros de estado catastral" },
+      { "n": 4, "x": 265, "y": 295, "w": 1160, "h": 150, "label": "Registro de Parcela Chuspi Alta (2,850 m s.n.m.) con acciones de gestión" }
+    ]
+  },
+  {
+    "imagen": "05-lotes-qr.png",
+    "cajas": [
+      { "n": 1, "x": 265, "y": 68, "w": 1160, "h": 90, "label": "Indicadores de lotes: densidad de plantación y emisión de pasaportes QR RN-01" },
+      { "n": 2, "x": 265, "y": 170, "w": 1160, "h": 105, "label": "Buscador de lotes por código inmutable RN-01 y estado agronómico" },
+      { "n": 3, "x": 265, "y": 295, "w": 1160, "h": 110, "label": "Registro catastral de LOTE-AND-001 con titular Don Fortunato Quispe" },
+      { "n": 4, "x": 1270, "y": 340, "w": 45, "h": 40, "label": "Botón de acción Ver código QR para apertura del Pasaporte Digital del lote" }
+    ]
+  },
+  {
+    "imagen": "05b-modal-qr.png",
+    "cajas": [
+      { "n": 1, "x": 500, "y": 130, "w": 440, "h": 120, "label": "Cabecera del Pasaporte QR con certificación ISO/IEC 18004 y norma RN-01" },
+      { "n": 2, "x": 560, "y": 250, "w": 320, "h": 250, "label": "Código QR bidimensional de alta densidad para trazabilidad pública" },
+      { "n": 3, "x": 580, "y": 515, "w": 280, "h": 100, "label": "Controles de exportación: Copiar URL, Descargar PNG y botón Ver Ficha" },
+      { "n": 4, "x": 530, "y": 625, "w": 380, "h": 130, "label": "Ficha técnica del lote con variedad Hass, altitud y Token UUID inmutable" }
+    ]
+  },
+  {
+    "imagen": "06-usuarios.png",
+    "cajas": [
+      { "n": 1, "x": 265, "y": 68, "w": 1160, "h": 90, "label": "Resumen de gobernanza RBAC: 8 cuentas, 1 administrador y 7 productores" },
+      { "n": 2, "x": 265, "y": 170, "w": 1160, "h": 105, "label": "Motor de búsqueda y filtros por rol institucional y estado de cuenta" },
+      { "n": 3, "x": 265, "y": 325, "w": 1160, "h": 65, "label": "Cuenta de Administrador Agrícola con privilegios totales de consola" },
+      { "n": 4, "x": 1090, "y": 338, "w": 330, "h": 40, "label": "Acciones de seguridad: Restablecer Contraseña, Editar y Permisos" }
+    ]
+  },
+  {
+    "imagen": "07-investigacion.png",
+    "cajas": [
+      { "n": 1, "x": 265, "y": 68, "w": 1160, "h": 98, "label": "Tarjetas de variables científicas: Variable Dependiente, Variable Independiente y SUS" },
+      { "n": 2, "x": 265, "y": 172, "w": 565, "h": 172, "label": "Panel estadístico de Prueba t Pareada (N=14, t=55.65, p<0.001, d=14.87)" },
+      { "n": 3, "x": 860, "y": 172, "w": 565, "h": 172, "label": "Centro de exportación científica: descarga de Sintaxis .SPS y Matriz .CSV" },
+      { "n": 4, "x": 265, "y": 360, "w": 1160, "h": 525, "label": "Matriz experimental completa con evaluaciones Pretest, Postest y deltas" }
+    ]
+  },
+  {
+    "imagen": "08-configuracion.png",
+    "cajas": [
+      { "n": 1, "x": 445, "y": 75, "w": 810, "h": 120, "label": "Control de Modo de Entorno: alternancia entre Pruebas y Producción limpia" },
+      { "n": 2, "x": 445, "y": 205, "w": 810, "h": 115, "label": "Administración de Sedes y Sucursales territoriales de acopio" },
+      { "n": 3, "x": 445, "y": 330, "w": 810, "h": 195, "label": "Control de Modo de Mantenimiento con interruptor de pausa de sincronización" },
+      { "n": 4, "x": 445, "y": 535, "w": 810, "h": 100, "label": "Selector de Preferencia de Tema visual (Claro, Oscuro, Automático)" }
+    ]
+  },
+  {
+    "imagen": "08b-configuracion-telemetria.png",
+    "cajas": [
+      { "n": 1, "x": 445, "y": 240, "w": 810, "h": 190, "label": "Módulo de Modo de Mantenimiento y mensaje personalizado de campo" },
+      { "n": 2, "x": 445, "y": 445, "w": 810, "h": 105, "label": "Selector de Tema visual corporativo (Claro, Oscuro, Automático)" },
+      { "n": 3, "x": 445, "y": 560, "w": 810, "h": 205, "label": "Configuración de efectos sonoros y restablecimiento de guías de uso" },
+      { "n": 4, "x": 445, "y": 775, "w": 810, "h": 120, "label": "Monitor de Telemetría y Salud del Sistema con diagnóstico Bun, Postgres y latencia" }
+    ]
+  },
+  {
+    "imagen": "09-trazabilidad-publica.png",
+    "cajas": [
+      { "n": 1, "x": 75, "y": 75, "w": 615, "h": 410, "label": "Ficha agronómica del lote con validación RN-03 (Materia Seca 23.4%)" },
+      { "n": 2, "x": 690, "y": 75, "w": 655, "h": 410, "label": "Visor satelital georreferenciado con coordenadas WGS84 y altitud RN-04" },
+      { "n": 3, "x": 75, "y": 500, "w": 615, "h": 200, "label": "Pasaporte QR con token criptográfico inmutable y canal de contacto" },
+      { "n": 4, "x": 690, "y": 500, "w": 655, "h": 390, "label": "Bitácora pública de labores auditadas (Cosecha, Poda, Riego) y evidencias" }
+    ]
+  },
+  {
+    "imagen": "09b-inspeccion-evidencia.png",
+    "cajas": [
+      { "n": 1, "x": 500, "y": 185, "w": 440, "h": 95, "label": "Modal de Inspección de Evidencia con distintivo de Evidencia Verificada" },
+      { "n": 2, "x": 515, "y": 290, "w": 410, "h": 170, "label": "Visualizador fotográfico de la labor agronómica registrada en campo" },
+      { "n": 3, "x": 515, "y": 475, "w": 410, "h": 170, "label": "Metadatos técnicos: lote, fecha de captura, sincronización y auditoría" },
+      { "n": 4, "x": 855, "y": 658, "w": 68, "h": 44, "label": "Botón Cerrar para retornar a la ficha pública de trazabilidad" }
+    ]
+  },
+  {
+    "imagen": "10-confirmar-cierre-sesion.png",
+    "cajas": [
+      { "n": 1, "x": 515, "y": 370, "w": 410, "h": 55, "label": "Diálogo modal de confirmación de salida con icono de seguridad" },
+      { "n": 2, "x": 515, "y": 430, "w": 410, "h": 35, "label": "Aviso de seguridad sobre persistencia local de registros" },
+      { "n": 3, "x": 535, "y": 472, "w": 170, "h": 42, "label": "Botón Cancelar para mantener la sesión activa en consola" },
+      { "n": 4, "x": 715, "y": 472, "w": 180, "h": 42, "label": "Botón Cerrar Sesión en color rojo de confirmación de salida" }
+    ]
+  }
+]
