@@ -91,12 +91,12 @@ def get_html_figura_01() -> str:
     justify-content: space-between;
     align-items: center;
     width: 100%;
-    height: 108px;
+    height: 136px;
     position: relative;
   }}
   .phase-box {{
     width: 172px;
-    height: 106px;
+    height: 132px;
     border-radius: 6px;
     border: 1.2px solid;
     padding: 3px 5px;
@@ -107,10 +107,10 @@ def get_html_figura_01() -> str:
     z-index: 2;
   }}
   .phase-pill {{
-    font-size: 7.8px;
+    font-size: 9.5px;
     font-weight: 700;
     text-align: center;
-    padding: 2px 4px;
+    padding: 3.5px 6px;
     border-radius: 4px;
     color: #FFFFFF;
     margin-bottom: 3px;
@@ -122,14 +122,14 @@ def get_html_figura_01() -> str:
     gap: 1.5px;
   }}
   .bullet-item {{
-    font-size: 7.2px;
+    font-size: 8.5px;
     color: #232B25;
     line-height: 1.15;
     display: flex;
     align-items: center;
   }}
   .bullet-item.parenthesis {{
-    font-size: 6.8px;
+    font-size: 7.8px;
     color: #515E53;
     padding-left: 6px;
   }}
@@ -152,7 +152,7 @@ def get_html_figura_01() -> str:
     justify-content: center;
     margin-top: 3px;
     gap: 8px;
-    font-size: 7.4px;
+    font-size: 8.5px;
     font-style: italic;
     font-weight: 600;
     color: #1F6B43;
@@ -161,11 +161,6 @@ def get_html_figura_01() -> str:
 </head>
 <body>
   <div class="card-container">
-    <div class="header">
-      <div class="title">Metodologia Extreme Programming (XP) Adaptada a AGRONEX</div>
-      <div class="subtitle">Ciclo de vida iterativo para trazabilidad y gestion del palto Hass (Andarapa)</div>
-    </div>
-    
     <div class="phases-row">
       <!-- FASE 1 -->
       <div class="phase-box" style="border-color: #1976D2; background: #F4F9FD;">
@@ -315,7 +310,7 @@ def get_html_figura_02() -> str:
   }}
   .diagram-area {{
     width: 935px;
-    height: 875px;
+    height: 935px;
     position: relative;
   }}
   .system-boundary {{
@@ -323,7 +318,7 @@ def get_html_figura_02() -> str:
     left: 175px;
     top: 5px;
     width: 615px;
-    height: 865px;
+    height: 920px;
     border: 1.8px solid #2E6CB5;
     border-radius: 12px;
     background: #FCFDFD;
@@ -356,13 +351,13 @@ def get_html_figura_02() -> str:
     z-index: 10;
   }}
   .actor-title {{
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
     margin-top: 5px;
   }}
   .actor-badge {{
-    font-size: 7.2px;
-    padding: 1.5px 5px;
+    font-size: 8.5px;
+    padding: 2px 6px;
     border-radius: 3px;
     color: #FFFFFF;
     margin-top: 3px;
@@ -389,12 +384,12 @@ def get_html_figura_02() -> str:
     z-index: 8;
   }}
   .uc-code {{
-    font-size: 7.2px;
+    font-size: 8.8px;
     font-weight: 700;
     letter-spacing: 0.2px;
   }}
   .uc-name {{
-    font-size: 7.8px;
+    font-size: 9.8px;
     color: #232B25;
     line-height: 1.15;
   }}
@@ -411,11 +406,6 @@ def get_html_figura_02() -> str:
 </head>
 <body>
   <div class="card-container">
-    <div class="header">
-      <div class="title">Diagrama de Casos de Uso General UML - Sistema AGRONEX</div>
-      <div class="subtitle">3 Actores del Dominio y 16 Casos de Uso con Aislamiento de Canales y Reglas Agronomicas (RN-01 a RN-05)</div>
-    </div>
-    
     <div class="diagram-area">
       <div class="system-boundary">
         <div class="boundary-title">Sistema Multiplataforma AGRONEX</div>
@@ -683,7 +673,7 @@ def get_html_figura_03() -> str:
     position: relative;
   }}
   .subsystem-title {{
-    font-size: 10px;
+    font-size: 12.5px;
     font-weight: 700;
     margin-bottom: 8px;
     display: flex;
@@ -716,7 +706,7 @@ def get_html_figura_03() -> str:
     font-weight: 600;
   }}
   .comp-name {{
-    font-size: 8px;
+    font-size: 10px;
     font-weight: 700;
     color: #232B25;
   }}
@@ -757,11 +747,6 @@ def get_html_figura_03() -> str:
 </head>
 <body>
   <div class="card-container">
-    <div class="header">
-      <div class="title">Diagrama de Componentes UML - Sistema AGRONEX</div>
-      <div class="subtitle">Arquitectura Desacoplada: Frontend Multiplataforma, Backend VPS Bun/Hono, Edge Durable Objects y PostgreSQL 17</div>
-    </div>
-    
     <div class="grid-layout">
       <!-- 1. SUBSISTEMA FRONTEND (TOP-LEFT) -->
       <div class="subsystem-card" style="border-color: #2E6CB5; background: #F4F8FB;">
@@ -1032,7 +1017,7 @@ def get_html_figura_04() -> str:
     flex: 1;
   }}
   .layer-header {{
-    font-size: 9.5px;
+    font-size: 12px;
     font-weight: 700;
     margin-bottom: 6px;
     display: flex;
@@ -1060,12 +1045,12 @@ def get_html_figura_04() -> str:
     margin-bottom: 2px;
   }}
   .sub-desc {{
-    font-size: 7.2px;
+    font-size: 8.5px;
     color: #232B25;
     line-height: 1.2;
   }}
   .layer-note {{
-    font-size: 7px;
+    font-size: 9px;
     font-style: italic;
     font-weight: 600;
   }}
@@ -1090,11 +1075,6 @@ def get_html_figura_04() -> str:
 </head>
 <body>
   <div class="card-container">
-    <div class="header">
-      <div class="title">Arquitectura General por Capas - Sistema AGRONEX</div>
-      <div class="subtitle">Desacoplamiento Estricto: Presentacion, Dominio Offline-First, Servicios Dual-Backend y Persistencia SQL</div>
-    </div>
-    
     <div class="layers-stack">
       <!-- CAPA 1: PRESENTACION -->
       <div class="layer-card" style="border-color: #1976D2; background: #F4F9FD;">
@@ -1227,311 +1207,322 @@ def get_html_figura_05() -> str:
 <head>
 {COMMON_HEAD}
 <style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
-    width: 975px;
-    height: 960px;
-    padding: 0;
-    margin: 0;
+    width: 1950px;
+    height: 1600px;
     background: #FFFFFF;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }}
-  .card-container {{
-    width: 975px;
-    height: 960px;
-    border: none;
-    border-radius: 0;
+  .canvas {{
+    width: 1950px;
+    height: 1600px;
     background: #FFFFFF;
-    box-shadow: none;
+    padding: 24px;
     display: flex;
     flex-direction: column;
-    padding: 10px;
-    position: relative;
   }}
-  .header {{
-    text-align: center;
-    margin-bottom: 8px;
-  }}
-  .title {{
-    font-size: 13px;
-    font-weight: 700;
-    color: #1F3A5F;
-    letter-spacing: 0.3px;
-    text-transform: uppercase;
-  }}
-  .subtitle {{
-    font-size: 9px;
-    font-style: italic;
-    color: #38433A;
-  }}
-  .swimlanes-area {{
-    width: 935px;
-    height: 875px;
-    position: relative;
-    border: 1.2px solid #D2D8D2;
-    border-radius: 8px;
-    background: #FFFFFF;
+  .lanes-container {{
+    width: 1902px;
+    height: 1552px;
     display: flex;
+    border: 2px solid #CBD5E1;
+    border-radius: 12px;
+    position: relative;
+    background: #FFFFFF;
   }}
   .lane {{
     height: 100%;
     position: relative;
-    border-right: 1.2px dashed #D2D8D2;
+    border-right: 2px dashed #CBD5E1;
   }}
   .lane:last-child {{
     border-right: none;
   }}
   .lane-header {{
-    height: 35px;
-    border-bottom: 1.2px solid #D2D8D2;
+    height: 56px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 9.5px;
-    font-weight: 700;
-    letter-spacing: 0.2px;
+    font-size: 23px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    border-bottom: 2px solid #CBD5E1;
   }}
+  .lane-prod {{ width: 630px; }}
+  .lane-prod .lane-header {{ background: #F0FDF4; color: #166534; }}
+  .lane-app {{ width: 660px; }}
+  .lane-app .lane-header {{ background: #F0F9FF; color: #075985; }}
+  .lane-storage {{ width: 612px; }}
+  .lane-storage .lane-header {{ background: #FAF5FF; color: #6B21A8; }}
+
   .act-card {{
     position: absolute;
-    border-radius: 6px;
-    border: 1.2px solid;
-    padding: 6px 8px;
-    text-align: center;
-    font-size: 7.8px;
-    background: #FFFFFF;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    border-radius: 10px;
+    border: 2.2px solid;
+    padding: 12px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     z-index: 10;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.06);
+    background: #FFFFFF;
+  }}
+  .act-title {{
+    font-size: 21px;
+    font-weight: 800;
+    line-height: 1.25;
+  }}
+  .act-sub {{
+    font-size: 15px;
+    font-weight: 500;
+    color: #475569;
+    margin-top: 4px;
     line-height: 1.2;
   }}
-  .diamond {{
+  .card-prod {{
+    border-color: #22C55E;
+  }}
+  .card-prod .act-title {{ color: #15803D; }}
+  .card-app {{
+    border-color: #0284C7;
+  }}
+  .card-app .act-title {{ color: #0369A1; }}
+  .card-storage {{
+    border-color: #A855F7;
+  }}
+  .card-storage .act-title {{ color: #7E22CE; }}
+
+  .decision-node {{
     position: absolute;
-    width: 90px;
-    height: 90px;
-    background: #FFF3E0;
-    border: 1.3px solid #E65100;
+    width: 140px;
+    height: 140px;
+    background: #FEF3C7;
+    border: 2.5px solid #D97706;
     transform: rotate(45deg);
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 10;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    box-shadow: 0 4px 10px rgba(217, 119, 6, 0.15);
   }}
-  .diamond-text {{
+  .decision-inner {{
     transform: rotate(-45deg);
     text-align: center;
-    font-size: 7.2px;
-    font-weight: 700;
-    color: #7C2D12;
-    line-height: 1.15;
-    width: 80px;
+    font-size: 16px;
+    font-weight: 800;
+    color: #92400E;
+    line-height: 1.25;
+    width: 120px;
   }}
-  .start-node {{
+
+  .node-start {{
     position: absolute;
-    width: 22px;
-    height: 22px;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
-    background: #232B25;
+    background: #1E293B;
     z-index: 10;
   }}
-  .end-node {{
+  .node-end {{
     position: absolute;
-    width: 24px;
-    height: 24px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
-    border: 2px solid #232B25;
+    border: 3.5px solid #1E293B;
     background: #FFFFFF;
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 10;
   }}
-  .end-node-inner {{
-    width: 14px;
-    height: 14px;
+  .node-end-inner {{
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
-    background: #232B25;
+    background: #1E293B;
   }}
-  .svg-overlay {{
+  .svg-lines {{
     position: absolute;
     top: 0;
     left: 0;
-    width: 935px;
-    height: 875px;
-    pointer-events: none;
+    width: 1902px;
+    height: 1552px;
     z-index: 5;
+    pointer-events: none;
   }}
 </style>
 </head>
 <body>
-  <div class="card-container">
-    <div class="header">
-      <div class="title">Diagrama de Actividad UML - Registro de Labores de Campo Offline</div>
-      <div class="subtitle">Flujo Operativo de Cuaderno de Campo, Validaciones Agronomicas (RN-02, RN-03) y Proyeccion Optimista (0 ms)</div>
-    </div>
-    
-    <div class="swimlanes-area">
-      <!-- CARRIL 1: PRODUCTOR (320px) -->
-      <div class="lane" style="width: 320px;">
-        <div class="lane-header" style="background: #E8F5E9; color: #1B5E20;">
-          Productor Agricola (Campo Andarapa)
-        </div>
+  <div class="canvas">
+    <div class="lanes-container">
+      <div class="lane lane-prod">
+        <div class="lane-header">Productor Agricola (Campo Andarapa)</div>
+      </div>
+      <div class="lane lane-app">
+        <div class="lane-header">Aplicacion Movil (Expo SDK 54 / React Native)</div>
+      </div>
+      <div class="lane lane-storage">
+        <div class="lane-header">Almacenamiento Local (AsyncStorage Offline)</div>
       </div>
 
-      <!-- CARRIL 2: APP MOVIL (320px) -->
-      <div class="lane" style="width: 320px;">
-        <div class="lane-header" style="background: #E3F2FD; color: #0D47A1;">
-          Aplicacion Movil (Expo SDK 54 / React Native)
-        </div>
+      <!-- NODO INICIO -->
+      <div class="node-start" style="left: 297px; top: 75px;"></div>
+
+      <!-- PASO 1 (Productor) -->
+      <div class="act-card card-prod" style="left: 90px; top: 135px; width: 450px; height: 80px;">
+        <span class="act-title">1. Seleccionar parcela y lote</span>
+        <span class="act-sub">Lote georreferenciado (LOTE-AND-001) - 2,850 m s.n.m. (RN-04)</span>
       </div>
 
-      <!-- CARRIL 3: STORAGE (295px) -->
-      <div class="lane" style="width: 295px;">
-        <div class="lane-header" style="background: #F3E5F5; color: #4A148C;">
-          Almacenamiento Local (AsyncStorage)
-        </div>
+      <!-- PASO 2 (App) -->
+      <div class="act-card card-app" style="left: 710px; top: 135px; width: 500px; height: 80px;">
+        <span class="act-title">2. Cargar ficha tecnica y protocolo</span>
+        <span class="act-sub">Recuperar snapshot local: 7 labores habilitadas para palto Hass</span>
       </div>
 
-      <!-- ELEMENTOS DE FLUJO CARRIL 1 -->
-      <div class="start-node" style="left: 149px; top: 48px;"></div>
-
-      <div class="act-card" style="left: 45px; top: 90px; width: 230px; border-color: #2E7D32;">
-        <div style="font-weight: 700; color: #1B5E20;">1. Seleccionar parcela y lote</div>
-        <div style="color: #38433A;">Lote georreferenciado (LOTE-AND-001)</div>
+      <!-- PASO 3 (Productor) -->
+      <div class="act-card card-prod" style="left: 90px; top: 255px; width: 450px; height: 80px;">
+        <span class="act-title">3. Elegir labor y registrar parametros</span>
+        <span class="act-sub">Fecha de ejecucion, cantidad cosechada, dosis de riego/abono</span>
       </div>
 
-      <div class="act-card" style="left: 45px; top: 155px; width: 230px; border-color: #2E7D32;">
-        <div style="font-weight: 700; color: #1B5E20;">2. Elegir labor agronomica</div>
-        <div style="color: #38433A;">Riego, Poda, Fertilizacion, Cosecha, etc.</div>
+      <!-- ROMBO: ES COSECHA? (App) -->
+      <div class="decision-node" style="left: 890px; top: 225px;">
+        <div class="decision-inner">Es labor COSECHA?</div>
       </div>
 
-      <div class="act-card" style="left: 45px; top: 220px; width: 230px; border-color: #2E7D32;">
-        <div style="font-weight: 700; color: #1B5E20;">3. Ingresar detalles de labor</div>
-        <div style="color: #38433A;">Fecha, dosis, notas tecnicas y captura de foto</div>
+      <!-- RAMA SI COSECHA: MATERIA SECA (Productor) -->
+      <div class="act-card card-prod" style="left: 90px; top: 405px; width: 450px; height: 80px; border-color: #D97706; background: #FFFBEB;">
+        <span class="act-title" style="color: #B45309;">4. Ingresar porcentaje de materia seca</span>
+        <span class="act-sub">Analisis de laboratorio / calibres 14-16 para exportacion</span>
       </div>
 
-      <!-- ROMBO: ES COSECHA -->
-      <div class="diamond" style="left: 115px; top: 295px;">
-        <div class="diamond-text">Es labor COSECHA?</div>
+      <!-- ROMBO: VALIDACION RN-03 Y RN-02 (App) -->
+      <div class="decision-node" style="left: 890px; top: 495px;">
+        <div class="decision-inner">RN-03: MS &gt;= 21.5%<br>y RN-02: Fecha legal?</div>
       </div>
 
-      <!-- RAMA COSECHA: MATERIA SECA -->
-      <div class="act-card" style="left: 20px; top: 415px; width: 130px; border-color: #E65100; background: #FFF3E0;">
-        <div style="font-weight: 700; color: #BF360C;">Ingresar % materia seca</div>
-        <div style="color: #7C2D12;">Determinacion en estufa</div>
+      <!-- ADVERTENCIA ERROR (App) -->
+      <div class="act-card card-app" style="left: 710px; top: 685px; width: 500px; height: 80px; border-color: #DC2626; background: #FEF2F2;">
+        <span class="act-title" style="color: #B91C1C;">Notificar advertencia en pantalla</span>
+        <span class="act-sub">Rechazo: Fruta inmadura (&lt; 21.5%) o fecha futura en America/Lima</span>
       </div>
 
-      <div class="diamond" style="left: 40px; top: 485px;">
-        <div class="diamond-text">Materia seca &gt;= 21.5%? (RN-03)</div>
+      <!-- PASO 5 (Productor) -->
+      <div class="act-card card-prod" style="left: 90px; top: 795px; width: 450px; height: 80px;">
+        <span class="act-title">5. Capturar fotografia y geolocalizacion</span>
+        <span class="act-sub">Evidencia con metadatos EXIF, precision satelital +/- 3.2 m</span>
       </div>
 
-      <div class="act-card" style="left: 15px; top: 605px; width: 70px; border-color: #2E7D32; background: #E8F5E9;">
-        <div style="font-weight: 700; color: #1B5E20;">Exportacion</div>
+      <!-- PASO 6 (App) -->
+      <div class="act-card card-app" style="left: 710px; top: 795px; width: 500px; height: 80px;">
+        <span class="act-title">6. Generar ClientAction con UUID v4</span>
+        <span class="act-sub">Empaquetar payload, hash criptografico SHA-256 e idempotencia</span>
       </div>
 
-      <div class="act-card" style="left: 95px; top: 605px; width: 70px; border-color: #607D8B; background: #ECEFF1;">
-        <div style="font-weight: 700; color: #37474F;">Nacional</div>
+      <!-- PASO 7 (App) -->
+      <div class="act-card card-app" style="left: 710px; top: 935px; width: 500px; height: 80px; border-color: #16A34A; background: #F0FDF4;">
+        <span class="act-title" style="color: #15803D;">7. Ejecutar reductor applyOutbox()</span>
+        <span class="act-sub">Actualizacion optimista instantanea en memoria (0 ms latencia)</span>
       </div>
 
-      <!-- ROMBO: FECHA VALIDA -->
-      <div class="diamond" style="left: 115px; top: 675px;">
-        <div class="diamond-text">Fecha &lt;= hoy en America/Lima? (RN-02)</div>
+      <!-- PASO 8 (Storage) -->
+      <div class="act-card card-storage" style="left: 1340px; top: 935px; width: 500px; height: 80px;">
+        <span class="act-title">8. Persistir mutacion en cola outbox</span>
+        <span class="act-sub">AsyncStorage particionado por DNI (agro_snap_v1_{{dni}})</span>
       </div>
 
-      <!-- RETORNO PRODUCTOR FINAL -->
-      <div class="act-card" style="left: 45px; top: 795px; width: 230px; border-color: #2E7D32; background: #E8F5E9;">
-        <div style="font-weight: 700; color: #1B5E20;">Visualizar labor registrada en cuaderno</div>
-        <div style="color: #38433A;">Badge de estado: Pendiente de sincronizar</div>
+      <!-- PASO 9 (App) -->
+      <div class="act-card card-app" style="left: 710px; top: 1075px; width: 500px; height: 80px;">
+        <span class="act-title">9. Reflejar estado en interfaz movil</span>
+        <span class="act-sub">Insignia "Pendiente de Sincronizar" en bitacora del lote</span>
       </div>
 
-      <div class="end-node" style="left: 148px; top: 848px;">
-        <div class="end-node-inner"></div>
+      <!-- PASO 10 (Productor) -->
+      <div class="act-card card-prod" style="left: 90px; top: 1215px; width: 450px; height: 80px; border-color: #16A34A; background: #F0FDF4;">
+        <span class="act-title" style="color: #15803D;">10. Continuar labores sin conexion</span>
+        <span class="act-sub">Garantia transaccional local lista para sincronizacion en lote</span>
       </div>
 
-      <!-- ELEMENTOS CARRIL 2: APP MOVIL -->
-      <div class="act-card" style="left: 365px; top: 675px; width: 230px; border-color: #1976D2; background: #E3F2FD;">
-        <div style="font-weight: 700; color: #0D47A1;">Generar ClientAction con UUID v4</div>
-        <div style="color: #1565C0;">Empaquetar payload y metadatos de presencia</div>
+      <!-- NODO FIN -->
+      <div class="node-end" style="left: 295px; top: 1345px;">
+        <div class="node-end-inner"></div>
       </div>
 
-      <div class="act-card" style="left: 365px; top: 575px; width: 230px; border-color: #2E7D32; background: #E8F5E9;">
-        <div style="font-weight: 700; color: #1B5E20;">Ejecutar applyOutbox(snapshot, outbox)</div>
-        <div style="color: #2E7D32;">Proyeccion optimista en memoria (0 ms latencia)</div>
-      </div>
-
-      <div class="act-card" style="left: 365px; top: 485px; width: 230px; border-color: #1976D2; background: #E3F2FD;">
-        <div style="font-weight: 700; color: #0D47A1;">Actualizar interfaz de usuario</div>
-        <div style="color: #1565C0;">Reflejo instantaneo en UI sin esperar red</div>
-      </div>
-
-      <!-- ELEMENTOS CARRIL 3: STORAGE -->
-      <div class="act-card" style="left: 675px; top: 575px; width: 230px; border-color: #7B1FA2; background: #F3E5F5;">
-        <div style="font-weight: 700; color: #4A148C;">Persistir ClientAction en outbox</div>
-        <div style="color: #6A1B9A;">Almacenamiento seguro en AsyncStorage</div>
-      </div>
-
-      <!-- SVG OVERLAY CON CONECTORES -->
-      <svg class="svg-overlay" viewBox="0 0 935 875">
+      <!-- SVG CONECTORES VECTORIALES -->
+      <svg class="svg-lines" viewBox="0 0 1902 1552">
         <defs>
-          <marker id="arr-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#232B25"/>
+          <marker id="arr-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
           </marker>
-          <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#B42318"/>
+          <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+          </marker>
+          <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#16A34A"/>
+          </marker>
+          <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706"/>
+          </marker>
+          <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#9333EA"/>
           </marker>
         </defs>
 
-        <!-- Start -> Paso 1 -->
-        <line x1="160" y1="70" x2="160" y2="90" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr-gray)"/>
-        <!-- Paso 1 -> Paso 2 -->
-        <line x1="160" y1="130" x2="160" y2="155" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr-gray)"/>
-        <!-- Paso 2 -> Paso 3 -->
-        <line x1="160" y1="195" x2="160" y2="220" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr-gray)"/>
+        <!-- Inicio -> Paso 1 -->
+        <line x1="315" y1="111" x2="315" y2="135" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-gray)"/>
+
+        <!-- Paso 1 -> Paso 2 (Productor -> App) -->
+        <line x1="540" y1="175" x2="710" y2="175" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-gray)"/>
+
+        <!-- Paso 2 -> Paso 3 (App -> Productor) -->
+        <path d="M 710 200 L 610 200 L 610 275 L 540 275" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-gray)"/>
+
         <!-- Paso 3 -> Rombo Cosecha -->
-        <line x1="160" y1="260" x2="160" y2="295" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr-gray)"/>
+        <line x1="540" y1="295" x2="890" y2="295" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-gray)"/>
 
-        <!-- Rombo Cosecha -> Si (Materia seca) -->
-        <path d="M 115 340 L 85 340 L 85 415" fill="none" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr-gray)"/>
-        <text x="96" y="333" font-size="7" font-weight="700" fill="#E65100">Si</text>
+        <!-- Rombo Cosecha -> Si (baja a Paso 4 Productor) -->
+        <path d="M 960 365 L 960 445 L 540 445" fill="none" stroke="#D97706" stroke-width="2.6" marker-end="url(#arr-amber)"/>
+        <text x="975" y="415" font-size="18" font-weight="bold" fill="#D97706">Si (Cosecha)</text>
 
-        <!-- Materia Seca -> Rombo RN-03 -->
-        <line x1="85" y1="455" x2="85" y2="485" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr-gray)"/>
+        <!-- Rombo Cosecha -> No (Otras labores: baja directo a Paso 5) -->
+        <path d="M 1030 295 L 1260 295 L 1260 760 L 315 760 L 315 795" fill="none" stroke="#64748B" stroke-width="2.6" marker-end="url(#arr-gray)"/>
+        <text x="1050" y="280" font-size="17" font-weight="bold" fill="#64748B">No (Riego/Poda/Abono)</text>
 
-        <!-- Rombo RN-03 -> Si (Exportacion) -->
-        <line x1="50" y1="565" x2="50" y2="605" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr-gray)"/>
-        <text x="35" y="585" font-size="6.5" font-weight="700" fill="#2E7D32">Si</text>
+        <!-- Paso 4 -> Rombo Validacion RN-03/RN-02 -->
+        <path d="M 540 465 L 610 465 L 610 565 L 890 565" fill="none" stroke="#D97706" stroke-width="2.6" marker-end="url(#arr-amber)"/>
 
-        <!-- Rombo RN-03 -> No (Nacional) -->
-        <line x1="120" y1="565" x2="120" y2="605" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr-gray)"/>
-        <text x="125" y="585" font-size="6.5" font-weight="700" fill="#607D8B">No</text>
+        <!-- Rombo Validacion -> No Conforme (Alerta en pantalla) -->
+        <line x1="960" y1="635" x2="960" y2="685" stroke="#DC2626" stroke-width="2.6" marker-end="url(#arr-red)"/>
+        <text x="975" y="662" font-size="18" font-weight="bold" fill="#DC2626">No Conforme</text>
 
-        <!-- Union Cosecha hacia Rombo Fecha -->
-        <path d="M 50 645 L 50 660 L 160 660 L 160 675" fill="none" stroke="#232B25" stroke-width="1.2"/>
-        <path d="M 120 645 L 120 660" fill="none" stroke="#232B25" stroke-width="1.2"/>
+        <!-- Alerta -> Retorno a Paso 3 (Reingresar) -->
+        <path d="M 710 725 L 30 725 L 30 295 L 90 295" fill="none" stroke="#DC2626" stroke-width="2.4" stroke-dasharray="7,7" marker-end="url(#arr-red)"/>
+        <text x="62" y="540" font-size="16" font-weight="bold" fill="#DC2626" transform="rotate(-90 62 540)">Reingresar parametros corregidos</text>
 
-        <!-- Rombo Cosecha -> No (baja directo a Rombo Fecha) -->
-        <path d="M 205 340 L 220 340 L 220 660 L 160 660" fill="none" stroke="#232B25" stroke-width="1.2"/>
-        <text x="210" y="333" font-size="7" font-weight="700" fill="#515E53">No</text>
+        <!-- Rombo Validacion -> Conforme (Avanza y une flujo a Paso 5) -->
+        <line x1="1030" y1="565" x2="1260" y2="565" stroke="#16A34A" stroke-width="2.6" marker-end="url(#arr-green)"/>
+        <text x="1050" y="550" font-size="18" font-weight="bold" fill="#16A34A">Conforme (Exportable)</text>
 
-        <!-- Rombo Fecha -> No (Error semantico, bucle a Paso 3) -->
-        <path d="M 205 720 L 295 720 L 295 240 L 275 240" fill="none" stroke="#B42318" stroke-width="1.2" stroke-dasharray="3,3" marker-end="url(#arr-red)"/>
-        <text x="300" y="470" font-size="6.5" font-weight="700" fill="#B42318" transform="rotate(90 300 470)">No: Error fecha futura (RN-02)</text>
+        <!-- Paso 5 -> Paso 6 (Productor -> App) -->
+        <line x1="540" y1="835" x2="710" y2="835" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-gray)"/>
 
-        <!-- Rombo Fecha -> Si (Pasa a Carril 2: App Movil) -->
-        <line x1="205" y1="700" x2="365" y2="700" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr-gray)"/>
-        <text x="280" y="693" font-size="7" font-weight="700" fill="#2E7D32">Si</text>
+        <!-- Paso 6 -> Paso 7 (App reductor) -->
+        <line x1="960" y1="875" x2="960" y2="935" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-gray)"/>
 
-        <!-- App Movil: Accion -> applyOutbox -->
-        <line x1="480" y1="675" x2="480" y2="615" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr-gray)"/>
+        <!-- Paso 7 -> Paso 8 (App -> Storage AsyncStorage) -->
+        <line x1="1210" y1="975" x2="1340" y2="975" stroke="#9333EA" stroke-width="2.8" marker-end="url(#arr-purple)"/>
+        <text x="1225" y="960" font-size="17" font-weight="bold" fill="#9333EA">AsyncStorage</text>
 
-        <!-- applyOutbox -> Actualizar UI -->
-        <line x1="480" y1="575" x2="480" y2="525" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr-gray)"/>
+        <!-- Paso 7 -> Paso 9 (App UI) -->
+        <line x1="960" y1="1015" x2="960" y2="1075" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-gray)"/>
 
-        <!-- applyOutbox -> Persistir en AsyncStorage (Carril 3) -->
-        <line x1="595" y1="595" x2="675" y2="595" stroke="#7B1FA2" stroke-width="1.3" marker-end="url(#arr-gray)"/>
+        <!-- Paso 9 -> Paso 10 (App -> Productor) -->
+        <path d="M 710 1115 L 610 1115 L 610 1255 L 540 1255" fill="none" stroke="#16A34A" stroke-width="2.6" marker-end="url(#arr-green)"/>
 
-        <!-- Actualizar UI -> Retorno Productor Cuaderno -->
-        <path d="M 365 505 L 340 505 L 340 815 L 275 815" fill="none" stroke="#2E7D32" stroke-width="1.3" marker-end="url(#arr-gray)"/>
-
-        <!-- Cuaderno -> Fin -->
-        <line x1="160" y1="835" x2="160" y2="848" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr-gray)"/>
+        <!-- Paso 10 -> Fin -->
+        <line x1="315" y1="1295" x2="315" y2="1345" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-gray)"/>
       </svg>
     </div>
   </div>
@@ -1548,320 +1539,347 @@ def get_html_figura_06() -> str:
     html = f"""<!DOCTYPE html>
 <html>
 <head>
-{COMMON_HEAD}
+<meta charset="utf-8">
 <style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
-    width: 975px;
-    height: 960px;
-    padding: 0;
-    margin: 0;
+    width: 1950px;
+    height: 1350px;
     background: #FFFFFF;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }}
-  .card-container {{
-    width: 975px;
-    height: 960px;
-    border: none;
-    border-radius: 0;
+  .canvas {{
+    width: 1950px;
+    height: 1350px;
     background: #FFFFFF;
-    box-shadow: none;
+    padding: 24px;
     display: flex;
     flex-direction: column;
-    padding: 10px;
-    position: relative;
   }}
-  .header {{
-    text-align: center;
-    margin-bottom: 8px;
-  }}
-  .title {{
-    font-size: 13px;
-    font-weight: 700;
-    color: #1F3A5F;
-    letter-spacing: 0.3px;
-    text-transform: uppercase;
-  }}
-  .subtitle {{
-    font-size: 9px;
-    font-style: italic;
-    color: #38433A;
-  }}
-  .swimlanes-area {{
-    width: 935px;
-    height: 875px;
-    position: relative;
-    border: 1.2px solid #D2D8D2;
-    border-radius: 8px;
-    background: #FFFFFF;
+  .lanes-container {{
+    width: 1902px;
+    height: 1302px;
     display: flex;
+    border: 2px solid #CBD5E1;
+    border-radius: 12px;
+    position: relative;
+    background: #FFFFFF;
   }}
   .lane {{
     height: 100%;
     position: relative;
-    border-right: 1.2px dashed #D2D8D2;
+    border-right: 2px dashed #CBD5E1;
   }}
   .lane:last-child {{
     border-right: none;
   }}
   .lane-header {{
-    height: 35px;
-    border-bottom: 1.2px solid #D2D8D2;
+    height: 56px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.2px;
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    border-bottom: 2px solid #CBD5E1;
   }}
+  .lane-client {{ width: 475px; }}
+  .lane-client .lane-header {{ background: #F0FDF4; color: #166534; }}
+  .lane-net {{ width: 450px; }}
+  .lane-net .lane-header {{ background: #FFFBEB; color: #B45309; }}
+  .lane-vps {{ width: 475px; }}
+  .lane-vps .lane-header {{ background: #F0F9FF; color: #0369A1; }}
+  .lane-db {{ width: 502px; }}
+  .lane-db .lane-header {{ background: #FAF5FF; color: #6B21A8; }}
+
   .act-card {{
     position: absolute;
-    border-radius: 6px;
-    border: 1.2px solid;
-    padding: 5px 7px;
-    text-align: center;
-    font-size: 7.6px;
-    background: #FFFFFF;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    border-radius: 10px;
+    border: 2.2px solid;
+    padding: 10px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     z-index: 10;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.06);
+    background: #FFFFFF;
+  }}
+  .act-title {{
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 1.25;
+  }}
+  .act-sub {{
+    font-size: 14px;
+    font-weight: 500;
+    color: #475569;
+    margin-top: 3px;
     line-height: 1.2;
   }}
-  .diamond {{
+
+  .card-client {{ border-color: #22C55E; }}
+  .card-client .act-title {{ color: #15803D; }}
+
+  .card-net {{ border-color: #F59E0B; background: #FFFBEB; }}
+  .card-net .act-title {{ color: #B45309; }}
+
+  .card-vps {{ border-color: #0284C7; background: #F0F9FF; }}
+  .card-vps .act-title {{ color: #0369A1; }}
+
+  .card-db {{ border-color: #A855F7; background: #FAF5FF; }}
+  .card-db .act-title {{ color: #7E22CE; }}
+
+  .decision-node {{
     position: absolute;
-    width: 80px;
-    height: 80px;
-    background: #FFF3E0;
-    border: 1.3px solid #E65100;
+    width: 130px;
+    height: 130px;
+    background: #FEF3C7;
+    border: 2.5px solid #D97706;
     transform: rotate(45deg);
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 10;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    box-shadow: 0 4px 10px rgba(217, 119, 6, 0.15);
   }}
-  .diamond-text {{
+  .decision-inner {{
     transform: rotate(-45deg);
     text-align: center;
-    font-size: 7px;
-    font-weight: 700;
-    color: #7C2D12;
-    line-height: 1.15;
-    width: 72px;
+    font-size: 15px;
+    font-weight: 800;
+    color: #92400E;
+    line-height: 1.2;
+    width: 110px;
   }}
-  .start-node {{
+
+  .node-start {{
     position: absolute;
-    width: 20px;
-    height: 20px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
-    background: #232B25;
+    background: #1E293B;
     z-index: 10;
   }}
-  .end-node {{
+  .node-end {{
     position: absolute;
-    width: 22px;
-    height: 22px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
-    border: 2px solid #232B25;
+    border: 3.5px solid #1E293B;
     background: #FFFFFF;
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 10;
   }}
-  .end-node-inner {{
-    width: 12px;
-    height: 12px;
+  .node-end-inner {{
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
-    background: #232B25;
+    background: #1E293B;
   }}
-  .svg-overlay {{
+  .svg-lines {{
     position: absolute;
     top: 0;
     left: 0;
-    width: 935px;
-    height: 875px;
-    pointer-events: none;
+    width: 1902px;
+    height: 1302px;
     z-index: 5;
+    pointer-events: none;
   }}
 </style>
 </head>
 <body>
-  <div class="card-container">
-    <div class="header">
-      <div class="title">Diagrama de Actividad UML - Ciclo de Sincronizacion con Savepoints</div>
-      <div class="subtitle">Canal Unico POST /api/sync, Aislamiento Transaccional por Accion y Reconciliacion de Snapshot Canónico</div>
-    </div>
-    
-    <div class="swimlanes-area">
-      <!-- 4 CARRILES -->
-      <div class="lane" style="width: 233px;">
-        <div class="lane-header" style="background: #E8F5E9; color: #1B5E20;">Cliente Movil (Outbox)</div>
+  <div class="canvas">
+    <div class="lanes-container">
+      <div class="lane lane-client">
+        <div class="lane-header">Cliente Movil (Outbox Offline)</div>
       </div>
-      <div class="lane" style="width: 234px;">
-        <div class="lane-header" style="background: #FFF3E0; color: #BF360C;">Canal de Red (HTTP / TLS)</div>
+      <div class="lane lane-net">
+        <div class="lane-header">Canal de Red (HTTP / TLS)</div>
       </div>
-      <div class="lane" style="width: 234px;">
-        <div class="lane-header" style="background: #E3F2FD; color: #0D47A1;">Backend VPS (Hono v4)</div>
+      <div class="lane lane-vps">
+        <div class="lane-header">Backend VPS (Hono v4 + Pool)</div>
       </div>
-      <div class="lane" style="width: 234px;">
-        <div class="lane-header" style="background: #F3E5F5; color: #4A148C;">PostgreSQL 17 (Transaccion)</div>
+      <div class="lane lane-db">
+        <div class="lane-header">Base de Datos (PostgreSQL 17)</div>
       </div>
 
       <!-- CARRIL 1: CLIENTE MOVIL -->
-      <div class="start-node" style="left: 106px; top: 48px;"></div>
+      <div class="node-start" style="left: 220px; top: 75px;"></div>
 
-      <div class="act-card" style="left: 20px; top: 85px; width: 193px; border-color: #2E7D32;">
-        <div style="font-weight: 700; color: #1B5E20;">Detector de conectividad</div>
-        <div style="color: #38433A;">Identifica conexion online activa</div>
+      <div class="act-card card-client" style="left: 47px; top: 130px; width: 380px; height: 75px;">
+        <span class="act-title">1. Detector de conectividad</span>
+        <span class="act-sub">Identifica transicion a conexion online activa</span>
       </div>
 
-      <div class="diamond" style="left: 76px; top: 145px;">
-        <div class="diamond-text">outbox.length &gt; 0?</div>
+      <div class="decision-node" style="left: 172px; top: 235px;">
+        <div class="decision-inner">outbox.length &gt; 0?</div>
       </div>
 
-      <div class="end-node" style="left: 185px; top: 174px;">
-        <div class="end-node-inner"></div>
+      <!-- FIN CUANDO COLA ESTA VACIA -->
+      <div class="node-end" style="left: 410px; top: 281px;">
+        <div class="node-end-inner"></div>
       </div>
 
-      <div class="act-card" style="left: 20px; top: 250px; width: 193px; border-color: #2E7D32;">
-        <div style="font-weight: 700; color: #1B5E20;">Empaquetar lote de acciones</div>
-        <div style="color: #38433A;">Array {{ actions: ClientAction[] }}</div>
+      <div class="act-card card-client" style="left: 47px; top: 405px; width: 380px; height: 75px;">
+        <span class="act-title">2. Empaquetar lote de acciones</span>
+        <span class="act-sub">Array {{ actions: ClientAction[], presence }}</span>
       </div>
 
-      <!-- CARRIL 2: CANAL HTTP -->
-      <div class="act-card" style="left: 254px; top: 250px; width: 194px; border-color: #E65100; background: #FFF3E0;">
-        <div style="font-weight: 700; color: #BF360C;">POST /api/sync</div>
-        <div style="color: #7C2D12;">Bearer JWT en header Authorization</div>
+      <!-- CARRIL 2: CANAL DE RED -->
+      <div class="act-card card-net" style="left: 515px; top: 405px; width: 370px; height: 75px;">
+        <span class="act-title">3. POST /api/sync (HTTPS)</span>
+        <span class="act-sub">Bearer JWT en cabecera Authorization</span>
       </div>
 
-      <!-- CARRIL 3: HONO VPS -->
-      <div class="act-card" style="left: 488px; top: 250px; width: 194px; border-color: #1976D2; background: #E3F2FD;">
-        <div style="font-weight: 700; color: #0D47A1;">Validar JWT y esquema Zod</div>
-        <div style="color: #1565C0;">Verificacion de firma y tipado estricto</div>
+      <!-- CARRIL 3: BACKEND VPS HONO -->
+      <div class="act-card card-vps" style="left: 967px; top: 405px; width: 390px; height: 75px;">
+        <span class="act-title">4. Validar JWT y esquema Zod</span>
+        <span class="act-sub">Verificacion de firma y tipado estricto</span>
       </div>
 
-      <div class="act-card" style="left: 488px; top: 315px; width: 194px; border-color: #1976D2; background: #E3F2FD;">
-        <div style="font-weight: 700; color: #0D47A1;">Iniciar transaccion withTx</div>
-        <div style="color: #1565C0;">client = await pool.connect()</div>
+      <div class="act-card card-vps" style="left: 967px; top: 525px; width: 390px; height: 75px;">
+        <span class="act-title">5. Iniciar transaccion withTx()</span>
+        <span class="act-sub">client = await pool.connect()</span>
       </div>
 
       <!-- CARRIL 4: POSTGRESQL 17 -->
-      <div class="act-card" style="left: 722px; top: 315px; width: 193px; border-color: #7B1FA2; background: #F3E5F5;">
-        <div style="font-weight: 700; color: #4A148C;">BEGIN TRANSACTION</div>
-        <div style="color: #6A1B9A;">Apertura de bloque atomico ACID</div>
+      <div class="act-card card-db" style="left: 1451px; top: 525px; width: 400px; height: 75px;">
+        <span class="act-title">6. BEGIN TRANSACTION</span>
+        <span class="act-sub">Apertura de bloque atomico ACID</span>
       </div>
 
-      <div class="act-card" style="left: 722px; top: 380px; width: 193px; border-color: #7B1FA2; background: #F3E5F5;">
-        <div style="font-weight: 700; color: #4A148C;">SAVEPOINT action_sp_{{i}}</div>
-        <div style="color: #6A1B9A;">Aislamiento individual por accion</div>
+      <div class="act-card card-db" style="left: 1451px; top: 645px; width: 400px; height: 75px;">
+        <span class="act-title">7. SAVEPOINT action_sp_i</span>
+        <span class="act-sub">Aislamiento individual por mutacion</span>
       </div>
 
-      <div class="diamond" style="left: 778px; top: 440px;">
-        <div class="diamond-text">Existe en applied_actions?</div>
+      <div class="decision-node" style="left: 1586px; top: 745px;">
+        <div class="decision-inner">Existe en applied_actions?</div>
       </div>
 
-      <!-- RAMA DUPLICADA (DEDUPLICACION) -->
-      <div class="act-card" style="left: 830px; top: 545px; width: 95px; border-color: #E65100; background: #FFF3E0;">
-        <div style="font-weight: 700; color: #BF360C;">Omitir SQL</div>
-        <div style="color: #7C2D12;">ok: true deduplicado</div>
+      <!-- RAMA DEDUPLICADA (SI) -->
+      <div class="act-card card-net" style="left: 1690px; top: 905px; width: 185px; height: 75px;">
+        <span class="act-title" style="font-size: 17px;">Omitir SQL</span>
+        <span class="act-sub" style="font-size: 13px;">ok: true deduplicado</span>
       </div>
 
-      <!-- RAMA INEDITA -->
-      <div class="act-card" style="left: 715px; top: 545px; width: 105px; border-color: #2E7D32; background: #E8F5E9;">
-        <div style="font-weight: 700; color: #1B5E20;">Ejecutar mutacion</div>
-        <div style="color: #2E7D32;">INSERT applied_actions</div>
+      <!-- RAMA INEDITA (NO) -->
+      <div class="act-card card-client" style="left: 1435px; top: 905px; width: 215px; height: 75px;">
+        <span class="act-title" style="font-size: 17px;">Ejecutar mutacion</span>
+        <span class="act-sub" style="font-size: 13px;">INSERT applied_actions</span>
       </div>
 
-      <div class="act-card" style="left: 722px; top: 625px; width: 193px; border-color: #7B1FA2; background: #F3E5F5;">
-        <div style="font-weight: 700; color: #4A148C;">COMMIT TRANSACTION</div>
-        <div style="color: #6A1B9A;">Confirmacion final de persistencia</div>
+      <div class="act-card card-db" style="left: 1451px; top: 1025px; width: 400px; height: 75px;">
+        <span class="act-title">8. COMMIT TRANSACTION</span>
+        <span class="act-sub">Confirmacion de lote y liberacion de Savepoints</span>
       </div>
 
-      <!-- RETORNO A HONO -->
-      <div class="act-card" style="left: 488px; top: 625px; width: 194px; border-color: #1976D2; background: #E3F2FD;">
-        <div style="font-weight: 700; color: #0D47A1;">Regenerar Snapshot canónico</div>
-        <div style="color: #1565C0;">Consolidar entidades actualizadas</div>
+      <!-- CARRIL 3: SNAPSHOT HONO -->
+      <div class="act-card card-vps" style="left: 967px; top: 1025px; width: 390px; height: 75px;">
+        <span class="act-title">9. Regenerar Snapshot canonico</span>
+        <span class="act-sub">Consolidar entidades actualizadas</span>
       </div>
 
-      <!-- RESPUESTA HTTP -->
-      <div class="act-card" style="left: 254px; top: 625px; width: 194px; border-color: #2E7D32; background: #E8F5E9;">
-        <div style="font-weight: 700; color: #1B5E20;">HTTP 200 OK</div>
-        <div style="color: #2E7D32;">{{ results, snapshot }}</div>
+      <!-- CARRIL 2: RESPUESTA HTTP 200 -->
+      <div class="act-card card-net" style="left: 515px; top: 1025px; width: 370px; height: 75px;">
+        <span class="act-title">10. HTTP 200 OK</span>
+        <span class="act-sub">Payload: {{ results, snapshot }}</span>
       </div>
 
-      <!-- CLIENTE FINAL -->
-      <div class="act-card" style="left: 20px; top: 625px; width: 193px; border-color: #2E7D32;">
-        <div style="font-weight: 700; color: #1B5E20;">Purgar outbox confirmada</div>
-        <div style="color: #38433A;">Guardar nuevo Snapshot en disco</div>
+      <!-- CARRIL 1: PURGA OUTBOX -->
+      <div class="act-card card-client" style="left: 47px; top: 1025px; width: 380px; height: 75px; border-color: #16A34A; background: #F0FDF4;">
+        <span class="act-title" style="color: #15803D;">11. Purgar outbox confirmada</span>
+        <span class="act-sub">Guardar nuevo Snapshot en AsyncStorage</span>
       </div>
 
-      <div class="end-node" style="left: 105px; top: 710px;">
-        <div class="end-node-inner"></div>
+      <!-- FIN CLIENTE -->
+      <div class="node-end" style="left: 218px; top: 1145px;">
+        <div class="node-end-inner"></div>
       </div>
 
-      <!-- SVG OVERLAY -->
-      <svg class="svg-overlay" viewBox="0 0 935 875">
+      <!-- SVG CONECTORES VECTORIALES -->
+      <svg class="svg-lines" viewBox="0 0 1902 1302">
         <defs>
-          <marker id="arr2-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#232B25"/>
+          <marker id="arr-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+          </marker>
+          <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#16A34A"/>
+          </marker>
+          <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706"/>
+          </marker>
+          <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#9333EA"/>
+          </marker>
+          <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284C7"/>
           </marker>
         </defs>
 
-        <line x1="116" y1="68" x2="116" y2="85" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
-        <line x1="116" y1="125" x2="116" y2="145" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
+        <!-- Inicio -> Paso 1 -->
+        <line x1="237" y1="109" x2="237" y2="130" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-gray)"/>
 
-        <!-- outbox > 0? No -> Fin -->
-        <line x1="156" y1="185" x2="185" y2="185" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
-        <text x="165" y="178" font-size="6.5" font-weight="700" fill="#515E53">No</text>
+        <!-- Paso 1 -> Rombo outbox -->
+        <line x1="237" y1="205" x2="237" y2="235" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-gray)"/>
 
-        <!-- outbox > 0? Si -> Empaquetar -->
-        <line x1="116" y1="225" x2="116" y2="250" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
-        <text x="122" y="238" font-size="6.5" font-weight="700" fill="#2E7D32">Si</text>
+        <!-- Rombo -> No (Vacia -> Fin) -->
+        <line x1="302" y1="300" x2="410" y2="300" stroke="#64748B" stroke-width="2.6" marker-end="url(#arr-gray)"/>
+        <text x="310" y="285" font-size="15" font-weight="bold" fill="#64748B">No (Vacia)</text>
 
-        <!-- Empaquetar -> POST /api/sync -->
-        <line x1="213" y1="270" x2="254" y2="270" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
+        <!-- Rombo -> Si (Tiene acciones -> Paso 2) -->
+        <line x1="237" y1="365" x2="237" y2="405" stroke="#16A34A" stroke-width="2.6" marker-end="url(#arr-green)"/>
+        <text x="247" y="388" font-size="16" font-weight="bold" fill="#16A34A">Si</text>
 
-        <!-- POST /api/sync -> Hono Validar -->
-        <line x1="448" y1="270" x2="488" y2="270" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
+        <!-- Paso 2 -> Paso 3 (Cliente -> Canal HTTP) -->
+        <line x1="427" y1="442" x2="515" y2="442" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-gray)"/>
 
-        <!-- Hono Validar -> withTx -->
-        <line x1="585" y1="290" x2="585" y2="315" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
+        <!-- Paso 3 -> Paso 4 (Canal HTTP -> Hono VPS) -->
+        <line x1="885" y1="442" x2="967" y2="442" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-gray)"/>
 
-        <!-- withTx -> BEGIN -->
-        <line x1="682" y1="335" x2="722" y2="335" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
+        <!-- Paso 4 -> Paso 5 (Hono valida -> Iniciar transaccion) -->
+        <line x1="1162" y1="480" x2="1162" y2="525" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-gray)"/>
 
-        <!-- BEGIN -> SAVEPOINT -->
-        <line x1="818" y1="355" x2="818" y2="380" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
+        <!-- Paso 5 -> Paso 6 (Hono -> PostgreSQL BEGIN) -->
+        <line x1="1357" y1="562" x2="1451" y2="562" stroke="#9333EA" stroke-width="2.6" marker-end="url(#arr-purple)"/>
 
-        <!-- SAVEPOINT -> Rombo Existe? -->
-        <line x1="818" y1="420" x2="818" y2="440" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
+        <!-- Paso 6 -> Paso 7 (BEGIN -> SAVEPOINT) -->
+        <line x1="1651" y1="600" x2="1651" y2="645" stroke="#9333EA" stroke-width="2.6" marker-end="url(#arr-purple)"/>
 
-        <!-- Rombo -> Si (Deduplicada) -->
-        <path d="M 858 480 L 880 480 L 880 545" fill="none" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
-        <text x="862" y="473" font-size="6.5" font-weight="700" fill="#E65100">Si</text>
+        <!-- Paso 7 -> Rombo Existe? -->
+        <line x1="1651" y1="720" x2="1651" y2="745" stroke="#9333EA" stroke-width="2.6" marker-end="url(#arr-purple)"/>
 
-        <!-- Rombo -> No (Inedita) -->
-        <path d="M 778 480 L 765 480 L 765 545" fill="none" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
-        <text x="750" y="473" font-size="6.5" font-weight="700" fill="#2E7D32">No</text>
+        <!-- Rombo -> Si (Deduplicada -> 8a) -->
+        <path d="M 1716 810 L 1782 810 L 1782 905" fill="none" stroke="#D97706" stroke-width="2.6" marker-end="url(#arr-amber)"/>
+        <text x="1725" y="795" font-size="16" font-weight="bold" fill="#D97706">Si (Deduplicada)</text>
 
-        <!-- Union ramas hacia COMMIT -->
-        <path d="M 765 585 L 765 605 L 818 605 L 818 625" fill="none" stroke="#232B25" stroke-width="1.2" marker-end="url(#arr2-gray)"/>
-        <path d="M 880 585 L 880 605 L 818 605" fill="none" stroke="#232B25" stroke-width="1.2"/>
+        <!-- Rombo -> No (Inedita -> 8b) -->
+        <path d="M 1586 810 L 1542 810 L 1542 905" fill="none" stroke="#16A34A" stroke-width="2.6" marker-end="url(#arr-green)"/>
+        <text x="1455" y="795" font-size="16" font-weight="bold" fill="#16A34A">No (Inedita)</text>
 
-        <!-- COMMIT -> Regenerar Snapshot Hono -->
-        <line x1="722" y1="645" x2="682" y2="645" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
+        <!-- 8a y 8b -> Union hacia Paso 8 (COMMIT) -->
+        <path d="M 1782 980 L 1782 1010 L 1651 1010 L 1651 1025" fill="none" stroke="#9333EA" stroke-width="2.4" marker-end="url(#arr-purple)"/>
+        <path d="M 1542 980 L 1542 1010 L 1651 1010" fill="none" stroke="#9333EA" stroke-width="2.4"/>
 
-        <!-- Snapshot Hono -> HTTP 200 -->
-        <line x1="488" y1="645" x2="448" y2="645" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
+        <!-- Paso 8 -> Paso 9 (COMMIT -> Hono Regenerar Snapshot) -->
+        <line x1="1451" y1="1062" x2="1357" y2="1062" stroke="#0284C7" stroke-width="2.6" marker-end="url(#arr-blue)"/>
 
-        <!-- HTTP 200 -> Cliente Purgar -->
-        <line x1="254" y1="645" x2="213" y2="645" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
+        <!-- Paso 9 -> Paso 10 (Hono -> HTTP 200) -->
+        <line x1="967" y1="1062" x2="885" y2="1062" stroke="#D97706" stroke-width="2.6" marker-end="url(#arr-amber)"/>
 
-        <!-- Purgar -> Fin -->
-        <line x1="116" y1="665" x2="116" y2="710" stroke="#232B25" stroke-width="1.3" marker-end="url(#arr2-gray)"/>
+        <!-- Paso 10 -> Paso 11 (HTTP 200 -> Cliente Purgar) -->
+        <line x1="515" y1="1062" x2="427" y2="1062" stroke="#16A34A" stroke-width="2.6" marker-end="url(#arr-green)"/>
+
+        <!-- Paso 11 -> Fin -->
+        <line x1="237" y1="1100" x2="237" y2="1145" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-gray)"/>
       </svg>
     </div>
   </div>
 </body>
-</html>"""
+</html>
+"""
     assert_clean_text(html)
     return html
 
@@ -1969,11 +1987,6 @@ def get_html_figura_07() -> str:
 </head>
 <body>
   <div class="card-container">
-    <div class="header">
-      <div class="title">Diagrama de Secuencia UML - Autenticacion JWT y Carga de Snapshot</div>
-      <div class="subtitle">Validacion de Credenciales con Bcrypt (10 rondas), Firma de Token y Persistencia Local en AsyncStorage</div>
-    </div>
-    
     <div class="seq-area">
       <!-- 5 LIFELINES (Centros: 85, 275, 470, 680, 865) -->
       <!-- LF 1 -->
@@ -2216,11 +2229,6 @@ def get_html_figura_08() -> str:
 </head>
 <body>
   <div class="card-container">
-    <div class="header">
-      <div class="title">Diagrama de Secuencia UML - Sincronizacion Transaccional con Deduplicacion</div>
-      <div class="subtitle">Lote POST /api/sync, Savepoints por Accion, Idempotencia en applied_actions y Reconciliacion Atomica</div>
-    </div>
-    
     <div class="seq-area">
       <!-- 5 LIFELINES (Centros: 85, 275, 470, 680, 865) -->
       <div class="lifeline-header" style="left: 15px;">
@@ -2459,7 +2467,7 @@ def get_html_figura_28() -> str:
     font-weight: 600;
   }}
   .art-title {{
-    font-size: 8px;
+    font-size: 10px;
     font-weight: 700;
     margin-bottom: 1.5px;
   }}
@@ -2482,11 +2490,6 @@ def get_html_figura_28() -> str:
 </head>
 <body>
   <div class="card-container">
-    <div class="header">
-      <div class="title">Diagrama de Despliegue de Infraestructura UML - AGRONEX</div>
-      <div class="subtitle">Topologia de Red, Virtualizacion en VPS Ubuntu Docker, Edge CDN Cloudflare y Clientes Multiplataforma</div>
-    </div>
-    
     <div class="deployment-grid">
       <!-- NODO 1: DISPOSITIVO DE CAMPO -->
       <div class="node-box" style="border-color: #2E6CB5; background: #F4F8FB;">

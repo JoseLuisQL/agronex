@@ -52,7 +52,7 @@ SSMS_STYLES = """
     box-shadow: none;
     display: flex;
     flex-direction: column;
-    padding: 24px 28px 16px 28px;
+    padding: 16px 28px 12px 28px;
     position: relative;
   }
   .header {
@@ -74,7 +74,7 @@ SSMS_STYLES = """
   }
   .diagram-area {
     width: 2594px;
-    height: 1910px;
+    height: 2000px;
     position: relative;
     background: #FFFFFF;
   }
@@ -91,9 +91,9 @@ SSMS_STYLES = """
   .ssms-titlebar {
     background: #366092;
     color: #FFFFFF;
-    font-size: 16.5px;
+    font-size: 22px;
     font-weight: 700;
-    padding: 6px 12px;
+    padding: 8px 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -119,7 +119,7 @@ SSMS_STYLES = """
     background: #FFFFFF;
   }
   .ssms-schema-badge {
-    font-size: 12px;
+    font-size: 15px;
     background: rgba(255, 255, 255, 0.25);
     padding: 2px 7px;
     border-radius: 3px;
@@ -133,9 +133,9 @@ SSMS_STYLES = """
   .ssms-grid th {
     background: #EAEAEA;
     color: #222222;
-    font-size: 14px;
+    font-size: 18px;
     font-weight: 700;
-    padding: 5px 8px;
+    padding: 7px 12px;
     text-align: left;
     border-right: 1px solid #B0B0B0;
     border-bottom: 1.5px solid #999999;
@@ -151,8 +151,8 @@ SSMS_STYLES = """
     background: #F4F8FC;
   }
   .ssms-grid td {
-    padding: 4.5px 8px;
-    font-size: 14px;
+    padding: 6px 12px;
+    font-size: 18px;
     color: #1E293B;
     border-right: 1px solid #E0E0E0;
     border-bottom: 1px solid #E0E0E0;
@@ -180,7 +180,7 @@ SSMS_STYLES = """
   }
   .col-t {
     font-family: 'Consolas', monospace;
-    font-size: 13.5px;
+    font-size: 17px;
     color: #4A5568;
   }
   .col-null {
@@ -253,7 +253,7 @@ SSMS_STYLES = """
     top: 0;
     left: 0;
     width: 2594px;
-    height: 1910px;
+    height: 2000px;
     pointer-events: none;
     z-index: 5;
   }
@@ -294,11 +294,6 @@ def get_html_figura_09() -> str:
 </head>
 <body>
   <div class="canvas-container">
-    <div class="header">
-      <div class="title">Modelo Conceptual Entidad-Relacion (ER) - Sistema AGRONEX</div>
-      <div class="subtitle">Diagrama de Base de Datos SSMS · Entidades del Dominio Agronomico, Cuaderno de Campo y Trazabilidad QR en Andarapa</div>
-    </div>
-    
     <div class="diagram-area">
       <!-- COLUMNA 1 -->
       <!-- USUARIO -->
@@ -629,11 +624,6 @@ def get_html_figura_10() -> str:
 </head>
 <body>
   <div class="canvas-container">
-    <div class="header">
-      <div class="title">Modelo Logico Relacional en 3FN - Sistema AGRONEX</div>
-      <div class="subtitle">Diagrama de Base de Datos SSMS · Normalizacion en Tercera Forma Normal (3FN), Claves Primarias/Foraneas e Integridad Referencial</div>
-    </div>
-    
     <div class="diagram-area">
       <!-- COLUMNA 1 -->
       <!-- dbo.users -->
@@ -987,11 +977,6 @@ def get_html_figura_11() -> str:
 </head>
 <body>
   <div class="canvas-container">
-    <div class="header">
-      <div class="title">Modelo Fisico Relacional (PostgreSQL 17) - Sistema AGRONEX</div>
-      <div class="subtitle">Diagrama de Base de Datos SSMS · Implementacion Fisica en PostgreSQL 17, Tipos Nativos, Constraints CHECK e Indices B-tree</div>
-    </div>
-    
     <div class="diagram-area">
       <!-- COLUMNA 1 -->
       <!-- public.users -->

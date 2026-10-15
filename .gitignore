@@ -13,3 +13,9 @@ __pycache__/
 *.pyc
 
 .zcode/
+.freebuff/
+.playwright-mcp/
+temp_*/
+*.tmp
+CLAUDE-SECURITY-*/
+

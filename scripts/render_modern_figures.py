@@ -233,13 +233,13 @@ def render_figura_04(out_dir: Path) -> Dict[str, Any]:
 def render_figura_05(out_dir: Path) -> Dict[str, Any]:
     """Figura 5: Diagrama de actividad UML de registro de labores de campo offline."""
     html = get_html_figura_05()
-    return render_html_to_png(html, out_dir / "figura_05.png", viewport_width=975, viewport_height=960)
+    return render_html_to_png(html, out_dir / "figura_05.png", viewport_width=1950, viewport_height=1600, scale=1)
 
 
 def render_figura_06(out_dir: Path) -> Dict[str, Any]:
     """Figura 6: Diagrama de actividad UML del ciclo de sincronizacion con Savepoints y Snapshot."""
     html = get_html_figura_06()
-    return render_html_to_png(html, out_dir / "figura_06.png", viewport_width=975, viewport_height=960)
+    return render_html_to_png(html, out_dir / "figura_06.png", viewport_width=1950, viewport_height=1350, scale=1)
 
 
 def render_figura_07(out_dir: Path) -> Dict[str, Any]:

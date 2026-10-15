@@ -288,7 +288,7 @@ def build_section_3_coding(doc):
         doc,
         "Como resultado de la codificacion se construyeron las interfaces con simetria dual entre Movil Android APK "
         "y Web Escritorio SPA bajo el diseno Andean Botanical Precision con estricta politica de cero emojis y cero em-dashes. "
-        "La Figura 18 presenta la pantalla de inicio de sesion (app/(auth)/login.tsx) con control de acceso por roles."
+        "La Figura 18 presenta los formularios de inicio de sesion y control de acceso con asignacion de roles."
     )
 
     # FIGURA 18
@@ -297,8 +297,8 @@ def build_section_3_coding(doc):
         label_text="Figura 18",
         title_text="Interfaz de inicio de sesion del sistema AGRONEX (Movil Android APK y Web Escritorio SPA)",
         image_filename="figura_18.png",
-        note_text="Capturas reales de expo/app/(auth)/login.tsx sobre lienzo blanco puro. Composicion lado a lado: (a) [Movil Android APK] terminal movil para productores de campo, y (b) [Web Escritorio SPA] portal web para administracion territorial.",
-        width_inches=4.4,
+        note_text="Formularios de autenticacion y control de acceso con asignacion de roles mediante DNI y credenciales cifradas: (a) visualizacion en terminal movil Android APK para agricultores de campo, y (b) entorno web de escritorio para administracion tecnica. Elaboracion propia (2026).",
+        width_inches=5.8,
     )
 
     add_apa_paragraph(
@@ -314,7 +314,7 @@ def build_section_3_coding(doc):
         title_text="Interfaz de consola del productor y cuaderno de campo digital",
         image_a_filename="figura_19_a.png",
         image_b_filename="figura_19_b.png",
-        note_text="Capturas de pantalla reales sobre lienzo blanco puro. A la izquierda: consola del productor con resumen de predios (app/(productor)/index.tsx); a la derecha: cuaderno de campo con visor de lote y token QR (app/(productor)/lot/[id].tsx).",
+        note_text="Consola operativa del productor agricola: a la izquierda, tablero de control con telemetria de campo, estado de conectividad y resumen predial; a la derecha, visor del cuaderno digital con especificaciones del lote, codigo QR inmutable y delimitacion satelital. Elaboracion propia (2026).",
         width_inches=2.70,
     )
 
@@ -331,7 +331,7 @@ def build_section_3_coding(doc):
         title_text="Interfaz de registro de labor agronomica y captura de evidencia fotografica",
         image_a_filename="figura_20_a.png",
         image_b_filename="figura_20_b.png",
-        note_text="Capturas de pantalla reales sobre lienzo blanco puro. A la izquierda: formulario modal con validación de 7 labores de campo; a la derecha: captura y auditoría de evidencias fotográficas con georreferenciación.",
+        note_text="Flujo guiado para el registro de labores agricolas: a la izquierda, selector de labores estandarizadas para el cultivo de palto Hass; a la derecha, ingreso de parametros cuantitativos, validacion de materia seca para exportacion y adjuncion de evidencia fotografica georreferenciada. Elaboracion propia (2026).",
         width_inches=2.70,
     )
 
@@ -348,7 +348,7 @@ def build_section_3_coding(doc):
         title_text="Interfaz de cola de sincronizacion fuera de linea y detalle del lote",
         image_a_filename="figura_21_a.png",
         image_b_filename="figura_21_b.png",
-        note_text="Capturas de pantalla reales sobre lienzo blanco puro. A la izquierda: bandeja local Outbox con políticas FIFO de reintento; a la derecha: modal de inspección técnica de evidencias y control de calidad.",
+        note_text="Gestion de operaciones en entorno desconectado: a la izquierda, bandeja local Outbox con politicas de reintento transaccional FIFO; a la derecha, modal de auditoria tecnica e inspeccion de evidencias fotograficas capturadas en campo. Elaboracion propia (2026).",
         width_inches=2.70,
     )
 
@@ -365,7 +365,7 @@ def build_section_3_coding(doc):
         title_text="Interfaz de consola ejecutiva territorial y padron de productores del rol administrador",
         image_a_filename="figura_22_a.png",
         image_b_filename="figura_22_b.png",
-        note_text="Capturas de pantalla reales sobre lienzo blanco puro. A la izquierda: consola territorial con tablero de mando y KPIs; a la derecha: padrón oficial de productores de Andarapa (N=14).",
+        note_text="Vistas analiticas para la administracion territorial: a la izquierda, tablero de mando con indicadores clave de rendimiento (KPIs) en modo oscuro de alto contraste; a la derecha, padron oficial de productores con estados de empadronamiento y filtros por sector. Elaboracion propia (2026).",
         width_inches=2.70,
     )
 
@@ -382,24 +382,24 @@ def build_section_3_coding(doc):
         title_text="Interfaz de catastro de parcelas georreferenciadas y gestion de lotes",
         image_a_filename="figura_23_a.png",
         image_b_filename="figura_23_b.png",
-        note_text="Capturas de pantalla reales sobre lienzo blanco puro. A la izquierda: registro de coordenadas GPS en terreno con validación altitudinal RN-04; a la derecha: selector cartográfico interactivo para delimitación predial.",
+        note_text="Gestion catastral y cartografica de predios: a la izquierda, registro georreferenciado de parcelas con validacion altitudinal de 2,000 a 3,800 m s.n.m.; a la derecha, formulario modal de alta y delimitacion predial interactiva sobre cartografia satelital. Elaboracion propia (2026).",
         width_inches=2.70,
     )
 
     add_apa_paragraph(
         doc,
-        "La Figura 24 muestra el modulo de investigacion cientifica con la matriz cuasiexperimental N=14 "
-        "(pretest y posttest) y los motores de exportacion directa a IBM SPSS (.sps) y hojas Excel (.xlsx)."
+        "La Figura 24 muestra el modulo de gestion integral de usuarios, asignacion de roles RBAC y credenciales de acceso en Web Escritorio SPA, "
+        "permitiendo la administracion de cuentas de productores y personal tecnico, restablecimiento seguro de claves y politicas de seguridad."
     )
 
     # FIGURA 24
     add_figure_with_image_and_note(
         doc=doc,
         label_text="Figura 24",
-        title_text="Interfaz de modulo de investigacion cientifica y exportacion SPSS/Excel ([Web Escritorio SPA])",
+        title_text="Interfaz de gestion integral de usuarios, asignacion de roles RBAC y credenciales de acceso ([Web Escritorio SPA])",
         image_filename="figura_24.png",
-        note_text="Captura real a ancho completo sobre lienzo blanco puro de app/(admin)/research.tsx. Modela en [Web Escritorio SPA] la consola cuasiexperimental con matriz N=14 (pretest y posttest) y exportacion a SPSS y Excel.",
-        width_inches=4.4,
+        note_text="Modulo administrativo para la gestion de identidades y accesos basado en roles (RBAC): panel de control con metricas de usuarios activos, filtros por rol institucional (administrador y productor) y acciones de restablecimiento seguro de credenciales. Elaboracion propia (2026).",
+        width_inches=5.8,
     )
 
     add_apa_paragraph(
@@ -415,7 +415,7 @@ def build_section_3_coding(doc):
         title_text="Interfaz de configuracion del sistema y conmutador de entorno",
         image_a_filename="figura_25_a.png",
         image_b_filename="figura_25_b.png",
-        note_text="Capturas de pantalla reales sobre lienzo blanco puro. A la izquierda: panel de configuración y conmutador de entorno; a la derecha: diálogo modal de confirmación con protección transaccional y modo mantenimiento.",
+        note_text="Modulo de configuracion tecnica del sistema: a la izquierda, panel de preferencias generales, conmutacion de tema visual y telemetria de servicios; a la derecha, dialogo modal de confirmacion con salvaguarda transaccional para alternar entre entorno de pruebas y produccion. Elaboracion propia (2026).",
         width_inches=2.70,
     )
 
@@ -432,6 +432,6 @@ def build_section_3_coding(doc):
         title_text="Interfaz publica de trazabilidad por escaneo de codigo QR y pasaporte digital",
         image_a_filename="figura_26_a.png",
         image_b_filename="figura_26_b.png",
-        note_text="Capturas de pantalla reales sobre lienzo blanco puro. A la izquierda: ficha pública con sello de certificación exportable de materia seca RN-03; a la derecha: pasaporte digital interactivo con bitácora de labores y evidencias.",
+        note_text="Portal publico de consulta accesible mediante codigo QR: a la izquierda, ficha tecnica de origen con sello de certificacion fitosanitaria y porcentaje de materia seca apta para exportacion; a la derecha, bitacora historica de labores agronomicas y galeria de evidencias fotograficas verificadas. Elaboracion propia (2026).",
         width_inches=2.70,
     )

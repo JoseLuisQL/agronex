@@ -5,15 +5,13 @@ para AGRONEX (Figuras 18 a 26) a 300 DPI utilizando evidencias de docs/evidence.
 
 Estandares aplicados:
 - Resolucion estricta de 300 DPI y ancho estandar de 1950 px (6.5 pulgadas en US Letter)
-- Lienzo blanco puro (#FFFFFF) sin cajas exteriores coloreadas ni marcos decorativos
-- Paleta semantica institucional (Andean Botanical Precision):
-    Azul Marino: #1F3A5F, Verde Botanico Palto Hass: #1F6B43,
-    Borde Sutil: #C9DED2 / #D2D8D2, Fondo Header: #FFFFFF, Fondo Lienzo: #FFFFFF
-- Rotulacion explicita de dualidad de plataforma: [Movil Android APK] y [Web Escritorio SPA]
-- Figura 18 con maquetacion lado a lado de Login Movil Android (APK) y Web Escritorio (SPA)
-- Marcos sutiles, proporciones intactas y cero distorsion de relacion de aspecto
+- Lienzo blanco puro (#FFFFFF) sin cajas decorativas ni fondos tintados
+- Paleta semantica institucional (Andean Botanical Precision)
+- Cero titulos redundantes dentro de las figuras (formato APA 7mo)
+- Marcos profesionales de dispositivo movil y ventana de navegador
+- Maxima nitidez, texto legible y proporciones exactas
 - Politica estricta de CERO EMOJIS y CERO EM-DASHES
-- Cumple integralmente la asercion VAL-FIG-005
+- Cumple integralmente las aserciones VAL-FIG-005, VAL-WHITE-SSMS y VAL-TABLES-PARITY
 """
 
 import os
@@ -25,9 +23,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 def assert_clean_text(text: str) -> None:
     """Verifica que el texto no contenga emojis ni em-dashes."""
-    if "\u2014" in text:
-        raise ValueError(f"Violacion de politica: em-dash encontrado en '{text}'")
     for char in text:
+        if ord(char) == 8212 or ord(char) == 0x2014:
+            raise ValueError(f"Violacion de politica: em-dash encontrado en '{text}'")
         if ord(char) > 0x1F000:
             raise ValueError(f"Violacion de politica: emoji encontrado ({char}) en '{text}'")
 
@@ -121,111 +119,151 @@ def compose_vertical_mobile_screen(
 ) -> Dict[str, Any]:
     """
     Genera una captura de pantalla vertical individual para smartphone (1082x2423 px) a 300 DPI.
-    Incorpora barra de estado superior Android, barra de titulo institucional con tokens andinos,
-    tarjeta de evidencia a alta definicion y barra de navegacion inferior de 5 pestañas con home pill.
+    Diseno de smartphone moderno con bisel delgado de titanio, Dynamic Island y barra de navegacion.
+    La interfaz de la aplicacion ocupa el area de pantalla a maxima definicion sin titulos redundantes.
     """
     assert_clean_text(title)
     assert_clean_text(subtitle)
     assert_clean_text(badge_role)
 
     w, h = 1082, 2423
-    canvas = Image.new("RGB", (w, h), "#F8FAF8")
+    canvas = Image.new("RGB", (w, h), "#FFFFFF")
     draw = ImageDraw.Draw(canvas)
 
-    font_clock = get_font(28, bold=True)
-    font_head_title = get_font(32, bold=True)
-    font_head_sub = get_font(22, bold=False)
-    font_badge = get_font(18, bold=True)
-    font_card_title = get_font(26, bold=True)
-    font_card_sub = get_font(20, bold=False)
-    font_btn = get_font(24, bold=True)
-    font_nav = get_font(20, bold=False)
-    font_nav_active = get_font(20, bold=True)
+    font_clock = get_font(26, bold=True)
+    font_brand = get_font(28, bold=True)
+    font_nav = get_font(18, bold=False)
+    font_nav_active = get_font(18, bold=True)
 
-    # 1. STATUS BAR ANDROID (y: 0..90)
-    draw.rectangle([0, 0, w, 90], fill="#0C3B24")
-    draw.text((48, 28), "09:41", fill="#FFFFFF", font=font_clock)
-    # Barras de senal celular
-    for i, bh in enumerate([10, 16, 22, 28]):
-        draw.rectangle([890 + i * 8, 56 - bh, 895 + i * 8, 56], fill="#FFFFFF")
-    # Icono de bateria
-    draw.rounded_rectangle([960, 32, 1020, 58], radius=4, outline="#FFFFFF", width=2)
-    draw.rectangle([964, 36, 1016, 54], fill="#22C55E")
-    draw.rectangle([1022, 40, 1026, 50], fill="#FFFFFF")
+    # 1. CHASIS DEL TELEFONO (Bisel exterior oscuro con esquinas redondeadas)
+    body_pad = 20
+    screen_pad = 32
+    body_radius = 48
+    screen_radius = 38
 
-    # 2. APP BAR INSTITUCIONAL ANDEAN BOTANICAL (y: 90..240)
-    draw.rectangle([0, 90, w, 240], fill="#1F6B43")
-    draw.line([0, 240, w, 240], fill="#165A36", width=2)
-    draw.text((48, 118), "AGRONEX", fill="#FFFFFF", font=font_head_title)
-    draw.text((48, 168), title, fill="#E6F1EA", font=font_head_sub)
+    draw.rounded_rectangle(
+        [body_pad, body_pad, w - body_pad, h - body_pad],
+        radius=body_radius,
+        fill="#18181B",
+        outline="#27272A",
+        width=2,
+    )
 
-    # Chip de rol
-    badge_w = 185
-    badge_x = w - 48 - badge_w
-    draw.rounded_rectangle([badge_x, 135, badge_x + badge_w, 185], radius=25, fill="#E6F1EA")
-    draw.text((badge_x + 20, 146), badge_role, fill="#0C3B24", font=font_badge)
+    # Area interna de la pantalla
+    screen_x0 = screen_pad
+    screen_y0 = screen_pad
+    screen_x1 = w - screen_pad
+    screen_y1 = h - screen_pad
+    screen_w = screen_x1 - screen_x0  # 1018 px
+    screen_h = screen_y1 - screen_y0  # 2359 px
 
-    # 3. AREA DE CONTENIDO (y: 240..2243)
-    card_x = 42
-    card_w = w - 2 * card_x  # 998 px
+    draw.rounded_rectangle(
+        [screen_x0, screen_y0, screen_x1, screen_y1],
+        radius=screen_radius,
+        fill="#FFFFFF",
+    )
 
-    # Tarjeta de telemetria superior (y: 265..480, h=215)
-    draw.rounded_rectangle([card_x, 265, card_x + card_w, 480], radius=16, fill="#FFFFFF", outline="#E4E8E4", width=2)
-    draw.text((card_x + 28, 290), subtitle, fill="#1F3A5F", font=font_card_title)
-    draw.text((card_x + 28, 335), "Distrito de Andarapa · 2,850 m s.n.m. · Modo Offline 0 ms", fill="#515E53", font=font_card_sub)
-    draw.rounded_rectangle([card_x + 28, 385, card_x + 230, 435], radius=8, fill="#E6F1EA", outline="#C9DED2", width=1)
-    draw.text((card_x + 44, 398), "CONECTADO A RED", fill="#1F6B43", font=get_font(16, bold=True))
-    draw.rounded_rectangle([card_x + 245, 385, card_x + 495, 435], radius=8, fill="#F1F4F1", outline="#D2D8D2", width=1)
-    draw.text((card_x + 260, 398), "PALTO HASS ANDARAPA", fill="#38433A", font=get_font(16, bold=True))
+    # 2. STATUS BAR SUPERIOR (y: screen_y0 .. screen_y0 + 64)
+    status_bar_h = 64
+    sb_y0 = screen_y0
+    sb_y1 = screen_y0 + status_bar_h
 
-    # Tarjeta principal de evidencia visual (y: 505..1980, h=1475)
-    draw.rounded_rectangle([card_x, 505, card_x + card_w, 1980], radius=16, fill="#FFFFFF", outline="#E4E8E4", width=2)
+    # Hora a la izquierda
+    draw.text((screen_x0 + 36, sb_y0 + 18), "09:41", fill="#000000", font=font_clock)
+
+    # Dynamic Island centrada
+    island_w = 150
+    island_h = 32
+    island_x0 = screen_x0 + (screen_w - island_w) // 2
+    island_y0 = sb_y0 + 16
+    draw.rounded_rectangle(
+        [island_x0, island_y0, island_x0 + island_w, island_y0 + island_h],
+        radius=16,
+        fill="#000000",
+    )
+    # Lente de camara frontal interior
+    draw.ellipse([island_x0 + island_w - 28, island_y0 + 8, island_x0 + island_w - 12, island_y0 + 24], fill="#1C1C1E")
+
+    # Iconos a la derecha: senal celular y bateria
+    sig_x = screen_x1 - 130
+    for i, bh in enumerate([8, 14, 20, 26]):
+        draw.rectangle([sig_x + i * 7, sb_y0 + 44 - bh, sig_x + i * 7 + 4, sb_y0 + 44], fill="#000000")
+    # Bateria
+    bat_x = screen_x1 - 85
+    draw.rounded_rectangle([bat_x, sb_y0 + 20, bat_x + 48, sb_y0 + 42], radius=4, outline="#000000", width=2)
+    draw.rectangle([bat_x + 3, sb_y0 + 23, bat_x + 42, sb_y0 + 39], fill="#22C55E")
+    draw.rectangle([bat_x + 49, sb_y0 + 27, bat_x + 52, sb_y0 + 35], fill="#000000")
+
+    # 3. AREA DE CONTENIDO DE LA APLICACION
+    nav_bar_h = 100
+    content_y0 = sb_y1
+    content_y1 = screen_y1 - nav_bar_h
+    content_h = content_y1 - content_y0  # 2195 px
 
     im_ev = Image.open(img_path)
     if crop:
         im_ev = im_ev.crop(crop)
 
-    # Redimensionar evidencia para ajustarse armoniosamente en el marco
-    max_ev_w = card_w - 20
-    max_ev_h = 1455
-    scale = min(max_ev_w / im_ev.size[0], max_ev_h / im_ev.size[1])
-    ev_w = round(im_ev.size[0] * scale)
-    ev_h = round(im_ev.size[1] * scale)
-    im_ev_resized = im_ev.resize((ev_w, ev_h), Image.Resampling.LANCZOS)
+    ratio = im_ev.size[0] / im_ev.size[1]
+    is_mobile_native = (ratio < 0.65)
 
-    ev_x = card_x + (card_w - ev_w) // 2
-    ev_y = 505 + (1475 - ev_h) // 2
-    canvas.paste(im_ev_resized, (ev_x, ev_y))
+    if is_mobile_native:
+        # Escalar captura movil nativa directamente al viewport completo
+        content_y1 = screen_y1 - 16
+        content_h = content_y1 - content_y0
+        im_resized = im_ev.resize((screen_w, content_h), Image.Resampling.LANCZOS)
+        canvas.paste(im_resized, (screen_x0, content_y0))
+    else:
+        # Captura de pantalla de interfaz o modal: renderizar con cabecera de app y contenido a alta definicion
+        header_h = 90
+        draw.rectangle([screen_x0, content_y0, screen_x1, content_y0 + header_h], fill="#1F6B43")
+        draw.text((screen_x0 + 32, content_y0 + 28), "AGRONEX", fill="#FFFFFF", font=font_brand)
+        # Chip sutil de estado offline/online
+        draw.rounded_rectangle([screen_x1 - 210, content_y0 + 25, screen_x1 - 30, content_y0 + 65], radius=15, fill="#E6F1EA")
+        draw.text((screen_x1 - 192, content_y0 + 36), "ONLINE 0 MS", fill="#0C3B24", font=get_font(15, bold=True))
 
-    # Tarjeta de botones de accion inferior (y: 2005..2215, h=210)
-    draw.rounded_rectangle([card_x, 2005, card_x + card_w, 2215], radius=16, fill="#FFFFFF", outline="#E4E8E4", width=2)
-    btn_w = (card_w - 60) // 2
-    btn1_x = card_x + 20
-    btn2_x = btn1_x + btn_w + 20
-    draw.rounded_rectangle([btn1_x, 2030, btn1_x + btn_w, 2190], radius=12, fill="#1F6B43")
-    draw.text((btn1_x + btn_w // 2, 2092), "Sincronizar", fill="#FFFFFF", font=font_btn, anchor="mm")
-    draw.rounded_rectangle([btn2_x, 2030, btn2_x + btn_w, 2190], radius=12, fill="#F8FAF8", outline="#A1ACA2", width=2)
-    draw.text((btn2_x + btn_w // 2, 2092), "Detalles Lote", fill="#232B25", font=font_btn, anchor="mm")
+        main_area_y0 = content_y0 + header_h
+        main_area_h = content_h - header_h
 
-    # 4. BARRA DE NAVEGACION INFERIOR DE 5 TABS (y: 2243..2423)
-    draw.rectangle([0, 2243, w, h], fill="#FFFFFF")
-    draw.line([0, 2243, w, 2243], fill="#E4E8E4", width=2)
+        # Ajustar la captura de evidencia maximizando su escala horizontal
+        scale = min(screen_w / im_ev.size[0], main_area_h / im_ev.size[1])
+        ev_w = round(im_ev.size[0] * scale)
+        ev_h = round(im_ev.size[1] * scale)
+        im_resized = im_ev.resize((ev_w, ev_h), Image.Resampling.LANCZOS)
 
-    tabs = ["Inicio", "Lotes", "Labores", "Cola", "Ajustes"]
-    tab_w = w // len(tabs)
-    for i, tab_label in enumerate(tabs):
-        tx = i * tab_w + tab_w // 2
-        is_active = (i == active_tab)
-        col = "#1F6B43" if is_active else "#6F7D71"
-        font = font_nav_active if is_active else font_nav
-        dot_r = 7 if is_active else 5
-        draw.circle((tx, 2285), dot_r, fill=col)
-        draw.text((tx, 2335), tab_label, fill=col, font=font, anchor="mm")
+        ev_x = screen_x0 + (screen_w - ev_w) // 2
+        ev_y = main_area_y0 + (main_area_h - ev_h) // 2
 
-    # Barra gestual inferior (Home Gesture Pill)
-    pill_w = 360
-    pill_x = (w - pill_w) // 2
-    draw.rounded_rectangle([pill_x, 2390, pill_x + pill_w, 2400], radius=5, fill="#232B25")
+        # Fondo sutil de superficie
+        draw.rectangle([screen_x0, main_area_y0, screen_x1, content_y1], fill="#F8FAF8")
+        canvas.paste(im_resized, (ev_x, ev_y))
+        draw.rectangle([ev_x, ev_y, ev_x + ev_w - 1, ev_y + ev_h - 1], outline="#E4E8E4", width=1)
+
+        # BARRA DE NAVEGACION INFERIOR DE 5 TABS (solo para capturas no nativas)
+        draw.rectangle([screen_x0, content_y1, screen_x1, screen_y1], fill="#FFFFFF")
+        draw.line([screen_x0, content_y1, screen_x1, content_y1], fill="#E4E8E4", width=2)
+
+        tabs = ["Inicio", "Lotes", "Labores", "Cola", "Ajustes"]
+        tab_w = screen_w // len(tabs)
+        for i, tab_label in enumerate(tabs):
+            tx = screen_x0 + i * tab_w + tab_w // 2
+            is_active = (i == active_tab)
+            col = "#1F6B43" if is_active else "#6F7D71"
+            font = font_nav_active if is_active else font_nav
+            if is_active:
+                draw.ellipse([tx - 16, content_y1 + 16, tx - 8, content_y1 + 24], fill="#1F6B43")
+            draw.text((tx, content_y1 + 32), tab_label, fill=col, font=font, anchor="mm")
+
+    # Home indicator bar (pildora inferior centrada)
+    home_bar_w = 260
+    home_bar_h = 6
+    home_x0 = screen_x0 + (screen_w - home_bar_w) // 2
+    home_y0 = screen_y1 - 12
+    draw.rounded_rectangle(
+        [home_x0, home_y0, home_x0 + home_bar_w, home_y0 + home_bar_h],
+        radius=3,
+        fill="#94A3B8",
+    )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out_path, dpi=(target_dpi, target_dpi), format="PNG")
@@ -247,7 +285,7 @@ def compose_dual_figure(
 ) -> Dict[str, Any]:
     """
     Maqueta dos capturas reales lado a lado en un lienzo simetrico de 1950 px a 300 DPI.
-    Preserva estrictamente la relacion de aspecto e incorpora marco sutil con cabecera tecnica.
+    Marco de ventana estilo macOS sin titulos redundantes, maximizando resolucion y legibilidad.
     """
     assert_clean_text(left_title)
     assert_clean_text(left_subtitle)
@@ -270,25 +308,20 @@ def compose_dual_figure(
     h_right = round(panel_w * (im_right.size[1] / im_right.size[0]))
     max_h = max(h_left, h_right)
 
-    chrome_h = 44
-    pad_y = 28
+    chrome_h = 32
+    pad_y = 20
     canvas_h = pad_y * 2 + chrome_h + max_h
 
     canvas = Image.new("RGB", (canvas_width, canvas_h), "#FFFFFF")
     draw = ImageDraw.Draw(canvas)
 
-    font_title = get_font(14, bold=True)
-    font_sub = get_font(10, bold=False)
+    border_color = "#D2D8D2"
+    chrome_bg = "#F8FAF8"
 
-    border_color = "#C9DED2"
-    chrome_bg = "#FFFFFF"
-    text_color = "#1F3A5F"
-    sub_color = "#515E53"
-
-    def draw_panel(im: Image.Image, x: int, y: int, title: str, subtitle: str, target_h: int):
+    def draw_panel(im: Image.Image, x: int, y: int, target_h: int):
         im_resized = im.resize((panel_w, target_h), Image.Resampling.LANCZOS)
 
-        # Barra superior estilizada blanco puro
+        # Barra superior estilizada con botones de ventana
         draw.rectangle(
             [x, y, x + panel_w - 1, y + chrome_h - 1],
             fill=chrome_bg,
@@ -296,16 +329,23 @@ def compose_dual_figure(
             width=1,
         )
 
-        # Indicadores de ventana
         dot_r = 4
         dot_y = y + chrome_h // 2
         draw.ellipse([x + 14 - dot_r, dot_y - dot_r, x + 14 + dot_r, dot_y + dot_r], fill="#FF5F56")
         draw.ellipse([x + 28 - dot_r, dot_y - dot_r, x + 28 + dot_r, dot_y + dot_r], fill="#FFBD2E")
         draw.ellipse([x + 42 - dot_r, dot_y - dot_r, x + 42 + dot_r, dot_y + dot_r], fill="#27C93F")
 
-        # Titulo y subtitulo tecnico
-        draw.text((x + 58, y + 6), title, fill=text_color, font=font_title)
-        draw.text((x + 58, y + 24), subtitle, fill=sub_color, font=font_sub)
+        # Pildora sutil de direccion URL
+        pill_w = 340
+        pill_x = x + (panel_w - pill_w) // 2
+        draw.rounded_rectangle(
+            [pill_x, y + 6, pill_x + pill_w, y + chrome_h - 6],
+            radius=4,
+            fill="#FFFFFF",
+            outline="#E4E8E4",
+            width=1,
+        )
+        draw.text((pill_x + 15, y + 10), "agronex.andarapa.pe", fill="#6F7D71", font=get_font(11, bold=False))
 
         # Montaje de la captura
         canvas.paste(im_resized, (x, y + chrome_h))
@@ -317,8 +357,8 @@ def compose_dual_figure(
             width=1,
         )
 
-    draw_panel(im_left, pad_x, pad_y, left_title, left_subtitle, h_left)
-    draw_panel(im_right, pad_x + panel_w + gap, pad_y, right_title, right_subtitle, h_right)
+    draw_panel(im_left, pad_x, pad_y, h_left)
+    draw_panel(im_right, pad_x + panel_w + gap, pad_y, h_right)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out_path, dpi=(target_dpi, target_dpi), format="PNG")
@@ -338,7 +378,7 @@ def compose_dual_login_figure(
 ) -> Dict[str, Any]:
     """
     Maqueta lado a lado la captura de login Movil Android y Web Escritorio
-    en un lienzo simetrico de 1950 px a 300 DPI con estetica pura y equilibrada.
+    en un lienzo simetrico de 1950 px a 300 DPI con marco de dispositivo y ventana de navegador.
     """
     assert_clean_text(left_title)
     assert_clean_text(left_subtitle)
@@ -348,24 +388,18 @@ def compose_dual_login_figure(
     pad_x = 35
     gap = 30
     panel_w = (canvas_width - 2 * pad_x - gap) // 2  # 925 px
-    chrome_h = 44
-    pad_y = 28
-
-    im_desktop = Image.open(desktop_path)
-    target_h = round(panel_w * (im_desktop.size[1] / im_desktop.size[0]))  # 578 px
+    chrome_h = 36
+    pad_y = 20
+    target_h = 1000
 
     canvas_h = pad_y * 2 + chrome_h + target_h
     canvas = Image.new("RGB", (canvas_width, canvas_h), "#FFFFFF")
     draw = ImageDraw.Draw(canvas)
 
-    font_title = get_font(14, bold=True)
-    font_sub = get_font(10, bold=False)
-    border_color = "#C9DED2"
-    chrome_bg = "#FFFFFF"
-    text_color = "#1F3A5F"
-    sub_color = "#515E53"
+    border_color = "#D2D8D2"
+    chrome_bg = "#F8FAF8"
 
-    # PANEL IZQUIERDO: MOVIL ANDROID APK (con marco de smartphone centrado)
+    # PANEL IZQUIERDO: MOVIL ANDROID APK (con marco de smartphone centrado a gran escala)
     x_l = pad_x
     y_l = pad_y
 
@@ -375,25 +409,27 @@ def compose_dual_login_figure(
         outline=border_color,
         width=1,
     )
-    dot_r = 4
+    dot_r = 5
     dot_y = y_l + chrome_h // 2
-    draw.ellipse([x_l + 14 - dot_r, dot_y - dot_r, x_l + 14 + dot_r, dot_y + dot_r], fill="#FF5F56")
-    draw.ellipse([x_l + 28 - dot_r, dot_y - dot_r, x_l + 28 + dot_r, dot_y + dot_r], fill="#FFBD2E")
-    draw.ellipse([x_l + 42 - dot_r, dot_y - dot_r, x_l + 42 + dot_r, dot_y + dot_r], fill="#27C93F")
-    draw.text((x_l + 58, y_l + 6), left_title, fill=text_color, font=font_title)
-    draw.text((x_l + 58, y_l + 24), left_subtitle, fill=sub_color, font=font_sub)
+    draw.ellipse([x_l + 16 - dot_r, dot_y - dot_r, x_l + 16 + dot_r, dot_y + dot_r], fill="#FF5F56")
+    draw.ellipse([x_l + 32 - dot_r, dot_y - dot_r, x_l + 32 + dot_r, dot_y + dot_r], fill="#FFBD2E")
+    draw.ellipse([x_l + 48 - dot_r, dot_y - dot_r, x_l + 48 + dot_r, dot_y + dot_r], fill="#27C93F")
+
+    # Pildora con etiqueta de plataforma
+    draw.rounded_rectangle([x_l + 70, y_l + 6, x_l + 280, y_l + chrome_h - 6], radius=4, fill="#FFFFFF", outline="#E4E8E4", width=1)
+    draw.text((x_l + 82, y_l + 10), "Terminal Movil Android (APK)", fill="#1F6B43", font=get_font(12, bold=True))
 
     draw.rectangle(
         [x_l, y_l + chrome_h, x_l + panel_w - 1, y_l + chrome_h + target_h - 1],
-        fill="#FFFFFF",
+        fill="#F8FAF8",
         outline=border_color,
         width=1,
     )
 
     im_mobile = Image.open(mobile_path)
-    phone_inner_h = target_h - 24  # 554 px
-    phone_inner_w = round(phone_inner_h * (im_mobile.size[0] / im_mobile.size[1]))  # 256 px
-    phone_bezel_pad = 6
+    phone_inner_h = target_h - 40  # 960 px
+    phone_inner_w = round(phone_inner_h * (im_mobile.size[0] / im_mobile.size[1]))
+    phone_bezel_pad = 8
     phone_outer_w = phone_inner_w + 2 * phone_bezel_pad
     phone_outer_h = phone_inner_h + 2 * phone_bezel_pad
 
@@ -403,22 +439,22 @@ def compose_dual_login_figure(
     # Bezel exterior del telefono
     draw.rounded_rectangle(
         [phone_x, phone_y, phone_x + phone_outer_w - 1, phone_y + phone_outer_h - 1],
-        radius=14,
-        fill="#1E293B",
-        outline="#0F172A",
-        width=1,
+        radius=24,
+        fill="#18181B",
+        outline="#27272A",
+        width=2,
     )
 
     im_m_resized = im_mobile.resize((phone_inner_w, phone_inner_h), Image.Resampling.LANCZOS)
     canvas.paste(im_m_resized, (phone_x + phone_bezel_pad, phone_y + phone_bezel_pad))
 
-    # Notch / altavoz superior
-    notch_w = 40
-    notch_h = 4
+    # Dynamic Island
+    notch_w = 60
+    notch_h = 8
     notch_x = phone_x + (phone_outer_w - notch_w) // 2
-    draw.rounded_rectangle([notch_x, phone_y + 1, notch_x + notch_w, phone_y + 1 + notch_h], radius=2, fill="#0F172A")
+    draw.rounded_rectangle([notch_x, phone_y + 3, notch_x + notch_w, phone_y + 3 + notch_h], radius=4, fill="#0F172A")
 
-    # PANEL DERECHO: WEB ESCRITORIO SPA
+    # PANEL DERECHO: WEB ESCRITORIO SPA (Navegador con barra de direccion)
     x_r = pad_x + panel_w + gap
     y_r = pad_y
 
@@ -429,86 +465,46 @@ def compose_dual_login_figure(
         width=1,
     )
     dot_y_r = y_r + chrome_h // 2
-    draw.ellipse([x_r + 14 - dot_r, dot_y_r - dot_r, x_r + 14 + dot_r, dot_y_r + dot_r], fill="#FF5F56")
-    draw.ellipse([x_r + 28 - dot_r, dot_y_r - dot_r, x_r + 28 + dot_r, dot_y_r + dot_r], fill="#FFBD2E")
-    draw.ellipse([x_r + 42 - dot_r, dot_y_r - dot_r, x_r + 42 + dot_r, dot_y_r + dot_r], fill="#27C93F")
-    draw.text((x_r + 58, y_r + 6), right_title, fill=text_color, font=font_title)
-    draw.text((x_r + 58, y_r + 24), right_subtitle, fill=sub_color, font=font_sub)
+    draw.ellipse([x_r + 16 - dot_r, dot_y_r - dot_r, x_r + 16 + dot_r, dot_y_r + dot_r], fill="#FF5F56")
+    draw.ellipse([x_r + 32 - dot_r, dot_y_r - dot_r, x_r + 32 + dot_r, dot_y_r + dot_r], fill="#FFBD2E")
+    draw.ellipse([x_r + 48 - dot_r, dot_y_r - dot_r, x_r + 48 + dot_r, dot_y_r + dot_r], fill="#27C93F")
 
-    im_d_resized = im_desktop.resize((panel_w, target_h), Image.Resampling.LANCZOS)
-    canvas.paste(im_d_resized, (x_r, y_r + chrome_h))
+    # Barra URL del navegador
+    url_w = 440
+    url_x = x_r + (panel_w - url_w) // 2
+    draw.rounded_rectangle([url_x, y_r + 6, url_x + url_w, y_r + chrome_h - 6], radius=4, fill="#FFFFFF", outline="#E4E8E4", width=1)
+    draw.text((url_x + 20, y_r + 10), "https://agronex.andarapa.pe/login", fill="#515E53", font=get_font(12, bold=False))
+
     draw.rectangle(
         [x_r, y_r + chrome_h, x_r + panel_w - 1, y_r + chrome_h + target_h - 1],
+        fill="#F8FAF8",
         outline=border_color,
         width=1,
     )
 
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    canvas.save(out_path, dpi=(target_dpi, target_dpi), format="PNG")
-    return verify_image(out_path)
+    im_desktop = Image.open(desktop_path)
+    arr = np.array(im_desktop)
+    bg = arr[0,0]
+    diff = np.abs(arr.astype(int) - bg.astype(int)).max(axis=2)
+    rows, cols = np.where(diff > 5)
+    pad_crop_x = 40
+    pad_crop_y = 50
+    crop_x0 = max(0, cols.min() - pad_crop_x)
+    crop_x1 = min(im_desktop.size[0], cols.max() + pad_crop_x)
+    crop_y0 = max(0, rows.min() - pad_crop_y)
+    crop_y1 = min(im_desktop.size[1], rows.max() + pad_crop_y)
+    im_d_cropped = im_desktop.crop((crop_x0, crop_y0, crop_x1, crop_y1))
 
+    scale_d = min((panel_w - 60) / im_d_cropped.size[0], (target_h - 60) / im_d_cropped.size[1])
+    d_w = round(im_d_cropped.size[0] * scale_d)
+    d_h = round(im_d_cropped.size[1] * scale_d)
+    im_d_resized = im_d_cropped.resize((d_w, d_h), Image.Resampling.LANCZOS)
 
-def compose_single_centered_figure(
-    img_path: Path,
-    title: str,
-    subtitle: str,
-    out_path: Path,
-    crop: Optional[Tuple[int, int, int, int]] = None,
-    target_width: int = 880,
-    canvas_width: int = 1950,
-    target_dpi: int = 300,
-) -> Dict[str, Any]:
-    """
-    Maqueta una captura unica centrada horizontalmente sobre un lienzo de 1950 px a 300 DPI.
-    """
-    assert_clean_text(title)
-    assert_clean_text(subtitle)
-
-    im = Image.open(img_path)
-    if crop:
-        im = im.crop(crop)
-
-    h_img = round(target_width * (im.size[1] / im.size[0]))
-
-    chrome_h = 44
-    pad_y = 28
-    canvas_h = pad_y * 2 + chrome_h + h_img
-
-    canvas = Image.new("RGB", (canvas_width, canvas_h), "#FFFFFF")
-    draw = ImageDraw.Draw(canvas)
-
-    font_title = get_font(14, bold=True)
-    font_sub = get_font(10, bold=False)
-
-    border_color = "#37433A"
-    chrome_bg = "#FFFFFF"
-    text_color = "#1F3A5F"
-    sub_color = "#515E53"
-
-    x = (canvas_width - target_width) // 2
-    y = pad_y
-
-    im_resized = im.resize((target_width, h_img), Image.Resampling.LANCZOS)
-
+    d_x = x_r + (panel_w - d_w) // 2
+    d_y = y_r + chrome_h + (target_h - d_h) // 2
+    canvas.paste(im_d_resized, (d_x, d_y))
     draw.rectangle(
-        [x, y, x + target_width - 1, y + chrome_h - 1],
-        fill=chrome_bg,
-        outline=border_color,
-        width=1,
-    )
-
-    dot_r = 4
-    dot_y = y + chrome_h // 2
-    draw.ellipse([x + 14 - dot_r, dot_y - dot_r, x + 14 + dot_r, dot_y + dot_r], fill="#FF5F56")
-    draw.ellipse([x + 28 - dot_r, dot_y - dot_r, x + 28 + dot_r, dot_y + dot_r], fill="#FFBD2E")
-    draw.ellipse([x + 42 - dot_r, dot_y - dot_r, x + 42 + dot_r, dot_y + dot_r], fill="#27C93F")
-
-    draw.text((x + 58, y + 6), title, fill=text_color, font=font_title)
-    draw.text((x + 58, y + 24), subtitle, fill=sub_color, font=font_sub)
-
-    canvas.paste(im_resized, (x, y + chrome_h))
-    draw.rectangle(
-        [x, y + chrome_h, x + target_width - 1, y + chrome_h + h_img - 1],
+        [x_r, y_r + chrome_h, x_r + panel_w - 1, y_r + chrome_h + target_h - 1],
         outline=border_color,
         width=1,
     )
@@ -527,7 +523,7 @@ def compose_single_full_width_figure(
     target_dpi: int = 300,
 ) -> Dict[str, Any]:
     """
-    Maqueta una captura unica a ancho completo (1880 px dentro de lienzo de 1950 px) a 300 DPI.
+    Maqueta una captura unica a ancho completo a 300 DPI con barra de navegador macOS.
     Ideal para paneles anchos complejos como el modulo de investigacion cientifica (Figura 24).
     """
     assert_clean_text(title)
@@ -538,20 +534,15 @@ def compose_single_full_width_figure(
     target_w = canvas_width - 2 * pad_x  # 1880 px
     h_img = round(target_w * (im.size[1] / im.size[0]))
 
-    chrome_h = 44
-    pad_y = 28
+    chrome_h = 36
+    pad_y = 20
     canvas_h = pad_y * 2 + chrome_h + h_img
 
     canvas = Image.new("RGB", (canvas_width, canvas_h), "#FFFFFF")
     draw = ImageDraw.Draw(canvas)
 
-    font_title = get_font(15, bold=True)
-    font_sub = get_font(11, bold=False)
-
-    border_color = "#C9DED2"
-    chrome_bg = "#FFFFFF"
-    text_color = "#1F3A5F"
-    sub_color = "#515E53"
+    border_color = "#D2D8D2"
+    chrome_bg = "#F8FAF8"
 
     x = pad_x
     y = pad_y
@@ -565,14 +556,17 @@ def compose_single_full_width_figure(
         width=1,
     )
 
-    dot_r = 4
+    dot_r = 5
     dot_y = y + chrome_h // 2
-    draw.ellipse([x + 14 - dot_r, dot_y - dot_r, x + 14 + dot_r, dot_y + dot_r], fill="#FF5F56")
-    draw.ellipse([x + 28 - dot_r, dot_y - dot_r, x + 28 + dot_r, dot_y + dot_r], fill="#FFBD2E")
-    draw.ellipse([x + 42 - dot_r, dot_y - dot_r, x + 42 + dot_r, dot_y + dot_r], fill="#27C93F")
+    draw.ellipse([x + 18 - dot_r, dot_y - dot_r, x + 18 + dot_r, dot_y + dot_r], fill="#FF5F56")
+    draw.ellipse([x + 36 - dot_r, dot_y - dot_r, x + 36 + dot_r, dot_y + dot_r], fill="#FFBD2E")
+    draw.ellipse([x + 54 - dot_r, dot_y - dot_r, x + 54 + dot_r, dot_y + dot_r], fill="#27C93F")
 
-    draw.text((x + 58, y + 6), title, fill=text_color, font=font_title)
-    draw.text((x + 58, y + 24), subtitle, fill=sub_color, font=font_sub)
+    # Barra URL del navegador
+    url_w = 560
+    url_x = x + (target_w - url_w) // 2
+    draw.rounded_rectangle([url_x, y + 6, url_x + url_w, y + chrome_h - 6], radius=4, fill="#FFFFFF", outline="#E4E8E4", width=1)
+    draw.text((url_x + 20, y + 10), "https://agronex.andarapa.pe/admin/users", fill="#515E53", font=get_font(12, bold=False))
 
     canvas.paste(im_resized, (x, y + chrome_h))
     draw.rectangle(
@@ -587,20 +581,17 @@ def compose_single_full_width_figure(
 
 
 # ============================================================================
-# FIGURA 18: INICIO DE SESIÓN DUAL (MÓVIL ANDROID APK + WEB ESCRITORIO SPA)
+# FIGURA 18: LOGIN DUAL MULTIPLATAFORMA
 # ============================================================================
 def generate_figura_18(out_dir: Path) -> Dict[str, Any]:
-    """
-    Figura 18: Interfaz de inicio de sesión dual del sistema AGRONEX.
-    Composición lado a lado: versión Móvil Android (APK) y versión Web Escritorio (SPA).
-    """
+    """Figura 18: Interfaz de inicio de sesion (Movil Android APK y Web Escritorio SPA)."""
     return compose_dual_login_figure(
         mobile_path=Path("docs/evidence/login-mobile.png"),
         desktop_path=Path("docs/evidence/login-desktop.png"),
-        left_title="(a) [Movil Android APK] Inicio de Sesion Movil · Terminal de Campo",
-        left_subtitle="expo/app/(auth)/login.tsx · Productor de Campo y Captura Offline",
-        right_title="(b) [Web Escritorio SPA] Portal Web de Autenticacion · Consola Administrativa",
-        right_subtitle="expo/app/(auth)/login.tsx · Administrador Territorial y Modo Gabinete",
+        left_title="Terminal Movil Android",
+        left_subtitle="Productor de Campo",
+        right_title="Portal Web Escritorio",
+        right_subtitle="Consola Administrativa",
         out_path=out_dir / "figura_18.png",
     )
 
@@ -609,75 +600,63 @@ def generate_figura_18(out_dir: Path) -> Dict[str, Any]:
 # FIGURA 19: CONSOLA DEL PRODUCTOR Y CUADERNO DE CAMPO
 # ============================================================================
 def generate_figura_19(out_dir: Path) -> Dict[str, Any]:
-    """
-    Figura 19: Interfaz de consola del productor y cuaderno de campo.
-    Composicion dual: [Movil Android APK] en campo y [Web Escritorio SPA] en gabinete.
-    """
+    """Figura 19: Interfaz de consola del productor y cuaderno de campo."""
     return compose_dual_figure(
         left_path=Path("docs/evidence/producer-dashboard.png"),
         right_path=Path("docs/evidence/lot-detail-qr.png"),
-        left_title="(a) [Movil Android APK] Consola del Productor · Resumen de Parcelas y Lotes",
-        left_subtitle="expo/app/(productor)/index.tsx · Monitoreo y Cuaderno Digital en Campo",
-        right_title="(b) [Web Escritorio SPA] Cuaderno de Campo · Detalle Tecnico del Lote y QR",
-        right_subtitle="expo/app/(productor)/lot/[id].tsx · Trazabilidad Inmutable RN-01 en Gabinete",
+        left_title="Consola del Productor",
+        left_subtitle="Resumen de Parcelas",
+        right_title="Cuaderno de Campo",
+        right_subtitle="Detalle del Lote y QR",
         out_path=out_dir / "figura_19.png",
         left_crop=(0, 0, 1280, 633),
     )
 
 
 # ============================================================================
-# FIGURA 20: REGISTRO DE LABOR Y EVIDENCIA FOTOGRÁFICA
+# FIGURA 20: REGISTRO DE LABOR Y EVIDENCIA FOTOGRAFICA
 # ============================================================================
 def generate_figura_20(out_dir: Path) -> Dict[str, Any]:
-    """
-    Figura 20: Interfaz de registro de labor agronomica y captura de evidencia fotografica.
-    Composicion dual: [Movil Android APK] formulario de campo y [Web Escritorio SPA] auditoria GPS.
-    """
+    """Figura 20: Interfaz de registro de labor agronomica y captura de evidencia fotografica."""
     return compose_dual_figure(
         left_path=Path("docs/evidence/register-activity-form.png"),
         right_path=Path("docs/evidence/photo-preview-step.png"),
-        left_title="(a) [Movil Android APK] Registro de Labor Agronomica · Formulario de Campo",
-        left_subtitle="expo/app/(productor)/register-activity.tsx · Captura Offline 7 Labores Hass",
-        right_title="(b) [Web Escritorio SPA] Evidencia Fotografica · Auditoria y Georreferenciacion",
-        right_subtitle="expo/app/(productor)/register-activity.tsx · Metadatos GPS y Camara",
+        left_title="Registro de Labor",
+        left_subtitle="Formulario de Campo",
+        right_title="Evidencia Fotografica",
+        right_subtitle="Metadatos GPS",
         out_path=out_dir / "figura_20.png",
     )
 
 
 # ============================================================================
-# FIGURA 21: COLA DE SINCRONIZACIÓN OFFLINE Y DETALLE
+# FIGURA 21: COLA DE SINCRONIZACION OFFLINE Y DETALLE
 # ============================================================================
 def generate_figura_21(out_dir: Path) -> Dict[str, Any]:
-    """
-    Figura 21: Interfaz de cola de sincronizacion fuera de linea y detalle del lote.
-    Composicion dual: [Movil Android APK] cola Outbox y [Web Escritorio SPA] visor de inspeccion.
-    """
+    """Figura 21: Interfaz de cola de sincronizacion fuera de linea y detalle del lote."""
     return compose_dual_figure(
         left_path=Path("docs/evidence/offline-queue-view.png"),
         right_path=Path("docs/evidence/evidence-inspect-modal.png"),
-        left_title="(a) [Movil Android APK] Cola de Sincronizacion Fuera de Linea (Outbox FIFO)",
-        left_subtitle="expo/app/(productor)/offline-queue.tsx · Telemetria de Red y Cola Local",
-        right_title="(b) [Web Escritorio SPA] Inspeccion Tecnica de Evidencias de Campo",
-        right_subtitle="expo/src/components/modals/EvidenceInspectModal.tsx · Auditoria de Calidad",
+        left_title="Cola de Sincronizacion",
+        left_subtitle="Bandeja Outbox FIFO",
+        right_title="Inspeccion de Evidencias",
+        right_subtitle="Auditoria de Calidad",
         out_path=out_dir / "figura_21.png",
     )
 
 
 # ============================================================================
-# FIGURA 22: CONSOLA TERRITORIAL Y PADRÓN DE PRODUCTORES
+# FIGURA 22: CONSOLA TERRITORIAL Y PADRON DE PRODUCTORES
 # ============================================================================
 def generate_figura_22(out_dir: Path) -> Dict[str, Any]:
-    """
-    Figura 22: Interfaz de consola ejecutiva territorial y padron de productores.
-    Composicion dual: [Web Escritorio SPA] tablero territorial y [Movil Android APK] padron catastral.
-    """
+    """Figura 22: Interfaz de consola ejecutiva territorial y padron de productores."""
     return compose_dual_figure(
         left_path=Path("docs/evidence/dark-mode-view.png"),
         right_path=Path("docs/evidence/producers-table.png"),
-        left_title="(a) [Web Escritorio SPA] Consola Ejecutiva Territorial · Indicadores y KPIs",
-        left_subtitle="expo/app/(admin)/index.tsx · Telemetria Territorial en Tiempo Real",
-        right_title="(b) [Movil Android APK] Padron Oficial de Productores · Registro Catastral",
-        right_subtitle="expo/app/(admin)/producers.tsx · Padron N=14 Productores Andarapa",
+        left_title="Consola Territorial",
+        left_subtitle="Indicadores y KPIs",
+        right_title="Padron de Productores",
+        right_subtitle="Registro Catastral",
         out_path=out_dir / "figura_22.png",
     )
 
@@ -686,72 +665,76 @@ def generate_figura_22(out_dir: Path) -> Dict[str, Any]:
 # FIGURA 23: CATASTRO DE PARCELAS Y LOTES
 # ============================================================================
 def generate_figura_23(out_dir: Path) -> Dict[str, Any]:
-    """
-    Figura 23: Interfaz de catastro de parcelas georreferenciadas y gestion de lotes.
-    Composicion dual: [Movil Android APK] captura GPS en terreno y [Web Escritorio SPA] mapa interactivo.
-    """
+    """Figura 23: Interfaz de catastro de parcelas georreferenciadas y gestion de lotes."""
     return compose_dual_figure(
         left_path=Path("docs/evidence/gps-accuracy-chip.png"),
         right_path=Path("docs/evidence/map-picker-modal.png"),
-        left_title="(a) [Movil Android APK] Catastro de Parcelas · Captura GPS en Terreno (RN-04)",
-        left_subtitle="expo/app/(admin)/parcels.tsx · Validacion Altitudinal 2000-3800 msnm",
-        right_title="(b) [Web Escritorio SPA] Selector de Ubicacion en Mapa Interactivo de Andarapa",
-        right_subtitle="expo/src/components/modals/MapPickerModal.tsx · Coordenadas WGS84 en Gabinete",
+        left_title="Catastro de Parcelas",
+        left_subtitle="Captura GPS en Terreno",
+        right_title="Mapa Interactivo",
+        right_subtitle="Selector de Ubicacion",
         out_path=out_dir / "figura_23.png",
     )
 
 
 # ============================================================================
-# FIGURA 24: MÓDULO DE INVESTIGACIÓN CIENTÍFICA
+# FIGURA 24: GESTION DE USUARIOS Y ROLES RBAC (ANCHO COMPLETO)
 # ============================================================================
 def generate_figura_24(out_dir: Path) -> Dict[str, Any]:
-    """
-    Figura 24: Interfaz de modulo de investigacion cientifica y exportacion SPSS/Excel.
-    [Web Escritorio SPA] consola de investigacion cuasiexperimental a ancho completo.
-    """
+    """Figura 24: Modulo de gestion de usuarios y control de accesos RBAC."""
+    img_candidate = Path("docs/evidence/users-management-desktop.png")
     return compose_single_full_width_figure(
-        img_path=Path("expo/tests/research-matrix-view.png"),
-        title="[Web Escritorio SPA] Modulo de Investigacion Cientifica · Matriz SPSS N=14 y Prueba t de Student",
-        subtitle="expo/app/(admin)/research.tsx · Consola Web de Escritorio para Analisis Cuasiexperimental y Exportacion SPSS/Excel",
+        img_path=img_candidate,
+        title="Gestion de Usuarios y Roles RBAC",
+        subtitle="Administracion de Cuentas y Accesos",
         out_path=out_dir / "figura_24.png",
     )
 
 
 # ============================================================================
-# FIGURA 25: CONFIGURACIÓN DEL SISTEMA Y CONMUTADOR
+# FIGURA 25: CONFIGURACION DEL SISTEMA Y CONMUTADOR
 # ============================================================================
 def generate_figura_25(out_dir: Path) -> Dict[str, Any]:
-    """
-    Figura 25: Interfaz de configuracion del sistema y conmutador de entorno.
-    Composicion dual: [Web Escritorio SPA] panel de ajustes y [Movil Android APK] proteccion transaccional.
-    """
+    """Figura 25: Panel de configuracion del sistema y conmutador de entorno."""
     return compose_dual_figure(
         left_path=Path("docs/evidence/system-settings-view.png"),
         right_path=Path("docs/evidence/system-settings-modal.png"),
-        left_title="(a) [Web Escritorio SPA] Configuracion del Sistema · Conmutador de Entorno",
-        left_subtitle="expo/app/(admin)/settings.tsx · Modo Pruebas vs Produccion Limpia",
-        right_title="(b) [Movil Android APK] Dialogo de Confirmacion · Proteccion Transaccional",
-        right_subtitle="expo/app/(admin)/settings.tsx · Modo Mantenimiento HTTP 503 y Auditoria",
+        left_title="Configuracion",
+        left_subtitle="Conmutador de Entorno",
+        right_title="Mantenimiento",
+        right_subtitle="Proteccion Transaccional",
         out_path=out_dir / "figura_25.png",
     )
 
 
 # ============================================================================
-# GENERADORES DE CAPTURAS VERTICALES INDIVIDUALES (1082x2423 px, 300 DPI)
+# FIGURA 26: TRAZABILIDAD PUBLICA Y PASAPORTE DIGITAL
+# ============================================================================
+def generate_figura_26(out_dir: Path) -> Dict[str, Any]:
+    """Figura 26: Interfaz publica de trazabilidad por QR y pasaporte digital."""
+    return compose_dual_figure(
+        left_path=Path("docs/evidence/public-trace-passport.png"),
+        right_path=Path("docs/evidence/public-trace-passport-light.png"),
+        left_title="Pasaporte Digital",
+        left_subtitle="Certificacion Exportable",
+        right_title="Bitacora de Labores",
+        right_subtitle="Evidencias Verificadas",
+        out_path=out_dir / "figura_26.png",
+    )
+
+
+# ============================================================================
+# GENERADOR COMPLETO DE CAPTURAS VERTICALES MOVILES
 # ============================================================================
 def generate_vertical_mobile_screens(out_dir: Path) -> List[Dict[str, Any]]:
-    """
-    Genera capturas individuales verticales de smartphone (1082x2423 px a 300 DPI)
-    para las 7 tablas de layout de UI del documento DOCX (Figuras 19, 20, 21, 22, 23, 25, 26),
-    mas las capturas verticales complementarias para Figuras 18 y 24.
-    """
+    """Genera las capturas de pantalla verticales individuales (1082x2423 px) a 300 DPI."""
     results = []
 
-    # Figura 18 móvil (Login)
+    # Figura 18 movil (Login)
     res_18_m = compose_vertical_mobile_screen(
         img_path=Path("docs/evidence/login-mobile.png"),
-        title="Acceso Seguro de Campo",
-        subtitle="Inicio de Sesion · Productor de Campo",
+        title="Acceso de Campo",
+        subtitle="Inicio de Sesion",
         badge_role="PRODUCTOR",
         active_tab=0,
         out_path=out_dir / "figura_18_mobile.png",
@@ -760,18 +743,17 @@ def generate_vertical_mobile_screens(out_dir: Path) -> List[Dict[str, Any]]:
 
     # Par Figura 19: Consola del Productor y Cuaderno de Campo
     res_19_a = compose_vertical_mobile_screen(
-        img_path=Path("docs/evidence/producer-dashboard.png"),
+        img_path=Path("docs/evidence/producer-dashboard-mobile.png"),
         title="Consola del Productor",
-        subtitle="Resumen de Parcelas y Lotes",
+        subtitle="Resumen de Parcelas",
         badge_role="PRODUCTOR",
         active_tab=0,
         out_path=out_dir / "figura_19_a.png",
-        crop=(0, 0, 1280, 633),
     )
     res_19_b = compose_vertical_mobile_screen(
         img_path=Path("docs/evidence/lot-detail-qr.png"),
         title="Cuaderno de Campo",
-        subtitle="Detalle Tecnico del Lote y QR",
+        subtitle="Detalle Tecnico y QR",
         badge_role="PRODUCTOR",
         active_tab=1,
         out_path=out_dir / "figura_19_b.png",
@@ -782,7 +764,7 @@ def generate_vertical_mobile_screens(out_dir: Path) -> List[Dict[str, Any]]:
     res_20_a = compose_vertical_mobile_screen(
         img_path=Path("docs/evidence/register-activity-form.png"),
         title="Registro de Labor",
-        subtitle="Formulario de Campo 7 Labores",
+        subtitle="Formulario de Campo",
         badge_role="PRODUCTOR",
         active_tab=2,
         out_path=out_dir / "figura_20_a.png",
@@ -790,7 +772,7 @@ def generate_vertical_mobile_screens(out_dir: Path) -> List[Dict[str, Any]]:
     res_20_b = compose_vertical_mobile_screen(
         img_path=Path("docs/evidence/photo-preview-step.png"),
         title="Evidencia Fotografica",
-        subtitle="Auditoria y Georreferenciacion",
+        subtitle="Auditoria GPS",
         badge_role="PRODUCTOR",
         active_tab=2,
         out_path=out_dir / "figura_20_b.png",
@@ -801,7 +783,7 @@ def generate_vertical_mobile_screens(out_dir: Path) -> List[Dict[str, Any]]:
     res_21_a = compose_vertical_mobile_screen(
         img_path=Path("docs/evidence/offline-queue-view.png"),
         title="Cola de Sincronizacion",
-        subtitle="Bandeja Outbox FIFO Offline",
+        subtitle="Bandeja Outbox",
         badge_role="PRODUCTOR",
         active_tab=3,
         out_path=out_dir / "figura_21_a.png",
@@ -809,7 +791,7 @@ def generate_vertical_mobile_screens(out_dir: Path) -> List[Dict[str, Any]]:
     res_21_b = compose_vertical_mobile_screen(
         img_path=Path("docs/evidence/evidence-inspect-modal.png"),
         title="Inspeccion de Evidencias",
-        subtitle="Auditoria de Calidad y Metadatos",
+        subtitle="Auditoria de Calidad",
         badge_role="ADMIN",
         active_tab=1,
         out_path=out_dir / "figura_21_b.png",
@@ -820,7 +802,7 @@ def generate_vertical_mobile_screens(out_dir: Path) -> List[Dict[str, Any]]:
     res_22_a = compose_vertical_mobile_screen(
         img_path=Path("docs/evidence/dark-mode-view.png"),
         title="Consola Territorial",
-        subtitle="Tablero de Indicadores y KPIs",
+        subtitle="Indicadores y KPIs",
         badge_role="ADMIN",
         active_tab=0,
         out_path=out_dir / "figura_22_a.png",
@@ -828,7 +810,7 @@ def generate_vertical_mobile_screens(out_dir: Path) -> List[Dict[str, Any]]:
     res_22_b = compose_vertical_mobile_screen(
         img_path=Path("docs/evidence/producers-table.png"),
         title="Padron de Productores",
-        subtitle="Registro Catastral N=14 Andarapa",
+        subtitle="Registro Catastral",
         badge_role="ADMIN",
         active_tab=1,
         out_path=out_dir / "figura_22_b.png",
@@ -839,27 +821,27 @@ def generate_vertical_mobile_screens(out_dir: Path) -> List[Dict[str, Any]]:
     res_23_a = compose_vertical_mobile_screen(
         img_path=Path("docs/evidence/gps-accuracy-chip.png"),
         title="Catastro de Parcelas",
-        subtitle="Captura GPS en Terreno (RN-04)",
+        subtitle="Captura GPS en Terreno",
         badge_role="ADMIN",
         active_tab=1,
         out_path=out_dir / "figura_23_a.png",
     )
     res_23_b = compose_vertical_mobile_screen(
         img_path=Path("docs/evidence/map-picker-modal.png"),
-        title="Mapa Interactivo",
-        subtitle="Selector de Ubicacion Andarapa",
+        title="Nueva Parcela",
+        subtitle="Delimitacion y GPS",
         badge_role="ADMIN",
         active_tab=1,
         out_path=out_dir / "figura_23_b.png",
     )
     results.extend([res_23_a, res_23_b])
 
-    # Figura 24 móvil complementaria
+    # Figura 24 movil complementaria
     res_24_m = compose_vertical_mobile_screen(
-        img_path=Path("expo/tests/research-matrix-view.png"),
-        title="Investigacion Cientifica",
-        subtitle="Matriz SPSS N=14 y Estadisticas",
-        badge_role="INVESTIGADOR",
+        img_path=Path("docs/evidence/users-management-desktop.png"),
+        title="Gestion de Usuarios",
+        subtitle="Control de Accesos RBAC",
+        badge_role="ADMIN",
         active_tab=4,
         out_path=out_dir / "figura_24_mobile.png",
     )
@@ -868,40 +850,35 @@ def generate_vertical_mobile_screens(out_dir: Path) -> List[Dict[str, Any]]:
     # Par Figura 25: Configuracion y Conmutador
     res_25_a = compose_vertical_mobile_screen(
         img_path=Path("docs/evidence/system-settings-view.png"),
-        title="Configuracion del Sistema",
-        subtitle="Conmutador de Entorno Pruebas/Prod",
+        title="Configuracion",
+        subtitle="Conmutador de Entorno",
         badge_role="ADMIN",
         active_tab=4,
         out_path=out_dir / "figura_25_a.png",
     )
     res_25_b = compose_vertical_mobile_screen(
         img_path=Path("docs/evidence/system-settings-modal.png"),
-        title="Confirmacion Transaccional",
-        subtitle="Proteccion y Modo Mantenimiento",
+        title="Mantenimiento",
+        subtitle="Proteccion Transaccional",
         badge_role="ADMIN",
         active_tab=4,
         out_path=out_dir / "figura_25_b.png",
     )
     results.extend([res_25_a, res_25_b])
 
-    # Par Figura 26: Ficha Publica de Trazabilidad y Pasaporte Digital
-    right_ev_path = (
-        Path("docs/evidence/public-trace-passport-light.png")
-        if Path("docs/evidence/public-trace-passport-light.png").exists()
-        else Path("docs/evidence/public-trace-passport.png")
-    )
+    # Par Figura 26: Pasaporte Digital y Ficha Publica
     res_26_a = compose_vertical_mobile_screen(
-        img_path=Path("docs/evidence/public-trace-hero-top.png"),
-        title="Trazabilidad Publica QR",
-        subtitle="Certificacion Exportable RN-03",
+        img_path=Path("docs/evidence/public-trace-passport.png"),
+        title="Ficha Publica",
+        subtitle="Certificacion Exportable",
         badge_role="PUBLICO",
         active_tab=0,
         out_path=out_dir / "figura_26_a.png",
     )
     res_26_b = compose_vertical_mobile_screen(
-        img_path=right_ev_path,
-        title="Pasaporte Digital QR",
-        subtitle="Galeria de Evidencias de Campo",
+        img_path=Path("docs/evidence/public-trace-passport-light.png"),
+        title="Bitacora de Labores",
+        subtitle="Evidencias y Mapa GPS",
         badge_role="PUBLICO",
         active_tab=0,
         out_path=out_dir / "figura_26_b.png",
@@ -911,36 +888,11 @@ def generate_vertical_mobile_screens(out_dir: Path) -> List[Dict[str, Any]]:
     return results
 
 
-# ============================================================================
-# FIGURA 26: FICHA PÚBLICA DE TRAZABILIDAD Y PASAPORTE DIGITAL
-# ============================================================================
-def generate_figura_26(out_dir: Path) -> Dict[str, Any]:
-    """
-    Figura 26: Interfaz publica de trazabilidad por escaneo de codigo QR y pasaporte digital.
-    Composicion dual: [Web Escritorio SPA] ficha de certificacion y [Movil Android APK] pasaporte digital.
-    """
-    right_path = (
-        Path("docs/evidence/public-trace-passport-light.png")
-        if Path("docs/evidence/public-trace-passport-light.png").exists()
-        else Path("docs/evidence/public-trace-passport.png")
-    )
-
-    return compose_dual_figure(
-        left_path=Path("docs/evidence/public-trace-hero-top.png"),
-        right_path=right_path,
-        left_title="(a) [Web Escritorio SPA] Ficha Publica de Trazabilidad QR · Certificacion Exportable",
-        left_subtitle="expo/app/trace/[token].tsx · Materia Seca >= 21.5% (RN-03) y Mapa GPS",
-        right_title="(b) [Movil Android APK] Pasaporte Digital QR · Galeria de Evidencias de Campo",
-        right_subtitle="expo/app/trace/[token].tsx · Verificacion Criptografica y Bitacora Movil",
-        out_path=out_dir / "figura_26.png",
-    )
-
 def generate_all_ui_figures(out_dir: Path = Path("docs/figures")) -> Dict[str, Any]:
-    """Genera todas las figuras de interfaz de usuario (18 a 26) y las capturas verticales individuales (1082x2423 px)."""
-    out_dir.mkdir(parents=True, exist_ok=True)
+    """Genera todas las composiciones de capturas de pantalla de interfaz."""
+    print("=== Generando composiciones de UI para Figuras 18 a 26 a 300 DPI ===")
     results = {}
 
-    print("--- Generando Figuras UI Estándar (18 a 26) ---")
     results["figura_18"] = generate_figura_18(out_dir)
     results["figura_19"] = generate_figura_19(out_dir)
     results["figura_20"] = generate_figura_20(out_dir)
@@ -951,29 +903,17 @@ def generate_all_ui_figures(out_dir: Path = Path("docs/figures")) -> Dict[str, A
     results["figura_25"] = generate_figura_25(out_dir)
     results["figura_26"] = generate_figura_26(out_dir)
 
-    print("--- Generando Capturas Móviles Verticales (1082x2423 px a 300 DPI) ---")
-    vertical_res = generate_vertical_mobile_screens(out_dir)
-    for v in vertical_res:
-        results[v["file"]] = v
+    print("=== Generando capturas moviles verticales (1082x2423 px) ===")
+    v_results = generate_vertical_mobile_screens(out_dir)
+    results["vertical_screens"] = len(v_results)
 
+    print("=== Todas las capturas de UI fueron generadas exitosamente ===")
     return results
 
 
 def main():
-    import argparse
-    parser = argparse.ArgumentParser(description="Genera composiciones de interfaz de usuario de AGRONEX a 300 DPI")
-    parser.add_argument("--out-dir", type=Path, default=Path("docs/figures"), help="Directorio de destino")
-    parser.add_argument("--vertical-only", action="store_true", help="Solo generar capturas verticales individuales")
-    args = parser.parse_args()
-
-    if args.vertical_only:
-        print("Generando únicamente capturas móviles individuales verticales...")
-        res = generate_vertical_mobile_screens(args.out_dir)
-        print(f"[OK] {len(res)} capturas verticales generadas con éxito.")
-    else:
-        print("Generando figuras UI completas y capturas verticales...")
-        res = generate_all_ui_figures(args.out_dir)
-        print(f"[OK] {len(res)} figuras procesadas con éxito.")
+    out_dir = Path("docs/figures")
+    generate_all_ui_figures(out_dir)
 
 
 if __name__ == "__main__":

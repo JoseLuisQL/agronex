@@ -106,7 +106,7 @@ def build_section_2_design(doc):
         title_text="Diagrama de actividad del proceso de registro de labores de campo offline",
         image_filename="figura_05.png",
         note_text="Elaboracion propia con base en el estandar UML 2.5. Modela las actividades ejecutadas por el productor agricola en zonas sin cobertura celular, el reductor optimista que proyecta el estado en 0 ms de latencia visual y la persistencia local en la cola outbox.",
-        width_inches=4.2,
+        width_inches=5.0,
     )
 
     add_apa_paragraph(
@@ -122,7 +122,7 @@ def build_section_2_design(doc):
         title_text="Diagrama de actividad del ciclo de sincronizacion transaccional por lotes",
         image_filename="figura_06.png",
         note_text="Elaboracion propia con base en el estandar UML 2.5. Describe el ciclo de transmision en lote hacia POST /api/sync, la apertura de transaccion con Savepoints individuales, la verificacion de idempotencia en applied_actions y la purga selectiva de la cola outbox.",
-        width_inches=4.2,
+        width_inches=5.5,
     )
 
     add_apa_paragraph(
@@ -138,7 +138,7 @@ def build_section_2_design(doc):
         title_text="Diagrama de secuencia de la autenticacion y carga de Snapshot particionado",
         image_filename="figura_07.png",
         note_text="Elaboracion propia con base en el estandar UML 2.5. Detalla el intercambio de mensajes entre la aplicacion cliente, el servicio de autenticacion en Hono, la base de datos PostgreSQL 17 y la particion local en AsyncStorage indexada por DNI.",
-        width_inches=4.4,
+        width_inches=5.4,
     )
 
     add_apa_paragraph(
@@ -154,7 +154,7 @@ def build_section_2_design(doc):
         title_text="Diagrama de secuencia de la sincronizacion de mutaciones con Savepoints",
         image_filename="figura_08.png",
         note_text="Elaboracion propia con base en el estandar UML 2.5. Muestra el procesamiento atomico de cada ClientAction dentro de un bloque SAVEPOINT individual, la deduplicacion idempotente en applied_actions y la respuesta con el Snapshot canonico consolidado.",
-        width_inches=4.4,
+        width_inches=5.4,
     )
 
     # ------------------------------------------------------------------------
