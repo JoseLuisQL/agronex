@@ -443,3 +443,44 @@ python scripts/export_agronex_pdf.py
 python scripts/verify_agronex_document.py
 ```
 
+---
+
+## 9. Manuales de Usuario Oficiales (DOCX / PDF)
+
+El sistema AGRONEX cuenta con manuales de usuario oficiales completos e ilustrados, orientados a los dos perfiles de usuario y desarrollados bajo los principios del sistema de diseno Andean Botanical Precision. Ambos manuales estan disponibles tanto en formato editable Microsoft Word OpenXML (`.docx`) como en formato de distribucion final (`.pdf`) generado mediante automatizacion COM de Microsoft Word:
+
+### Entregables Principales:
+
+1. **Manual de Usuario del Productor Agricola (Plataforma Movil)**:
+   - **Rutas Relativas**: `manuales/Manual_Usuario_Productor.docx` y `manuales/Manual_Usuario_Productor.pdf`.
+   - **Perfil de Usuario**: Productor agricola de palto Hass en comunidades campesinas de Andarapa (Huancas, Chuspi, Tullpay, Illanya, Andarapa Centro).
+   - **Especificaciones de Resolucion**: 100% movil (viewport smartphone vertical de 390 x 844 px).
+   - **Extension y Metricas**: 23 paginas continuas (0 paginas en blanco), 14 capturas de pantalla reales anotadas con 4 llamadas tecnicas por imagen (56 llamadas en total) y 4,591 palabras.
+   - **Contenido Destacado**: Inicio de sesion y seleccion de rol, navegacion del panel principal y clima en tiempo real de Andarapa, ficha de lote y pasaporte QR inmutable (RN-01), registro offline paso a paso de las 7 labores agronomicas, validacion de fecha no futura (RN-02), umbral de materia seca exportable (>= 21.5%, RN-03), resiliencia de la cola local sin conexion (Outbox con 0 ms de latencia), sincronizacion y cierre seguro de sesion.
+
+2. **Manual de Usuario del Administrador (Consola Territorial y Cientifica)**:
+   - **Rutas Relativas**: `manuales/Manual_Usuario_Administrador.docx` y `manuales/Manual_Usuario_Administrador.pdf`.
+   - **Perfil de Usuario**: Administrador agronomo, directivo territorial o investigador cientifico.
+   - **Especificaciones de Resolucion**: Consola de escritorio / Web Widescreen (viewport de 1440 x 900 px).
+   - **Extension y Metricas**: 36 paginas continuas (0 paginas en blanco), 13 capturas de pantalla reales anotadas con 4 llamadas tecnicas por imagen (52 llamadas en total), 26 tablas tecnicas y 6,958 palabras.
+   - **Contenido Destacado**: Autenticacion administrativa y gobernanza RBAC, Consola Territorial con KPIs ejecutivos y auditoria en tiempo real, gestion del padron de productores agricolas, catastro y georreferenciacion de parcelas con validacion altitudinal de 2,000 a 3,800 m s.n.m. (RN-04), administracion de lotes y generacion de codigos QR bidimensionales (ISO/IEC 18004), gobernanza de cuentas y roles, modulo cientifico de investigacion (SPSS, evaluaciones Pretest y Postest N=14), configuracion del sistema (conmutacion Pruebas vs Produccion Limpia, modo mantenimiento HTTP 503 y telemetria de PostgreSQL 17 / Bun), trazabilidad publica (/trace/[token]) y auditoria de evidencias fotograficas.
+
+### Calidad Editorial y Directivas Cumplidas:
+- **Cero Emojis y Cero Em-Dashes**: Redaccion tecnica sobria y profesional que prohibe estrictamente caracteres emoji y guiones largos (em-dashes).
+- **Campos Dinamicos Nativos de Word**: Indices generales (TOC), listas de figuras (TOF) y paginacion formal ("Pagina X de Y") generados con campos nativos de Microsoft Word OpenXML.
+- **Seguridad**: Capturas de pantalla libres de credenciales expuestas, con contrasenas enmascaradas en los formularios de autenticacion.
+- **Documentacion del Modulo**: Para detalles sobre la estructura de directorios (`capturas/`, `rendered/`, `scripts/`), dependencias de Python y el pipeline de regeneracion, consulte `manuales/README.md`.
+
+### Comandos de Validacion Rapida:
+```bash
+# 1. Verificacion de higiene textual (sin emojis, sin em-dashes, sin secretos) y estructura
+python manuales/scripts/verify_manuals.py
+
+# 2. Verificacion de maquetacion visual (ausencia de paginas en blanco y ratios de densidad)
+python manuales/scripts/check_layout_quality.py
+
+# 3. Bateria exhaustiva de aserciones de validacion tecnica
+python manuales/scripts/comprehensive_test.py
+```
+
+
