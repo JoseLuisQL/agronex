@@ -1,0 +1,461 @@
+bun test v1.3.6 (d530ed99)
+
+expo\tests\adminExecutiveDashboard.test.ts:
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > KPIs Consolidados: Productores, Parcelas, Árboles y Materia Seca > calcula con precisión el total de productores y activos en padrón [15.00ms]
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > KPIs Consolidados: Productores, Parcelas, Árboles y Materia Seca > calcula con precisión el conteo de parcelas y superficie catastrada en hectáreas
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > KPIs Consolidados: Productores, Parcelas, Árboles y Materia Seca > calcula con precisión el conteo total de árboles de palto monitoreados en lotes
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > KPIs Consolidados: Productores, Parcelas, Árboles y Materia Seca > calcula el porcentaje de materia seca máxima y valida cumplimiento de exportación RN-03 (>= 21.5%)
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > KPIs Consolidados: Productores, Parcelas, Árboles y Materia Seca > utiliza el benchmark agronómico de 23.4% cuando no existen labores de cosecha previas
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > Auditoría de Campo en Tiempo Real y Formato de Marcas de Tiempo > formatea correctamente fechas de hoy con indicador de hora [16.00ms]
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > Auditoría de Campo en Tiempo Real y Formato de Marcas de Tiempo > formatea fechas históricas con día, mes abreviado y hora de registro
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > Auditoría de Campo en Tiempo Real y Formato de Marcas de Tiempo > clasifica etiquetas semánticas con contraste visual óptimo para todas las labores agronómicas
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > Diseño Responsivo Desktop max-w-7xl (1280px) > garantiza la restricción de contenedor centrada en exactamente 1280px (max-w-7xl)
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > Diseño Responsivo Desktop max-w-7xl (1280px) > soporta simetría móvil vs desktop mediante useResponsive flags
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > Acción de Sincronización Manual y Manejo de Estados > bloquea ejecuciones concurrentes cuando isSyncing es verdadero
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > Acción de Sincronización Manual y Manejo de Estados > notifica advertencia al intentar sincronizar sin conectividad de red
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > Acción de Sincronización Manual y Manejo de Estados > ejecuta la sincronización correctamente cuando hay conexión en línea
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > Cero Emojis y Cero Em-Dashes (VAL-CROSS-002) > garantiza la ausencia absoluta de caracteres emoji en todos los textos de la consola ejecutiva
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > Cero Emojis y Cero Em-Dashes (VAL-CROSS-002) > garantiza la ausencia de guiones largos (em-dashes) en los textos de interfaz
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > Tokens y Soporte Dual Light/Dark (VAL-CROSS-003) > posee tokens de color de alto contraste en modo claro
+(pass) Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001) > Tokens y Soporte Dual Light/Dark (VAL-CROSS-003) > posee tokens de color de alto contraste en modo oscuro
+
+expo\tests\adminMobileNavAndUxSimplification.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+1 | // Only during development.
+2 | if (
+3 |   __DEV__ &&
+      ^
+ReferenceError: __DEV__ is not defined
+      at C:\Proyectos\agronex\node_modules\.bun\expo@54.0.37+dcae3648e32e214b\node_modules\expo\src\async-require\setup.ts:3:3
+      at unknown:11:43
+-------------------------------
+
+
+expo\tests\adminParcelsLots.test.ts:
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Georreferenciación y Métricas de Riego en Catastro de Parcelas > formatea las coordenadas georreferenciadas WGS84 con precisión de 4 decimales
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Georreferenciación y Métricas de Riego en Catastro de Parcelas > clasifica correctamente los tipos de riego tecnificado (GOTEO, GRAVEDAD, ASPERSION)
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Georreferenciación y Métricas de Riego en Catastro de Parcelas > calcula la superficie total en hectáreas y metros cuadrados con exactitud
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Georreferenciación y Métricas de Riego en Catastro de Parcelas > calcula la altitud media, mínima y máxima de las parcelas catastradas
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Validación Altitudinal RN-04 (2,000 a 3,800 m s.n.m.) > valida altitudes válidas dentro de la microcuenca de Andarapa
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Validación Altitudinal RN-04 (2,000 a 3,800 m s.n.m.) > rechaza altitudes menores a 2,000 m s.n.m. (fuera del piso agroecológico)
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Validación Altitudinal RN-04 (2,000 a 3,800 m s.n.m.) > rechaza altitudes superiores a 3,800 m s.n.m. (zona de helada no apta para palto Hass)
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Validación Altitudinal RN-04 (2,000 a 3,800 m s.n.m.) > rechaza valores no numéricos o vacíos
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Modal Tabulado ParcelLotModal (Parcelas y Lotes) > sugiere el código correlativo de lote correlacionado con los lotes existentes
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Modal Tabulado ParcelLotModal (Parcelas y Lotes) > valida el formato inmutable del código de lote RN-01 (LOTE-AND-XXX)
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Modal Tabulado ParcelLotModal (Parcelas y Lotes) > genera una ClientAction PARCEL_CREATE atómica y válida para outbox
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Modal Tabulado ParcelLotModal (Parcelas y Lotes) > genera una ClientAction LOT_CREATE con token UUID inmutable para outbox
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Baja Lógica de Lotes (RN-05) > mantiene la trazabilidad y datos históricos al marcar status ELIMINADO_LOGICO
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Baja Lógica de Lotes (RN-05) > contabiliza adecuadamente lotes activos vs dados de baja lógica
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Resolución de Pasaportes QR Vectoriales (ISO/IEC 18004) > resuelve correctamente la URL pública canónica a partir del qrToken
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Resolución de Pasaportes QR Vectoriales (ISO/IEC 18004) > asocia metadatos técnicos completos de la parcela y productor al código QR
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Cero Emojis y Cero Em-Dashes (VAL-CROSS-002) > garantiza que los textos de catastro de parcelas no contengan emojis
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Cero Emojis y Cero Em-Dashes (VAL-CROSS-002) > garantiza que los textos no contengan guiones largos (em-dashes)
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Tokens y Soporte Dual Light/Dark (VAL-CROSS-003) > posee tokens de color de alto contraste en modo claro
+(pass) Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.tsx & lots.tsx - VAL-ADMIN-002) > Tokens y Soporte Dual Light/Dark (VAL-CROSS-003) > posee tokens de color de alto contraste en modo oscuro
+
+expo\tests\adminProducersUsers.test.ts:
+(pass) Padrón de Productores y Modales de Gestión (app/(admin)/producers.tsx - VAL-ADMIN-003) > permite buscar productores por nombre completo insensible a mayúsculas
+(pass) Padrón de Productores y Modales de Gestión (app/(admin)/producers.tsx - VAL-ADMIN-003) > permite buscar productores por número de DNI
+(pass) Padrón de Productores y Modales de Gestión (app/(admin)/producers.tsx - VAL-ADMIN-003) > permite filtrar productores por sector específico de cultivo
+(pass) Padrón de Productores y Modales de Gestión (app/(admin)/producers.tsx - VAL-ADMIN-003) > permite filtrar productores por comunidad agrícola
+(pass) Padrón de Productores y Modales de Gestión (app/(admin)/producers.tsx - VAL-ADMIN-003) > permite filtrar por estado de actividad (ACTIVO / INACTIVO)
+(pass) Padrón de Productores y Modales de Gestión (app/(admin)/producers.tsx - VAL-ADMIN-003) > valida el formato de DNI requerido para el empadronamiento (exactamente 8 dígitos)
+(pass) Padrón de Productores y Modales de Gestión (app/(admin)/producers.tsx - VAL-ADMIN-003) > valida el número de teléfono celular de contacto
+(pass) Padrón de Productores y Modales de Gestión (app/(admin)/producers.tsx - VAL-ADMIN-003) > construye una acción PRODUCER_CREATE estructurada para sincronización offline
+(pass) Padrón de Productores y Modales de Gestión (app/(admin)/producers.tsx - VAL-ADMIN-003) > construye una acción PRODUCER_UPDATE estructurada para cambios de estado o datos
+(pass) Gestión de Usuarios y Accesos RBAC (app/(admin)/users.tsx - VAL-ADMIN-004) > despliega cuentas activas y clasifica roles con insignias semánticas
+(pass) Gestión de Usuarios y Accesos RBAC (app/(admin)/users.tsx - VAL-ADMIN-004) > permite filtrar usuarios por rol asignado (admin vs productor)
+(pass) Gestión de Usuarios y Accesos RBAC (app/(admin)/users.tsx - VAL-ADMIN-004) > permite filtrar usuarios por estado de activación de cuenta
+(pass) Gestión de Usuarios y Accesos RBAC (app/(admin)/users.tsx - VAL-ADMIN-004) > valida la fortaleza mínima de contraseñas (mínimo 8 caracteres)
+(pass) Gestión de Usuarios y Accesos RBAC (app/(admin)/users.tsx - VAL-ADMIN-004) > construye una acción USER_CREATE estructurada con rol y clave
+(pass) Gestión de Usuarios y Accesos RBAC (app/(admin)/users.tsx - VAL-ADMIN-004) > construye una acción USER_UPDATE para restablecimiento de contraseña en PasswordResetModal
+(pass) Debounce y Optimización de Búsqueda (useDebounce) > el hook useDebounce está exportado y disponible como función utilitaria
+(pass) Prohibición Estricta de Emojis y Em-Dashes (VAL-CROSS-002) > ninguna etiqueta o texto de interfaz contiene caracteres emoji
+(pass) Prohibición Estricta de Emojis y Em-Dashes (VAL-CROSS-002) > ningún texto de interfaz contiene guiones largos (em-dashes)
+(pass) Tokens y Soporte Dual Light/Dark (VAL-CROSS-003) > la paleta clara posee fondo, superficie, bordes y texto accesibles
+(pass) Tokens y Soporte Dual Light/Dark (VAL-CROSS-003) > la paleta oscura posee fondo, superficie, bordes y texto accesibles
+
+expo\tests\adminResearchThesis.test.ts:
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Matriz Cuasi-Experimental N=14 (Pretest, Posttest y SUS) > construye la matriz con exactamente 14 sujetos de investigacion de Andarapa
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Matriz Cuasi-Experimental N=14 (Pretest, Posttest y SUS) > cada fila de la matriz posee valores numericos de Pretest, Posttest y SUS validos
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Matriz Cuasi-Experimental N=14 (Pretest, Posttest y SUS) > las evaluaciones personalizadas en el Snapshot tienen prioridad sobre la linea base
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Matriz Cuasi-Experimental N=14 (Pretest, Posttest y SUS) > permite filtrar la matriz por nombre, DNI o comunidad
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Calculo Estadistico de t de Student y Confirmacion de Hipotesis > calcula los promedios de Pretest, Posttest y SUS con precision decimal [15.00ms]
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Calculo Estadistico de t de Student y Confirmacion de Hipotesis > calcula la prueba t de Student pareada y verifica significancia estadistica (p < 0.05)
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Calculo Estadistico de t de Student y Confirmacion de Hipotesis > calcula el tamano del efecto (d de Cohen) demostrando impacto agronomo alto
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Calculo Estadistico de t de Student y Confirmacion de Hipotesis > clasifica cualitativamente la escala SUS segun el estandar de Bangor et al.
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Acciones de Exportacion de Sintaxis SPSS (.sps) y Matriz CSV (.csv) > define los nombres de archivo exactos requeridos para exportacion
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Acciones de Exportacion de Sintaxis SPSS (.sps) y Matriz CSV (.csv) > genera el mensaje de notificacion con el archivo y descripcion correcta
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Modal de Evaluacion AssessmentModal y Escalas de Radio Buttons > provee 5 opciones estructuradas para la escala Likert de radio buttons
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Modal de Evaluacion AssessmentModal y Escalas de Radio Buttons > calcula la suma y puntaje total de respuestas Likert correctamente
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Modal de Evaluacion AssessmentModal y Escalas de Radio Buttons > genera una accion ClientAction de tipo ASSESSMENT_RECORD estructurada y valida
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Directivas Inmutables de Diseno: Cero Emojis y Cero Em-Dashes (VAL-CROSS-002) > garantiza la ausencia absoluta de emojis en etiquetas y textos cientificos
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Directivas Inmutables de Diseno: Cero Emojis y Cero Em-Dashes (VAL-CROSS-002) > garantiza la ausencia de guiones largos (em-dashes) en los textos de interfaz
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Tokens y Soporte Dual Light/Dark (VAL-CROSS-003) > posee tokens de color y contraste optimos en Modo Claro
+(pass) Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005) > Tokens y Soporte Dual Light/Dark (VAL-CROSS-003) > posee tokens de color y contraste optimos en Modo Oscuro
+
+expo\tests\adminSystemSettings.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+1 | // Only during development.
+2 | if (
+3 |   __DEV__ &&
+      ^
+ReferenceError: __DEV__ is not defined
+      at C:\Proyectos\agronex\node_modules\.bun\expo@54.0.37+dcae3648e32e214b\node_modules\expo\src\async-require\setup.ts:3:3
+      at unknown:11:43
+-------------------------------
+
+
+expo\tests\authLogin.test.ts:
+(pass) Portal Oficial de Login AGRONEX (app/(auth)/login.tsx) > VAL-AUTH-001: Diseño Responsivo y Restricciones de Composición > la restricción de ancho máximo en escritorio es exactamente 448px (max-w-md)
+(pass) Portal Oficial de Login AGRONEX (app/(auth)/login.tsx) > VAL-AUTH-001: Diseño Responsivo y Restricciones de Composición > la pantalla y sus componentes auxiliares respetan la regla de CERO emojis (VAL-CROSS-002)
+(pass) Portal Oficial de Login AGRONEX (app/(auth)/login.tsx) > VAL-AUTH-002: Validación Visual y Contextual de Credenciales > valida estrictamente que el DNI contenga exactamente 8 dígitos numéricos
+(pass) Portal Oficial de Login AGRONEX (app/(auth)/login.tsx) > VAL-AUTH-002: Validación Visual y Contextual de Credenciales > valida que la contraseña institucional esté presente y no vacía
+(pass) Portal Oficial de Login AGRONEX (app/(auth)/login.tsx) > VAL-AUTH-002: Validación Visual y Contextual de Credenciales > genera mensajes de error contextuales limpios sin alertas nativas bloqueantes
+(pass) Portal Oficial de Login AGRONEX (app/(auth)/login.tsx) > VAL-AUTH-003: Redirección Basada en Roles tras Autenticación > resuelve la ruta /(productor) para usuarios con rol productor
+(pass) Portal Oficial de Login AGRONEX (app/(auth)/login.tsx) > VAL-AUTH-003: Redirección Basada en Roles tras Autenticación > asigna correctamente las credenciales del perfil demo de Don Fortunato (Productor)
+(pass) Portal Oficial de Login AGRONEX (app/(auth)/login.tsx) > VAL-AUTH-003: Redirección Basada en Roles tras Autenticación > asigna correctamente las credenciales del perfil demo del Administrador Agrícola (Admin)
+
+expo\tests\formValidation.test.ts:
+(pass) Validaciones de Formularios y Modales (formValidation.ts) > DNI > valida DNI de 8 dígitos numéricos
+(pass) Validaciones de Formularios y Modales (formValidation.ts) > DNI > rechaza DNI con menos o más de 8 dígitos o caracteres alfabéticos
+(pass) Validaciones de Formularios y Modales (formValidation.ts) > Teléfono > acepta números móviles válidos de Perú (9 dígitos empezando en 9)
+(pass) Validaciones de Formularios y Modales (formValidation.ts) > Teléfono > rechaza teléfonos demasiado cortos o con caracteres no numéricos
+(pass) Validaciones de Formularios y Modales (formValidation.ts) > Contraseña Institucional (Mínimo 8 caracteres) > valida contraseñas de al menos 8 caracteres
+(pass) Validaciones de Formularios y Modales (formValidation.ts) > Contraseña Institucional (Mínimo 8 caracteres) > rechaza contraseñas con menos de 8 caracteres o vacías
+(pass) Validaciones de Formularios y Modales (formValidation.ts) > Altitud RN-04 (2,000 a 3,800 m s.n.m.) > acepta altitudes dentro del piso ecológico de Andarapa
+(pass) Validaciones de Formularios y Modales (formValidation.ts) > Altitud RN-04 (2,000 a 3,800 m s.n.m.) > rechaza altitudes fuera de rango o inválidas
+(pass) Validaciones de Formularios y Modales (formValidation.ts) > Código de Lote RN-01 > acepta formato inmutable LOTE-AND-XXX
+(pass) Validaciones de Formularios y Modales (formValidation.ts) > Código de Lote RN-01 > rechaza códigos con formato erróneo
+(pass) Validaciones de Formularios y Modales (formValidation.ts) > Código de Lote RN-01 > genera siguiente código correlativo sugerido
+(pass) Validaciones de Formularios y Modales (formValidation.ts) > Motivo de Anulación Lógica > exige motivo de al menos 5 caracteres
+(pass) Validaciones de Formularios y Modales (formValidation.ts) > Motivo de Anulación Lógica > rechaza motivos menores a 5 caracteres
+
+expo\tests\gpsLocationPicker.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+1 | // Only during development.
+2 | if (
+3 |   __DEV__ &&
+      ^
+ReferenceError: __DEV__ is not defined
+      at C:\Proyectos\agronex\node_modules\.bun\expo@54.0.37+dcae3648e32e214b\node_modules\expo\src\async-require\setup.ts:3:3
+      at unknown:11:43
+-------------------------------
+
+
+expo\tests\icons.test.ts:
+(pass) VAL-DS-002: Sistema Unificado de Iconografía Vectorial (Lucide React Native) > garantiza que STANDARD_STROKE_WIDTH es constante en 1.5
+(pass) VAL-DS-002: Sistema Unificado de Iconografía Vectorial (Lucide React Native) > acepta todos los nombres semánticos primarios requeridos
+(pass) VAL-DS-002: Sistema Unificado de Iconografía Vectorial (Lucide React Native) > resuelve correctamente las variantes direccionales de chevron
+(pass) VAL-DS-002: Sistema Unificado de Iconografía Vectorial (Lucide React Native) > soporta la terminología agronómica oficial de campo y labores de palto Hass
+(pass) VAL-DS-002: Sistema Unificado de Iconografía Vectorial (Lucide React Native) > normaliza nombres con mayúsculas, espacios y variaciones tipográficas
+(pass) VAL-DS-002: Sistema Unificado de Iconografía Vectorial (Lucide React Native) > integra tokens de tamaño con la escala oficial (IconSizes)
+(pass) VAL-DS-002: Sistema Unificado de Iconografía Vectorial (Lucide React Native) > renderiza elemento React con strokeWidth constante 1.5 por defecto
+(pass) VAL-DS-002: Sistema Unificado de Iconografía Vectorial (Lucide React Native) > permite sobrescribir el tamaño mediante token o número directo
+(pass) VAL-DS-002: Sistema Unificado de Iconografía Vectorial (Lucide React Native) > integra colores semánticos con la paleta activa del tema
+(pass) VAL-CROSS-002: Prohibición Estricta de Emojis en el Sistema de Iconos > asegura que ninguna clave del mapa semántico contiene caracteres emoji
+(pass) VAL-CROSS-002: Prohibición Estricta de Emojis en el Sistema de Iconos > asegura que el icono de contingencia (fallback) es un vector Lucide sin emojis
+(pass) VAL-CROSS-002: Prohibición Estricta de Emojis en el Sistema de Iconos > asegura que no se genera ningún texto con emojis en las etiquetas de accesibilidad
+(pass) Compatibilidad Retroactiva y Reemplazo de Bitmaps PNG (AgroIcon y Colección) > AgroIcon renderiza el componente Icon con strokeWidth constante 1.5 en lugar de imágenes PNG
+(pass) Compatibilidad Retroactiva y Reemplazo de Bitmaps PNG (AgroIcon y Colección) > asigna colores semánticos agronómicos por defecto en AgroIcon
+(pass) Compatibilidad Retroactiva y Reemplazo de Bitmaps PNG (AgroIcon y Colección) > todos los iconos especializados de la colección utilizan Icon con strokeWidth 1.5
+
+expo\tests\lotDetail.test.ts:
+(pass) Ficha Técnica de Lote y Pasaporte QR (app/(productor)/lot/[id].tsx - VAL-PROD-002) > Ficha Técnica de Palto Hass (5 Especificaciones Técnicas Clave) > muestra variedad de palto con formato institucional
+(pass) Ficha Técnica de Lote y Pasaporte QR (app/(productor)/lot/[id].tsx - VAL-PROD-002) > Ficha Técnica de Palto Hass (5 Especificaciones Técnicas Clave) > muestra portainjerto adaptado a suelo andino
+(pass) Ficha Técnica de Lote y Pasaporte QR (app/(productor)/lot/[id].tsx - VAL-PROD-002) > Ficha Técnica de Palto Hass (5 Especificaciones Técnicas Clave) > muestra año de plantación con etiqueta clara
+(pass) Ficha Técnica de Lote y Pasaporte QR (app/(productor)/lot/[id].tsx - VAL-PROD-002) > Ficha Técnica de Palto Hass (5 Especificaciones Técnicas Clave) > muestra población de árboles y plantas en producción
+(pass) Ficha Técnica de Lote y Pasaporte QR (app/(productor)/lot/[id].tsx - VAL-PROD-002) > Ficha Técnica de Palto Hass (5 Especificaciones Técnicas Clave) > muestra superficie en hectáreas y metros cuadrados con precisión
+(pass) Ficha Técnica de Lote y Pasaporte QR (app/(productor)/lot/[id].tsx - VAL-PROD-002) > Ficha Técnica de Palto Hass (5 Especificaciones Técnicas Clave) > integra telemetría de altitud andina y titular del lote
+(pass) Ficha Técnica de Lote y Pasaporte QR (app/(productor)/lot/[id].tsx - VAL-PROD-002) > Pasaporte QR Vectorial en SVG con Copia y Compartición (RN-01) > construye la URL canónica de trazabilidad pública a partir del token UUID
+(pass) Ficha Técnica de Lote y Pasaporte QR (app/(productor)/lot/[id].tsx - VAL-PROD-002) > Pasaporte QR Vectorial en SVG con Copia y Compartición (RN-01) > genera el payload estructurado para la compartición nativa del pasaporte
+(pass) Ficha Técnica de Lote y Pasaporte QR (app/(productor)/lot/[id].tsx - VAL-PROD-002) > Pasaporte QR Vectorial en SVG con Copia y Compartición (RN-01) > valida el token inmutable conforme al estándar RN-01 (UUID v4)
+(pass) Filtro por Categoría de Labores Agrícolas (VAL-PROD-003) > incluye las 6 categorías principales requeridas: Todas, Cosecha, Riego, Abono, Poda, Sanidad
+(pass) Filtro por Categoría de Labores Agrícolas (VAL-PROD-003) > filtra instantáneamente en memoria sin realizar llamadas de red (0 ms latencia)
+(pass) Filtro por Categoría de Labores Agrícolas (VAL-PROD-003) > calcula los conteos de labores para cada chip de filtro
+(pass) Filtro por Categoría de Labores Agrícolas (VAL-PROD-003) > calcula métricas de materia seca y umbral de exportación RN-03 (≥ 21.5%)
+(pass) Modal de Anulación Lógica y Confirmación Accesible (DeleteActivityModal) > exige un motivo de justificación técnica de al menos 5 caracteres
+(pass) Modal de Anulación Lógica y Confirmación Accesible (DeleteActivityModal) > bloquea la anulación para productores si la labor ya fue auditada por un técnico
+(pass) Modal de Anulación Lógica y Confirmación Accesible (DeleteActivityModal) > genera una ClientAction estructurada para anulación lógica (RN-05)
+(pass) Cero Emojis y Cero Em-Dashes (VAL-CROSS-002) > asegura la ausencia total de caracteres emoji en las etiquetas y textos del detalle de lote
+(pass) Cero Emojis y Cero Em-Dashes (VAL-CROSS-002) > verifica que la vista de Detalle de Lote (lot/[id].tsx) mantiene una estructura minimalista y simétrica sin sobrecarga
+
+expo\tests\mediaUrlAndEvidencePipeline.test.ts:
+(pass) Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VAL-EVID-002, VAL-EVID-003) > 1. Utilidad Canónica resolveMediaUrl (expo/src/utils/mediaUrl.ts) > retorna cadena vacía para valores nulos, indefinidos o vacíos
+(pass) Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VAL-EVID-002, VAL-EVID-003) > 1. Utilidad Canónica resolveMediaUrl (expo/src/utils/mediaUrl.ts) > preserva sin cambios URLs absolutas con esquema http o https
+(pass) Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VAL-EVID-002, VAL-EVID-003) > 1. Utilidad Canónica resolveMediaUrl (expo/src/utils/mediaUrl.ts) > preserva sin cambios esquemas de datos locales: data:, blob:, file:
+(pass) Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VAL-EVID-002, VAL-EVID-003) > 1. Utilidad Canónica resolveMediaUrl (expo/src/utils/mediaUrl.ts) > antepone la URL base de la API a rutas relativas de uploads sin duplicar barras
+(pass) Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VAL-EVID-002, VAL-EVID-003) > 2. Permisos y Configuracion en app.json (VAL-EVID-003) > declara permisos claros de camara y galeria en expo-image-picker plugin
+(pass) Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VAL-EVID-002, VAL-EVID-003) > 2. Permisos y Configuracion en app.json (VAL-EVID-003) > declara permisos nativos de galeria e imagenes en android y ios
+(pass) Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VAL-EVID-002, VAL-EVID-003) > 3. Reconciliacion de Snapshot tras Subida Exitosa (expo/src/sync/engine.ts) > actualiza el estado de la evidencia a UPLOADED con remoteUrl en cachedSnapshot
+(pass) Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VAL-EVID-002, VAL-EVID-003) > 4. Directiva de Diseno: Cero Emojis y Cero Em-Dashes (VAL-CROSS-002) > garantiza la ausencia total de emojis en mediaUrl.ts [15.00ms]
+(pass) Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VAL-EVID-002, VAL-EVID-003) > 4. Directiva de Diseno: Cero Emojis y Cero Em-Dashes (VAL-CROSS-002) > garantiza la ausencia total de guiones largos (em-dashes) en mediaUrl.ts
+
+expo\tests\minimalistProducerDashboardAndHeader.test.ts:
+(pass) VAL-MINIMAL-UI-001: Cabecera Móvil Limpia y Sin Truncamiento de Identidad > 1. Saludo Personalizado y Sin Truncamiento para Don Fortunato > genera saludo completo y respetuoso "Hola, Don Fortunato" para Don Fortunato Quispe
+(pass) VAL-MINIMAL-UI-001: Cabecera Móvil Limpia y Sin Truncamiento de Identidad > 1. Saludo Personalizado y Sin Truncamiento para Don Fortunato > formatea el subtítulo territorial de la parcela sin elisiones
+(pass) VAL-MINIMAL-UI-001: Cabecera Móvil Limpia y Sin Truncamiento de Identidad > 1. Saludo Personalizado y Sin Truncamiento para Don Fortunato > garantiza espacio visual amplio en viewport móvil (<1024px) al remover iconos redundantes
+(pass) VAL-MINIMAL-UI-001: Cabecera Móvil Limpia y Sin Truncamiento de Identidad > 2. Eliminación de Acciones Redundantes en Cabecera Móvil > verifica que las acciones secundarias de sincronización y cierre de sesión se agrupan fuera del header
+(pass) VAL-MINIMAL-UI-002: Pantalla de Productor Minimalista, Sin Duplicidad y Jerarquía Zen > 1. Eliminación de Tarjeta Duplicada de Clima de 180px > verifica la eliminación de la tarjeta WeatherCard del flujo de tarjetas principal
+(pass) VAL-MINIMAL-UI-002: Pantalla de Productor Minimalista, Sin Duplicidad y Jerarquía Zen > 1. Eliminación de Tarjeta Duplicada de Clima de 180px > preserva la telemetría atmosférica compacta en la barra superior de chips
+(pass) VAL-MINIMAL-UI-002: Pantalla de Productor Minimalista, Sin Duplicidad y Jerarquía Zen > 2. Telemetría de Altitud y Clima con userSelect: "none" Sin Glitches > los chips de telemetría de altitud y clima previenen selección accidental y parpadeo de cursor
+(pass) VAL-MINIMAL-UI-002: Pantalla de Productor Minimalista, Sin Duplicidad y Jerarquía Zen > 2. Telemetría de Altitud y Clima con userSelect: "none" Sin Glitches > utiliza tokens botánicos precisos para los chips de telemetría
+(pass) VAL-MINIMAL-UI-002: Pantalla de Productor Minimalista, Sin Duplicidad y Jerarquía Zen > 3. OfflineBanner Sereno y Calmado con Botón Ghost > renderiza mensaje sereno y no alarmista en singular ("1 labor guardada en tu teléfono")
+(pass) VAL-MINIMAL-UI-002: Pantalla de Productor Minimalista, Sin Duplicidad y Jerarquía Zen > 3. OfflineBanner Sereno y Calmado con Botón Ghost > renderiza mensaje sereno y no alarmista en plural para múltiples labores
+(pass) VAL-MINIMAL-UI-002: Pantalla de Productor Minimalista, Sin Duplicidad y Jerarquía Zen > 3. OfflineBanner Sereno y Calmado con Botón Ghost > define botón de acción ghost sutil sin fondos marrones pesados
+(pass) VAL-MINIMAL-UI-002: Pantalla de Productor Minimalista, Sin Duplicidad y Jerarquía Zen > 4. Tarjeta de Lote Activo Simplificada y Acceso Inmediato sin Scroll > simplifica la tarjeta de lote activo con una única acción clara "Cambiar"
+(pass) VAL-MINIMAL-UI-002: Pantalla de Productor Minimalista, Sin Duplicidad y Jerarquía Zen > 4. Tarjeta de Lote Activo Simplificada y Acceso Inmediato sin Scroll > posiciona el botón Hero "REGISTRAR LABOR" y el resumen de producción inmediatamente accesibles
+(pass) VAL-MINIMAL-UI-002: Pantalla de Productor Minimalista, Sin Duplicidad y Jerarquía Zen > 5. Reglas Inmutables: Cero Emojis, Cero Em-Dashes y WCAG AAA/AA > garantiza ausencia absoluta de emojis en todos los textos de la vista
+(pass) VAL-MINIMAL-UI-002: Pantalla de Productor Minimalista, Sin Duplicidad y Jerarquía Zen > 5. Reglas Inmutables: Cero Emojis, Cero Em-Dashes y WCAG AAA/AA > verifica contraste accesible WCAG AA/AAA para textos principales sobre fondos botánicos
+
+expo\tests\motionAndAudioFeedback.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+1 | // Only during development.
+2 | if (
+3 |   __DEV__ &&
+      ^
+ReferenceError: __DEV__ is not defined
+      at C:\Proyectos\agronex\node_modules\.bun\expo@54.0.37+dcae3648e32e214b\node_modules\expo\src\async-require\setup.ts:3:3
+      at unknown:11:43
+-------------------------------
+
+
+expo\tests\offline.test.ts:
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Particionamiento Estricto por DNI en AsyncStorage > genera claves de almacenamiento particionadas por DNI para evitar cruce de datos
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Particionamiento Estricto por DNI en AsyncStorage > aísla los snapshots de diferentes productores en un mismo dispositivo
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Particionamiento Estricto por DNI en AsyncStorage > aísla las colas de outbox de diferentes productores
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Encolado y Purga Selectiva de Outbox > encola acciones consecutivas preservando el orden FIFO
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Encolado y Purga Selectiva de Outbox > purga únicamente las acciones confirmadas con ok: true y retiene las que tienen errorKind RETRYABLE
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Diferenciación de Errores: REJECTED vs RETRYABLE y Reconciliación (Issue P1) > genera la clave particionada agro_rejected_v1_{dni}
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Diferenciación de Errores: REJECTED vs RETRYABLE y Reconciliación (Issue P1) > una labor con fecha futura (RN-02) rechazada con REJECTED sale de outbox y pasa a rejected
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Diferenciación de Errores: REJECTED vs RETRYABLE y Reconciliación (Issue P1) > un error transitorio de infraestructura (errorKind: RETRYABLE) permanece en la outbox
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Diferenciación de Errores: REJECTED vs RETRYABLE y Reconciliación (Issue P1) > compatibilidad con servidores legacy: si ok: false y errorKind no viene, se clasifica como REJECTED
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Diferenciación de Errores: REJECTED vs RETRYABLE y Reconciliación (Issue P1) > permite descartar una acción rechazada específica mediante discardRejected
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Diferenciación de Errores: REJECTED vs RETRYABLE y Reconciliación (Issue P1) > clearLocalData limpia también los datos de acciones rechazadas particionados
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Diferenciación de Errores: REJECTED vs RETRYABLE y Reconciliación (Issue P1) > aísla los almacenes de rechazados entre diferentes productores (multiusuario)
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Deteccion de Red Real y Resincronizacion Automatica (NetInfo / eventos web) > notifyNetworkChange notifica a todos los listeners registrados y la desuscripcion deja de notificar
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Deteccion de Red Real y Resincronizacion Automatica (NetInfo / eventos web) > isDeviceOnline refleja el estado reportado por NetInfo en entornos nativos sin navigator.onLine
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Deteccion de Red Real y Resincronizacion Automatica (NetInfo / eventos web) > initNetworkMonitoring en web suscribe los eventos online/offline y propaga los cambios de conectividad
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Proyección Optimista con applyOutbox (Latencia 0 ms en Campo) > agrega labores y evidencias instantáneamente a la vista sin mutar el snapshot previo
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Proyección Optimista con applyOutbox (Latencia 0 ms en Campo) > desintoxica la vista optimista: tras el rechazo en el servidor y reconcileResults, la labor rechazada desaparece de la vista
+(pass) FASE 4: Motor Offline-First Radical en Frontend (Expo SDK 54) > Proyección Optimista con applyOutbox (Latencia 0 ms en Campo) > flujo de corrección: al corregir la labor rechazada y generar un nuevo id, se vuelve a proyectar en la UI
+
+expo\tests\offlineQueue.test.ts:
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 1. Indicadores de Estado de Red y Telemetría de Outbox > muestra estado En Línea con icono de wifi y badge verde cuando isOnline es true
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 1. Indicadores de Estado de Red y Telemetría de Outbox > muestra estado Sin Conexión con icono de wifi-off y badge ámbar cuando isOnline es false
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 1. Indicadores de Estado de Red y Telemetría de Outbox > calcula métricas de telemetría de outbox, rechazados y evidencias de forma reactiva
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 1. Indicadores de Estado de Red y Telemetría de Outbox > formatea la hora de última transmisión en formato regional es-PE [16.00ms]
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 2. Pestañas Unificadas (Pendientes, Rechazados, Evidencias) > soporta exactamente las tres pestañas unificadas
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 2. Pestañas Unificadas (Pendientes, Rechazados, Evidencias) > asocia iconos vectoriales de Lucide válidos a cada pestaña
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 2. Pestañas Unificadas (Pendientes, Rechazados, Evidencias) > destaca visualmente la pestaña Rechazados cuando rejectedCount > 0
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 3. Visualización y Corrección de Acciones Rechazadas > extrae el código y motivo exacto reportado por el servidor
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 3. Visualización y Corrección de Acciones Rechazadas > permite generar un nuevo payload corregido para reencolar la labor
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 3. Visualización y Corrección de Acciones Rechazadas > asigna un nuevo UUID determinista al reintentar una acción observada
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 4. Cola de Subida Binaria de Evidencias Fotográficas > muestra el número de reintentos acumulados con límite en 5
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 4. Cola de Subida Binaria de Evidencias Fotográficas > identifica correctamente cuando una evidencia alcanzó el límite de intentos (5/5)
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 4. Cola de Subida Binaria de Evidencias Fotográficas > calcula la barra de progreso proporcional al número de intentos
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 4. Cola de Subida Binaria de Evidencias Fotográficas > permite formatear el tamaño del archivo en kilobytes legibles
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 5. Primitiva EmptyState y Cero Emojis (VAL-CROSS-002) > los textos de estados vacíos para todas las pestañas carecen totalmente de caracteres emoji
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 5. Primitiva EmptyState y Cero Emojis (VAL-CROSS-002) > ningún texto de la interfaz contiene em-dashes ni en-dashes prohibidos
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 5. Primitiva EmptyState y Cero Emojis (VAL-CROSS-002) > todos los iconos de EmptyState corresponden a glifos vectoriales registrados
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 6. Tokens de Diseño y Soporte de Temas Claro/Oscuro (VAL-CROSS-003) > garantiza que los colores primarios botánicos y de fondo existen en modo claro
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 6. Tokens de Diseño y Soporte de Temas Claro/Oscuro (VAL-CROSS-003) > garantiza que los colores contrastados existen en modo oscuro
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 6. Tokens de Diseño y Soporte de Temas Claro/Oscuro (VAL-CROSS-003) > utiliza radios de curvatura consistentes de tokens.ts
+(pass) Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offline-queue.tsx - VAL-PROD-005) > 6. Tokens de Diseño y Soporte de Temas Claro/Oscuro (VAL-CROSS-003) > utiliza espaciados proporcionales de tokens.ts
+
+expo\tests\offlineSyncResilience.test.ts:
+[AGRONEX] Backend VPS escuchando en puerto 3000
+(pass) Resiliencia del Motor de Sincronizacion Offline y Red Local (VAL-OFFLINE-SYNC-001) > 1. Resolucion de Puerto 3000 para Direcciones LAN en client.ts > isLanHostname clasifica correctamente IPs privadas y dominios locales
+(pass) Resiliencia del Motor de Sincronizacion Offline y Red Local (VAL-OFFLINE-SYNC-001) > 1. Resolucion de Puerto 3000 para Direcciones LAN en client.ts > getBaseApiUrl resuelve puerto 3000 cuando se ejecuta en IP de red local (LAN)
+(pass) Resiliencia del Motor de Sincronizacion Offline y Red Local (VAL-OFFLINE-SYNC-001) > 1. Resolucion de Puerto 3000 para Direcciones LAN en client.ts > getBaseApiUrl resuelve puerto 3000 cuando hostname es localhost o 127.0.0.1
+(pass) Resiliencia del Motor de Sincronizacion Offline y Red Local (VAL-OFFLINE-SYNC-001) > 1. Resolucion de Puerto 3000 para Direcciones LAN en client.ts > getBaseApiUrl preserva la URL de produccion si no es LAN ni puerto Metro
+(pass) Resiliencia del Motor de Sincronizacion Offline y Red Local (VAL-OFFLINE-SYNC-001) > 2. Aceptacion de Origenes CORS de Red Local (LAN) en Backend VPS > isLanOrigin detecta correctamente orígenes de red privada
+<-- OPTIONS /api/sync
+--> OPTIONS /api/sync [32m204[0m 1ms
+(pass) Resiliencia del Motor de Sincronizacion Offline y Red Local (VAL-OFFLINE-SYNC-001) > 2. Aceptacion de Origenes CORS de Red Local (LAN) en Backend VPS > servidor responde a preflight OPTIONS desde origen LAN con cabeceras CORS en desarrollo
+(pass) Resiliencia del Motor de Sincronizacion Offline y Red Local (VAL-OFFLINE-SYNC-001) > 3. Prueba de Conexion Real en syncNow con Bandera Offline Activa > syncNow aborta si force es falso y el dispositivo esta offline
+(pass) Resiliencia del Motor de Sincronizacion Offline y Red Local (VAL-OFFLINE-SYNC-001) > 3. Prueba de Conexion Real en syncNow con Bandera Offline Activa > syncNow con force: true ejecuta el intento real y retorna resultado estructurado [16.00ms]
+(pass) Resiliencia del Motor de Sincronizacion Offline y Red Local (VAL-OFFLINE-SYNC-001) > 4. Cola Outbox y Eliminacion de Stale Closures > notifica a los listeners de red al alternar conectividad
+(pass) Resiliencia del Motor de Sincronizacion Offline y Red Local (VAL-OFFLINE-SYNC-001) > 4. Cola Outbox y Eliminacion de Stale Closures > procesa y persiste acciones en outbox para DNI de productor sin colisiones
+(pass) Resiliencia del Motor de Sincronizacion Offline y Red Local (VAL-OFFLINE-SYNC-001) > 5. Cumplimiento de Reglas Inmutables: Cero Emojis y Cero Em-Dashes > los mensajes del modulo no contienen caracteres emoji
+(pass) Resiliencia del Motor de Sincronizacion Offline y Red Local (VAL-OFFLINE-SYNC-001) > 5. Cumplimiento de Reglas Inmutables: Cero Emojis y Cero Em-Dashes > los mensajes del modulo no contienen guiones largos (em-dashes)
+
+expo\tests\onboardingGuide.test.ts:
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 1. Estructura y Contenido del Recorrido para Productores > define exactamente 3 pasos visuales no técnicos para el rol productor
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 1. Estructura y Contenido del Recorrido para Productores > paso 1 destaca el Cuaderno de Campo Digital con lenguaje accesible
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 1. Estructura y Contenido del Recorrido para Productores > paso 2 destaca la Captura de Fotos y Evidencias fotográficas
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 1. Estructura y Contenido del Recorrido para Productores > paso 3 destaca la Sincronización Sin Conexión (Modo Offline-First)
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 2. Estructura y Contenido del Recorrido para Administradores > define exactamente 4 pasos visuales no técnicos para el rol admin
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 2. Estructura y Contenido del Recorrido para Administradores > paso 1 destaca el Panel de Control Territorial
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 2. Estructura y Contenido del Recorrido para Administradores > paso 2 destaca el Padrón Agrícola de Productores
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 2. Estructura y Contenido del Recorrido para Administradores > paso 3 destaca el Catastro y Códigos QR de trazabilidad
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 2. Estructura y Contenido del Recorrido para Administradores > paso 4 destaca la Configuración del Sistema (Entorno, Mantenimiento, Temas)
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 3. Persistencia en AsyncStorage (@agronex_onboarding_completed_{role}) > genera la clave canónica adecuada para cada rol
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 3. Persistencia en AsyncStorage (@agronex_onboarding_completed_{role}) > retorna false cuando el usuario no ha completado el onboarding
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 3. Persistencia en AsyncStorage (@agronex_onboarding_completed_{role}) > persiste la completitud del rol y en la clave global al completar u omitir
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 3. Persistencia en AsyncStorage (@agronex_onboarding_completed_{role}) > permite reiniciar el onboarding para un rol específico
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 3. Persistencia en AsyncStorage (@agronex_onboarding_completed_{role}) > permite reiniciar el onboarding para todos los roles simultáneamente
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 4. Reglas Inmutables de Diseño: Prohibición Estricta de Emojis y Em-Dashes (VAL-CROSS-002) > garantiza la ausencia absoluta de caracteres emoji en todos los pasos del tour de productor
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 4. Reglas Inmutables de Diseño: Prohibición Estricta de Emojis y Em-Dashes (VAL-CROSS-002) > garantiza la ausencia absoluta de caracteres emoji en todos los pasos del tour de administrador
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 4. Reglas Inmutables de Diseño: Prohibición Estricta de Emojis y Em-Dashes (VAL-CROSS-002) > garantiza la ausencia de guiones largos (em-dashes) en todos los textos de la guía
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 4. Reglas Inmutables de Diseño: Prohibición Estricta de Emojis y Em-Dashes (VAL-CROSS-002) > sincroniza los focos Spotlight vista por vista y el canal reactivo del asistente de 4 pasos
+(pass) VAL-ONBOARD-001: Guía Interactiva de Primer Uso Adaptada al Rol > 4. Reglas Inmutables de Diseño: Prohibición Estricta de Emojis y Em-Dashes (VAL-CROSS-002) > mantiene la sesión global del tour entre módulos y garantiza explicaciones concisas [15.00ms]
+
+expo\tests\photoEvidence.test.ts:
+(pass) Mapeo de Assets de Camara/Galeria a Evidencias Locales (expo-image-picker) > deriva image/png cuando el MIME o la extension lo indican y JPEG por defecto [16.00ms]
+(pass) Mapeo de Assets de Camara/Galeria a Evidencias Locales (expo-image-picker) > mapea un asset valido con id, uri, mime y tamano
+(pass) Mapeo de Assets de Camara/Galeria a Evidencias Locales (expo-image-picker) > descarta assets invalidos (sin uri) y respeta el limite maximo de fotos por labor
+(pass) Mapeo de Assets de Camara/Galeria a Evidencias Locales (expo-image-picker) > acepta capturas web en data URI conservando el mime derivado
+(pass) Mapeo de Assets de Camara/Galeria a Evidencias Locales (expo-image-picker) > resuelve resizeWebDataUri de forma segura sin arrojar excepciones en entornos no navegables
+
+expo\tests\primitives.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+167 |   SkeletonCircle,
+168 |   SkeletonCard,
+169 |   SkeletonButton,
+170 | } = require('../src/components/ui/Skeleton');
+171 | const { EmptyState } = require('../src/components/ui/EmptyState');
+172 | const { DesktopSidebar } = require('../src/components/ui/DesktopSidebar');
+              ^
+SyntaxError: Export named 'KeyboardAvoidingView' not found in module 'C:\Proyectos\agronex\node_modules\.bun\react-native@0.81.5+dc427f53f180477a\node_modules\react-native\index.js'.
+      at C:\Proyectos\agronex\expo\tests\primitives.test.ts:172:9
+      at loadAndEvaluateModule (2:1)
+-------------------------------
+
+
+expo\tests\producerDashboard.test.ts:
+(pass) Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001) > Telemetría Altitudinal, Clima y Saludo Personalizado > genera saludo personalizado para Don Fortunato Quispe
+(pass) Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001) > Telemetría Altitudinal, Clima y Saludo Personalizado > valida el chip de telemetría altitudinal de Andarapa en 2,850 m s.n.m. (RN-04)
+(pass) Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001) > Telemetría Altitudinal, Clima y Saludo Personalizado > valida el chip de telemetría meteorológica con tokens de clima
+(pass) Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001) > Telemetría Altitudinal, Clima y Saludo Personalizado > resuelve el estado de conectividad offline/online para el badge de telemetría
+(pass) Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001) > Cero Emojis y Cero Em-Dashes (VAL-CROSS-002) > garantiza la ausencia absoluta de caracteres emoji en todos los textos de la vista
+(pass) Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001) > Cero Emojis y Cero Em-Dashes (VAL-CROSS-002) > garantiza la ausencia de guiones largos (em-dashes) en los textos de interfaz
+(pass) Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001) > Resumen de Producción y Métricas Agronómicas > calcula métricas de cosecha, materia seca (RN-03) y labores con precisión
+(pass) Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001) > Resumen de Producción y Métricas Agronómicas > detecta materia seca subóptima (< 21.5%) para alertar al productor
+(pass) Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001) > Preservación Geométrica de Skeletons (Cero Layout Shift) > garantiza alturas proporcionales entre skeletons y tarjetas renderizadas
+(pass) Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001) > Mapeo Visual de Labores con Tokens Semánticos (0 ms Latencia Visual) > asigna colores de token y glifos Lucide para cada tipo de labor sin hex hardcodeados
+(pass) Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001) > Mapeo Visual de Labores con Tokens Semánticos (0 ms Latencia Visual) > ordena actividades de forma instantánea de más reciente a más antigua
+(pass) Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001) > Mapeo Visual de Labores con Tokens Semánticos (0 ms Latencia Visual) > verifica que la barra de telemetría (dashboard-telemetry-bar) sea minimalista, simétrica y soporte Online/Offline en tiempo real
+
+expo\tests\publicTracePassport.test.ts:
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Criterio VAL-TRACE-001: Origen, Productor, Fecha de Cosecha y Certificación Fitosanitaria > muestra el productor titular y sus credenciales institucionales de Andarapa
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Criterio VAL-TRACE-001: Origen, Productor, Fecha de Cosecha y Certificación Fitosanitaria > valida la altitud de la parcela dentro del rango agroecológico de Andarapa RN-04 (2,000 a 3,800 m s.n.m.)
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Criterio VAL-TRACE-001: Origen, Productor, Fecha de Cosecha y Certificación Fitosanitaria > formatea las coordenadas georreferenciadas WGS84 para apertura satelital
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Criterio VAL-TRACE-001: Origen, Productor, Fecha de Cosecha y Certificación Fitosanitaria > calcula la superficie en metros cuadrados y hectáreas con 2 decimales
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Criterio VAL-TRACE-001: Origen, Productor, Fecha de Cosecha y Certificación Fitosanitaria > extrae y formatea la fecha de cosecha más reciente para compradores
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Criterio VAL-TRACE-001: Origen, Productor, Fecha de Cosecha y Certificación Fitosanitaria > provee la URL canónica de descarga del certificado fitosanitario oficial
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Criterio VAL-TRACE-001: Origen, Productor, Fecha de Cosecha y Certificación Fitosanitaria > verifica los criterios de certificación fitosanitaria (inocuidad SENASA y BPA)
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Criterio VAL-TRACE-002: Indicador de Materia Seca RN-03 y Galería de Evidencias Fotográficas > clasifica como RN-03 CONFORME EXPORTACIÓN cuando materia seca >= 21.5%
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Criterio VAL-TRACE-002: Indicador de Materia Seca RN-03 y Galería de Evidencias Fotográficas > clasifica como EN MADURACIÓN cuando materia seca < 21.5%
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Criterio VAL-TRACE-002: Indicador de Materia Seca RN-03 y Galería de Evidencias Fotográficas > utiliza el benchmark agronómico de Andarapa (23.4%) cuando no hay labores de cosecha previas
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Criterio VAL-TRACE-002: Indicador de Materia Seca RN-03 y Galería de Evidencias Fotográficas > prepara las evidencias fotográficas con formato compatible para EvidenceInspectModal
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Criterio VAL-TRACE-002: Indicador de Materia Seca RN-03 y Galería de Evidencias Fotográficas > provee fallback canónico con fotos de alta resolución si el lote tiene 0 evidencias en la API
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Cero Emojis y Cero Em-Dashes (VAL-CROSS-002) > garantiza la ausencia absoluta de caracteres emoji en todos los textos de la vista de trazabilidad
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Cero Emojis y Cero Em-Dashes (VAL-CROSS-002) > garantiza la ausencia de guiones largos (em-dashes) en los textos de interfaz
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Tokens y Soporte Dual Light/Dark (VAL-CROSS-003) > posee tokens de color de alto contraste en modo claro
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Tokens y Soporte Dual Light/Dark (VAL-CROSS-003) > posee tokens de color de alto contraste en modo oscuro
+(pass) Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-001, VAL-TRACE-002) > Tokens y Soporte Dual Light/Dark (VAL-CROSS-003) > integra LotGpsMapCard y cumple Cero Emojis / Cero Em-Dashes en el código fuente real de trace/[token].tsx
+
+expo\tests\registerActivity.test.ts:
+(pass) Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - VAL-PROD-004) > Selector de Labores con Iconografía Vectorial Limpia (Cero Emojis - VAL-CROSS-002) > cubre exactamente los 7 tipos de labores agronómicas de palto Hass
+(pass) Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - VAL-PROD-004) > Selector de Labores con Iconografía Vectorial Limpia (Cero Emojis - VAL-CROSS-002) > asigna un icono vectorial semántico de Lucide válido para cada labor
+(pass) Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - VAL-PROD-004) > Selector de Labores con Iconografía Vectorial Limpia (Cero Emojis - VAL-CROSS-002) > respeta estrictamente la prohibición de emojis en títulos y subtítulos
+(pass) Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - VAL-PROD-004) > Controles Numéricos FieldStepper con Objetivos Táctiles (min 48px) > garantiza botones con dimensiones táctiles superiores a 48px para uso con guantes
+(pass) Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - VAL-PROD-004) > Controles Numéricos FieldStepper con Objetivos Táctiles (min 48px) > opera decrementos e incrementos matemáticos precisos respetando límites
+(pass) Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - VAL-PROD-004) > Validación de Fecha No Futura (RN-02 en America/Lima) > acepta la fecha actual de Andarapa/Lima y fechas pasadas [15.00ms]
+(pass) Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - VAL-PROD-004) > Validación de Fecha No Futura (RN-02 en America/Lima) > rechaza estrictamente cualquier fecha futura en zona horaria America/Lima
+(pass) Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - VAL-PROD-004) > Validación de Fecha No Futura (RN-02 en America/Lima) > rechaza formatos de fecha mal formados
+(pass) Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - VAL-PROD-004) > Captura y Previsualización de Evidencias con expo-image > limita la cantidad máxima de fotos de evidencia a 5 para optimizar outbox
+(pass) Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - VAL-PROD-004) > Captura y Previsualización de Evidencias con expo-image > asigna UUID determinista y MIME soportado a cada evidencia fotográfica
+(pass) Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - VAL-PROD-004) > Captura y Previsualización de Evidencias con expo-image > permite eliminar fotos de evidencia individuales actualizando el arreglo
+(pass) Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - VAL-PROD-004) > Reglas de Negocio Agronómico y Despacho de ClientAction > RN-03: exige materia seca >= 21.5% para palto Hass con destino de exportación
+(pass) Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - VAL-PROD-004) > Reglas de Negocio Agronómico y Despacho de ClientAction > genera una acción ACTIVITY_CREATE estructurada lista para outbox offline-first
+
+expo\tests\statistics.test.ts:
+(pass) Estadistica del Modulo de Investigacion (t de Student, datos reales) > mean retorna null sin datos y la media correcta con datos
+(pass) Estadistica del Modulo de Investigacion (t de Student, datos reales) > computePairedT retorna null con menos de 2 pares o desviacion nula
+(pass) Estadistica del Modulo de Investigacion (t de Student, datos reales) > detecta mejora estadisticamente significativa con datos fuertemente consistentes
+(pass) Estadistica del Modulo de Investigacion (t de Student, datos reales) > clasifica cambios pequenos e inconsistentes como no significativos
+(pass) Estadistica del Modulo de Investigacion (t de Student, datos reales) > retorna INSUFFICIENT sin pares suficientes
+(pass) Estadistica del Modulo de Investigacion (t de Student, datos reales) > criticalTFor cubre gl 1..30 y cae a la aproximacion normal para gl mayores
+
+expo\tests\theme.test.ts:
+(pass) Design System: Tokens Estructurales (tokens.ts) > define la escala de espaciado oficial de base 4px (0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64)
+(pass) Design System: Tokens Estructurales (tokens.ts) > define la escala de radios de curvatura
+(pass) Design System: Tokens Estructurales (tokens.ts) > define los breakpoints estandarizados
+(pass) Design System: Tokens Estructurales (tokens.ts) > define la escala tipográfica modular oficial
+(pass) Design System: Paleta de Colores y Accesibilidad WCAG (colors.ts) > define la paleta neutra de 11 pasos (50 a 950)
+(pass) Design System: Paleta de Colores y Accesibilidad WCAG (colors.ts) > define el color primario botánico institucional #1F6B43
+(pass) Design System: Paleta de Colores y Accesibilidad WCAG (colors.ts) > define los colores semánticos agronómicos en modos Light y Dark
+(pass) Design System: Paleta de Colores y Accesibilidad WCAG (colors.ts) > VAL-CROSS-003: verifica ratios de contraste WCAG AA/AAA en Modo Claro
+(pass) Design System: Paleta de Colores y Accesibilidad WCAG (colors.ts) > VAL-CROSS-003: verifica ratios de contraste WCAG AA/AAA en Modo Oscuro
+(pass) Design System: Motion Presets (motion.ts) > provee los presets de resorte calibrados para pulsación (damping: 18, stiffness: 240)
+(pass) Design System: Motion Presets (motion.ts) > provee los presets de resorte para modales y hojas (damping: 24, stiffness: 200)
+(pass) Design System: Motion Presets (motion.ts) > define duraciones estándar y escala de pulsación 0.97
+(pass) Design System: Motion Presets (motion.ts) > getSpringConfig respeta la accesibilidad de movimiento reducido
+(pass) Design System: ThemeProvider y useTheme (ThemeProvider.tsx) > VAL-DS-001: provee valores de tema por defecto coherentes
+(pass) Design System: ThemeProvider y useTheme (ThemeProvider.tsx) > permite alternar entre paletas de color light y dark
+(pass) Design System: ThemeProvider y useTheme (ThemeProvider.tsx) > VAL-THEME-001: registra iconos sun y moon, y asegura light mode por defecto
+(pass) Design System: Hook Responsivo (useResponsive.ts) > clasifica correctamente pantallas móviles (< 768px)
+(pass) Design System: Hook Responsivo (useResponsive.ts) > clasifica correctamente tablets (768px a 1023px)
+(pass) Design System: Hook Responsivo (useResponsive.ts) > clasifica correctamente pantallas de escritorio (>= 1024px)
+
+expo\tests\themeToggleIntegration.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+SyntaxError: Export named 'KeyboardAvoidingView' not found in module 'C:\Proyectos\agronex\node_modules\.bun\react-native@0.81.5+dc427f53f180477a\node_modules\react-native\index.js'.
+      at link (unknown:1:11)
+      at link (unknown:1:11)
+      at link (unknown:1:11)
+      at link (unknown:1:11)
+      at linkAndEvaluateModule (unknown:1:11)
+-------------------------------
+
+
+expo\tests\ui.test.ts:
+(pass) FASE 5: Pantallas, Flujos y Validaciones de Usuario > Formulario de Registro de Labores (Productor) > bloquea el envío si la fecha es futura en la zona horaria de Andarapa (RN-02)
+(pass) FASE 5: Pantallas, Flujos y Validaciones de Usuario > Formulario de Registro de Labores (Productor) > en labor de Cosecha Hass para exportación, exige materia seca >= 21.5% (RN-03)
+(pass) FASE 5: Pantallas, Flujos y Validaciones de Usuario > Formulario de Registro de Labores (Productor) > genera una ClientAction estructurada con UUID determinista y evidencia local
+(pass) FASE 5: Pantallas, Flujos y Validaciones de Usuario > Formularios Administrativos (Parcelas y Lotes) > la creación de parcela exige altitud dentro del valle de Andarapa: 2000 - 3800 m s.n.m. (RN-04)
+(pass) FASE 5: Pantallas, Flujos y Validaciones de Usuario > Formularios Administrativos (Parcelas y Lotes) > la emisión de lote exige código inmutable correlativo LOTE-AND-XXX (RN-01)
+(pass) FASE 5: Pantallas, Flujos y Validaciones de Usuario > Formularios Administrativos (Parcelas y Lotes) > la baja de lotes con labores debe ser estrictamente lógica (RN-05)
+
+expo\tests\weatherIntegration.test.ts:
+(pass) VAL-WEATHER-001: Integración Meteorológica con Open-Meteo y Telemetría de Campo > define las coordenadas oficiales de Andarapa (-13.5823, -73.3541) y altitud 2,850 m s.n.m.
+(pass) VAL-WEATHER-001: Integración Meteorológica con Open-Meteo y Telemetría de Campo > construye la URL canónica de Open-Meteo con parámetros de telemetría agronómica
+(pass) VAL-WEATHER-001: Integración Meteorológica con Open-Meteo y Telemetría de Campo > mapea correctamente códigos meteorológicos WMO a iconografía de Lucide y etiquetas botánicas
+(pass) VAL-WEATHER-001: Integración Meteorológica con Open-Meteo y Telemetría de Campo > obtiene telemetría en tiempo real desde el endpoint de Open-Meteo [359.00ms]
+(pass) VAL-WEATHER-002: Caché Persistente en AsyncStorage (@agronex_weather_cache) y Fallback Offline > utiliza la clave canónica @agronex_weather_cache en AsyncStorage
+(pass) VAL-WEATHER-002: Caché Persistente en AsyncStorage (@agronex_weather_cache) y Fallback Offline > guarda y recupera exitosamente la telemetría en AsyncStorage
+(pass) VAL-WEATHER-002: Caché Persistente en AsyncStorage (@agronex_weather_cache) y Fallback Offline > retorna null cuando no existen datos previos en AsyncStorage
+(pass) VAL-WEATHER-002: Caché Persistente en AsyncStorage (@agronex_weather_cache) y Fallback Offline > activa el fallback a datos en caché cuando la red no está disponible [125.00ms]
+(pass) VAL-WEATHER-002: Caché Persistente en AsyncStorage (@agronex_weather_cache) y Fallback Offline > proporciona telemetría por defecto para Andarapa si no hay ni red ni caché previa [125.00ms]
+(pass) Reglas Inmutables de Diseño: Prohibición Estricta de Emojis y Em-Dashes (VAL-CROSS-002) > garantiza la ausencia absoluta de caracteres emoji en todos los textos de condición meteorológica
+(pass) Reglas Inmutables de Diseño: Prohibición Estricta de Emojis y Em-Dashes (VAL-CROSS-002) > garantiza la ausencia de guiones largos (em-dashes) en las etiquetas meteorológicas
+(pass) Reglas Inmutables de Diseño: Prohibición Estricta de Emojis y Em-Dashes (VAL-CROSS-002) > valida que los badges de estado utilicen etiquetas técnicas limpias
+
+expo\src\__tests__\calligraph.test.ts:
+(pass) Calligraph System-Wide Typography & Number Transitions > exporta Calligraph y los primitivos tipográficos multiplataforma
+(pass) Calligraph System-Wide Typography & Number Transitions > extrae texto plano de strings, números y arreglos compuestos de React
+(pass) Calligraph System-Wide Typography & Number Transitions > detecta métricas numéricas, porcentajes, altitudes, coordenadas y unidades agronómicas
+(pass) Calligraph System-Wide Typography & Number Transitions > infiere automáticamente variant="number" para métricas y variant="text" para etiquetas
+(pass) Calligraph System-Wide Typography & Number Transitions > activa Calligraph en KPIs, números, encabezados, badges y etiquetas cortas protegiendo párrafos largos
+
+6 tests failed:
+
+ 317 pass
+ 6 fail
+ 6 errors
+ 2416 expect() calls
+Ran 323 tests across 29 files. [1379.00ms]

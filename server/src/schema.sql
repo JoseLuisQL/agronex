@@ -103,6 +103,73 @@ ALTER TABLE activities ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME Z
 ALTER TABLE activities ADD COLUMN IF NOT EXISTS deleted_by UUID REFERENCES users(id);
 ALTER TABLE activities ADD COLUMN IF NOT EXISTS delete_reason TEXT;
 
+-- Programación y control de labores: retrasos, repeticiones y correcciones
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS scheduled_date DATE;
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS responsible_name VARCHAR(120);
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS schedule_id UUID;
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS repetition_of_activity_id UUID;
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS corrects_activity_id UUID;
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS correction_reason TEXT;
+
+-- 7b. Programación de Labores Agrícolas (Planificación y Control de Retrasos)
+CREATE TABLE IF NOT EXISTS labor_schedules (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    lot_id UUID NOT NULL REFERENCES lots(id) ON DELETE CASCADE,
+    producer_id UUID NOT NULL REFERENCES producers(id) ON DELETE RESTRICT,
+    activity_type VARCHAR(32) NOT NULL,
+    planned_date DATE NOT NULL,
+    responsible_name VARCHAR(120),
+    notes TEXT,
+    status VARCHAR(16) DEFAULT 'PENDIENTE' CHECK (status IN ('PENDIENTE', 'EJECUTADA', 'CANCELADA')),
+    executed_activity_id UUID,
+    executed_date DATE,
+    repetition_of_schedule_id UUID,
+    reprogrammed_from_id UUID,
+    cancel_reason TEXT,
+    created_by UUID REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE
+);
+CREATE INDEX IF NOT EXISTS idx_labor_schedules_lot ON labor_schedules(lot_id, planned_date);
+CREATE INDEX IF NOT EXISTS idx_labor_schedules_producer ON labor_schedules(producer_id, planned_date);
+CREATE INDEX IF NOT EXISTS idx_labor_schedules_status ON labor_schedules(status, planned_date) WHERE status = 'PENDIENTE';
+
+-- 7c. Acceso a Mercados: Requisitos de Certificación por Productor
+CREATE TABLE IF NOT EXISTS certification_requirements (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    producer_id UUID NOT NULL REFERENCES producers(id) ON DELETE CASCADE,
+    certification_type VARCHAR(24) NOT NULL CHECK (certification_type IN ('GLOBALGAP', 'SENASA_BPA', 'ORGANICO', 'FAIRTRADE', 'OTRO')),
+    requirement VARCHAR(300) NOT NULL,
+    status VARCHAR(16) DEFAULT 'PENDIENTE' CHECK (status IN ('PENDIENTE', 'EN_PROCESO', 'CUMPLIDO', 'NO_APLICA')),
+    notes TEXT,
+    due_date DATE,
+    completed_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE
+);
+CREATE INDEX IF NOT EXISTS idx_cert_requirements_producer ON certification_requirements(producer_id, certification_type);
+
+-- 7d. Acceso a Mercados: Compradores Contactados y Oportunidades (Atribución QR)
+CREATE TABLE IF NOT EXISTS buyer_contacts (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    producer_id UUID NOT NULL REFERENCES producers(id) ON DELETE CASCADE,
+    lot_id UUID REFERENCES lots(id) ON DELETE SET NULL,
+    company_name VARCHAR(160) NOT NULL,
+    contact_name VARCHAR(120),
+    phone VARCHAR(24),
+    email VARCHAR(160),
+    country VARCHAR(80),
+    channel VARCHAR(80),
+    origin VARCHAR(16) NOT NULL CHECK (origin IN ('QR_PUBLICO', 'REFERENCIA', 'FERIA', 'PROSPECCION', 'OTRO')),
+    status VARCHAR(16) DEFAULT 'CONTACTADO' CHECK (status IN ('CONTACTADO', 'INTERESADO', 'NEGOCIACION', 'OPORTUNIDAD', 'CERRADO', 'DESCARTADO')),
+    contact_date DATE NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE
+);
+CREATE INDEX IF NOT EXISTS idx_buyer_contacts_producer ON buyer_contacts(producer_id, contact_date DESC);
+CREATE INDEX IF NOT EXISTS idx_buyer_contacts_origin ON buyer_contacts(origin) WHERE origin = 'QR_PUBLICO';
+
 -- 8. Evidencias Fotográficas de Campo
 -- Red de seguridad: ON DELETE RESTRICT en activity_id para rechazar borrado físico si existen evidencias
 CREATE TABLE IF NOT EXISTS evidences (

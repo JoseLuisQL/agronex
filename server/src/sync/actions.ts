@@ -14,6 +14,9 @@ import {
   CosechaDataSchema,
   ParcelUpdateChangesSchema,
   LotUpdateChangesSchema,
+  LaborScheduleUpdateChangesSchema,
+  CertificationRequirementUpdateChangesSchema,
+  BuyerContactUpdateChangesSchema,
   getSpecificDataSchema,
   cosechaRn03Signal,
 } from '../../../packages/contracts/src';
@@ -153,10 +156,39 @@ export async function processClientAction(
           }
         }
 
-        // Insertar la labor en PostgreSQL
+        // Si la labor cumple una programación, resolver fecha programada original
+        let resolvedScheduledDate: string | null = p.scheduledDate || null;
+        let validScheduleId: string | null = null;
+        if (p.scheduleId) {
+          const schRes = await client.query(
+            `SELECT id, lot_id, status, TO_CHAR(planned_date, 'YYYY-MM-DD') as planned_date
+             FROM labor_schedules WHERE id = $1`,
+            [p.scheduleId]
+          );
+          if (schRes.rowCount && schRes.rowCount > 0) {
+            const sch = schRes.rows[0];
+            if (sch.lot_id !== p.lotId) {
+              return {
+                id: action.id,
+                ok: false,
+                error: 'La programación no corresponde al lote de la labor',
+                errorKind: 'REJECTED',
+                errorCode: 'VALIDATION_ERROR',
+              };
+            }
+            validScheduleId = sch.id;
+            if (!resolvedScheduledDate) {
+              resolvedScheduledDate = sch.planned_date;
+            }
+          }
+        }
+
+        // Insertar la labor en PostgreSQL con trazabilidad de programación y control
         await client.query(
-          `INSERT INTO activities (id, lot_id, producer_id, type, date, description, specific_data, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())`,
+          `INSERT INTO activities (id, lot_id, producer_id, type, date, description, specific_data,
+             scheduled_date, responsible_name, schedule_id, repetition_of_activity_id,
+             corrects_activity_id, correction_reason, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW())`,
           [
             action.id,
             p.lotId,
@@ -165,8 +197,24 @@ export async function processClientAction(
             p.date,
             p.description || null,
             JSON.stringify(p.specificData),
+            resolvedScheduledDate,
+            p.responsibleName || null,
+            validScheduleId,
+            p.repetitionOfActivityId || null,
+            p.correctsActivityId || null,
+            p.correctionReason || null,
           ]
         );
+
+        // Marcar la programación vinculada como ejecutada (control de cumplimiento)
+        if (validScheduleId) {
+          await client.query(
+            `UPDATE labor_schedules
+             SET status = 'EJECUTADA', executed_activity_id = $2, executed_date = $3, updated_at = NOW()
+             WHERE id = $1 AND status = 'PENDIENTE'`,
+            [validScheduleId, action.id, p.date]
+          );
+        }
 
         // Si incluye evidencias fotográficas locales capturadas offline
         if (action.localEvidence && action.localEvidence.length > 0) {
@@ -308,14 +356,17 @@ export async function processClientAction(
           p.changes.specificData !== undefined
             ? JSON.stringify(p.changes.specificData)
             : null;
+        const responsibleParam =
+          p.changes.responsibleName !== undefined ? p.changes.responsibleName : null;
 
         await client.query(
           `UPDATE activities SET
             description = COALESCE($2, description),
             date = COALESCE($3, date),
-            specific_data = COALESCE($4, specific_data)
+            specific_data = COALESCE($4, specific_data),
+            responsible_name = COALESCE($5, responsible_name)
           WHERE id = $1`,
-          [p.id, descriptionParam, dateParam, specificDataParam]
+          [p.id, descriptionParam, dateParam, specificDataParam, responsibleParam]
         );
         break;
       }
@@ -1246,6 +1297,456 @@ export async function processClientAction(
             WHERE id = $1`,
           [evidenceId, approved ? 'APROBADO' : 'RECHAZADO', user.id]
         );
+        break;
+      }
+
+      case 'SCHEDULE_CREATE': {
+        const p = action.payload;
+
+        // Validar existencia del lote y pertenencia RBAC
+        const lotRes = await client.query(
+          'SELECT producer_id FROM lots WHERE id = $1',
+          [p.lotId]
+        );
+        if (!lotRes.rowCount || lotRes.rowCount === 0) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Lote no encontrado',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
+        }
+        const lotProducerId = lotRes.rows[0].producer_id;
+
+        if (user.role === 'productor') {
+          const prodCheck = await client.query(
+            'SELECT id FROM producers WHERE user_id = $1',
+            [user.id]
+          );
+          if (
+            !prodCheck.rowCount ||
+            prodCheck.rowCount === 0 ||
+            prodCheck.rows[0].id !== lotProducerId
+          ) {
+            return {
+              id: action.id,
+              ok: false,
+              error: 'No autorizado para programar labores en este lote',
+              errorKind: 'REJECTED',
+              errorCode: 'FORBIDDEN',
+            };
+          }
+        }
+
+        // Si reprograma a una programación anterior retrasada, cancelarla en la misma transacción
+        if (p.reprogrammedFromId) {
+          await client.query(
+            `UPDATE labor_schedules
+             SET status = 'CANCELADA', cancel_reason = 'Reprogramada por retraso', updated_at = NOW()
+             WHERE id = $1 AND status = 'PENDIENTE'`,
+            [p.reprogrammedFromId]
+          );
+        }
+
+        await client.query(
+          `INSERT INTO labor_schedules (id, lot_id, producer_id, activity_type, planned_date,
+             responsible_name, notes, status, repetition_of_schedule_id, reprogrammed_from_id, created_by, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDIENTE', $8, $9, $10, NOW())`,
+          [
+            action.id,
+            p.lotId,
+            lotProducerId,
+            p.activityType,
+            p.plannedDate,
+            p.responsibleName || null,
+            p.notes || null,
+            p.repetitionOfScheduleId || null,
+            p.reprogrammedFromId || null,
+            user.id,
+          ]
+        );
+        break;
+      }
+
+      case 'SCHEDULE_UPDATE': {
+        const { id, changes } = action.payload;
+
+        const schRes = await client.query(
+          'SELECT id, producer_id, status FROM labor_schedules WHERE id = $1',
+          [id]
+        );
+        if (!schRes.rowCount || schRes.rowCount === 0) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Programación no encontrada',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
+        }
+
+        if (user.role === 'productor') {
+          const prodCheck = await client.query(
+            'SELECT id FROM producers WHERE user_id = $1',
+            [user.id]
+          );
+          if (
+            !prodCheck.rowCount ||
+            prodCheck.rows[0].id !== schRes.rows[0].producer_id
+          ) {
+            return {
+              id: action.id,
+              ok: false,
+              error: 'No autorizado para modificar esta programación',
+              errorKind: 'REJECTED',
+              errorCode: 'FORBIDDEN',
+            };
+          }
+        }
+
+        const parsed = LaborScheduleUpdateChangesSchema.safeParse(changes);
+        if (!parsed.success) {
+          return {
+            id: action.id,
+            ok: false,
+            error: parsed.error.issues[0]?.message || 'Datos de programación inválidos',
+            errorKind: 'REJECTED',
+            errorCode: 'VALIDATION_ERROR',
+          };
+        }
+
+        if (changes.status === 'CANCELADA' && (!changes.cancelReason || changes.cancelReason.trim().length < 5)) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'La cancelación requiere un motivo de al menos 5 caracteres',
+            errorKind: 'REJECTED',
+            errorCode: 'REASON_REQUIRED',
+          };
+        }
+
+        await client.query(
+          `UPDATE labor_schedules SET
+             planned_date = COALESCE($2, planned_date),
+             responsible_name = COALESCE($3, responsible_name),
+             notes = COALESCE($4, notes),
+             status = COALESCE($5, status),
+             cancel_reason = COALESCE($6, cancel_reason),
+             updated_at = NOW()
+           WHERE id = $1`,
+          [
+            id,
+            changes.plannedDate !== undefined ? changes.plannedDate : null,
+            changes.responsibleName !== undefined ? changes.responsibleName : null,
+            changes.notes !== undefined ? changes.notes : null,
+            changes.status !== undefined ? changes.status : null,
+            changes.cancelReason !== undefined ? changes.cancelReason : null,
+          ]
+        );
+        break;
+      }
+
+      case 'SCHEDULE_DELETE': {
+        if (user.role !== 'admin') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Solo administradores pueden eliminar programaciones',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
+          };
+        }
+        // Eliminación física segura: solo programaciones no ejecutadas
+        await client.query(
+          `DELETE FROM labor_schedules WHERE id = $1 AND status != 'EJECUTADA'`,
+          [action.payload.id]
+        );
+        break;
+      }
+
+      case 'CERT_REQUIREMENT_CREATE': {
+        if (user.role !== 'admin') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Solo administradores pueden registrar requisitos de certificación',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
+          };
+        }
+        const p = action.payload;
+
+        const prodExists = await requireRow(client, 'producers', p.producerId);
+        if (!prodExists) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Productor no encontrado',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
+        }
+
+        await client.query(
+          `INSERT INTO certification_requirements (id, producer_id, certification_type, requirement,
+             status, notes, due_date, completed_at, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
+          [
+            action.id,
+            p.producerId,
+            p.certificationType,
+            p.requirement,
+            p.status || 'PENDIENTE',
+            p.notes || null,
+            p.dueDate || null,
+            p.status === 'CUMPLIDO' ? new Date().toISOString() : null,
+          ]
+        );
+        break;
+      }
+
+      case 'CERT_REQUIREMENT_UPDATE': {
+        if (user.role !== 'admin') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Solo administradores pueden actualizar requisitos de certificación',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
+          };
+        }
+        const { id, changes } = action.payload;
+
+        const parsed = CertificationRequirementUpdateChangesSchema.safeParse(changes);
+        if (!parsed.success) {
+          return {
+            id: action.id,
+            ok: false,
+            error: parsed.error.issues[0]?.message || 'Datos de requisito inválidos',
+            errorKind: 'REJECTED',
+            errorCode: 'VALIDATION_ERROR',
+          };
+        }
+
+        const updateRes = await client.query(
+          `UPDATE certification_requirements SET
+             requirement = COALESCE($2, requirement),
+             status = COALESCE($3, status),
+             notes = COALESCE($4, notes),
+             due_date = COALESCE($5, due_date),
+             completed_at = CASE
+               WHEN $3 = 'CUMPLIDO' AND completed_at IS NULL THEN NOW()
+               WHEN $3 IS NOT NULL AND $3 != 'CUMPLIDO' THEN NULL
+               ELSE completed_at
+             END,
+             updated_at = NOW()
+           WHERE id = $1`,
+          [
+            id,
+            changes.requirement !== undefined ? changes.requirement : null,
+            changes.status !== undefined ? changes.status : null,
+            changes.notes !== undefined ? changes.notes : null,
+            changes.dueDate !== undefined ? changes.dueDate : null,
+          ]
+        );
+
+        if (!updateRes.rowCount || updateRes.rowCount === 0) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Requisito de certificación no encontrado',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
+        }
+        break;
+      }
+
+      case 'CERT_REQUIREMENT_DELETE': {
+        if (user.role !== 'admin') {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Solo administradores pueden eliminar requisitos de certificación',
+            errorKind: 'REJECTED',
+            errorCode: 'FORBIDDEN',
+          };
+        }
+        await client.query(
+          'DELETE FROM certification_requirements WHERE id = $1',
+          [action.payload.id]
+        );
+        break;
+      }
+
+      case 'BUYER_CONTACT_CREATE': {
+        const p = action.payload;
+
+        // RBAC: productor solo registra compradores propios; admin para cualquier productor
+        if (user.role === 'productor') {
+          const prodCheck = await client.query(
+            'SELECT id FROM producers WHERE user_id = $1',
+            [user.id]
+          );
+          if (
+            !prodCheck.rowCount ||
+            prodCheck.rowCount === 0 ||
+            prodCheck.rows[0].id !== p.producerId
+          ) {
+            return {
+              id: action.id,
+              ok: false,
+              error: 'No autorizado para registrar compradores de otro productor',
+              errorKind: 'REJECTED',
+              errorCode: 'FORBIDDEN',
+            };
+          }
+        }
+
+        const prodExists = await requireRow(client, 'producers', p.producerId);
+        if (!prodExists) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Productor no encontrado',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
+        }
+
+        await client.query(
+          `INSERT INTO buyer_contacts (id, producer_id, lot_id, company_name, contact_name, phone,
+             email, country, channel, origin, status, contact_date, notes, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW())`,
+          [
+            action.id,
+            p.producerId,
+            p.lotId || null,
+            p.companyName,
+            p.contactName || null,
+            p.phone || null,
+            p.email || null,
+            p.country || null,
+            p.channel || null,
+            p.origin,
+            p.status || 'CONTACTADO',
+            p.contactDate,
+            p.notes || null,
+          ]
+        );
+        break;
+      }
+
+      case 'BUYER_CONTACT_UPDATE': {
+        const { id, changes } = action.payload;
+
+        const contactRes = await client.query(
+          'SELECT id, producer_id FROM buyer_contacts WHERE id = $1',
+          [id]
+        );
+        if (!contactRes.rowCount || contactRes.rowCount === 0) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'Contacto comprador no encontrado',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
+        }
+
+        if (user.role === 'productor') {
+          const prodCheck = await client.query(
+            'SELECT id FROM producers WHERE user_id = $1',
+            [user.id]
+          );
+          if (
+            !prodCheck.rowCount ||
+            prodCheck.rows[0].id !== contactRes.rows[0].producer_id
+          ) {
+            return {
+              id: action.id,
+              ok: false,
+              error: 'No autorizado para modificar este contacto',
+              errorKind: 'REJECTED',
+              errorCode: 'FORBIDDEN',
+            };
+          }
+        }
+
+        const parsed = BuyerContactUpdateChangesSchema.safeParse(changes);
+        if (!parsed.success) {
+          return {
+            id: action.id,
+            ok: false,
+            error: parsed.error.issues[0]?.message || 'Datos de contacto inválidos',
+            errorKind: 'REJECTED',
+            errorCode: 'VALIDATION_ERROR',
+          };
+        }
+
+        await client.query(
+          `UPDATE buyer_contacts SET
+             company_name = COALESCE($2, company_name),
+             contact_name = COALESCE($3, contact_name),
+             phone = COALESCE($4, phone),
+             email = COALESCE($5, email),
+             country = COALESCE($6, country),
+             channel = COALESCE($7, channel),
+             origin = COALESCE($8, origin),
+             status = COALESCE($9, status),
+             contact_date = COALESCE($10, contact_date),
+             notes = COALESCE($11, notes),
+             lot_id = COALESCE($12, lot_id),
+             updated_at = NOW()
+           WHERE id = $1`,
+          [
+            id,
+            changes.companyName !== undefined ? changes.companyName : null,
+            changes.contactName !== undefined ? changes.contactName : null,
+            changes.phone !== undefined ? changes.phone : null,
+            changes.email !== undefined ? changes.email : null,
+            changes.country !== undefined ? changes.country : null,
+            changes.channel !== undefined ? changes.channel : null,
+            changes.origin !== undefined ? changes.origin : null,
+            changes.status !== undefined ? changes.status : null,
+            changes.contactDate !== undefined ? changes.contactDate : null,
+            changes.notes !== undefined ? changes.notes : null,
+            changes.lotId !== undefined ? changes.lotId : null,
+          ]
+        );
+        break;
+      }
+
+      case 'BUYER_CONTACT_DELETE': {
+        const contactRes = await client.query(
+          'SELECT id, producer_id FROM buyer_contacts WHERE id = $1',
+          [action.payload.id]
+        );
+        if (!contactRes.rowCount || contactRes.rowCount === 0) {
+          return { id: action.id, ok: true };
+        }
+
+        if (user.role === 'productor') {
+          const prodCheck = await client.query(
+            'SELECT id FROM producers WHERE user_id = $1',
+            [user.id]
+          );
+          if (
+            !prodCheck.rowCount ||
+            prodCheck.rows[0].id !== contactRes.rows[0].producer_id
+          ) {
+            return {
+              id: action.id,
+              ok: false,
+              error: 'No autorizado para eliminar este contacto',
+              errorKind: 'REJECTED',
+              errorCode: 'FORBIDDEN',
+            };
+          }
+        }
+
+        await client.query('DELETE FROM buyer_contacts WHERE id = $1', [action.payload.id]);
         break;
       }
 

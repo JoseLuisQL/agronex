@@ -56,6 +56,9 @@ export async function seedProductionDatabase(options: SeedProductionOptions = {}
       DELETE FROM applied_actions;
       DELETE FROM evidences;
       DELETE FROM activities;
+      DELETE FROM labor_schedules;
+      DELETE FROM certification_requirements;
+      DELETE FROM buyer_contacts;
       DELETE FROM lots;
       DELETE FROM parcels;
       DELETE FROM producers;

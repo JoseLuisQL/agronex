@@ -33,6 +33,9 @@ class MockPgDatabase implements IDbClient {
   activities: any[] = [];
   evidences: any[] = [];
   researchAssessments: any[] = [];
+  laborSchedules: any[] = [];
+  certificationRequirements: any[] = [];
+  buyerContacts: any[] = [];
   systemSettings: {
     id: string;
     maintenance_mode: boolean;
@@ -60,6 +63,9 @@ class MockPgDatabase implements IDbClient {
       activities: JSON.parse(JSON.stringify(this.activities)),
       evidences: JSON.parse(JSON.stringify(this.evidences)),
       researchAssessments: JSON.parse(JSON.stringify(this.researchAssessments)),
+      laborSchedules: JSON.parse(JSON.stringify(this.laborSchedules)),
+      certificationRequirements: JSON.parse(JSON.stringify(this.certificationRequirements)),
+      buyerContacts: JSON.parse(JSON.stringify(this.buyerContacts)),
       systemSettings: { ...this.systemSettings },
       systemAuditLogs: JSON.parse(JSON.stringify(this.systemAuditLogs)),
     };
@@ -75,6 +81,11 @@ class MockPgDatabase implements IDbClient {
     this.activities = JSON.parse(JSON.stringify(snap.activities));
     this.evidences = JSON.parse(JSON.stringify(snap.evidences));
     this.researchAssessments = JSON.parse(JSON.stringify(snap.researchAssessments));
+    this.laborSchedules = snap.laborSchedules ? JSON.parse(JSON.stringify(snap.laborSchedules)) : [];
+    this.certificationRequirements = snap.certificationRequirements
+      ? JSON.parse(JSON.stringify(snap.certificationRequirements))
+      : [];
+    this.buyerContacts = snap.buyerContacts ? JSON.parse(JSON.stringify(snap.buyerContacts)) : [];
     if (snap.systemSettings) {
       this.systemSettings = { ...snap.systemSettings };
     }
@@ -406,6 +417,7 @@ class MockPgDatabase implements IDbClient {
           id: prod.id,
           userId: prod.user_id,
           dni: u?.dni,
+          name: u?.name,
           fullName: u?.name,
           phone: u?.phone || '',
           community: prod.community,
@@ -741,6 +753,11 @@ class MockPgDatabase implements IDbClient {
           specificData: a.specific_data,
           isAudited: a.is_audited,
           createdAt: a.created_at,
+          scheduledDate: a.scheduled_date,
+          responsibleName: a.responsible_name,
+          repetitionOfActivityId: a.repetition_of_activity_id,
+          correctsActivityId: a.corrects_activity_id,
+          correctionReason: a.correction_reason,
         }));
       return { rowCount: rows.length, rows };
     }
@@ -1028,6 +1045,179 @@ class MockPgDatabase implements IDbClient {
         details: l.details,
       }));
       return { rowCount: rows.length, rows };
+    }
+
+    // 15. LABOR_SCHEDULES: Programacion y Control de Labores
+    if (q.includes('INSERT INTO LABOR_SCHEDULES')) {
+      this.laborSchedules.push({
+        id: values[0],
+        lot_id: values[1],
+        producer_id: values[2],
+        activity_type: values[3],
+        planned_date: values[4],
+        responsible_name: values[5],
+        notes: values[6],
+        status: 'PENDIENTE',
+        repetition_of_schedule_id: values[7],
+        reprogrammed_from_id: values[8],
+        created_by: values[9],
+        created_at: new Date().toISOString(),
+      });
+      return { rowCount: 1, rows: [] };
+    }
+    if (
+      q.includes('UPDATE LABOR_SCHEDULES') &&
+      q.includes("STATUS = 'CANCELADA'") &&
+      q.includes("CANCEL_REASON = 'REPROGRAMADA POR RETRASO'")
+    ) {
+      const target = this.laborSchedules.find((sch) => sch.id === values[0] && sch.status === 'PENDIENTE');
+      if (target) {
+        target.status = 'CANCELADA';
+        target.cancel_reason = 'Reprogramada por retraso';
+        target.updated_at = new Date().toISOString();
+      }
+      return { rowCount: target ? 1 : 0, rows: [] };
+    }
+    if (q.includes('SELECT ID, PRODUCER_ID, STATUS FROM LABOR_SCHEDULES WHERE ID = $1')) {
+      const sch = this.laborSchedules.find((x) => x.id === values[0]);
+      if (!sch) return { rowCount: 0, rows: [] };
+      return {
+        rowCount: 1,
+        rows: [{ id: sch.id, producer_id: sch.producer_id, status: sch.status }],
+      };
+    }
+    if (q.includes('UPDATE LABOR_SCHEDULES SET') && q.includes('PLANNED_DATE = COALESCE')) {
+      const target = this.laborSchedules.find((sch) => sch.id === values[0]);
+      if (target) {
+        if (values[1] !== null) target.planned_date = values[1];
+        if (values[2] !== null) target.responsible_name = values[2];
+        if (values[3] !== null) target.notes = values[3];
+        if (values[4] !== null) target.status = values[4];
+        if (values[5] !== null) target.cancel_reason = values[5];
+        target.updated_at = new Date().toISOString();
+      }
+      return { rowCount: target ? 1 : 0, rows: [] };
+    }
+    if (q.includes('DELETE FROM LABOR_SCHEDULES WHERE ID = $1')) {
+      const prevLen = this.laborSchedules.length;
+      this.laborSchedules = this.laborSchedules.filter(
+        (sch) => !(sch.id === values[0] && sch.status !== 'EJECUTADA')
+      );
+      return { rowCount: prevLen - this.laborSchedules.length, rows: [] };
+    }
+
+    // 15b. TRACE PUBLICO: certificaciones agrupadas por tipo para el pasaporte QR
+    if (q.includes('FROM CERTIFICATION_REQUIREMENTS') && q.includes('GROUP BY CERTIFICATION_TYPE')) {
+      const grouped = new Map<string, { certificationType: string; total: number; completed: number }>();
+      for (const req of this.certificationRequirements.filter((r) => r.producer_id === values[0])) {
+        const entry = grouped.get(req.certification_type) || {
+          certificationType: req.certification_type,
+          total: 0,
+          completed: 0,
+        };
+        entry.total += 1;
+        if (req.status === 'CUMPLIDO') entry.completed += 1;
+        grouped.set(req.certification_type, entry);
+      }
+      const rows = Array.from(grouped.values());
+      return { rowCount: rows.length, rows };
+    }
+
+    // 16. CERTIFICATION_REQUIREMENTS: Acceso a Mercados
+    if (q.includes('INSERT INTO CERTIFICATION_REQUIREMENTS')) {
+      this.certificationRequirements.push({
+        id: values[0],
+        producer_id: values[1],
+        certification_type: values[2],
+        requirement: values[3],
+        status: values[4],
+        notes: values[5],
+        due_date: values[6],
+        completed_at: values[7],
+        created_at: new Date().toISOString(),
+      });
+      return { rowCount: 1, rows: [] };
+    }
+    if (q.includes('UPDATE CERTIFICATION_REQUIREMENTS SET')) {
+      const target = this.certificationRequirements.find((r) => r.id === values[0]);
+      if (target) {
+        if (values[1] !== null) target.requirement = values[1];
+        if (values[2] !== null) {
+          target.status = values[2];
+          if (values[2] === 'CUMPLIDO' && !target.completed_at) {
+            target.completed_at = new Date().toISOString();
+          }
+          if (values[2] !== 'CUMPLIDO') {
+            target.completed_at = null;
+          }
+        }
+        if (values[3] !== null) target.notes = values[3];
+        if (values[4] !== null) target.due_date = values[4];
+        target.updated_at = new Date().toISOString();
+      }
+      return { rowCount: target ? 1 : 0, rows: [] };
+    }
+    if (q.includes('DELETE FROM CERTIFICATION_REQUIREMENTS WHERE ID = $1')) {
+      const prevLen = this.certificationRequirements.length;
+      this.certificationRequirements = this.certificationRequirements.filter((r) => r.id !== values[0]);
+      return { rowCount: prevLen - this.certificationRequirements.length, rows: [] };
+    }
+
+    // 17. BUYER_CONTACTS: Compradores y Atribucion QR
+    if (q.includes('INSERT INTO BUYER_CONTACTS')) {
+      this.buyerContacts.push({
+        id: values[0],
+        producer_id: values[1],
+        lot_id: values[2],
+        company_name: values[3],
+        contact_name: values[4],
+        phone: values[5],
+        email: values[6],
+        country: values[7],
+        channel: values[8],
+        origin: values[9],
+        status: values[10],
+        contact_date: values[11],
+        notes: values[12],
+        created_at: new Date().toISOString(),
+      });
+      return { rowCount: 1, rows: [] };
+    }
+    if (q.includes('SELECT ID, PRODUCER_ID FROM BUYER_CONTACTS WHERE ID = $1')) {
+      const contact = this.buyerContacts.find((b) => b.id === values[0]);
+      if (!contact) return { rowCount: 0, rows: [] };
+      return {
+        rowCount: 1,
+        rows: [{ id: contact.id, producer_id: contact.producer_id }],
+      };
+    }
+    if (q.includes('UPDATE BUYER_CONTACTS SET')) {
+      const target = this.buyerContacts.find((b) => b.id === values[0]);
+      if (target) {
+        const fields = [
+          'company_name',
+          'contact_name',
+          'phone',
+          'email',
+          'country',
+          'channel',
+          'origin',
+          'status',
+          'contact_date',
+          'notes',
+          'lot_id',
+        ];
+        fields.forEach((field, i) => {
+          if (values[i + 1] !== null) target[field] = values[i + 1];
+        });
+        target.updated_at = new Date().toISOString();
+      }
+      return { rowCount: target ? 1 : 0, rows: [] };
+    }
+    if (q.includes('DELETE FROM BUYER_CONTACTS WHERE ID = $1')) {
+      const prevLen = this.buyerContacts.length;
+      this.buyerContacts = this.buyerContacts.filter((b) => b.id !== values[0]);
+      return { rowCount: prevLen - this.buyerContacts.length, rows: [] };
     }
 
     return { rowCount: 0, rows: [] };
@@ -1595,6 +1785,535 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
     });
   });
 
+  describe('SCHEDULE_CREATE/UPDATE/DELETE: Programación y Control de Labores (Retrasos, Repeticiones, Correcciones)', () => {
+    const scheduleCreateAction = (id: string, overrides: Record<string, unknown> = {}): ClientAction =>
+      ({
+        id,
+        type: 'SCHEDULE_CREATE',
+        payload: {
+          lotId: lot1Id,
+          activityType: 'RIEGO',
+          plannedDate: '2026-06-15',
+          responsibleName: 'Fortunato Quispe',
+          ...overrides,
+        },
+      } as ClientAction);
+
+    it('el administrador puede programar una labor y se registra como PENDIENTE', async () => {
+      const action = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000001');
+      const res = await processClientAction(mockDb, action, adminUser);
+      expect(res.ok).toBe(true);
+      expect(mockDb.laborSchedules.length).toBe(1);
+      const sch = mockDb.laborSchedules[0];
+      expect(sch.status).toBe('PENDIENTE');
+      expect(sch.activity_type).toBe('RIEGO');
+      expect(sch.planned_date).toBe('2026-06-15');
+      expect(sch.producer_id).toBe(producer1Id);
+      expect(mockDb.appliedActions.has('aaaa0000-0000-4000-8000-000000000001')).toBe(true);
+    });
+
+    it('es idempotente: el reintento de sync no duplica la programación', async () => {
+      const action = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000002');
+      const res1 = await processClientAction(mockDb, action, adminUser);
+      const res2 = await processClientAction(mockDb, action, adminUser);
+      expect(res1.ok).toBe(true);
+      expect(res2.ok).toBe(true);
+      expect(mockDb.laborSchedules.length).toBe(1);
+    });
+
+    it('el productor puede programar labores en su propio lote', async () => {
+      const action = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000003');
+      const res = await processClientAction(mockDb, action, productorUser);
+      expect(res.ok).toBe(true);
+      expect(mockDb.laborSchedules.length).toBe(1);
+    });
+
+    it('el productor NO puede programar labores en lote de otro productor (RBAC)', async () => {
+      mockDb.producers.push({
+        id: otherProducerId,
+        user_id: otherProdUserId,
+        community: 'Pacucha',
+        sector: 'Centro',
+        status: 'ACTIVO',
+        created_at: new Date().toISOString(),
+      });
+      mockDb.lots.push({
+        id: '99990000-0000-4000-8000-000000000099',
+        parcel_id: '99990000-0000-4000-8000-000000000098',
+        producer_id: otherProducerId,
+        code: 'LOTE-AND-002',
+        variety: 'HASS',
+        rootstock: 'Topa Topa',
+        tree_count: 100,
+        year_planted: 2021,
+        area_m2: 3000,
+        qr_token: '99990000-0000-4000-8000-000000000097',
+        is_public_trace_active: true,
+        status: 'ACTIVO',
+        created_at: new Date().toISOString(),
+      });
+      const action = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000004', {
+        lotId: '99990000-0000-4000-8000-000000000099',
+      });
+      const res = await processClientAction(mockDb, action, productorUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorKind).toBe('REJECTED');
+      expect(res.errorCode).toBe('FORBIDDEN');
+      expect(mockDb.laborSchedules.length).toBe(0);
+    });
+
+    it('rechaza con NOT_FOUND cuando el lote no existe', async () => {
+      const action = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000005', {
+        lotId: '00000000-0000-4000-8000-000000000000',
+      });
+      const res = await processClientAction(mockDb, action, adminUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('NOT_FOUND');
+    });
+
+    it('la reprogramación cancela la programación original retrasada en la misma transacción', async () => {
+      const original = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000006', {
+        plannedDate: '2026-06-01',
+      });
+      await processClientAction(mockDb, original, adminUser);
+
+      const reprogrammed = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000007', {
+        plannedDate: '2026-06-20',
+        reprogrammedFromId: 'aaaa0000-0000-4000-8000-000000000006',
+      });
+      const res = await processClientAction(mockDb, reprogrammed, adminUser);
+      expect(res.ok).toBe(true);
+      expect(mockDb.laborSchedules.length).toBe(2);
+      const orig = mockDb.laborSchedules.find((x) => x.id === 'aaaa0000-0000-4000-8000-000000000006');
+      expect(orig.status).toBe('CANCELADA');
+      expect(orig.cancel_reason).toBe('Reprogramada por retraso');
+      const repro = mockDb.laborSchedules.find((x) => x.id === 'aaaa0000-0000-4000-8000-000000000007');
+      expect(repro.status).toBe('PENDIENTE');
+      expect(repro.reprogrammed_from_id).toBe('aaaa0000-0000-4000-8000-000000000006');
+    });
+
+    it('preserva repetitionOfScheduleId para el control de repeticiones', async () => {
+      const action = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000008', {
+        repetitionOfScheduleId: 'aaaa0000-0000-4000-8000-000000000006',
+      });
+      const res = await processClientAction(mockDb, action, adminUser);
+      expect(res.ok).toBe(true);
+      expect(mockDb.laborSchedules[0].repetition_of_schedule_id).toBe('aaaa0000-0000-4000-8000-000000000006');
+    });
+
+    it('SCHEDULE_UPDATE rechaza cancelación sin motivo (REASON_REQUIRED)', async () => {
+      const create = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000009');
+      await processClientAction(mockDb, create, adminUser);
+
+      const cancel: ClientAction = {
+        id: 'aaaa0000-0000-4000-8000-00000000000a',
+        type: 'SCHEDULE_UPDATE',
+        payload: {
+          id: 'aaaa0000-0000-4000-8000-000000000009',
+          changes: { status: 'CANCELADA' },
+        },
+      };
+      const res = await processClientAction(mockDb, cancel, adminUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('REASON_REQUIRED');
+      expect(mockDb.laborSchedules[0].status).toBe('PENDIENTE');
+    });
+
+    it('SCHEDULE_UPDATE rechaza cancelación con motivo de solo espacios (REASON_REQUIRED)', async () => {
+      const create = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000015');
+      await processClientAction(mockDb, create, adminUser);
+
+      const cancel: ClientAction = {
+        id: 'aaaa0000-0000-4000-8000-000000000016',
+        type: 'SCHEDULE_UPDATE',
+        payload: {
+          id: 'aaaa0000-0000-4000-8000-000000000015',
+          changes: { status: 'CANCELADA', cancelReason: '      ' },
+        },
+      };
+      const res = await processClientAction(mockDb, cancel, adminUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('REASON_REQUIRED');
+    });
+
+    it('SCHEDULE_UPDATE rechaza motivo corto por validación Zod antes del chequeo de negocio (VALIDATION_ERROR)', async () => {
+      const create = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000017');
+      await processClientAction(mockDb, create, adminUser);
+
+      const cancel: ClientAction = {
+        id: 'aaaa0000-0000-4000-8000-000000000018',
+        type: 'SCHEDULE_UPDATE',
+        payload: {
+          id: 'aaaa0000-0000-4000-8000-000000000017',
+          changes: { status: 'CANCELADA', cancelReason: 'abc' },
+        },
+      };
+      const res = await processClientAction(mockDb, cancel, adminUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('VALIDATION_ERROR');
+      expect(mockDb.laborSchedules[0].status).toBe('PENDIENTE');
+    });
+
+    it('SCHEDULE_UPDATE cancela correctamente con motivo válido', async () => {
+      const create = scheduleCreateAction('aaaa0000-0000-4000-8000-00000000000b');
+      await processClientAction(mockDb, create, adminUser);
+
+      const cancel: ClientAction = {
+        id: 'aaaa0000-0000-4000-8000-00000000000c',
+        type: 'SCHEDULE_UPDATE',
+        payload: {
+          id: 'aaaa0000-0000-4000-8000-00000000000b',
+          changes: { status: 'CANCELADA', cancelReason: 'Lluvias intensas en el sector' },
+        },
+      };
+      const res = await processClientAction(mockDb, cancel, adminUser);
+      expect(res.ok).toBe(true);
+      expect(mockDb.laborSchedules[0].status).toBe('CANCELADA');
+      expect(mockDb.laborSchedules[0].cancel_reason).toBe('Lluvias intensas en el sector');
+    });
+
+    it('SCHEDULE_UPDATE retorna NOT_FOUND para programación inexistente', async () => {
+      const update: ClientAction = {
+        id: 'aaaa0000-0000-4000-8000-00000000000d',
+        type: 'SCHEDULE_UPDATE',
+        payload: {
+          id: '00000000-0000-4000-8000-000000000000',
+          changes: { plannedDate: '2026-07-01' },
+        },
+      };
+      const res = await processClientAction(mockDb, update, adminUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('NOT_FOUND');
+    });
+
+    it('SCHEDULE_UPDATE rechaza changes con claves desconocidas (VALIDATION_ERROR)', async () => {
+      const create = scheduleCreateAction('aaaa0000-0000-4000-8000-00000000000e');
+      await processClientAction(mockDb, create, adminUser);
+
+      // Simula un payload de red malformado que el envelope Zod admite (record flexible)
+      // pero que la validación estricta por acción del backend debe rechazar.
+      const malicious = {
+        id: 'aaaa0000-0000-4000-8000-00000000000f',
+        type: 'SCHEDULE_UPDATE',
+        payload: {
+          id: 'aaaa0000-0000-4000-8000-00000000000e',
+          changes: { status: 'PENDIENTE', claveInyectada: 'x' },
+        },
+      } as unknown as ClientAction;
+      const res = await processClientAction(mockDb, malicious, adminUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('VALIDATION_ERROR');
+    });
+
+    it('SCHEDULE_UPDATE permite reprogramar la fecha planificada', async () => {
+      const create = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000010');
+      await processClientAction(mockDb, create, adminUser);
+
+      const update: ClientAction = {
+        id: 'aaaa0000-0000-4000-8000-000000000011',
+        type: 'SCHEDULE_UPDATE',
+        payload: {
+          id: 'aaaa0000-0000-4000-8000-000000000010',
+          changes: { plannedDate: '2026-07-15' },
+        },
+      };
+      const res = await processClientAction(mockDb, update, adminUser);
+      expect(res.ok).toBe(true);
+      expect(mockDb.laborSchedules[0].planned_date).toBe('2026-07-15');
+    });
+
+    it('SCHEDULE_DELETE es exclusivo del administrador (productor recibe FORBIDDEN)', async () => {
+      const del: ClientAction = {
+        id: 'aaaa0000-0000-4000-8000-000000000012',
+        type: 'SCHEDULE_DELETE',
+        payload: { id: 'aaaa0000-0000-4000-8000-000000000009' },
+      };
+      const res = await processClientAction(mockDb, del, productorUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('FORBIDDEN');
+    });
+
+    it('SCHEDULE_DELETE del administrador elimina programaciones no ejecutadas', async () => {
+      const create = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000013');
+      await processClientAction(mockDb, create, adminUser);
+      expect(mockDb.laborSchedules.length).toBe(1);
+
+      const del: ClientAction = {
+        id: 'aaaa0000-0000-4000-8000-000000000014',
+        type: 'SCHEDULE_DELETE',
+        payload: { id: 'aaaa0000-0000-4000-8000-000000000013' },
+      };
+      const res = await processClientAction(mockDb, del, adminUser);
+      expect(res.ok).toBe(true);
+      expect(mockDb.laborSchedules.length).toBe(0);
+    });
+  });
+
+  describe('CERT_REQUIREMENT_CREATE/UPDATE/DELETE: Certificaciones de Acceso a Mercados', () => {
+    const certCreateAction = (id: string, overrides: Record<string, unknown> = {}): ClientAction =>
+      ({
+        id,
+        type: 'CERT_REQUIREMENT_CREATE',
+        payload: {
+          producerId: producer1Id,
+          certificationType: 'GLOBALGAP',
+          requirement: 'Registro de aplicaciones con periodo de carencia LMR',
+          ...overrides,
+        },
+      } as ClientAction);
+
+    it('es exclusivo del administrador: el productor recibe FORBIDDEN', async () => {
+      const res = await processClientAction(mockDb, certCreateAction('cccc0000-0000-4000-8000-000000000001'), productorUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('FORBIDDEN');
+      expect(mockDb.certificationRequirements.length).toBe(0);
+    });
+
+    it('el administrador registra el requisito con estado PENDIENTE por defecto', async () => {
+      const res = await processClientAction(mockDb, certCreateAction('cccc0000-0000-4000-8000-000000000002'), adminUser);
+      expect(res.ok).toBe(true);
+      expect(mockDb.certificationRequirements.length).toBe(1);
+      const req = mockDb.certificationRequirements[0];
+      expect(req.status).toBe('PENDIENTE');
+      expect(req.certification_type).toBe('GLOBALGAP');
+    });
+
+    it('rechaza con NOT_FOUND cuando el productor no existe', async () => {
+      const res = await processClientAction(
+        mockDb,
+        certCreateAction('cccc0000-0000-4000-8000-000000000003', {
+          producerId: '00000000-0000-4000-8000-000000000000',
+        }),
+        adminUser
+      );
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('NOT_FOUND');
+    });
+
+    it('es idempotente ante reintentos de sincronización', async () => {
+      const action = certCreateAction('cccc0000-0000-4000-8000-000000000004');
+      await processClientAction(mockDb, action, adminUser);
+      const res2 = await processClientAction(mockDb, action, adminUser);
+      expect(res2.ok).toBe(true);
+      expect(mockDb.certificationRequirements.length).toBe(1);
+    });
+
+    it('CERT_REQUIREMENT_UPDATE a CUMPLIDO sella completed_at en la misma acción', async () => {
+      await processClientAction(mockDb, certCreateAction('cccc0000-0000-4000-8000-000000000005'), adminUser);
+
+      const update: ClientAction = {
+        id: 'cccc0000-0000-4000-8000-000000000006',
+        type: 'CERT_REQUIREMENT_UPDATE',
+        payload: {
+          id: 'cccc0000-0000-4000-8000-000000000005',
+          changes: { status: 'CUMPLIDO' },
+        },
+      };
+      const res = await processClientAction(mockDb, update, adminUser);
+      expect(res.ok).toBe(true);
+      expect(mockDb.certificationRequirements[0].status).toBe('CUMPLIDO');
+    });
+
+    it('CERT_REQUIREMENT_UPDATE retorna NOT_FOUND para requisito inexistente', async () => {
+      const update: ClientAction = {
+        id: 'cccc0000-0000-4000-8000-000000000007',
+        type: 'CERT_REQUIREMENT_UPDATE',
+        payload: {
+          id: '00000000-0000-4000-8000-000000000000',
+          changes: { status: 'CUMPLIDO' },
+        },
+      };
+      const res = await processClientAction(mockDb, update, adminUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('NOT_FOUND');
+    });
+
+    it('CERT_REQUIREMENT_UPDATE rechaza changes inválidos con VALIDATION_ERROR', async () => {
+      await processClientAction(mockDb, certCreateAction('cccc0000-0000-4000-8000-000000000008'), adminUser);
+      const update = {
+        id: 'cccc0000-0000-4000-8000-000000000009',
+        type: 'CERT_REQUIREMENT_UPDATE',
+        payload: {
+          id: 'cccc0000-0000-4000-8000-000000000008',
+          changes: { status: 'ESTADO_INVENTADO' },
+        },
+      } as unknown as ClientAction;
+      const res = await processClientAction(mockDb, update, adminUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('VALIDATION_ERROR');
+    });
+
+    it('CERT_REQUIREMENT_DELETE es exclusivo del administrador y elimina el requisito', async () => {
+      await processClientAction(mockDb, certCreateAction('cccc0000-0000-4000-8000-00000000000a'), adminUser);
+
+      const forbidden: ClientAction = {
+        id: 'cccc0000-0000-4000-8000-00000000000b',
+        type: 'CERT_REQUIREMENT_DELETE',
+        payload: { id: 'cccc0000-0000-4000-8000-00000000000a' },
+      };
+      const resForbidden = await processClientAction(mockDb, forbidden, productorUser);
+      expect(resForbidden.ok).toBe(false);
+      expect(mockDb.certificationRequirements.length).toBe(1);
+
+      const del: ClientAction = {
+        id: 'cccc0000-0000-4000-8000-00000000000c',
+        type: 'CERT_REQUIREMENT_DELETE',
+        payload: { id: 'cccc0000-0000-4000-8000-00000000000a' },
+      };
+      const res = await processClientAction(mockDb, del, adminUser);
+      expect(res.ok).toBe(true);
+      expect(mockDb.certificationRequirements.length).toBe(0);
+    });
+  });
+
+  describe('BUYER_CONTACT_CREATE/UPDATE/DELETE: Compradores y Atribución al QR Público', () => {
+    const buyerCreateAction = (id: string, overrides: Record<string, unknown> = {}): ClientAction =>
+      ({
+        id,
+        type: 'BUYER_CONTACT_CREATE',
+        payload: {
+          producerId: producer1Id,
+          companyName: 'Exportadora Andina S.A.C.',
+          origin: 'QR_PUBLICO',
+          contactDate: '2026-06-10',
+          country: 'Chile',
+          channel: 'WhatsApp',
+          ...overrides,
+        },
+      } as ClientAction);
+
+    it('el productor registra compradores propios con atribución QR íntegra', async () => {
+      const res = await processClientAction(mockDb, buyerCreateAction('dddd0000-0000-4000-8000-000000000001'), productorUser);
+      expect(res.ok).toBe(true);
+      expect(mockDb.buyerContacts.length).toBe(1);
+      const buyer = mockDb.buyerContacts[0];
+      expect(buyer.origin).toBe('QR_PUBLICO');
+      expect(buyer.status).toBe('CONTACTADO');
+      expect(buyer.company_name).toBe('Exportadora Andina S.A.C.');
+    });
+
+    it('el productor NO puede registrar compradores de otro productor (RBAC)', async () => {
+      const res = await processClientAction(
+        mockDb,
+        buyerCreateAction('dddd0000-0000-4000-8000-000000000002', { producerId: otherProducerId }),
+        productorUser
+      );
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('FORBIDDEN');
+      expect(mockDb.buyerContacts.length).toBe(0);
+    });
+
+    it('el administrador puede registrar compradores para cualquier productor', async () => {
+      const res = await processClientAction(mockDb, buyerCreateAction('dddd0000-0000-4000-8000-000000000003'), adminUser);
+      expect(res.ok).toBe(true);
+      expect(mockDb.buyerContacts.length).toBe(1);
+    });
+
+    it('rechaza con NOT_FOUND cuando el productor no existe', async () => {
+      const res = await processClientAction(
+        mockDb,
+        buyerCreateAction('dddd0000-0000-4000-8000-000000000004', {
+          producerId: '00000000-0000-4000-8000-000000000000',
+        }),
+        adminUser
+      );
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('NOT_FOUND');
+    });
+
+    it('es idempotente ante reintentos de sincronización offline', async () => {
+      const action = buyerCreateAction('dddd0000-0000-4000-8000-000000000005');
+      await processClientAction(mockDb, action, productorUser);
+      const res2 = await processClientAction(mockDb, action, productorUser);
+      expect(res2.ok).toBe(true);
+      expect(mockDb.buyerContacts.length).toBe(1);
+    });
+
+    it('BUYER_CONTACT_UPDATE avanza el pipeline comercial preservando la atribución', async () => {
+      await processClientAction(mockDb, buyerCreateAction('dddd0000-0000-4000-8000-000000000006'), productorUser);
+
+      const update: ClientAction = {
+        id: 'dddd0000-0000-4000-8000-000000000007',
+        type: 'BUYER_CONTACT_UPDATE',
+        payload: {
+          id: 'dddd0000-0000-4000-8000-000000000006',
+          changes: { status: 'NEGOCIACION' },
+        },
+      };
+      const res = await processClientAction(mockDb, update, productorUser);
+      expect(res.ok).toBe(true);
+      expect(mockDb.buyerContacts[0].status).toBe('NEGOCIACION');
+      expect(mockDb.buyerContacts[0].origin).toBe('QR_PUBLICO');
+    });
+
+    it('BUYER_CONTACT_UPDATE retorna NOT_FOUND para contacto inexistente', async () => {
+      const update: ClientAction = {
+        id: 'dddd0000-0000-4000-8000-000000000008',
+        type: 'BUYER_CONTACT_UPDATE',
+        payload: {
+          id: '00000000-0000-4000-8000-000000000000',
+          changes: { status: 'CERRADO' },
+        },
+      };
+      const res = await processClientAction(mockDb, update, adminUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('NOT_FOUND');
+    });
+
+    it('BUYER_CONTACT_UPDATE del productor sobre contacto ajeno recibe FORBIDDEN', async () => {
+      mockDb.producers.push({
+        id: otherProducerId,
+        user_id: otherProdUserId,
+        community: 'Pacucha',
+        sector: 'Centro',
+        status: 'ACTIVO',
+        created_at: new Date().toISOString(),
+      });
+      await processClientAction(
+        mockDb,
+        buyerCreateAction('dddd0000-0000-4000-8000-000000000009', { producerId: otherProducerId }),
+        adminUser
+      );
+
+      const update: ClientAction = {
+        id: 'dddd0000-0000-4000-8000-00000000000a',
+        type: 'BUYER_CONTACT_UPDATE',
+        payload: {
+          id: 'dddd0000-0000-4000-8000-000000000009',
+          changes: { status: 'CERRADO' },
+        },
+      };
+      const res = await processClientAction(mockDb, update, productorUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('FORBIDDEN');
+    });
+
+    it('BUYER_CONTACT_UPDATE rechaza email inválido con VALIDATION_ERROR', async () => {
+      await processClientAction(mockDb, buyerCreateAction('dddd0000-0000-4000-8000-00000000000b'), productorUser);
+      const update: ClientAction = {
+        id: 'dddd0000-0000-4000-8000-00000000000c',
+        type: 'BUYER_CONTACT_UPDATE',
+        payload: {
+          id: 'dddd0000-0000-4000-8000-00000000000b',
+          changes: { email: 'correo-sin-arroba' },
+        },
+      };
+      const res = await processClientAction(mockDb, update, productorUser);
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('VALIDATION_ERROR');
+    });
+
+    it('BUYER_CONTACT_DELETE es idempotente: eliminar inexistente retorna ok', async () => {
+      const del: ClientAction = {
+        id: 'dddd0000-0000-4000-8000-00000000000d',
+        type: 'BUYER_CONTACT_DELETE',
+        payload: { id: '00000000-0000-4000-8000-000000000000' },
+      };
+      const res = await processClientAction(mockDb, del, adminUser);
+      expect(res.ok).toBe(true);
+    });
+  });
+
   describe('Generación de Snapshot Canónico por Rol', () => {
     it('el snapshot de Productor aísla estrictamente sus propios lotes y parcelas', async () => {
       // Agregar datos de otro productor en la base de datos
@@ -1814,6 +2533,143 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(res.status).toBe(404);
     });
 
+    describe('Pasaporte Público Ampliado: Insumos, Responsables, Certificaciones y Control', () => {
+      const seedControlledActivities = () => {
+        mockDb.activities.push(
+          {
+            id: crypto.randomUUID(),
+            lot_id: lot1Id,
+            producer_id: producer1Id,
+            type: 'FERTILIZACION',
+            date: getTodayLimaKey(),
+            description: 'Fertilización con sulfato de potasio',
+            specific_data: { fertilizerName: 'Sulfato de potasio', fertilizerType: 'QUIMICO', doseKg: 50 },
+            responsible_name: 'Fortunato Quispe',
+            is_audited: true,
+            created_at: new Date().toISOString(),
+          },
+          {
+            id: crypto.randomUUID(),
+            lot_id: lot1Id,
+            producer_id: producer1Id,
+            type: 'SANIDAD',
+            date: getTodayLimaKey(),
+            description: 'Control de mosca de la fruta',
+            specific_data: {
+              productName: 'Spinosad 480 SC',
+              activeIngredient: 'Spinosad',
+              dosePerCylinder: '20 ml/cilindro',
+              waitingPeriodDays: 7,
+            },
+            responsible_name: 'Fortunato Quispe',
+            is_audited: true,
+            created_at: new Date().toISOString(),
+          },
+          {
+            id: crypto.randomUUID(),
+            lot_id: lot1Id,
+            producer_id: producer1Id,
+            type: 'RIEGO',
+            date: getTodayLimaKey(),
+            description: 'Riego corregido por duración real',
+            specific_data: { irrigationMethod: 'GOTEO', durationHours: 3 },
+            responsible_name: 'María Quispe',
+            corrects_activity_id: 'act-corrige-001',
+            correction_reason: 'Se corrigió la duración real del riego',
+            is_audited: false,
+            created_at: new Date().toISOString(),
+          }
+        );
+      };
+
+      it('publica los insumos aplicados con producto, dosis, ingrediente activo y carencia', async () => {
+        seedControlledActivities();
+        const res = await app.request(`/api/trace/${qrToken1}`);
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.ok).toBe(true);
+
+        const inputs = json.traceData.inputs;
+        expect(Array.isArray(inputs)).toBe(true);
+        const fert = inputs.find((i: any) => i.productName === 'Sulfato de potasio');
+        expect(fert).toBeDefined();
+        expect(fert.category).toContain('Fertilizante');
+        expect(fert.dose).toContain('50');
+
+        const sanidad = inputs.find((i: any) => i.productName === 'Spinosad 480 SC');
+        expect(sanidad).toBeDefined();
+        expect(sanidad.category).toBe('Control fitosanitario');
+        expect(sanidad.activeIngredient).toBe('Spinosad');
+        expect(sanidad.waitingPeriodDays).toBe(7);
+      });
+
+      it('publica los responsables de campo con su conteo de labores', async () => {
+        seedControlledActivities();
+        const res = await app.request(`/api/trace/${qrToken1}`);
+        const json = await res.json();
+
+        const responsibles = json.traceData.responsibles;
+        expect(Array.isArray(responsibles)).toBe(true);
+        const fortunato = responsibles.find((r: any) => r.name === 'Fortunato Quispe');
+        expect(fortunato).toBeDefined();
+        expect(fortunato.activityCount).toBe(2);
+        const maria = responsibles.find((r: any) => r.name === 'María Quispe');
+        expect(maria).toBeDefined();
+        expect(maria.activityCount).toBe(1);
+      });
+
+      it('la línea de tiempo pública expone los metadatos de corrección de labores', async () => {
+        seedControlledActivities();
+        const res = await app.request(`/api/trace/${qrToken1}`);
+        const json = await res.json();
+
+        const corrected = json.traceData.activities.find((a: any) => a.correctsActivityId === 'act-corrige-001');
+        expect(corrected).toBeDefined();
+        expect(corrected.correctionReason).toBe('Se corrigió la duración real del riego');
+        expect(corrected.responsibleName).toBe('María Quispe');
+      });
+
+      it('publica el avance de certificaciones del productor sin notas internas', async () => {
+        mockDb.certificationRequirements.push(
+          {
+            id: crypto.randomUUID(),
+            producer_id: producer1Id,
+            certification_type: 'GLOBALGAP',
+            requirement: 'Registro de aplicaciones LMR',
+            status: 'CUMPLIDO',
+            created_at: new Date().toISOString(),
+          },
+          {
+            id: crypto.randomUUID(),
+            producer_id: producer1Id,
+            certification_type: 'GLOBALGAP',
+            requirement: 'Plan de inocuidad documentado',
+            status: 'EN_PROCESO',
+            created_at: new Date().toISOString(),
+          }
+        );
+
+        const res = await app.request(`/api/trace/${qrToken1}`);
+        const json = await res.json();
+        const certs = json.traceData.certifications;
+        expect(Array.isArray(certs)).toBe(true);
+        const gg = certs.find((cert: any) => cert.certificationType === 'GLOBALGAP');
+        expect(gg).toBeDefined();
+        expect(gg.total).toBe(2);
+        expect(gg.completed).toBe(1);
+        // No debe filtrar requisitos internos ni notas al portal público
+        expect(JSON.stringify(certs)).not.toContain('Registro de aplicaciones');
+      });
+
+      it('expone lastUpdate como trazabilidad viva de la última labor registrada', async () => {
+        seedControlledActivities();
+        const res = await app.request(`/api/trace/${qrToken1}`);
+        const json = await res.json();
+        expect(json.traceData.lastUpdate).toBeDefined();
+        expect(typeof json.traceData.lastUpdate).toBe('string');
+      });
+    });
+
     it('GET /api/export/spss/syntax debe descargar sintaxis SPSS .sps correcta', async () => {
       const res = await app.request('/api/export/spss/syntax');
       expect(res.status).toBe(200);
@@ -1821,6 +2677,84 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(text).toContain('VARIABLE LABELS');
       expect(text).toContain('T-TEST PAIRS=VI_PRE VD_PRE WITH VI_POST VD_POST');
       expect(text).toContain('Shapiro-Wilk');
+    });
+
+    describe('GET /api/export/excel/report: Reporte Excel Integral Multi-Hoja (RBAC admin)', () => {
+      const makeSession = (userId: string) => {
+        const token = crypto.randomUUID();
+        mockDb.sessions.push({
+          token,
+          user_id: userId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+        return token;
+      };
+
+      it('rechaza con 403 cuando no se envía token de autenticación', async () => {
+        const res = await app.request('/api/export/excel/report');
+        expect(res.status).toBe(403);
+        const json = await res.json();
+        expect(json.ok).toBe(false);
+      });
+
+      it('rechaza con 403 a un productor autenticado (módulo exclusivo de investigación)', async () => {
+        const token = makeSession(prodUserId);
+        const res = await app.request('/api/export/excel/report', {
+          headers: { 'X-AGRO-Token': token },
+        });
+        expect(res.status).toBe(403);
+      });
+
+      it('el administrador descarga un .xlsx válido con firma ZIP y cabeceras de descarga correctas', async () => {
+        const token = makeSession(adminUserId);
+        const res = await app.request('/api/export/excel/report', {
+          headers: { 'X-AGRO-Token': token },
+        });
+        expect(res.status).toBe(200);
+        expect(res.headers.get('content-type')).toContain(
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        );
+        expect(res.headers.get('content-disposition')).toContain('agronex_reporte_integral.xlsx');
+
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        // Firma ZIP local file header: PK
+        expect(bytes[0]).toBe(0x50);
+        expect(bytes[1]).toBe(0x4b);
+        expect(bytes[2]).toBe(0x03);
+        expect(bytes[3]).toBe(0x04);
+
+        const text = new TextDecoder('utf-8').decode(bytes);
+        // Las 8 hojas del reporte integral deben estar declaradas en el paquete OOXML
+        expect(text).toContain('Productores');
+        expect(text).toContain('Parcelas');
+        expect(text).toContain('Lotes');
+        expect(text).toContain('Pretest-Postest');
+        expect(text).toContain('xl/worksheets/sheet8.xml');
+      });
+
+      it('acepta filtros jerárquicos producerId/parcelId/lotId sin romper la generación', async () => {
+        const token = makeSession(adminUserId);
+        const res = await app.request(
+          `/api/export/excel/report?producerId=${producer1Id}&parcelId=${parcel1Id}&lotId=${lot1Id}`,
+          { headers: { 'X-AGRO-Token': token } }
+        );
+        expect(res.status).toBe(200);
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        expect(bytes[0]).toBe(0x50);
+        expect(bytes[1]).toBe(0x4b);
+      });
+
+      it('el reporte con datos sembrados incluye al productor en la hoja Productores', async () => {
+        const token = makeSession(adminUserId);
+        const res = await app.request('/api/export/excel/report', {
+          headers: { 'X-AGRO-Token': token },
+        });
+        expect(res.status).toBe(200);
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        const text = new TextDecoder('utf-8').decode(bytes);
+        // El mock siembra al productor Don Fortunato; su nombre debe viajar en el xlsx
+        expect(text).toContain('Don Fortunato');
+      });
     });
 
     it('POST /api/presence registra la presencia en memoria RAM', async () => {

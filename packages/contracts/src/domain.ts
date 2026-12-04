@@ -144,6 +144,101 @@ export interface Activity {
   deletedAt?: string;
   deletedBy?: string;
   deleteReason?: string;
+  // Programación y control de labores (retrasos, repeticiones y correcciones):
+  scheduledDate?: string;        // Fecha programada original de la labor (YYYY-MM-DD)
+  responsibleName?: string;      // Responsable que ejecutó la labor en campo
+  scheduleId?: string;           // Programación de labor que originó esta ejecución
+  repetitionOfActivityId?: string; // Si la labor repite a una labor anterior
+  correctsActivityId?: string;   // Si la labor corrige a una labor anterior
+  correctionReason?: string;     // Motivo de la corrección aplicada
+}
+
+// -------------------------------------------------------------
+// Programación de Labores Agrícolas (Planificación y Control)
+// -------------------------------------------------------------
+export type LaborScheduleStatus = 'PENDIENTE' | 'EJECUTADA' | 'CANCELADA';
+
+export interface LaborSchedule {
+  id: string;
+  lotId: string;
+  producerId: string;
+  activityType: ActivityType;
+  plannedDate: string; // YYYY-MM-DD planificada (puede ser futura: es planificación)
+  responsibleName?: string; // Responsable designado para ejecutar la labor
+  notes?: string;
+  status: LaborScheduleStatus;
+  executedActivityId?: string; // Labor real que cumplió la programación
+  executedDate?: string;       // Fecha real de ejecución (YYYY-MM-DD)
+  repetitionOfScheduleId?: string; // Si esta programación repite a una anterior
+  reprogrammedFromId?: string;   // Si esta programación reprograma a una anterior retrasada
+  cancelReason?: string;
+  createdBy?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+// -------------------------------------------------------------
+// Acceso a Mercados: Certificaciones y Compradores
+// -------------------------------------------------------------
+export type CertificationType =
+  | 'GLOBALGAP'
+  | 'SENASA_BPA'
+  | 'ORGANICO'
+  | 'FAIRTRADE'
+  | 'OTRO';
+
+export type CertificationRequirementStatus =
+  | 'PENDIENTE'
+  | 'EN_PROCESO'
+  | 'CUMPLIDO'
+  | 'NO_APLICA';
+
+// Requisito de certificación de acceso a mercados por productor
+export interface CertificationRequirement {
+  id: string;
+  producerId: string;
+  certificationType: CertificationType;
+  requirement: string; // Descripción del requisito (ej: "Registro de aplicaciones LMR")
+  status: CertificationRequirementStatus;
+  notes?: string;
+  dueDate?: string;      // YYYY-MM-DD
+  completedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type BuyerContactOrigin =
+  | 'QR_PUBLICO'   // Oportunidad atribuible al escaneo del QR público de trazabilidad
+  | 'REFERENCIA'
+  | 'FERIA'
+  | 'PROSPECCION'
+  | 'OTRO';
+
+export type BuyerContactStatus =
+  | 'CONTACTADO'
+  | 'INTERESADO'
+  | 'NEGOCIACION'
+  | 'OPORTUNIDAD'   // Oportunidad comercial concreta (volumen/precio en discusión)
+  | 'CERRADO'       // Venta cerrada
+  | 'DESCARTADO';
+
+// Comprador contactado / oportunidad comercial del productor
+export interface BuyerContact {
+  id: string;
+  producerId: string;
+  lotId?: string;
+  companyName: string;   // Empresa compradora (exportadora, agroindustria, etc.)
+  contactName?: string;
+  phone?: string;
+  email?: string;
+  country?: string;
+  channel?: string;      // Canal de contacto (WhatsApp, correo, visita, etc.)
+  origin: BuyerContactOrigin; // Origen de la oportunidad (atribución al QR)
+  status: BuyerContactStatus;
+  contactDate: string;   // YYYY-MM-DD
+  notes?: string;
+  createdAt: string;
+  updatedAt?: string;
 }
 
 // Evidencia Fotográfica de Campo

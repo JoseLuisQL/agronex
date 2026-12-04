@@ -49,7 +49,14 @@ export async function ensureSchemaMigrated(client?: IDbClient): Promise<void> {
           CHECK (upload_status IS NULL OR upload_status IN ('PENDING', 'UPLOADED', 'FAILED'));
       `);
 
-      // 3. Tabla de auditoría del sistema
+      // 3. Columnas de usuarios para entornos preexistentes (paridad con schema.sql)
+      await db.query(`
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS name VARCHAR(128);
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(15);
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE;
+      `);
+
+      // 4. Tabla de auditoría del sistema
       await db.query(`
         CREATE TABLE IF NOT EXISTS system_audit_logs (
           id VARCHAR(64) PRIMARY KEY,
@@ -63,7 +70,7 @@ export async function ensureSchemaMigrated(client?: IDbClient): Promise<void> {
         );
       `);
 
-      // 4. Tabla de configuración del sistema (modo de mantenimiento)
+      // 5. Tabla de configuración del sistema (modo de mantenimiento)
       await db.query(`
         CREATE TABLE IF NOT EXISTS system_settings (
           id VARCHAR(32) PRIMARY KEY DEFAULT 'default',
@@ -75,6 +82,84 @@ export async function ensureSchemaMigrated(client?: IDbClient): Promise<void> {
         INSERT INTO system_settings (id, maintenance_mode, maintenance_message)
         VALUES ('default', FALSE, '')
         ON CONFLICT (id) DO NOTHING;
+      `);
+
+      // 6. Programación y control de labores (retrasos, repeticiones y correcciones)
+      await db.query(`
+        ALTER TABLE activities ADD COLUMN IF NOT EXISTS scheduled_date DATE;
+        ALTER TABLE activities ADD COLUMN IF NOT EXISTS responsible_name VARCHAR(120);
+        ALTER TABLE activities ADD COLUMN IF NOT EXISTS schedule_id UUID;
+        ALTER TABLE activities ADD COLUMN IF NOT EXISTS repetition_of_activity_id UUID;
+        ALTER TABLE activities ADD COLUMN IF NOT EXISTS corrects_activity_id UUID;
+        ALTER TABLE activities ADD COLUMN IF NOT EXISTS correction_reason TEXT;
+      `);
+
+      await db.query(`
+        CREATE TABLE IF NOT EXISTS labor_schedules (
+          id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+          lot_id UUID NOT NULL REFERENCES lots(id) ON DELETE CASCADE,
+          producer_id UUID NOT NULL REFERENCES producers(id) ON DELETE RESTRICT,
+          activity_type VARCHAR(32) NOT NULL,
+          planned_date DATE NOT NULL,
+          responsible_name VARCHAR(120),
+          notes TEXT,
+          status VARCHAR(16) DEFAULT 'PENDIENTE' CHECK (status IN ('PENDIENTE', 'EJECUTADA', 'CANCELADA')),
+          executed_activity_id UUID,
+          executed_date DATE,
+          repetition_of_schedule_id UUID,
+          reprogrammed_from_id UUID,
+          cancel_reason TEXT,
+          created_by UUID REFERENCES users(id),
+          created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMPTZ
+        );
+      `);
+
+      await db.query(`
+        CREATE TABLE IF NOT EXISTS certification_requirements (
+          id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+          producer_id UUID NOT NULL REFERENCES producers(id) ON DELETE CASCADE,
+          certification_type VARCHAR(24) NOT NULL,
+          requirement VARCHAR(300) NOT NULL,
+          status VARCHAR(16) DEFAULT 'PENDIENTE',
+          notes TEXT,
+          due_date DATE,
+          completed_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMPTZ
+        );
+      `);
+
+      await db.query(`
+        CREATE TABLE IF NOT EXISTS buyer_contacts (
+          id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+          producer_id UUID NOT NULL REFERENCES producers(id) ON DELETE CASCADE,
+          lot_id UUID REFERENCES lots(id) ON DELETE SET NULL,
+          company_name VARCHAR(160) NOT NULL,
+          contact_name VARCHAR(120),
+          phone VARCHAR(24),
+          email VARCHAR(160),
+          country VARCHAR(80),
+          channel VARCHAR(80),
+          origin VARCHAR(16) NOT NULL,
+          status VARCHAR(16) DEFAULT 'CONTACTADO',
+          contact_date DATE NOT NULL,
+          notes TEXT,
+          created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMPTZ
+        );
+      `);
+
+      // Corrección no destructiva para bases que hayan quedado con el esquema
+      // intermedio de buyer_contacts durante iteraciones de desarrollo:
+      // agrega únicamente las columnas faltantes sin eliminar datos ni columnas.
+      await db.query(`
+        ALTER TABLE buyer_contacts ADD COLUMN IF NOT EXISTS phone VARCHAR(24);
+        ALTER TABLE buyer_contacts ADD COLUMN IF NOT EXISTS email VARCHAR(160);
+        ALTER TABLE buyer_contacts ADD COLUMN IF NOT EXISTS country VARCHAR(80);
+        ALTER TABLE buyer_contacts ADD COLUMN IF NOT EXISTS channel VARCHAR(80);
+        ALTER TABLE buyer_contacts ADD COLUMN IF NOT EXISTS origin VARCHAR(16) DEFAULT 'OTRO';
+        ALTER TABLE buyer_contacts ADD COLUMN IF NOT EXISTS status VARCHAR(16) DEFAULT 'CONTACTADO';
       `);
     } catch (e) {
       console.warn('[DB MIGRATION] Aviso durante migración preventiva:', e);
@@ -99,6 +184,7 @@ export interface SystemSettings {
   maintenance_message: string;
   updated_at?: string;
   updated_by?: string;
+  system_mode?: string;
 }
 
 export async function getSystemSettings(client?: IDbClient): Promise<SystemSettings> {

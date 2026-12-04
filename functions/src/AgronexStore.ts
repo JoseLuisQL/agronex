@@ -14,6 +14,9 @@ import type {
   ActivitySpecificData,
   Evidence,
   ResearchAssessment,
+  LaborSchedule,
+  CertificationRequirement,
+  BuyerContact,
 } from '../../packages/contracts/src';
 import {
   getTodayLimaKey,
@@ -21,6 +24,9 @@ import {
   CosechaDataSchema,
   ParcelUpdateChangesSchema,
   LotUpdateChangesSchema,
+  LaborScheduleUpdateChangesSchema,
+  CertificationRequirementUpdateChangesSchema,
+  BuyerContactUpdateChangesSchema,
   getSpecificDataSchema,
   cosechaRn03Signal,
   asCosechaDataLike,
@@ -141,6 +147,7 @@ export interface PublicTraceResponse {
   lot: Lot;
   parcel?: Parcel;
   producer: {
+    name?: string;
     community?: string;
     sector?: string;
     nameInitials: string;
@@ -152,6 +159,18 @@ export interface PublicTraceResponse {
     totalActivities: number;
     totalEvidences: number;
   };
+  inputs?: Array<{
+    date: string;
+    activityType: string;
+    productName: string;
+    category: string;
+    dose: string;
+    activeIngredient?: string;
+    waitingPeriodDays?: number;
+  }>;
+  responsibles?: Array<{ name: string; activityCount: number }>;
+  certifications?: Array<{ certificationType: string; total: number; completed: number }>;
+  lastUpdate?: string | null;
   activities: Activity[];
   evidences: Evidence[];
 }
@@ -430,6 +449,25 @@ export class AgronexStore {
               }
             }
 
+            // Resolver la programación vinculada y su fecha planificada original
+            let validSchedule: LaborSchedule | undefined = undefined;
+            if (p.scheduleId) {
+              const sch = await this.storage.get<LaborSchedule>(`schedule_${p.scheduleId}`);
+              if (sch) {
+                if (sch.lotId !== p.lotId) {
+                  results.push({
+                    id: act.id,
+                    ok: false,
+                    error: 'La programación no corresponde al lote de la labor',
+                    errorKind: 'REJECTED',
+                    errorCode: 'VALIDATION_ERROR',
+                  });
+                  continue;
+                }
+                validSchedule = sch;
+              }
+            }
+
             const newActivity: Activity = {
               id: act.id,
               lotId: p.lotId,
@@ -441,9 +479,26 @@ export class AgronexStore {
               evidenceCount: act.localEvidence ? act.localEvidence.length : 0,
               isAudited: false,
               createdAt: new Date().toISOString(),
+              scheduledDate: p.scheduledDate || validSchedule?.plannedDate,
+              responsibleName: p.responsibleName,
+              scheduleId: validSchedule?.id,
+              repetitionOfActivityId: p.repetitionOfActivityId,
+              correctsActivityId: p.correctsActivityId,
+              correctionReason: p.correctionReason,
             };
 
             await this.storage.put(`activity_${act.id}`, newActivity);
+
+            // Marcar la programación vinculada como ejecutada (control de cumplimiento)
+            if (validSchedule && validSchedule.status === 'PENDIENTE') {
+              await this.storage.put(`schedule_${validSchedule.id}`, {
+                ...validSchedule,
+                status: 'EJECUTADA',
+                executedActivityId: act.id,
+                executedDate: p.date,
+                updatedAt: new Date().toISOString(),
+              });
+            }
 
             if (act.localEvidence && act.localEvidence.length > 0) {
               for (const ev of act.localEvidence) {
@@ -554,6 +609,7 @@ export class AgronexStore {
               description: act.payload.changes.description !== undefined ? act.payload.changes.description : actRecord.description,
               date: act.payload.changes.date !== undefined ? act.payload.changes.date : actRecord.date,
               specificData: act.payload.changes.specificData !== undefined ? (act.payload.changes.specificData as unknown as ActivitySpecificData) : actRecord.specificData,
+              responsibleName: act.payload.changes.responsibleName !== undefined ? act.payload.changes.responsibleName : actRecord.responsibleName,
             };
             await this.storage.put(`activity_${act.payload.id}`, updated);
             break;
@@ -1294,6 +1350,399 @@ export class AgronexStore {
             break;
           }
 
+          case 'SCHEDULE_CREATE': {
+            const p = act.payload;
+            const lot = await this.storage.get<Lot>(`lot_${p.lotId}`);
+            if (!lot) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Lote no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
+              continue;
+            }
+
+            if (user.role === 'productor') {
+              const myProd = await this.resolveMyProducer(user);
+              if (!myProd || lot.producerId !== myProd.id) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'No autorizado para programar labores en este lote',
+                  errorKind: 'REJECTED',
+                  errorCode: 'FORBIDDEN',
+                });
+                continue;
+              }
+            }
+
+            // Si reprograma a una programación anterior retrasada, cancelarla
+            if (p.reprogrammedFromId) {
+              const original = await this.storage.get<LaborSchedule>(
+                `schedule_${p.reprogrammedFromId}`
+              );
+              if (original && original.status === 'PENDIENTE') {
+                await this.storage.put(`schedule_${original.id}`, {
+                  ...original,
+                  status: 'CANCELADA',
+                  cancelReason: 'Reprogramada por retraso',
+                  updatedAt: new Date().toISOString(),
+                });
+              }
+            }
+
+            const newSchedule: LaborSchedule = {
+              id: act.id,
+              lotId: p.lotId,
+              producerId: lot.producerId,
+              activityType: p.activityType,
+              plannedDate: p.plannedDate,
+              responsibleName: p.responsibleName,
+              notes: p.notes,
+              status: 'PENDIENTE',
+              repetitionOfScheduleId: p.repetitionOfScheduleId,
+              reprogrammedFromId: p.reprogrammedFromId,
+              createdBy: user.id,
+              createdAt: new Date().toISOString(),
+            };
+            await this.storage.put(`schedule_${act.id}`, newSchedule);
+            break;
+          }
+
+          case 'SCHEDULE_UPDATE': {
+            const schedule = await this.storage.get<LaborSchedule>(
+              `schedule_${act.payload.id}`
+            );
+            if (!schedule) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Programación no encontrada',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
+              continue;
+            }
+
+            if (user.role === 'productor') {
+              const myProd = await this.resolveMyProducer(user);
+              if (!myProd || schedule.producerId !== myProd.id) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'No autorizado para modificar esta programación',
+                  errorKind: 'REJECTED',
+                  errorCode: 'FORBIDDEN',
+                });
+                continue;
+              }
+            }
+
+            const parsed = LaborScheduleUpdateChangesSchema.safeParse(act.payload.changes);
+            if (!parsed.success) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: parsed.error.issues[0]?.message || 'Datos de programación inválidos',
+                errorKind: 'REJECTED',
+                errorCode: 'VALIDATION_ERROR',
+              });
+              continue;
+            }
+
+            const changes = act.payload.changes;
+            if (
+              changes.status === 'CANCELADA' &&
+              (!changes.cancelReason || changes.cancelReason.trim().length < 5)
+            ) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'La cancelación requiere un motivo de al menos 5 caracteres',
+                errorKind: 'REJECTED',
+                errorCode: 'REASON_REQUIRED',
+              });
+              continue;
+            }
+
+            const updatedSchedule: LaborSchedule = {
+              ...schedule,
+              plannedDate: changes.plannedDate !== undefined ? changes.plannedDate : schedule.plannedDate,
+              responsibleName: changes.responsibleName !== undefined ? changes.responsibleName : schedule.responsibleName,
+              notes: changes.notes !== undefined ? changes.notes : schedule.notes,
+              status: changes.status !== undefined ? changes.status : schedule.status,
+              cancelReason: changes.cancelReason !== undefined ? changes.cancelReason : schedule.cancelReason,
+              updatedAt: new Date().toISOString(),
+            };
+            await this.storage.put(`schedule_${schedule.id}`, updatedSchedule);
+            break;
+          }
+
+          case 'SCHEDULE_DELETE': {
+            if (user.role !== 'admin') {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden eliminar programaciones',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
+              continue;
+            }
+            const schedule = await this.storage.get<LaborSchedule>(
+              `schedule_${act.payload.id}`
+            );
+            // Solo programaciones no ejecutadas pueden eliminarse físicamente
+            if (schedule && schedule.status !== 'EJECUTADA') {
+              await this.storage.delete(`schedule_${act.payload.id}`);
+            }
+            break;
+          }
+
+          case 'CERT_REQUIREMENT_CREATE': {
+            if (user.role !== 'admin') {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden registrar requisitos de certificación',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
+              continue;
+            }
+            const p = act.payload;
+            const producer = await this.storage.get<Producer>(`producer_${p.producerId}`);
+            if (!producer) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Productor no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
+              continue;
+            }
+
+            const newReq: CertificationRequirement = {
+              id: act.id,
+              producerId: p.producerId,
+              certificationType: p.certificationType,
+              requirement: p.requirement,
+              status: p.status || 'PENDIENTE',
+              notes: p.notes,
+              dueDate: p.dueDate,
+              completedAt: p.status === 'CUMPLIDO' ? new Date().toISOString() : undefined,
+              createdAt: new Date().toISOString(),
+            };
+            await this.storage.put(`certreq_${act.id}`, newReq);
+            break;
+          }
+
+          case 'CERT_REQUIREMENT_UPDATE': {
+            if (user.role !== 'admin') {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden actualizar requisitos de certificación',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
+              continue;
+            }
+            const req = await this.storage.get<CertificationRequirement>(
+              `certreq_${act.payload.id}`
+            );
+            if (!req) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Requisito de certificación no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
+              continue;
+            }
+
+            const parsed = CertificationRequirementUpdateChangesSchema.safeParse(
+              act.payload.changes
+            );
+            if (!parsed.success) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: parsed.error.issues[0]?.message || 'Datos de requisito inválidos',
+                errorKind: 'REJECTED',
+                errorCode: 'VALIDATION_ERROR',
+              });
+              continue;
+            }
+
+            const changes = act.payload.changes;
+            const updatedReq: CertificationRequirement = {
+              ...req,
+              requirement: changes.requirement !== undefined ? changes.requirement : req.requirement,
+              status: changes.status !== undefined ? changes.status : req.status,
+              notes: changes.notes !== undefined ? changes.notes : req.notes,
+              dueDate: changes.dueDate !== undefined ? changes.dueDate : req.dueDate,
+              completedAt:
+                changes.status === 'CUMPLIDO' && !req.completedAt
+                  ? new Date().toISOString()
+                  : changes.status && changes.status !== 'CUMPLIDO'
+                  ? undefined
+                  : req.completedAt,
+              updatedAt: new Date().toISOString(),
+            };
+            await this.storage.put(`certreq_${req.id}`, updatedReq);
+            break;
+          }
+
+          case 'CERT_REQUIREMENT_DELETE': {
+            if (user.role !== 'admin') {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Solo administradores pueden eliminar requisitos de certificación',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
+              });
+              continue;
+            }
+            await this.storage.delete(`certreq_${act.payload.id}`);
+            break;
+          }
+
+          case 'BUYER_CONTACT_CREATE': {
+            const p = act.payload;
+
+            if (user.role === 'productor') {
+              const myProd = await this.resolveMyProducer(user);
+              if (!myProd || myProd.id !== p.producerId) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'No autorizado para registrar compradores de otro productor',
+                  errorKind: 'REJECTED',
+                  errorCode: 'FORBIDDEN',
+                });
+                continue;
+              }
+            }
+
+            const producer = await this.storage.get<Producer>(`producer_${p.producerId}`);
+            if (!producer) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Productor no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
+              continue;
+            }
+
+            const newContact: BuyerContact = {
+              id: act.id,
+              producerId: p.producerId,
+              lotId: p.lotId,
+              companyName: p.companyName,
+              contactName: p.contactName,
+              phone: p.phone,
+              email: p.email,
+              country: p.country,
+              channel: p.channel,
+              origin: p.origin,
+              status: p.status || 'CONTACTADO',
+              contactDate: p.contactDate,
+              notes: p.notes,
+              createdAt: new Date().toISOString(),
+            };
+            await this.storage.put(`buyer_${act.id}`, newContact);
+            break;
+          }
+
+          case 'BUYER_CONTACT_UPDATE': {
+            const contact = await this.storage.get<BuyerContact>(`buyer_${act.payload.id}`);
+            if (!contact) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Contacto comprador no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
+              continue;
+            }
+
+            if (user.role === 'productor') {
+              const myProd = await this.resolveMyProducer(user);
+              if (!myProd || contact.producerId !== myProd.id) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'No autorizado para modificar este contacto',
+                  errorKind: 'REJECTED',
+                  errorCode: 'FORBIDDEN',
+                });
+                continue;
+              }
+            }
+
+            const parsed = BuyerContactUpdateChangesSchema.safeParse(act.payload.changes);
+            if (!parsed.success) {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: parsed.error.issues[0]?.message || 'Datos de contacto inválidos',
+                errorKind: 'REJECTED',
+                errorCode: 'VALIDATION_ERROR',
+              });
+              continue;
+            }
+
+            const changes = act.payload.changes;
+            const updatedContact: BuyerContact = {
+              ...contact,
+              companyName: changes.companyName !== undefined ? changes.companyName : contact.companyName,
+              contactName: changes.contactName !== undefined ? changes.contactName : contact.contactName,
+              phone: changes.phone !== undefined ? changes.phone : contact.phone,
+              email: changes.email !== undefined ? changes.email : contact.email,
+              country: changes.country !== undefined ? changes.country : contact.country,
+              channel: changes.channel !== undefined ? changes.channel : contact.channel,
+              origin: changes.origin !== undefined ? changes.origin : contact.origin,
+              status: changes.status !== undefined ? changes.status : contact.status,
+              contactDate: changes.contactDate !== undefined ? changes.contactDate : contact.contactDate,
+              notes: changes.notes !== undefined ? changes.notes : contact.notes,
+              lotId: changes.lotId !== undefined ? changes.lotId : contact.lotId,
+              updatedAt: new Date().toISOString(),
+            };
+            await this.storage.put(`buyer_${contact.id}`, updatedContact);
+            break;
+          }
+
+          case 'BUYER_CONTACT_DELETE': {
+            const contact = await this.storage.get<BuyerContact>(`buyer_${act.payload.id}`);
+            if (!contact) {
+              break;
+            }
+            if (user.role === 'productor') {
+              const myProd = await this.resolveMyProducer(user);
+              if (!myProd || contact.producerId !== myProd.id) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'No autorizado para eliminar este contacto',
+                  errorKind: 'REJECTED',
+                  errorCode: 'FORBIDDEN',
+                });
+                continue;
+              }
+            }
+            await this.storage.delete(`buyer_${act.payload.id}`);
+            break;
+          }
+
           default: {
             // Todos los tipos de la union estan cubiertos: nunca deberia
             // alcanzarse, pero se mantiene como defensa tipada.
@@ -1358,6 +1807,18 @@ export class AgronexStore {
     let assessments: ResearchAssessment[] | undefined = undefined;
     let users: User[] | undefined = undefined;
 
+    const schedulesMap = await this.storage.list<LaborSchedule>({ prefix: 'schedule_' });
+    const certReqMap = await this.storage.list<CertificationRequirement>({ prefix: 'certreq_' });
+    const buyersMap = await this.storage.list<BuyerContact>({ prefix: 'buyer_' });
+
+    let schedules = Array.from(schedulesMap.values()).sort((a, b) =>
+      b.plannedDate.localeCompare(a.plannedDate)
+    );
+    let certificationRequirements = Array.from(certReqMap.values());
+    let buyerContacts = Array.from(buyersMap.values()).sort((a, b) =>
+      b.contactDate.localeCompare(a.contactDate)
+    );
+
     if (isAdmin) {
       const assMap = await this.storage.list<ResearchAssessment>({ prefix: 'assessment_' });
       assessments = Array.from(assMap.values());
@@ -1381,12 +1842,20 @@ export class AgronexStore {
         activities = activities.filter((a) => a.producerId === myProducer.id && !a.deletedAt);
         const myActIds = new Set(activities.map((a) => a.id));
         evidences = evidences.filter((e) => myActIds.has(e.activityId));
+        schedules = schedules.filter((s) => s.producerId === myProducer.id);
+        certificationRequirements = certificationRequirements.filter(
+          (r) => r.producerId === myProducer.id
+        );
+        buyerContacts = buyerContacts.filter((b) => b.producerId === myProducer.id);
       } else {
         producers = [];
         parcels = [];
         lots = [];
         activities = [];
         evidences = [];
+        schedules = [];
+        certificationRequirements = [];
+        buyerContacts = [];
       }
     }
 
@@ -1400,6 +1869,9 @@ export class AgronexStore {
       activities,
       evidences,
       assessments,
+      schedules,
+      certificationRequirements,
+      buyerContacts,
       users,
       config: {
         minDryMatterHass: 21.5,
@@ -1453,10 +1925,88 @@ export class AgronexStore {
       }
     }
 
+    // Agregar insumos aplicados (paridad con el pasaporte público del VPS)
+    const inputs: NonNullable<PublicTraceResponse['inputs']> = [];
+    for (const act of activities) {
+      const sd = (act.specificData || {}) as unknown as Record<string, unknown>;
+      if (act.type === 'FERTILIZACION' && sd.fertilizerName) {
+        inputs.push({
+          date: act.date,
+          activityType: act.type,
+          productName: String(sd.fertilizerName),
+          category:
+            sd.fertilizerType === 'ORGANICO'
+              ? 'Fertilizante orgánico'
+              : sd.fertilizerType === 'FOLIARES'
+              ? 'Fertilizante foliar'
+              : 'Fertilizante químico',
+          dose: `${sd.doseKg} kg`,
+        });
+      } else if (act.type === 'SANIDAD' && sd.productName) {
+        inputs.push({
+          date: act.date,
+          activityType: act.type,
+          productName: String(sd.productName),
+          category: 'Control fitosanitario',
+          dose: String(sd.dosePerCylinder || ''),
+          activeIngredient: sd.activeIngredient ? String(sd.activeIngredient) : undefined,
+          waitingPeriodDays:
+            typeof sd.waitingPeriodDays === 'number' ? sd.waitingPeriodDays : undefined,
+        });
+      } else if (act.type === 'APLICACION_INSUMOS' && sd.productName) {
+        inputs.push({
+          date: act.date,
+          activityType: act.type,
+          productName: String(sd.productName),
+          category: 'Insumo agrícola',
+          dose: String(sd.doseTotal || ''),
+        });
+      }
+    }
+
+    // Responsables de campo identificados en las labores
+    const responsibleSet = new Map<string, number>();
+    for (const act of activities) {
+      if (act.responsibleName) {
+        const key = String(act.responsibleName).trim();
+        if (key) {
+          responsibleSet.set(key, (responsibleSet.get(key) || 0) + 1);
+        }
+      }
+    }
+    const responsibles = Array.from(responsibleSet.entries()).map(([name, count]) => ({
+      name,
+      activityCount: count,
+    }));
+
+    // Última actualización de la ficha
+    let lastUpdate: string | null = null;
+    for (const act of activities) {
+      if (act.createdAt && (!lastUpdate || act.createdAt > lastUpdate)) {
+        lastUpdate = act.createdAt;
+      }
+    }
+
+    // Certificaciones cumplidas del productor (estado público agregado)
+    const certReqMap = await this.storage.list<CertificationRequirement>({ prefix: 'certreq_' });
+    const certAgg = new Map<string, { certificationType: string; total: number; completed: number }>();
+    for (const req of certReqMap.values()) {
+      if (req.producerId !== lot.producerId) continue;
+      const entry = certAgg.get(req.certificationType) || {
+        certificationType: req.certificationType,
+        total: 0,
+        completed: 0,
+      };
+      entry.total += 1;
+      if (req.status === 'CUMPLIDO') entry.completed += 1;
+      certAgg.set(req.certificationType, entry);
+    }
+
     return {
       lot,
       parcel,
       producer: {
+        name: producer?.fullName || 'Productor de Andarapa',
         community: producer?.community,
         sector: producer?.sector,
         nameInitials: producer?.fullName
@@ -1470,6 +2020,10 @@ export class AgronexStore {
         totalActivities: activities.length,
         totalEvidences: evidences.length,
       },
+      inputs,
+      responsibles,
+      certifications: Array.from(certAgg.values()),
+      lastUpdate,
       activities,
       evidences,
     };

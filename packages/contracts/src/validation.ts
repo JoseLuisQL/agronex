@@ -365,6 +365,176 @@ export const ResearchAssessmentSchema = z.object({
 });
 
 // -------------------------------------------------------------
+// Programación de Labores Agrícolas (Planificación y Control)
+// -------------------------------------------------------------
+export const laborSchedulePlannedDateRefine = (val: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(val);
+
+export const LaborScheduleSchema = z.object({
+  id: z.string().uuid(),
+  lotId: z.string().uuid(),
+  producerId: z.string().uuid(),
+  activityType: ActivityTypeSchema,
+  plannedDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha programada debe tener formato YYYY-MM-DD'),
+  responsibleName: z.string().max(120).optional(),
+  notes: z.string().max(500).optional(),
+  status: z.enum(['PENDIENTE', 'EJECUTADA', 'CANCELADA']).default('PENDIENTE'),
+  executedActivityId: z.string().uuid().optional(),
+  executedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  repetitionOfScheduleId: z.string().uuid().optional(),
+  reprogrammedFromId: z.string().uuid().optional(),
+  cancelReason: z.string().max(300).optional(),
+  createdBy: z.string().uuid().optional(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime().optional(),
+});
+
+export const LaborScheduleCreatePayloadSchema = z.object({
+  lotId: z.string().uuid('El lote debe ser un UUID válido'),
+  producerId: z.string().uuid().optional(),
+  activityType: ActivityTypeSchema,
+  plannedDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha programada debe tener formato YYYY-MM-DD'),
+  responsibleName: z.string().min(2, 'El responsable debe tener al menos 2 caracteres').max(120).optional(),
+  notes: z.string().max(500).optional(),
+  repetitionOfScheduleId: z.string().uuid().optional(),
+  reprogrammedFromId: z.string().uuid().optional(),
+});
+
+export type LaborScheduleCreatePayload = z.infer<typeof LaborScheduleCreatePayloadSchema>;
+
+export const LaborScheduleUpdateChangesSchema = z
+  .object({
+    plannedDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha programada debe tener formato YYYY-MM-DD')
+      .optional(),
+    responsibleName: z.string().min(2).max(120).optional(),
+    notes: z.string().max(500).optional(),
+    status: z.enum(['PENDIENTE', 'EJECUTADA', 'CANCELADA']).optional(),
+    cancelReason: z.string().min(5, 'El motivo de cancelación debe tener al menos 5 caracteres').max(300).optional(),
+  })
+  .strict();
+
+export type LaborScheduleUpdateChanges = z.infer<typeof LaborScheduleUpdateChangesSchema>;
+
+// -------------------------------------------------------------
+// Acceso a Mercados: Certificaciones y Compradores
+// -------------------------------------------------------------
+export const CertificationTypeSchema = z.enum([
+  'GLOBALGAP',
+  'SENASA_BPA',
+  'ORGANICO',
+  'FAIRTRADE',
+  'OTRO',
+]);
+
+export const CertificationRequirementSchema = z.object({
+  id: z.string().uuid(),
+  producerId: z.string().uuid(),
+  certificationType: CertificationTypeSchema,
+  requirement: z.string().min(3, 'La descripción del requisito es requerida').max(300),
+  status: z.enum(['PENDIENTE', 'EN_PROCESO', 'CUMPLIDO', 'NO_APLICA']).default('PENDIENTE'),
+  notes: z.string().max(500).optional(),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  completedAt: z.string().datetime().optional(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime().optional(),
+});
+
+export const CertificationRequirementCreatePayloadSchema = z.object({
+  producerId: z.string().uuid('El productor debe ser un UUID válido'),
+  certificationType: CertificationTypeSchema,
+  requirement: z.string().min(3, 'La descripción del requisito es requerida').max(300),
+  status: z.enum(['PENDIENTE', 'EN_PROCESO', 'CUMPLIDO', 'NO_APLICA']).optional(),
+  notes: z.string().max(500).optional(),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD requerido').optional(),
+});
+
+export type CertificationRequirementCreatePayload = z.infer<
+  typeof CertificationRequirementCreatePayloadSchema
+>;
+
+export const CertificationRequirementUpdateChangesSchema = z
+  .object({
+    requirement: z.string().min(3).max(300).optional(),
+    status: z.enum(['PENDIENTE', 'EN_PROCESO', 'CUMPLIDO', 'NO_APLICA']).optional(),
+    notes: z.string().max(500).optional(),
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  })
+  .strict();
+
+export type CertificationRequirementUpdateChanges = z.infer<
+  typeof CertificationRequirementUpdateChangesSchema
+>;
+
+export const BuyerContactOriginSchema = z.enum([
+  'QR_PUBLICO',
+  'REFERENCIA',
+  'FERIA',
+  'PROSPECCION',
+  'OTRO',
+]);
+
+export const BuyerContactStatusSchema = z.enum([
+  'CONTACTADO',
+  'INTERESADO',
+  'NEGOCIACION',
+  'OPORTUNIDAD',
+  'CERRADO',
+  'DESCARTADO',
+]);
+
+export const BuyerContactSchema = z.object({
+  id: z.string().uuid(),
+  producerId: z.string().uuid(),
+  lotId: z.string().uuid().optional(),
+  companyName: z.string().min(2, 'El nombre de la empresa compradora es requerido').max(160),
+  contactName: z.string().max(120).optional(),
+  phone: z.string().max(24).optional(),
+  email: z.string().email('Correo electrónico inválido').max(160).optional(),
+  country: z.string().max(80).optional(),
+  channel: z.string().max(80).optional(),
+  origin: BuyerContactOriginSchema,
+  status: BuyerContactStatusSchema.default('CONTACTADO'),
+  contactDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD requerido'),
+  notes: z.string().max(500).optional(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime().optional(),
+});
+
+export const BuyerContactCreatePayloadSchema = BuyerContactSchema.omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  status: BuyerContactStatusSchema.optional(),
+});
+
+export type BuyerContactCreatePayload = z.infer<typeof BuyerContactCreatePayloadSchema>;
+
+export const BuyerContactUpdateChangesSchema = z
+  .object({
+    companyName: z.string().min(2).max(160).optional(),
+    contactName: z.string().max(120).optional(),
+    phone: z.string().max(24).optional(),
+    email: z.string().email('Correo electrónico inválido').max(160).optional(),
+    country: z.string().max(80).optional(),
+    channel: z.string().max(80).optional(),
+    origin: BuyerContactOriginSchema.optional(),
+    status: BuyerContactStatusSchema.optional(),
+    contactDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    notes: z.string().max(500).optional(),
+    lotId: z.string().uuid().optional(),
+  })
+  .strict();
+
+export type BuyerContactUpdateChanges = z.infer<typeof BuyerContactUpdateChangesSchema>;
+
+// -------------------------------------------------------------
 // Validación de ClientAction (Sincronización)
 // -------------------------------------------------------------
 export const ActivityUpdateChangesSchema = z
@@ -372,6 +542,7 @@ export const ActivityUpdateChangesSchema = z
     description: z.string().max(1000).optional(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD requerido').optional(),
     specificData: z.record(z.string(), z.unknown()).optional(),
+    responsibleName: z.string().min(2).max(120).optional(),
   })
   .strict();
 
@@ -485,6 +656,13 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
       // se validan por accion en applyOutbox y en el backend para poder
       // rechazar acciones individuales sin invalidar el lote completo
       specificData: z.unknown(),
+      // Programación y control de labores (opcionales)
+      scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      responsibleName: z.string().max(120).optional(),
+      scheduleId: z.string().uuid().optional(),
+      repetitionOfActivityId: z.string().uuid().optional(),
+      correctsActivityId: z.string().uuid().optional(),
+      correctionReason: z.string().max(300).optional(),
     }),
     localEvidence: z
       .array(
@@ -537,6 +715,67 @@ export const ClientActionSchema = z.discriminatedUnion('type', [
     id: z.string().uuid(),
     type: z.literal('ASSESSMENT_RECORD'),
     payload: ResearchAssessmentSchema.omit({ id: true, evaluatedAt: true }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('SCHEDULE_CREATE'),
+    payload: LaborScheduleCreatePayloadSchema,
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('SCHEDULE_UPDATE'),
+    payload: z.object({
+      id: z.string().uuid(),
+      // z.unknown(): validacion estricta por accion en el backend
+      changes: z.record(z.unknown()),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('SCHEDULE_DELETE'),
+    payload: z.object({
+      id: z.string().uuid(),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('CERT_REQUIREMENT_CREATE'),
+    payload: CertificationRequirementCreatePayloadSchema,
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('CERT_REQUIREMENT_UPDATE'),
+    payload: z.object({
+      id: z.string().uuid(),
+      changes: z.record(z.unknown()),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('CERT_REQUIREMENT_DELETE'),
+    payload: z.object({
+      id: z.string().uuid(),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('BUYER_CONTACT_CREATE'),
+    payload: BuyerContactCreatePayloadSchema,
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('BUYER_CONTACT_UPDATE'),
+    payload: z.object({
+      id: z.string().uuid(),
+      changes: z.record(z.unknown()),
+    }),
+  }),
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal('BUYER_CONTACT_DELETE'),
+    payload: z.object({
+      id: z.string().uuid(),
+    }),
   }),
 ]);
 

@@ -1,0 +1,2 @@
+[test]
+preload = ["./expo/test-setup.ts"]

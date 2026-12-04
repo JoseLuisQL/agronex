@@ -139,6 +139,14 @@ export default function RegisterActivityScreen() {
 
   const isCurrentDateValid = validateNonFutureDate(date);
 
+  // Programación y control de labores: responsable, vínculo con programación,
+  // repeticiones y correcciones de labores anteriores
+  const [responsibleName, setResponsibleName] = useState('');
+  const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
+  const [controlMode, setControlMode] = useState<'NORMAL' | 'REPETICION' | 'CORRECCION'>('NORMAL');
+  const [linkedActivityId, setLinkedActivityId] = useState<string | null>(null);
+  const [correctionReason, setCorrectionReason] = useState('');
+
   // 1. Cosecha
   const [cratesCount, setCratesCount] = useState(1);
   const [harvestDestiny, setHarvestDestiny] = useState<'EXPORTACION' | 'NACIONAL' | 'AGROINDUSTRIA'>('EXPORTACION');
@@ -193,6 +201,10 @@ export default function RegisterActivityScreen() {
     setWaitingPeriodDays(14);
     setStorageDays(3);
     setWashDisinfectionKey('SI');
+    setSelectedScheduleId(null);
+    setControlMode('NORMAL');
+    setLinkedActivityId(null);
+    setCorrectionReason('');
   };
 
   const activeLot = lots.find((l) => l.id === selectedLotId) || lots[0];
@@ -202,6 +214,27 @@ export default function RegisterActivityScreen() {
     snapshot?.producers?.find((p) => p.userId === snapshot?.me?.id);
   const activeLaborOption =
     SIMPLE_LABORS.find((l) => l.key === activityType) || SIMPLE_LABORS[0];
+
+  // Programaciones pendientes del lote activo (control de labores planificadas)
+  const pendingSchedulesForLot = useMemo(() => {
+    return (snapshot?.schedules || []).filter(
+      (s) => s.lotId === activeLot?.id && s.status === 'PENDIENTE'
+    );
+  }, [snapshot?.schedules, activeLot?.id]);
+
+  const selectedSchedule = useMemo(() => {
+    return pendingSchedulesForLot.find((s) => s.id === selectedScheduleId) || null;
+  }, [pendingSchedulesForLot, selectedScheduleId]);
+
+  // Labores anteriores del mismo lote y tipo para corrección o repetición
+  const linkablePreviousActivities = useMemo(() => {
+    return (snapshot?.activities || [])
+      .filter((a) => a.lotId === activeLot?.id && a.type === activityType && !a.deletedAt)
+      .slice(0, 6);
+  }, [snapshot?.activities, activeLot?.id, activityType]);
+
+  const effectiveResponsibleName =
+    responsibleName.trim() || activeProducer?.fullName || snapshot?.me?.name || '';
 
   const estimatedKg = cratesCount * 20;
   const isDryMatterExportPass = dryMatter >= 21.5;
@@ -603,6 +636,28 @@ export default function RegisterActivityScreen() {
         break;
     }
 
+    // Validación del control de correcciones: requiere labor vinculada y motivo
+    if (controlMode === 'CORRECCION') {
+      if (!linkedActivityId) {
+        const msg = 'Seleccione la labor anterior que está corrigiendo.';
+        setErrorMsg(msg);
+        toast.warning('Corrección incompleta', msg);
+        return;
+      }
+      if (correctionReason.trim().length < 5) {
+        const msg = 'Ingrese el motivo de la corrección (mínimo 5 caracteres).';
+        setErrorMsg(msg);
+        toast.warning('Corrección incompleta', msg);
+        return;
+      }
+    }
+    if (controlMode === 'REPETICION' && !linkedActivityId) {
+      const msg = 'Seleccione la labor anterior que está repitiendo.';
+      setErrorMsg(msg);
+      toast.warning('Repetición incompleta', msg);
+      return;
+    }
+
     const action: ClientAction = {
       id: crypto.randomUUID(),
       type: 'ACTIVITY_CREATE',
@@ -613,6 +668,15 @@ export default function RegisterActivityScreen() {
         date,
         description: `Labor de ${activityType} registrada en ${activeLot?.code || 'LOTE-AND-001'}`,
         specificData,
+        responsibleName: effectiveResponsibleName || undefined,
+        scheduleId: selectedSchedule?.id,
+        scheduledDate: selectedSchedule?.plannedDate,
+        repetitionOfActivityId:
+          controlMode === 'REPETICION' ? linkedActivityId || undefined : undefined,
+        correctsActivityId:
+          controlMode === 'CORRECCION' ? linkedActivityId || undefined : undefined,
+        correctionReason:
+          controlMode === 'CORRECCION' ? correctionReason.trim() : undefined,
       },
       localEvidence:
         photos.length > 0
@@ -793,6 +857,229 @@ export default function RegisterActivityScreen() {
           )}
         </View>
       </View>
+
+      {/* Control de labores: responsable de campo */}
+      <View style={styles.controlSection}>
+        <Text style={[styles.fieldSubTitle, { color: colors.textSecondary }]}>
+          Responsable que ejecutó la labor:
+        </Text>
+        <TextInput
+          style={[
+            styles.customDateInput,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              color: colors.text,
+            },
+          ]}
+          value={responsibleName}
+          onChangeText={setResponsibleName}
+          placeholder={activeProducer?.fullName || snapshot?.me?.name || 'Nombre del responsable'}
+          placeholderTextColor={colors.textMuted}
+          maxLength={60}
+          accessibilityLabel="Responsable de la labor"
+        />
+      </View>
+
+      {/* Vínculo con programación de labores pendiente del lote */}
+      {pendingSchedulesForLot.length > 0 && (
+        <View style={styles.controlSection}>
+          <Text style={[styles.fieldSubTitle, { color: colors.textSecondary }]}>
+            ¿Esta labor cumple una labor programada?
+          </Text>
+          <View style={styles.controlChipsRow}>
+            <TouchableOpacity
+              style={[
+                styles.controlChip,
+                {
+                  backgroundColor:
+                    selectedScheduleId === null ? colors.primarySoft : colors.surface,
+                  borderColor: selectedScheduleId === null ? colors.primary : colors.border,
+                },
+              ]}
+              onPress={() => {
+                triggerLightHaptic();
+                setSelectedScheduleId(null);
+              }}
+              activeOpacity={0.8}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: selectedScheduleId === null }}
+              accessibilityLabel="Sin vínculo a programación"
+            >
+              <Text
+                style={[
+                  styles.controlChipText,
+                  { color: selectedScheduleId === null ? colors.primary : colors.text },
+                ]}
+              >
+                No aplica
+              </Text>
+            </TouchableOpacity>
+            {pendingSchedulesForLot.slice(0, 4).map((sch) => {
+              const isSel = selectedScheduleId === sch.id;
+              return (
+                <TouchableOpacity
+                  key={sch.id}
+                  style={[
+                    styles.controlChip,
+                    {
+                      backgroundColor: isSel ? colors.primarySoft : colors.surface,
+                      borderColor: isSel ? colors.primary : colors.border,
+                    },
+                  ]}
+                  onPress={() => {
+                    triggerLightHaptic();
+                    setSelectedScheduleId(isSel ? null : sch.id);
+                    if (!isSel) {
+                      setActivityType(sch.activityType);
+                    }
+                  }}
+                  activeOpacity={0.8}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSel }}
+                  accessibilityLabel={`Programada ${sch.activityType} para ${sch.plannedDate}`}
+                >
+                  <Text
+                    style={[
+                      styles.controlChipText,
+                      { color: isSel ? colors.primary : colors.text },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {sch.activityType} {sch.plannedDate.slice(5)}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          {selectedSchedule && date > selectedSchedule.plannedDate && (
+            <View style={styles.validationBadgeErr}>
+              <Icon name="clock" size={13} color={colors.harvest} />
+              <Text style={[styles.validationTextErr, { color: colors.harvest }]}>
+                Labor ejecutada con retraso respecto a lo programado ({selectedSchedule.plannedDate})
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
+
+      {/* Control de repeticiones y correcciones de labores anteriores */}
+      {linkablePreviousActivities.length > 0 && (
+        <View style={styles.controlSection}>
+          <Text style={[styles.fieldSubTitle, { color: colors.textSecondary }]}>
+            Control de la labor:
+          </Text>
+          <View style={styles.controlChipsRow}>
+            {(
+              [
+                { key: 'NORMAL', label: 'Normal' },
+                { key: 'REPETICION', label: 'Repetición' },
+                { key: 'CORRECCION', label: 'Corrección' },
+              ] as const
+            ).map((opt) => {
+              const isSel = controlMode === opt.key;
+              return (
+                <TouchableOpacity
+                  key={opt.key}
+                  style={[
+                    styles.controlChip,
+                    {
+                      backgroundColor: isSel ? colors.primarySoft : colors.surface,
+                      borderColor: isSel ? colors.primary : colors.border,
+                    },
+                  ]}
+                  onPress={() => {
+                    triggerLightHaptic();
+                    setControlMode(opt.key);
+                    if (opt.key === 'NORMAL') {
+                      setLinkedActivityId(null);
+                      setCorrectionReason('');
+                    }
+                  }}
+                  activeOpacity={0.8}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSel }}
+                  accessibilityLabel={`Control ${opt.label}`}
+                >
+                  <Text
+                    style={[
+                      styles.controlChipText,
+                      { color: isSel ? colors.primary : colors.text },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {controlMode !== 'NORMAL' && (
+            <View style={styles.controlSection}>
+              <Text style={[styles.fieldSubTitle, { color: colors.textSecondary }]}>
+                {controlMode === 'CORRECCION'
+                  ? 'Labor anterior que está corrigiendo:'
+                  : 'Labor anterior que está repitiendo:'}
+              </Text>
+              <View style={styles.controlChipsRow}>
+                {linkablePreviousActivities.map((prev) => {
+                  const isSel = linkedActivityId === prev.id;
+                  return (
+                    <TouchableOpacity
+                      key={prev.id}
+                      style={[
+                        styles.controlChip,
+                        {
+                          backgroundColor: isSel ? colors.primarySoft : colors.surface,
+                          borderColor: isSel ? colors.primary : colors.border,
+                        },
+                      ]}
+                      onPress={() => {
+                        triggerLightHaptic();
+                        setLinkedActivityId(isSel ? null : prev.id);
+                      }}
+                      activeOpacity={0.8}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: isSel }}
+                      accessibilityLabel={`Labor del ${prev.date}`}
+                    >
+                      <Text
+                        style={[
+                          styles.controlChipText,
+                          { color: isSel ? colors.primary : colors.text },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {prev.date}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {controlMode === 'CORRECCION' && (
+                <TextInput
+                  style={[
+                    styles.customDateInput,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                      color: colors.text,
+                      marginTop: 6,
+                    },
+                  ]}
+                  value={correctionReason}
+                  onChangeText={setCorrectionReason}
+                  placeholder="Motivo de la corrección (ej: dosis registrada incorrecta)"
+                  placeholderTextColor={colors.textMuted}
+                  maxLength={120}
+                  accessibilityLabel="Motivo de la corrección"
+                />
+              )}
+            </View>
+          )}
+        </View>
+      )}
       </TourTarget>
 
       {/* Pie de Navegación del Paso 1 */}
@@ -1846,6 +2133,29 @@ export default function RegisterActivityScreen() {
 }
 
 const styles = StyleSheet.create({
+  controlSection: {
+    marginTop: 10,
+    gap: 6,
+  },
+  controlChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  controlChip: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  controlChipText: {
+    fontFamily: Fonts.heading,
+    fontSize: 12,
+    fontWeight: '600',
+  },
   screen: {
     flex: 1,
   },

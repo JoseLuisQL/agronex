@@ -52,6 +52,11 @@ interface TraceActivity {
   metricsBadge?: string;
   specificData?: Record<string, any>;
   isAudited?: boolean;
+  scheduledDate?: string;
+  responsibleName?: string;
+  repetitionOfActivityId?: string;
+  correctsActivityId?: string;
+  correctionReason?: string;
 }
 
 interface TraceEvidence {
@@ -88,6 +93,7 @@ interface TraceData {
     region?: string;
   };
   producer?: {
+    name?: string;
     fullName?: string;
     nameInitials?: string;
     bpaCode?: string;
@@ -95,6 +101,18 @@ interface TraceData {
     sector?: string;
     dni?: string;
   };
+  inputs?: Array<{
+    date: string;
+    activityType: string;
+    productName: string;
+    category: string;
+    dose: string;
+    activeIngredient?: string;
+    waitingPeriodDays?: number;
+  }>;
+  responsibles?: Array<{ name: string; activityCount: number }>;
+  certifications?: Array<{ certificationType: string; total: number; completed: number }>;
+  lastUpdate?: string | null;
   metrics?: {
     maxDryMatterPercentage?: number | null;
     meetsExportStandard?: boolean;
@@ -290,7 +308,7 @@ export default function PublicTraceScreen() {
     };
   }
 
-  const { lot, parcel, producer, metrics, activities, evidences } = traceData || {};
+  const { lot, parcel, producer, metrics, activities, evidences, inputs, responsibles, certifications, lastUpdate } = traceData || {};
 
   const dryMatter = useMemo(() => {
     if (metrics?.maxDryMatterPercentage && metrics.maxDryMatterPercentage > 0) {
@@ -958,6 +976,111 @@ export default function PublicTraceScreen() {
                 testID="public-trace-lot-gps-map-card"
               />
 
+              {/* BLOQUE 3B: INSUMOS APLICADOS, RESPONSABLES Y ACTUALIZACION DEL PASAPORTE */}
+              {((inputs && inputs.length > 0) || (responsibles && responsibles.length > 0) || lastUpdate || (certifications && certifications.length > 0)) && (
+                <View
+                  style={[
+                    styles.sheetCard,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  {inputs && inputs.length > 0 ? (
+                    <View style={styles.traceExtraSection}>
+                      <View style={styles.traceExtraHeaderRow}>
+                        <Icon name="insumos" size={14} color={colors.primary} />
+                        <Text style={[styles.traceExtraTitle, { color: colors.text }]}>
+                          Insumos Aplicados
+                        </Text>
+                      </View>
+                      {inputs.slice(0, 6).map((inp, idx) => (
+                        <View key={`inp-${idx}`} style={styles.traceExtraRow}>
+                          <View style={styles.traceExtraRowMain}>
+                            <Text style={[styles.traceExtraRowTitle, { color: colors.text }]} numberOfLines={1}>
+                              {inp.productName}
+                            </Text>
+                            <Text style={[styles.traceExtraRowMeta, { color: colors.textSecondary }]} numberOfLines={1}>
+                              {inp.category} · {inp.dose}
+                              {inp.activeIngredient ? ` · ${inp.activeIngredient}` : ''}
+                              {typeof inp.waitingPeriodDays === 'number' ? ` · Carencia ${inp.waitingPeriodDays}d` : ''}
+                            </Text>
+                          </View>
+                          <Text style={[styles.traceExtraRowDate, { color: colors.textMuted }]}>
+                            {formatShortDate(inp.date)}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+
+                  {responsibles && responsibles.length > 0 ? (
+                    <View style={[styles.traceExtraSection, { borderTopColor: colors.border }]}>
+                      <View style={styles.traceExtraHeaderRow}>
+                        <Icon name="users" size={14} color={colors.primary} />
+                        <Text style={[styles.traceExtraTitle, { color: colors.text }]}>
+                          Responsables de Campo
+                        </Text>
+                      </View>
+                      <View style={styles.traceExtraChipsRow}>
+                        {responsibles.map((r, idx) => (
+                          <View
+                            key={`resp-${idx}`}
+                            style={[
+                              styles.traceExtraChip,
+                              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                            ]}
+                          >
+                            <Icon name="user" size={11} color={colors.textSecondary} />
+                            <Text style={[styles.traceExtraChipText, { color: colors.text }]}>
+                              {r.name} ({r.activityCount})
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
+
+                  {certifications && certifications.length > 0 ? (
+                    <View style={[styles.traceExtraSection, { borderTopColor: colors.border }]}>
+                      <View style={styles.traceExtraHeaderRow}>
+                        <Icon name="shield_check" size={14} color={colors.primary} />
+                        <Text style={[styles.traceExtraTitle, { color: colors.text }]}>
+                          Certificaciones en Proceso
+                        </Text>
+                      </View>
+                      <View style={styles.traceExtraChipsRow}>
+                        {certifications.map((cert, idx) => (
+                          <View
+                            key={`cert-${idx}`}
+                            style={[
+                              styles.traceExtraChip,
+                              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                            ]}
+                          >
+                            <Icon
+                              name={cert.completed === cert.total && cert.total > 0 ? 'check-circle' : 'clock'}
+                              size={11}
+                              color={cert.completed === cert.total && cert.total > 0 ? colors.primary : colors.warning}
+                            />
+                            <Text style={[styles.traceExtraChipText, { color: colors.text }]}>
+                              {cert.certificationType} {cert.completed}/{cert.total}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
+
+                  {lastUpdate ? (
+                    <View style={[styles.traceExtraFooterRow, { borderTopColor: colors.border }]}>
+                      <Icon name="clock" size={12} color={colors.textMuted} />
+                      <Text style={[styles.traceExtraFooterText, { color: colors.textMuted }]}>
+                        Última actualización del pasaporte: {formatShortDate(lastUpdate.slice(0, 10))}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              )}
+
               {/* BLOQUE 4: HISTORIAL DE LABORES Y EVIDENCIAS FOTOGRÁFICAS UNIFICADAS */}
               <View
                 style={[
@@ -1069,6 +1192,8 @@ export default function PublicTraceScreen() {
                         <View style={styles.cleanTimelineCenter}>
                           <Text style={[styles.cleanTimelineTitle, { color: colors.text }]}>
                             {act.title || formatCleanText(act.type, 'Labor Agrícola')}
+                            {act.correctsActivityId ? ' (Corrección)' : ''}
+                            {act.repetitionOfActivityId ? ' (Repetición)' : ''}
                           </Text>
                           <Text
                             style={[
@@ -1077,7 +1202,18 @@ export default function PublicTraceScreen() {
                             ]}
                           >
                             {act.metricsBadge || act.description || 'Labor verificada en campo'}
+                            {act.responsibleName ? ` · Resp: ${act.responsibleName}` : ''}
                           </Text>
+                          {act.scheduledDate && act.date && act.date > act.scheduledDate ? (
+                            <Text
+                              style={[
+                                styles.cleanTimelineSubtitle,
+                                { color: colors.warning },
+                              ]}
+                            >
+                              {`Ejecutada con retraso (programada: ${formatShortDate(act.scheduledDate)})`}
+                            </Text>
+                          ) : null}
                         </View>
 
                         <Text
@@ -1110,6 +1246,75 @@ export default function PublicTraceScreen() {
 }
 
 const styles = StyleSheet.create({
+  traceExtraSection: {
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderTopWidth: 0,
+    gap: 6,
+  },
+  traceExtraHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+  traceExtraTitle: {
+    fontFamily: Fonts.heading,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  traceExtraRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  traceExtraRowMain: { flex: 1, gap: 1 },
+  traceExtraRowTitle: {
+    fontFamily: Fonts.heading,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  traceExtraRowMeta: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+  },
+  traceExtraRowDate: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+  },
+  traceExtraChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  traceExtraChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+  },
+  traceExtraChipText: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  traceExtraFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderTopWidth: 1,
+  },
+  traceExtraFooterText: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+  },
+
   screen: {
     flex: 1,
   },

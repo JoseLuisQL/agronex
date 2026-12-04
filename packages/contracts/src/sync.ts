@@ -10,11 +10,20 @@ import type {
   ActivitySpecificData,
   Evidence,
   ResearchAssessment,
+  LaborSchedule,
+  CertificationRequirement,
+  BuyerContact,
 } from './domain';
 import {
   type ParcelUpdateChanges,
   type LotUpdateChanges,
   type ActivityUpdateChanges,
+  type LaborScheduleCreatePayload,
+  type LaborScheduleUpdateChanges,
+  type CertificationRequirementCreatePayload,
+  type CertificationRequirementUpdateChanges,
+  type BuyerContactCreatePayload,
+  type BuyerContactUpdateChanges,
   getSpecificDataSchema,
   validateNonFutureDate,
 } from './validation';
@@ -153,6 +162,54 @@ export type ClientAction =
       id: string;
       type: 'ASSESSMENT_RECORD';
       payload: Omit<ResearchAssessment, 'id' | 'evaluatedAt'>;
+    }
+  | {
+      id: string;
+      type: 'SCHEDULE_CREATE';
+      payload: LaborScheduleCreatePayload;
+    }
+  | {
+      id: string;
+      type: 'SCHEDULE_UPDATE';
+      payload: { id: string; changes: LaborScheduleUpdateChanges | Partial<LaborSchedule> };
+    }
+  | {
+      id: string;
+      type: 'SCHEDULE_DELETE';
+      payload: { id: string };
+    }
+  | {
+      id: string;
+      type: 'CERT_REQUIREMENT_CREATE';
+      payload: CertificationRequirementCreatePayload;
+    }
+  | {
+      id: string;
+      type: 'CERT_REQUIREMENT_UPDATE';
+      payload: {
+        id: string;
+        changes: CertificationRequirementUpdateChanges | Partial<CertificationRequirement>;
+      };
+    }
+  | {
+      id: string;
+      type: 'CERT_REQUIREMENT_DELETE';
+      payload: { id: string };
+    }
+  | {
+      id: string;
+      type: 'BUYER_CONTACT_CREATE';
+      payload: BuyerContactCreatePayload;
+    }
+  | {
+      id: string;
+      type: 'BUYER_CONTACT_UPDATE';
+      payload: { id: string; changes: BuyerContactUpdateChanges | Partial<BuyerContact> };
+    }
+  | {
+      id: string;
+      type: 'BUYER_CONTACT_DELETE';
+      payload: { id: string };
     };
 
 export interface ActionResult {
@@ -201,6 +258,9 @@ export interface Snapshot {
   activities: Activity[];
   evidences: Evidence[];
   assessments?: ResearchAssessment[];
+  schedules?: LaborSchedule[];
+  certificationRequirements?: CertificationRequirement[];
+  buyerContacts?: BuyerContact[];
   presence?: Record<string, PresenceInfo>;
   config: SnapshotConfig;
 }
@@ -252,6 +312,11 @@ export function applyOutbox(
   let lots = [...snapshot.lots];
   let evidences = [...snapshot.evidences];
   let assessments = snapshot.assessments ? [...snapshot.assessments] : [];
+  let schedules = snapshot.schedules ? [...snapshot.schedules] : [];
+  let certificationRequirements = snapshot.certificationRequirements
+    ? [...snapshot.certificationRequirements]
+    : [];
+  let buyerContacts = snapshot.buyerContacts ? [...snapshot.buyerContacts] : [];
 
   for (const act of outbox) {
     switch (act.type) {
@@ -416,6 +481,21 @@ export function applyOutbox(
         // Se coloca al inicio (orden cronológico descendente)
         activities = [tempActivity, ...activities];
 
+        // Si la labor cumple una programación pendiente, marcarla como ejecutada (0 ms)
+        if (act.payload.scheduleId) {
+          schedules = schedules.map((s) =>
+            s.id === act.payload.scheduleId && s.status === 'PENDIENTE'
+              ? {
+                  ...s,
+                  status: 'EJECUTADA' as const,
+                  executedActivityId: act.id,
+                  executedDate: act.payload.date,
+                  updatedAt: new Date().toISOString(),
+                }
+              : s
+          );
+        }
+
         if (act.localEvidence && act.localEvidence.length > 0) {
           const tempEvidences: Evidence[] = act.localEvidence.map((ev) => ({
             id: ev.id,
@@ -545,6 +625,146 @@ export function applyOutbox(
         ];
         break;
       }
+
+      case 'SCHEDULE_CREATE': {
+        const targetLot = lots.find((l) => l.id === act.payload.lotId);
+        const resolvedProducerId =
+          act.payload.producerId || targetLot?.producerId || user?.id || '';
+        const tempSchedule: LaborSchedule = {
+          id: act.id,
+          lotId: act.payload.lotId,
+          producerId: resolvedProducerId,
+          activityType: act.payload.activityType,
+          plannedDate: act.payload.plannedDate,
+          responsibleName: act.payload.responsibleName,
+          notes: act.payload.notes,
+          status: 'PENDIENTE',
+          repetitionOfScheduleId: act.payload.repetitionOfScheduleId,
+          reprogrammedFromId: act.payload.reprogrammedFromId,
+          createdBy: user?.id,
+          createdAt: new Date().toISOString(),
+        };
+        schedules = [tempSchedule, ...schedules];
+
+        // Si reprograma a una programación retrasada, la original queda cancelada en la vista
+        if (act.payload.reprogrammedFromId) {
+          schedules = schedules.map((s) =>
+            s.id === act.payload.reprogrammedFromId && s.status === 'PENDIENTE'
+              ? {
+                  ...s,
+                  status: 'CANCELADA' as const,
+                  cancelReason: 'Reprogramada por retraso',
+                  updatedAt: new Date().toISOString(),
+                }
+              : s
+          );
+        }
+        break;
+      }
+
+      case 'SCHEDULE_UPDATE': {
+        schedules = schedules.map((s) => {
+          if (s.id !== act.payload.id) return s;
+          const changes = act.payload.changes as Partial<LaborSchedule>;
+          const next: LaborSchedule = {
+            ...s,
+            ...changes,
+            updatedAt: new Date().toISOString(),
+          };
+          // Reprogramación de fecha mantiene la labor pendiente salvo cancelación explícita
+          if (changes.plannedDate && !changes.status) {
+            next.status = 'PENDIENTE';
+          }
+          return next;
+        });
+        break;
+      }
+
+      case 'SCHEDULE_DELETE': {
+        schedules = schedules.filter((s) => s.id !== act.payload.id);
+        break;
+      }
+
+      case 'CERT_REQUIREMENT_CREATE': {
+        const tempReq: CertificationRequirement = {
+          id: act.id,
+          producerId: act.payload.producerId,
+          certificationType: act.payload.certificationType,
+          requirement: act.payload.requirement,
+          status: act.payload.status ?? 'PENDIENTE',
+          notes: act.payload.notes,
+          dueDate: act.payload.dueDate,
+          createdAt: new Date().toISOString(),
+        };
+        certificationRequirements = [tempReq, ...certificationRequirements];
+        break;
+      }
+
+      case 'CERT_REQUIREMENT_UPDATE': {
+        certificationRequirements = certificationRequirements.map((r) => {
+          if (r.id !== act.payload.id) return r;
+          const changes = act.payload.changes as Partial<CertificationRequirement>;
+          const next: CertificationRequirement = {
+            ...r,
+            ...changes,
+            updatedAt: new Date().toISOString(),
+          };
+          if (changes.status === 'CUMPLIDO' && !next.completedAt) {
+            next.completedAt = new Date().toISOString();
+          }
+          if (changes.status && changes.status !== 'CUMPLIDO') {
+            next.completedAt = undefined;
+          }
+          return next;
+        });
+        break;
+      }
+
+      case 'CERT_REQUIREMENT_DELETE': {
+        certificationRequirements = certificationRequirements.filter(
+          (r) => r.id !== act.payload.id
+        );
+        break;
+      }
+
+      case 'BUYER_CONTACT_CREATE': {
+        const tempContact: BuyerContact = {
+          id: act.id,
+          producerId: act.payload.producerId,
+          lotId: act.payload.lotId,
+          companyName: act.payload.companyName,
+          contactName: act.payload.contactName,
+          phone: act.payload.phone,
+          email: act.payload.email,
+          country: act.payload.country,
+          channel: act.payload.channel,
+          origin: act.payload.origin,
+          status: act.payload.status ?? 'CONTACTADO',
+          contactDate: act.payload.contactDate,
+          notes: act.payload.notes,
+          createdAt: new Date().toISOString(),
+        };
+        buyerContacts = [tempContact, ...buyerContacts];
+        break;
+      }
+
+      case 'BUYER_CONTACT_UPDATE': {
+        buyerContacts = buyerContacts.map((b) =>
+          b.id === act.payload.id
+            ? {
+                ...b,
+                ...(act.payload.changes as Partial<BuyerContact>),
+                updatedAt: new Date().toISOString(),
+              }
+            : b
+        );
+        break;
+      }
+
+      case 'BUYER_CONTACT_DELETE': {
+        buyerContacts = buyerContacts.filter((b) => b.id !== act.payload.id);
+        break;
+      }
     }
   }
 
@@ -557,5 +777,51 @@ export function applyOutbox(
     lots,
     evidences,
     assessments: snapshot.assessments ? assessments : undefined,
+    schedules: snapshot.schedules ? schedules : undefined,
+    certificationRequirements: snapshot.certificationRequirements
+      ? certificationRequirements
+      : undefined,
+    buyerContacts: snapshot.buyerContacts ? buyerContacts : undefined,
   };
+}
+
+/**
+ * Calcula los días de retraso de una programación de labor respecto a hoy (America/Lima).
+ * Retorna 0 si está al día o ejecutada/cancelada sin retraso pendiente.
+ */
+export function computeScheduleDelayDays(
+  schedule: LaborSchedule,
+  todayKey: string
+): number {
+  if (schedule.status === 'EJECUTADA') {
+    if (!schedule.executedDate) return 0;
+    const diff = Date.parse(schedule.executedDate) - Date.parse(schedule.plannedDate);
+    return Math.max(0, Math.round(diff / 86400000));
+  }
+  if (schedule.status !== 'PENDIENTE') return 0;
+  const diff = Date.parse(todayKey) - Date.parse(schedule.plannedDate);
+  return Math.max(0, Math.round(diff / 86400000));
+}
+
+/**
+ * Estado operativo derivado de una programación de labor para control visual.
+ */
+export type ScheduleControlState =
+  | 'AL_DIA'       // Pendiente dentro de plazo
+  | 'RETRASADA'    // Pendiente con fecha programada vencida
+  | 'EJECUTADA_A_TIEMPO'
+  | 'EJECUTADA_CON_RETRASO'
+  | 'CANCELADA';
+
+export function getScheduleControlState(
+  schedule: LaborSchedule,
+  todayKey: string
+): ScheduleControlState {
+  if (schedule.status === 'CANCELADA') return 'CANCELADA';
+  if (schedule.status === 'EJECUTADA') {
+    return computeScheduleDelayDays(schedule, todayKey) > 0
+      ? 'EJECUTADA_CON_RETRASO'
+      : 'EJECUTADA_A_TIEMPO';
+  }
+  return computeScheduleDelayDays(schedule, todayKey) > 0 ? 'RETRASADA' : 'AL_DIA';
 }

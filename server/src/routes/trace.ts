@@ -46,15 +46,38 @@ traceRouter.get('/:token', async (c) => {
       const lotData = lotRes.rows[0];
 
       // 2. Obtener la línea de tiempo de labores agrícolas verificadas (excluyendo eliminadas lógicamente)
-      const actRes = await client.query(
-        `SELECT id, type, TO_CHAR(date, 'YYYY-MM-DD') as date, description,
-                specific_data as "specificData", is_audited as "isAudited",
-                created_at as "createdAt"
-         FROM activities
-         WHERE lot_id = $1 AND deleted_at IS NULL
-         ORDER BY date ASC, created_at ASC`,
-        [lotData.id]
-      );
+      // con datos de programación, responsables y control de correcciones/repeticiones
+      let actRes;
+      try {
+        actRes = await client.query(
+          `SELECT id, type, TO_CHAR(date, 'YYYY-MM-DD') as date, description,
+                  specific_data as "specificData", is_audited as "isAudited",
+                  created_at as "createdAt",
+                  TO_CHAR(scheduled_date, 'YYYY-MM-DD') as "scheduledDate",
+                  responsible_name as "responsibleName",
+                  repetition_of_activity_id as "repetitionOfActivityId",
+                  corrects_activity_id as "correctsActivityId",
+                  correction_reason as "correctionReason"
+           FROM activities
+           WHERE lot_id = $1 AND deleted_at IS NULL
+           ORDER BY date ASC, created_at ASC`,
+          [lotData.id]
+        );
+      } catch (err: any) {
+        if (err?.code === '42703' || String(err).includes('scheduled_date')) {
+          actRes = await client.query(
+            `SELECT id, type, TO_CHAR(date, 'YYYY-MM-DD') as date, description,
+                    specific_data as "specificData", is_audited as "isAudited",
+                    created_at as "createdAt"
+             FROM activities
+             WHERE lot_id = $1 AND deleted_at IS NULL
+             ORDER BY date ASC, created_at ASC`,
+            [lotData.id]
+          );
+        } else {
+          throw err;
+        }
+      }
 
       // 3. Obtener evidencias certificadas por el auditor tecnico (solo APROBADO),
       // subidas y con URL remota (excluyendo labores anuladas y uploads pendientes)
@@ -104,6 +127,88 @@ traceRouter.get('/:token', async (c) => {
         }
       }
 
+      // 5. Agregar insumos aplicados (fertilizantes, productos fitosanitarios e insumos)
+      interface PublicInput {
+        date: string;
+        activityType: string;
+        productName: string;
+        category: string;
+        dose: string;
+        activeIngredient?: string;
+        waitingPeriodDays?: number;
+      }
+      const inputs: PublicInput[] = [];
+      for (const act of actRes.rows) {
+        const sd = act.specificData || {};
+        if (act.type === 'FERTILIZACION' && sd.fertilizerName) {
+          inputs.push({
+            date: act.date,
+            activityType: act.type,
+            productName: String(sd.fertilizerName),
+            category: sd.fertilizerType === 'ORGANICO' ? 'Fertilizante orgánico' : sd.fertilizerType === 'FOLIARES' ? 'Fertilizante foliar' : 'Fertilizante químico',
+            dose: `${sd.doseKg} kg`,
+          });
+        } else if (act.type === 'SANIDAD' && sd.productName) {
+          inputs.push({
+            date: act.date,
+            activityType: act.type,
+            productName: String(sd.productName),
+            category: 'Control fitosanitario',
+            dose: String(sd.dosePerCylinder || ''),
+            activeIngredient: sd.activeIngredient ? String(sd.activeIngredient) : undefined,
+            waitingPeriodDays: typeof sd.waitingPeriodDays === 'number' ? sd.waitingPeriodDays : undefined,
+          });
+        } else if (act.type === 'APLICACION_INSUMOS' && sd.productName) {
+          inputs.push({
+            date: act.date,
+            activityType: act.type,
+            productName: String(sd.productName),
+            category: 'Insumo agrícola',
+            dose: String(sd.doseTotal || ''),
+          });
+        }
+      }
+
+      // 6. Responsables de campo identificados en las labores
+      const responsibleSet = new Map<string, number>();
+      for (const act of actRes.rows) {
+        if (act.responsibleName) {
+          const key = String(act.responsibleName).trim();
+          if (key) {
+            responsibleSet.set(key, (responsibleSet.get(key) || 0) + 1);
+          }
+        }
+      }
+      const responsibles = Array.from(responsibleSet.entries()).map(([name, count]) => ({
+        name,
+        activityCount: count,
+      }));
+
+      // 7. Última actualización de la ficha (trazabilidad viva)
+      let lastUpdate: string | null = null;
+      for (const act of actRes.rows) {
+        if (act.createdAt && (!lastUpdate || act.createdAt > lastUpdate)) {
+          lastUpdate = act.createdAt;
+        }
+      }
+
+      // 8. Certificaciones cumplidas del productor (solo estado público, sin notas internas)
+      let publicCertifications: Array<{ certificationType: string; total: number; completed: number }> = [];
+      try {
+        const certRes = await client.query(
+          `SELECT certification_type as "certificationType",
+                  count(*)::int as total,
+                  count(*) FILTER (WHERE status = 'CUMPLIDO')::int as completed
+           FROM certification_requirements
+           WHERE producer_id = $1
+           GROUP BY certification_type`,
+          [lotData.producerId]
+        );
+        publicCertifications = certRes.rows;
+      } catch {
+        // Tabla aún no migrada: las certificaciones simplemente no se publican
+      }
+
       return c.json({
         ok: true,
         traceData: {
@@ -127,6 +232,7 @@ traceRouter.get('/:token', async (c) => {
             region: 'Apurímac, Perú',
           },
           producer: {
+            name: lotData.producerName || 'Productor de Andarapa',
             community: lotData.community,
             sector: lotData.sector,
             nameInitials: lotData.producerName
@@ -143,6 +249,10 @@ traceRouter.get('/:token', async (c) => {
             totalActivities: actRes.rowCount,
             totalEvidences: evRes.rowCount,
           },
+          inputs,
+          responsibles,
+          certifications: publicCertifications,
+          lastUpdate,
           activities: actRes.rows,
           evidences: evRes.rows,
         },

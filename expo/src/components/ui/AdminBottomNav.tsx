@@ -96,6 +96,30 @@ export function AdminBottomNav({ style }: AdminBottomNavProps) {
 
   const coreSheetDestinations: SheetDestinationItem[] = [
     {
+      id: 'schedules',
+      title: 'Programación de Labores',
+      subtitle: 'Planificación, retrasos, repeticiones y correcciones',
+      iconName: 'calendar',
+      route: '/(admin)/schedules',
+      activeMatch: 'schedules',
+    },
+    {
+      id: 'market',
+      title: 'Acceso a Mercados',
+      subtitle: 'Certificaciones, compradores y oportunidades QR',
+      iconName: 'stats',
+      route: '/(admin)/market',
+      activeMatch: 'market',
+    },
+    {
+      id: 'reports',
+      title: 'Reportes y Exportación',
+      subtitle: 'Reportes por productor, parcela y lote en Excel',
+      iconName: 'spreadsheet',
+      route: '/(admin)/reports',
+      activeMatch: 'reports',
+    },
+    {
       id: 'users',
       title: 'Usuarios y Accesos',
       subtitle: 'Padrón de cuentas, credenciales y roles del sistema',
@@ -141,7 +165,10 @@ export function AdminBottomNav({ style }: AdminBottomNavProps) {
         isMoreSheetOpen ||
         pathname.includes('users') ||
         pathname.includes('research') ||
-        pathname.includes('settings')
+        pathname.includes('settings') ||
+        pathname.includes('schedules') ||
+        pathname.includes('market') ||
+        pathname.includes('reports')
       );
     }
     return false;

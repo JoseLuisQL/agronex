@@ -6,3 +6,4 @@ export * from './sync';
 export * from './validation';
 export * from './utils';
 export * from './system';
+export * from './xlsx';

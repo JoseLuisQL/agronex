@@ -21,7 +21,8 @@
     "test:functions": "bun test functions",
     "test:expo": "bun test expo",
     "migrate:passwords": "bun run --cwd server migrate:passwords",
-    "seed:admin": "bun run --cwd server seed:admin"
+    "seed:admin": "bun run --cwd server seed:admin",
+    "postinstall": "node scripts/patch-react-native-flow.cjs"
   },
   "devDependencies": {
     "@types/bun": "^1.4.2",

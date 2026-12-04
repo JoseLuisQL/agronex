@@ -32,7 +32,8 @@ export type BadgeVariant =
   | 'harvest'
   | 'brand'
   | 'pruning'
-  | 'irrigation';
+  | 'irrigation'
+  | 'info';
 
 export type BadgeSize = 'sm' | 'md' | 'lg';
 
@@ -130,6 +131,12 @@ function getBadgeColors(variant: BadgeVariant, colors: ThemeColors, isDark: bool
         bg: colors.pruningSoft,
         border: colors.borderStrong,
         text: colors.pruning,
+      };
+    case 'info':
+      return {
+        bg: colors.syncingSoft || colors.primarySoft,
+        border: colors.borderStrong,
+        text: colors.syncing || colors.primary,
       };
     case 'irrigation':
       return {
