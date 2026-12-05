@@ -22,5 +22,6 @@ export * from './Form';
 export * from './AdminBottomNav';
 export * from './GpsAccuracyChip';
 export * from './TourTarget';
+export * from './GuideSteps';
 export * from '../WeatherCard';
 

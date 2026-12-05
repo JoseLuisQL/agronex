@@ -748,6 +748,113 @@ describe('Escritor XLSX de Reportes: buildXlsxFile', () => {
     expect(() => buildXlsxFile([])).toThrow();
   });
 
+  // -----------------------------------------------------------
+  // Utilidades de validación profunda del paquete OOXML.
+  // Estas pruebas existen porque el typo `standalone="yes?>` en
+  // _rels/.rels corrompía el archivo para Excel aunque el ZIP
+  // era válido y las cadenas estaban presentes (regresión real).
+  // -----------------------------------------------------------
+  const readZipEntries = (bytes: Uint8Array): Map<string, string> => {
+    const entries = new Map<string, string>();
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let pos = 0;
+    while (pos + 4 <= bytes.length) {
+      const sig = view.getUint32(pos, true);
+      if (sig !== 0x04034b50) break; // fin de entradas locales
+      const compSize = view.getUint32(pos + 18, true);
+      const nameLen = view.getUint16(pos + 26, true);
+      const extraLen = view.getUint16(pos + 28, true);
+      const name = new TextDecoder().decode(bytes.slice(pos + 30, pos + 30 + nameLen));
+      const dataStart = pos + 30 + nameLen + extraLen;
+      entries.set(name, new TextDecoder().decode(bytes.slice(dataStart, dataStart + compSize)));
+      pos = dataStart + compSize;
+    }
+    return entries;
+  };
+
+  const validateWellFormedXml = (xml: string): string[] => {
+    const problems: string[] = [];
+    if (!xml.startsWith('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')) {
+      problems.push('declaración XML ausente o malformada');
+    }
+    const tagRe = /<(\/?)([A-Za-z_][A-Za-z0-9_.:\-]*)((?:\s+[A-Za-z_][A-Za-z0-9_.:\-]*(?:\s*=\s*"[^"]*")?)*)\s*(\/?)>/g;
+    const stack: string[] = [];
+    let cursor = xml.indexOf('?>') + 2;
+    let match: RegExpExecArray | null;
+    let lastIndex = cursor;
+    tagRe.lastIndex = cursor;
+    while ((match = tagRe.exec(xml)) !== null) {
+      const between = xml.slice(lastIndex, match.index);
+      if (between.includes('<')) {
+        problems.push(`carácter < sin escapar cerca de la posición ${match.index}`);
+      }
+      const [, closing, tagName, , selfClose] = match;
+      if (closing === '/') {
+        const expected = stack.pop();
+        if (expected !== tagName) {
+          problems.push(`etiqueta de cierre </${tagName}> no balanceada (esperaba ${expected ?? 'ninguna'})`);
+        }
+      } else if (selfClose !== '/') {
+        stack.push(tagName);
+      }
+      lastIndex = tagRe.lastIndex;
+    }
+    if (stack.length > 0) {
+      problems.push(`etiquetas sin cerrar: ${stack.join(', ')}`);
+    }
+    return problems;
+  };
+
+  it('toda parte XML del paquete OOXML está bien formada según el estándar (regresión Excel)', () => {
+    const bytes = buildXlsxFile([
+      { name: 'Productores', rows: [['DNI', 'Nombre'], ['20000002', 'Fortunato Quispe']] },
+      { name: 'Matriz', rows: [['VI', 'VD'], [11, 24]] },
+    ]);
+    const entries = readZipEntries(bytes);
+
+    const requiredParts = [
+      '[Content_Types].xml',
+      '_rels/.rels',
+      'xl/workbook.xml',
+      'xl/_rels/workbook.xml.rels',
+      'xl/worksheets/sheet1.xml',
+      'xl/worksheets/sheet2.xml',
+    ];
+    for (const part of requiredParts) {
+      expect(entries.has(part)).toBe(true);
+    }
+
+    for (const [partName, xml] of entries.entries()) {
+      const problems = validateWellFormedXml(xml);
+      expect(`parte ${partName}: ${problems.join('; ')}`).toBe(`parte ${partName}: `);
+    }
+  });
+
+  it('la declaración XML raíz de relaciones está completa con comillas balanceadas', () => {
+    const bytes = buildXlsxFile([{ name: 'Hoja', rows: [['A']] }]);
+    const entries = readZipEntries(bytes);
+    const rootRels = entries.get('_rels/.rels') || '';
+    expect(rootRels.startsWith('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')).toBe(true);
+    expect(rootRels).toContain('<Relationship');
+    expect(rootRels.trim().endsWith('</Relationships>')).toBe(true);
+  });
+
+  it('el workbook referencia cada hoja con rId consistente en workbook.xml.rels', () => {
+    const bytes = buildXlsxFile([
+      { name: 'Uno', rows: [['A']] },
+      { name: 'Dos', rows: [['B']] },
+      { name: 'Tres', rows: [['C']] },
+    ]);
+    const entries = readZipEntries(bytes);
+    const workbook = entries.get('xl/workbook.xml') || '';
+    const rels = entries.get('xl/_rels/workbook.xml.rels') || '';
+    for (let i = 1; i <= 3; i++) {
+      expect(workbook).toContain(`r:id="rId${i}"`);
+      expect(rels).toContain(`Id="rId${i}"`);
+      expect(rels).toContain(`Target="worksheets/sheet${i}.xml"`);
+    }
+  });
+
   it('el tamaño del archivo crece de forma razonable con reportes de 8 hojas', () => {
     const sheets = Array.from({ length: 8 }, (_, i) => ({
       name: `Hoja${i + 1}`,

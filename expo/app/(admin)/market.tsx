@@ -22,6 +22,7 @@ import {
   Button,
   Header,
   StatCard,
+  GuideStrip,
   useToast,
 } from '../../src/components';
 import { CalligraphRNText as Text } from '../../src/components/ui';
@@ -135,6 +136,24 @@ export default function MarketScreen() {
     if (selectedProducerId === 'TODOS') return requirements;
     return requirements.filter((r) => r.producerId === selectedProducerId);
   }, [requirements, selectedProducerId]);
+
+  // Progreso por tipo de certificacion para la visualizacion guiada
+  const certProgressByType = useMemo(() => {
+    const grouped = new Map<string, { total: number; completed: number }>();
+    for (const req of filteredRequirements) {
+      const entry = grouped.get(req.certificationType) || { total: 0, completed: 0 };
+      entry.total += 1;
+      if (req.status === 'CUMPLIDO') entry.completed += 1;
+      grouped.set(req.certificationType, entry);
+    }
+    return Array.from(grouped.entries()).map(([type, data]) => ({
+      type: type as CertificationType,
+      total: data.total,
+      completed: data.completed,
+      percent: Math.round((data.completed / data.total) * 100),
+    }));
+  }, [filteredRequirements]);
+
 
   const filteredBuyers = useMemo(() => {
     if (selectedProducerId === 'TODOS') return buyerContacts;
@@ -272,6 +291,26 @@ export default function MarketScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.webWrapper, isDesktop && styles.webWrapperDesktop]}>
+          <GuideStrip
+            steps={[
+              {
+                icon: 'shield-check',
+                title: 'Requisitos de certificación',
+                description: 'Registre lo que falta por cumplir y marque el avance hasta completarlo.',
+              },
+              {
+                icon: 'users',
+                title: 'Registre compradores',
+                description: 'Anote cada empresa contactada y de dónde vino la oportunidad.',
+              },
+              {
+                icon: 'qr-code',
+                title: 'Mida el efecto del QR',
+                description: 'El sistema cuenta las oportunidades que llegaron gracias al escaneo del código.',
+              },
+            ]}
+          />
+
           {/* KPIs comerciales */}
           <View style={isDesktop ? styles.statsGridDesktop : styles.statsGrid}>
             <StatCard
@@ -448,6 +487,34 @@ export default function MarketScreen() {
                   <Button title="Guardar Requisito" variant="primary" size="sm" iconName="check" onPress={handleCreateRequirement} />
                   <Button title="Cerrar" variant="ghost" size="sm" onPress={() => setShowCertForm(false)} />
                 </View>
+              </View>
+            )}
+
+            {certProgressByType.length > 0 && (
+              <View style={styles.certProgressList}>
+                {certProgressByType.map((cp) => (
+                  <View key={cp.type} style={styles.certProgressItem}>
+                    <View style={styles.certProgressHeader}>
+                      <Text style={[styles.certProgressLabel, { color: colors.text }]}>
+                        {CERT_TYPES.find((t) => t.key === cp.type)?.label || cp.type}
+                      </Text>
+                      <Text style={[styles.certProgressCount, { color: colors.textSecondary }]}>
+                        {cp.completed} de {cp.total} cumplidos
+                      </Text>
+                    </View>
+                    <View style={[styles.certProgressTrack, { backgroundColor: colors.border }]}>
+                      <View
+                        style={[
+                          styles.certProgressFill,
+                          {
+                            backgroundColor: cp.percent === 100 ? colors.primary : colors.harvest,
+                            width: `${cp.percent}%`,
+                          },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                ))}
               </View>
             )}
 
@@ -808,6 +875,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  certProgressList: {
+    gap: 10,
+    marginBottom: 4,
+  },
+  certProgressItem: {
+    gap: 4,
+  },
+  certProgressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  certProgressLabel: {
+    fontFamily: Fonts.heading,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  certProgressCount: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+  },
+  certProgressTrack: {
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  certProgressFill: {
+    height: 8,
+    borderRadius: 4,
   },
   sectionTitleRow: {
     flexDirection: 'row',

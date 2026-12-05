@@ -21,6 +21,7 @@ import {
   Button,
   Header,
   StatCard,
+  GuideStrip,
   useToast,
 } from '../../src/components';
 import { CalligraphRNText as Text } from '../../src/components/ui';
@@ -215,6 +216,26 @@ export default function SchedulesScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.webWrapper, isDesktop && styles.webWrapperDesktop]}>
+          <GuideStrip
+            steps={[
+              {
+                icon: 'calendar',
+                title: 'Programe la labor',
+                description: 'Defina qué se hará, en qué lote, cuándo y quién es responsable.',
+              },
+              {
+                icon: 'user',
+                title: 'El productor ejecuta',
+                description: 'En campo registra la labor real desde su aplicación.',
+              },
+              {
+                icon: 'clock',
+                title: 'Controle el cumplimiento',
+                description: 'El sistema compara fechas y muestra retrasos, repeticiones y correcciones.',
+              },
+            ]}
+          />
+
           {/* KPIs de control operativo */}
           <View style={isDesktop ? styles.statsGridDesktop : styles.statsGrid}>
             <StatCard
@@ -256,8 +277,13 @@ export default function SchedulesScreen() {
                   Nueva Labor Programada
                 </Text>
               </View>
+              <Text style={[styles.formGuideText, { color: colors.textSecondary }]}>
+                Complete los 4 campos en orden: primero el lote, luego el tipo de labor, la fecha en que
+                debería ejecutarse y el responsable. Al guardar, el productor verá la programación en su
+                aplicación de inmediato.
+              </Text>
 
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Lote:</Text>
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>1. ¿En qué lote se hará la labor?</Text>
               <View style={styles.chipsRow}>
                 {lots.slice(0, 8).map((lot) => {
                   const isSel = formLotId === lot.id;
@@ -284,7 +310,7 @@ export default function SchedulesScreen() {
                 })}
               </View>
 
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Tipo de labor:</Text>
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>2. ¿Qué tipo de labor se programará?</Text>
               <View style={styles.chipsRow}>
                 {ACTIVITY_TYPES.map((t) => {
                   const isSel = formType === t.key;
@@ -312,7 +338,7 @@ export default function SchedulesScreen() {
               </View>
 
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                Fecha programada (AAAA-MM-DD):
+                3. ¿Para qué día se programa? (AAAA-MM-DD)
               </Text>
               <TextInput
                 style={[
@@ -327,7 +353,7 @@ export default function SchedulesScreen() {
                 accessibilityLabel="Fecha programada"
               />
 
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Responsable designado:</Text>
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>4. ¿Quién será el responsable de ejecutarla?</Text>
               <TextInput
                 style={[
                   styles.textInput,
@@ -412,9 +438,21 @@ export default function SchedulesScreen() {
           {filteredSchedules.length === 0 && (
             <Card style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Icon name="calendar" size={28} color={colors.textMuted} />
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                No hay labores programadas en este estado. Use el botón Programar para planificar el campo.
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                {statusFilter === 'TODAS' ? 'Aún no hay labores programadas' : 'Nada en este estado'}
               </Text>
+              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                {statusFilter === 'TODAS'
+                  ? 'Empiece programando la primera labor: elija el lote, la fecha y el responsable. El productor la verá en su aplicación al instante.'
+                  : 'No hay programaciones en este estado. Pruebe con otro filtro o programe una nueva labor.'}
+              </Text>
+              <Button
+                title="Programar la primera labor"
+                variant="primary"
+                size="sm"
+                icon={<Icon name="add" size={14} color={colors.onPrimary} />}
+                onPress={() => setShowForm(true)}
+              />
             </Card>
           )}
 
@@ -693,6 +731,17 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     alignItems: 'center',
     gap: 8,
+  },
+  emptyTitle: {
+    fontFamily: Fonts.heading,
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  formGuideText: {
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    lineHeight: 17,
   },
   emptyText: {
     fontFamily: Fonts.body,
