@@ -154,6 +154,17 @@ export default function ParcelsScreen() {
     };
   }, [parcels, lots]);
 
+  const lotsByParcelId = useMemo(() => {
+    const map = new Map<string, typeof lots>();
+    for (const lot of lots) {
+      if (lot.status === 'ELIMINADO_LOGICO') continue;
+      const arr = map.get(lot.parcelId) || [];
+      arr.push(lot);
+      map.set(lot.parcelId, arr);
+    }
+    return map;
+  }, [lots]);
+
   const handleCreateParcelInline = () => {
     setFormError(null);
 
@@ -792,9 +803,7 @@ export default function ParcelsScreen() {
                     const areaHa = (parcel.totalAreaM2 / 10000).toFixed(2);
                     const irrigationLabel =
                       IRRIGATION_LABELS[parcel.irrigationType] || parcel.irrigationType;
-                    const parcelLots = lots.filter(
-                      (l) => l.parcelId === parcel.id && l.status !== 'ELIMINADO_LOGICO'
-                    );
+                    const parcelLots = lotsByParcelId.get(parcel.id) || [];
                     const primaryLotCode = parcelLots[0]?.code;
                     const extraLotsCount = Math.max(0, parcelLots.length - 1);
                     const isInactive = parcel.status === 'INACTIVA';
@@ -929,9 +938,7 @@ export default function ParcelsScreen() {
                 const irrigationLabel =
                   IRRIGATION_LABELS[parcel.irrigationType] || parcel.irrigationType;
 
-                const parcelLots = lots.filter(
-                  (l) => l.parcelId === parcel.id && l.status !== 'ELIMINADO_LOGICO'
-                );
+                const parcelLots = lotsByParcelId.get(parcel.id) || [];
                 const primaryLotCode = parcelLots[0]?.code;
                 const extraLotsCount = Math.max(0, parcelLots.length - 1);
                 const isInactive = parcel.status === 'INACTIVA';

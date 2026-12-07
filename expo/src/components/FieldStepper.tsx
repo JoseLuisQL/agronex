@@ -118,14 +118,20 @@ export function FieldStepper({
         </TouchableOpacity>
 
         <View style={styles.valueDisplay}>
-          <Text style={[styles.valueNumber, { color: colors.text }]}>
+          <Text
+            style={[styles.valueNumber, { color: colors.text }]}
+            numberOfLines={1}
+          >
             <CalligraphInline variant="number" animation="snappy">
               {`${value} ${formatUnitLabel(value, unit)}`}
             </CalligraphInline>
           </Text>
           {helperText ? (
-            <Text style={[styles.helperInline, { color: colors.textSecondary }]}>
-              ({helperText})
+            <Text
+              style={[styles.helperInline, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
+              {helperText}
             </Text>
           ) : null}
         </View>
@@ -135,7 +141,7 @@ export function FieldStepper({
             styles.stepBtn,
             styles.stepBtnRight,
             {
-              backgroundColor: colors.primarySoft,
+              backgroundColor: colors.surfaceSubtle,
               borderLeftColor: colors.border,
             },
             isMax && styles.stepBtnDisabled,
@@ -149,7 +155,7 @@ export function FieldStepper({
           <Icon
             name="plus"
             size={18}
-            color={isMax ? colors.textMuted : colors.primary}
+            color={isMax ? colors.textMuted : colors.text}
           />
         </TouchableOpacity>
       </View>
@@ -168,15 +174,14 @@ const styles = StyleSheet.create({
   },
   stepperBox: {
     flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: Radius.md,
+    alignItems: 'stretch',
+    borderRadius: Radius.lg,
     borderWidth: 1,
     overflow: 'hidden',
-    minHeight: 48,
+    minHeight: 56,
   },
   stepBtn: {
-    width: 56,
-    minHeight: 48,
+    width: 64,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -191,12 +196,12 @@ const styles = StyleSheet.create({
   },
   valueDisplay: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'baseline',
+    flexDirection: 'column',
+    alignItems: 'center',
     justifyContent: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-    paddingHorizontal: Spacing.sm,
+    gap: 1,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
   },
   valueNumber: {
     fontFamily: Fonts.mono,

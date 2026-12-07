@@ -3,7 +3,7 @@
 // Diseñado para agricultores: botones de un solo toque con iconos claros y texto comprensible.
 // Adaptado dinámicamente al tema activo (Light/Dark) - Altura táctil mínima de 48px - Cero emojis.
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   TouchableOpacity,
@@ -55,6 +55,7 @@ export function FieldChipGroup({
   style,
 }: FieldChipGroupProps) {
   const { colors } = useTheme();
+  const [gridWidth, setGridWidth] = useState(0);
 
   return (
     <View style={[styles.container, style]}>
@@ -75,10 +76,25 @@ export function FieldChipGroup({
           columns === 1 && styles.gridCol1,
           columns === 3 && styles.gridCol3,
         ]}
+        onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}
       >
         {options.map((opt) => {
           const isSelected = opt.key === selectedKey;
           const resolvedIcon = (opt.semanticIcon || opt.iconName) as SemanticIconName | undefined;
+
+          // Reajuste automatico e inteligente: mide el ancho real del chip y escala
+          // la fuente para que la etiqueta SIEMPRE quepa completa (web + nativo).
+          const cols = columns === 1 ? 1 : columns === 3 ? 3 : 2;
+          const chipWidth = gridWidth > 0 ? (gridWidth - 6 * (cols - 1)) / cols : 170;
+          const reservedWidth =
+            24 + // padding horizontal del chip
+            (resolvedIcon ? 15 + 8 : 0) + // icono + gap
+            (isSelected ? 14 + 8 : 0) + // check + gap
+            8; // margen de seguridad
+          const availWidth = Math.max(48, chipWidth - reservedWidth);
+          const estimatedTextWidth = opt.label.length * 8.6; // fuente display amplia a 14px
+          const fontScale = Math.min(1, availWidth / Math.max(1, estimatedTextWidth));
+          const dynamicFontSize = Math.max(10, Math.floor(14 * fontScale * 10) / 10);
 
           return (
             <TouchableOpacity
@@ -112,7 +128,10 @@ export function FieldChipGroup({
                 <Text
                   style={[
                     styles.chipText,
-                    { color: isSelected ? colors.primary : colors.text },
+                    {
+                      color: isSelected ? colors.primary : colors.text,
+                      fontSize: dynamicFontSize,
+                    },
                   ]}
                   numberOfLines={1}
                 >
@@ -124,7 +143,7 @@ export function FieldChipGroup({
                       styles.chipSubText,
                       { color: colors.textMuted },
                     ]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
                     {opt.subLabel}
                   </Text>
@@ -178,13 +197,13 @@ const styles = StyleSheet.create({
   chip: {
     flex: 1,
     minWidth: '47%',
-    minHeight: 44,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: Radius.md,
-    borderWidth: 1,
+    paddingVertical: 10,
+    borderRadius: Radius.lg,
+    borderWidth: 1.5,
     gap: 8,
   },
   chipFull: {
@@ -192,10 +211,11 @@ const styles = StyleSheet.create({
   },
   textCol: {
     flex: 1,
+    flexShrink: 1,
   },
   chipText: {
     fontFamily: Fonts.heading,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
   },
   chipSubText: {

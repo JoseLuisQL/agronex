@@ -727,7 +727,7 @@ export default function RegisterActivityScreen() {
 
   // PASO 1: DÓNDE Y CUÁNDO TRABAJASTE
   const renderStep1 = () => (
-    <Card style={styles.sectionCard} variant="outlined">
+    <Card style={styles.sectionCard} variant="flat">
       <View style={styles.sectionHeaderRow}>
         <View style={[styles.stepBadge, { backgroundColor: colors.primary }]}>
           <Text style={[styles.stepBadgeText, { color: colors.onPrimary }]}>1</Text>
@@ -759,7 +759,12 @@ export default function RegisterActivityScreen() {
           </View>
           <View style={styles.lotMetaCol}>
             <View style={styles.lotCodeRow}>
-              <Text style={[styles.lotCode, { color: colors.text }]}>
+              <Text
+                style={[styles.lotCode, { color: colors.text }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
                 {activeLot?.code || 'LOTE-AND-001'}
               </Text>
               <Badge variant="success" size="sm" label="HASS" />
@@ -776,6 +781,7 @@ export default function RegisterActivityScreen() {
             {
               backgroundColor: colors.surface,
               borderColor: colors.border,
+              alignSelf: 'flex-end',
             },
           ]}
           onPress={() => {
@@ -1119,7 +1125,7 @@ export default function RegisterActivityScreen() {
 
   // PASO 2: QUÉ TRABAJO HICISTE HOY
   const renderStep2 = () => (
-    <Card style={styles.sectionCard} variant="outlined">
+    <Card style={styles.sectionCard} variant="flat">
       <View style={styles.sectionHeaderRow}>
         <View style={[styles.stepBadge, { backgroundColor: colors.primary }]}>
           <Text style={[styles.stepBadgeText, { color: colors.onPrimary }]}>2</Text>
@@ -1164,7 +1170,7 @@ export default function RegisterActivityScreen() {
               >
                 <Icon
                   name={item.iconName}
-                  size={16}
+                  size={22}
                   color={isSelected ? colors.onPrimary : colors.textSecondary}
                 />
               </View>
@@ -1176,6 +1182,8 @@ export default function RegisterActivityScreen() {
                     { color: isSelected ? colors.primary : colors.text },
                   ]}
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
                 >
                   {item.title}
                 </Text>
@@ -1184,7 +1192,7 @@ export default function RegisterActivityScreen() {
                     styles.laborSub,
                     { color: colors.textMuted },
                   ]}
-                  numberOfLines={1}
+                  numberOfLines={2}
                 >
                   {item.sub}
                 </Text>
@@ -1242,7 +1250,7 @@ export default function RegisterActivityScreen() {
 
   // PASO 3: CUÁNTO Y CÓMO LO HICISTE
   const renderStep3 = () => (
-    <Card style={styles.sectionCard} variant="outlined">
+    <Card style={styles.sectionCard} variant="flat">
       <View style={styles.sectionHeaderRow}>
         <View style={[styles.stepBadge, { backgroundColor: colors.primary }]}>
           <Text style={[styles.stepBadgeText, { color: colors.onPrimary }]}>3</Text>
@@ -1279,6 +1287,7 @@ export default function RegisterActivityScreen() {
             ]}
             selectedKey={harvestDestiny}
             onSelect={(k) => setHarvestDestiny(k as any)}
+            columns={1}
           />
 
           {harvestDestiny === 'EXPORTACION' && (
@@ -1318,6 +1327,7 @@ export default function RegisterActivityScreen() {
             ]}
             selectedKey={irrigationMethod}
             onSelect={(k) => setIrrigationMethod(k as any)}
+            columns={1}
           />
 
           <FieldChipGroup
@@ -1541,7 +1551,7 @@ export default function RegisterActivityScreen() {
 
   // PASO 4: FOTOS DEL TRABAJO (OPCIONAL) Y GUARDAR
   const renderStep4 = () => (
-    <Card style={styles.sectionCard} variant="outlined">
+    <Card style={styles.sectionCard} variant="flat">
       <View style={styles.sectionHeaderRow}>
         <View style={[styles.stepBadge, { backgroundColor: colors.primary }]}>
           <Text style={[styles.stepBadgeText, { color: colors.onPrimary }]}>4</Text>
@@ -1610,9 +1620,8 @@ export default function RegisterActivityScreen() {
               style={[
                 styles.liveSummaryMetricCell,
                 idx > 0 && {
-                  borderLeftWidth: 1,
-                  borderLeftColor: colors.border,
-                  paddingLeft: 10,
+                  borderTopWidth: 1,
+                  borderTopColor: colors.border,
                 },
               ]}
             >
@@ -1790,8 +1799,37 @@ export default function RegisterActivityScreen() {
       {/* Pie de Navegación y Guardado del Paso 4 */}
       <TourTarget id="prod-wizard-footer" padding={6} radius={14}>
         <View style={[styles.wizardFooterCol, { borderTopColor: colors.border }]}>
+<TouchableOpacity
+              style={[
+                styles.saveHeroBtn,
+                {
+                  backgroundColor: isCurrentDateValid ? colors.primary : colors.surfaceSubtle,
+                  borderColor: isCurrentDateValid ? colors.primaryDark : colors.border,
+                },
+              ]}
+              onPress={() => handleSubmit(false)}
+              disabled={!isCurrentDateValid}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Guardar este trabajo"
+            >
+            <Icon
+                name="check"
+                size={18}
+                color={isCurrentDateValid ? colors.onPrimary : colors.textMuted}
+              />
+            <Text
+                style={[
+                  styles.saveHeroBtnText,
+                  { color: isCurrentDateValid ? colors.onPrimary : colors.textMuted },
+                ]}
+            >
+                Guardar este Trabajo
+            </Text>
+            </TouchableOpacity>
+
           <View style={styles.wizardFooterRow}>
-            <TouchableOpacity
+<TouchableOpacity
               style={[
                 styles.backBtn,
                 {
@@ -1808,39 +1846,10 @@ export default function RegisterActivityScreen() {
               <Text style={[styles.backBtnText, { color: colors.text }]}>Atrás</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[
-                styles.saveHeroBtn,
-                {
-                  backgroundColor: isCurrentDateValid ? colors.primary : colors.surfaceSubtle,
-                  borderColor: isCurrentDateValid ? colors.primaryDark : colors.border,
-                },
-              ]}
-              onPress={() => handleSubmit(false)}
-              disabled={!isCurrentDateValid}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel="Guardar este trabajo"
-            >
-              <Icon
-                name="check"
-                size={18}
-                color={isCurrentDateValid ? colors.onPrimary : colors.textMuted}
-              />
-              <Text
-                style={[
-                  styles.saveHeroBtnText,
-                  { color: isCurrentDateValid ? colors.onPrimary : colors.textMuted },
-                ]}
-              >
-                Guardar este Trabajo
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <TouchableOpacity
+<TouchableOpacity
             style={[
               styles.saveSecondaryBtn,
+                styles.saveSecondaryBtnFlex,
               {
                 backgroundColor: colors.surfaceSubtle,
                 borderColor: colors.border,
@@ -1850,14 +1859,14 @@ export default function RegisterActivityScreen() {
             disabled={!isCurrentDateValid}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Guardar y anotar otro trabajo"
+            accessibilityLabel="Guardar y anotar otro"
           >
             <Icon name="plus" size={16} color={colors.primary} />
             <Text style={[styles.saveSecondaryBtnText, { color: colors.primary }]}>
-              Guardar y anotar otro trabajo
+              Guardar y anotar otro
             </Text>
           </TouchableOpacity>
-        </View>
+          </View>        </View>
       </TourTarget>
     </Card>
   );
@@ -1913,20 +1922,33 @@ export default function RegisterActivityScreen() {
                       accessibilityState={{ selected: isActive }}
                       accessibilityLabel={`Paso ${item.step}: ${item.shortLabel}`}
                     >
-                      {isCompleted ? (
-                        <Icon name="check" size={12} color={colors.primary} />
-                      ) : (
-                        <Text
-                          style={[
-                            styles.wizardTabNum,
-                            {
-                              color: isActive ? colors.onPrimary : colors.textSecondary,
-                            },
-                          ]}
-                        >
-                          {item.step}.
-                        </Text>
-                      )}
+                      <View
+                        style={[
+                          styles.wizardTabCircle,
+                          {
+                            backgroundColor: isActive
+                              ? colors.onPrimary
+                              : isCompleted
+                              ? colors.primary
+                              : colors.surfaceSubtle,
+                          },
+                        ]}
+                      >
+                        {isCompleted ? (
+                          <Icon name="check" size={11} color={colors.onPrimary} />
+                        ) : (
+                          <Text
+                            style={[
+                              styles.wizardTabNum,
+                              {
+                                color: isActive ? colors.primary : colors.textSecondary,
+                              },
+                            ]}
+                          >
+                            {item.step}
+                          </Text>
+                        )}
+                      </View>
                       <Text
                         style={[
                           styles.wizardTabLabel,
@@ -2165,7 +2187,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
-    paddingBottom: 64,
+    paddingBottom: 120,
     alignItems: 'center',
   },
   contentDesktop: {
@@ -2178,36 +2200,45 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   wizardStepperBar: {
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    padding: 6,
+    borderRadius: Radius.lg,
+    borderWidth: 0,
+    padding: 8,
   },
   wizardTabsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   wizardTab: {
     flex: 1,
-    minHeight: 40,
-    flexDirection: 'row',
+    minHeight: 52,
+    flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    paddingHorizontal: 6,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
+    paddingHorizontal: 2,
+    paddingVertical: 8,
+    borderRadius: Radius.md,
+    borderWidth: 0,
+  },
+  wizardTabCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   wizardTabNum: {
     fontFamily: Fonts.mono,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   wizardTabLabel: {
     fontFamily: Fonts.heading,
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '700',
+    textAlign: 'center',
   },
   contextStrip: {
     marginTop: 6,
@@ -2243,8 +2274,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   sectionCard: {
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
+    borderRadius: Radius.xl,
+    padding: Spacing.lg,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -2253,32 +2284,32 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   stepBadge: {
-    width: 24,
-    height: 24,
+    width: 32,
+    height: 32,
     borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepBadgeText: {
-    fontFamily: Fonts.mono,
-    fontSize: 12,
+    fontFamily: Fonts.heading,
+    fontSize: 14,
     fontWeight: '700',
-    fontVariant: ['tabular-nums'],
   },
   sectionHeaderCol: {
     flex: 1,
   },
   sectionTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: '700',
+    lineHeight: 24,
   },
   lotBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: Radius.md,
-    padding: Spacing.sm,
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 10,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
     borderWidth: 1,
   },
   lotLeft: {
@@ -2366,8 +2397,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 1,
+    maxWidth: '100%',
   },
   validationTextOk: {
+    flexShrink: 1,
     fontFamily: Fonts.body,
     fontSize: 12,
     fontWeight: '600',
@@ -2376,8 +2410,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 1,
+    maxWidth: '100%',
   },
   validationTextErr: {
+    flexShrink: 1,
     fontFamily: Fonts.body,
     fontSize: 12,
     fontWeight: '700',
@@ -2385,41 +2422,42 @@ const styles = StyleSheet.create({
 
   // Cuadrícula de labores en 2 columnas limpias
   laborsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'column',
+    gap: 10,
   },
   laborBtn: {
-    flexBasis: '47%',
-    flexGrow: 1,
+    alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: Radius.md,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    gap: 8,
-    minHeight: 54,
+    borderWidth: 1.5,
+    borderRadius: Radius.lg,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    gap: 12,
+    minHeight: 64,
   },
   laborIconWrap: {
-    width: 30,
-    height: 30,
-    borderRadius: Radius.sm,
+    width: 44,
+    height: 44,
+    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   laborTextCol: {
     flex: 1,
+    flexShrink: 1,
   },
   laborTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
+    flexShrink: 1,
   },
   laborSub: {
     fontFamily: Fonts.body,
-    fontSize: 11,
-    marginTop: 1,
+    fontSize: 12,
+    marginTop: 2,
+    lineHeight: 16,
   },
 
   detailsGap: {
@@ -2528,6 +2566,8 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.heading,
     fontSize: 13,
     fontWeight: '700',
+    flexShrink: 1,
+    textAlign: 'center',
   },
 
   // Barra de Navegación por Pasos (Atrás / Continuar)
@@ -2554,11 +2594,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
+    minHeight: 52,
     paddingHorizontal: 16,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    gap: 6,
+    borderRadius: Radius.pill,
+    borderWidth: 0,
+    gap: 4,
   },
   backBtnText: {
     fontFamily: Fonts.heading,
@@ -2570,10 +2610,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
+    minHeight: 52,
     paddingHorizontal: 20,
-    borderRadius: Radius.md,
-    borderWidth: 1,
+    borderRadius: Radius.pill,
+    borderWidth: 0,
     gap: 8,
   },
   nextBtnFull: {
@@ -2630,16 +2670,18 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   liveSummaryMetricsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'column',
+    alignItems: 'stretch',
     borderTopWidth: 1,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 10,
-    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 2,
   },
   liveSummaryMetricCell: {
-    flex: 1,
-    gap: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 9,
+    gap: 12,
   },
   liveSummaryMetricLabel: {
     fontFamily: Fonts.body,
@@ -2651,31 +2693,40 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
+    flexShrink: 1,
+    textAlign: 'right',
   },
   saveHeroBtn: {
-    flex: 1,
+    alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
-    paddingHorizontal: 16,
-    borderRadius: Radius.md,
-    borderWidth: 1,
+    minHeight: 52,
+    paddingHorizontal: 12,
+    borderRadius: Radius.pill,
+    borderWidth: 0,
     gap: 8,
   },
   saveHeroBtnText: {
     fontFamily: Fonts.heading,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
+    flexShrink: 1,
+    textAlign: 'center',
   },
   saveSecondaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
-    borderRadius: Radius.md,
-    borderWidth: 1,
+    minHeight: 48,
+    borderRadius: Radius.pill,
+    borderWidth: 0,
     gap: 6,
+  },
+  saveSecondaryBtnFlex: {
+    flex: 1,
+    flexShrink: 1,
+    paddingHorizontal: 8,
   },
   saveSecondaryBtnText: {
     fontFamily: Fonts.heading,

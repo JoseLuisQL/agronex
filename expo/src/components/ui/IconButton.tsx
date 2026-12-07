@@ -101,7 +101,7 @@ function getVariantColors(
         hoverBg: colors.primaryDark,
         border: colors.primaryDark,
         hoverBorder: colors.primaryDark,
-        iconColor: '#FFFFFF',
+        iconColor: colors.onPrimary,
         borderWidth: 1,
       };
     case 'secondary':
@@ -119,7 +119,7 @@ function getVariantColors(
         hoverBg: colors.tertiaryDark,
         border: colors.tertiaryDark,
         hoverBorder: colors.tertiaryDark,
-        iconColor: '#FFFFFF',
+        iconColor: colors.onPrimary,
         borderWidth: 1,
       };
     case 'danger':
@@ -128,7 +128,7 @@ function getVariantColors(
         hoverBg: isDark ? '#DC2626' : '#991B1B',
         border: isDark ? '#DC2626' : '#991B1B',
         hoverBorder: isDark ? '#DC2626' : '#991B1B',
-        iconColor: '#FFFFFF',
+        iconColor: colors.onPrimary,
         borderWidth: 1,
       };
     case 'outline':
