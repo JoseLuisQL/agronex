@@ -18,6 +18,17 @@ import type {
 } from '../../../packages/contracts/src';
 import { getTodayLimaKey } from '../../../packages/contracts/src';
 
+function parseEvidenceAttachmentsJson(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw !== 'string') return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Consulta de programaciones de labores con resiliencia ante bases de datos
  * aún no migradas (error 42P01 tabla inexistente): retorna arreglo vacío
@@ -60,7 +71,11 @@ async function queryCertificationRequirementsSafely(
   try {
     const rows = await client.query(
       `SELECT id, producer_id as "producerId", certification_type as "certificationType",
-              requirement, status, notes,
+              certification_product as "certificationProduct", institution,
+              catalog_item_id as "catalogItemId", catalog_version as "catalogVersion",
+              requirement_code as "requirementCode", requirement,
+              is_mandatory as "isMandatory", evidence_required as "evidenceRequired",
+              evidence_attachments as "evidenceAttachments", status, notes,
               TO_CHAR(due_date, 'YYYY-MM-DD') as "dueDate",
               completed_at as "completedAt", created_at as "createdAt", updated_at as "updatedAt"
        FROM certification_requirements
@@ -68,7 +83,10 @@ async function queryCertificationRequirementsSafely(
        ORDER BY created_at DESC`,
       values
     );
-    return rows.rows as CertificationRequirement[];
+    return rows.rows.map((row: Record<string, unknown>) => ({
+      ...row,
+      evidenceAttachments: parseEvidenceAttachmentsJson(row.evidenceAttachments),
+    })) as CertificationRequirement[];
   } catch (err: any) {
     if (err?.code === '42P01' || String(err).includes('certification_requirements')) {
       return [];

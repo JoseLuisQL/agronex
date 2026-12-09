@@ -139,7 +139,15 @@ CREATE TABLE IF NOT EXISTS certification_requirements (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     producer_id UUID NOT NULL REFERENCES producers(id) ON DELETE CASCADE,
     certification_type VARCHAR(24) NOT NULL CHECK (certification_type IN ('GLOBALGAP', 'SENASA_BPA', 'ORGANICO', 'FAIRTRADE', 'OTRO')),
+    certification_product VARCHAR(24) DEFAULT 'PALTA_HASS' CHECK (certification_product IN ('PALTA_HASS', 'PALTA', 'OTRO')),
+    institution VARCHAR(120),
+    catalog_item_id VARCHAR(120),
+    catalog_version VARCHAR(80),
+    requirement_code VARCHAR(80),
     requirement VARCHAR(300) NOT NULL,
+    is_mandatory BOOLEAN DEFAULT TRUE,
+    evidence_required BOOLEAN DEFAULT FALSE,
+    evidence_attachments JSONB DEFAULT '[]'::jsonb,
     status VARCHAR(16) DEFAULT 'PENDIENTE' CHECK (status IN ('PENDIENTE', 'EN_PROCESO', 'CUMPLIDO', 'NO_APLICA')),
     notes TEXT,
     due_date DATE,
@@ -148,6 +156,20 @@ CREATE TABLE IF NOT EXISTS certification_requirements (
     updated_at TIMESTAMP WITH TIME ZONE
 );
 CREATE INDEX IF NOT EXISTS idx_cert_requirements_producer ON certification_requirements(producer_id, certification_type);
+
+ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS certification_product VARCHAR(24) DEFAULT 'PALTA_HASS';
+ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS institution VARCHAR(120);
+ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS catalog_item_id VARCHAR(120);
+ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS catalog_version VARCHAR(80);
+ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS requirement_code VARCHAR(80);
+ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS is_mandatory BOOLEAN DEFAULT TRUE;
+ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS evidence_required BOOLEAN DEFAULT FALSE;
+ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS evidence_attachments JSONB DEFAULT '[]'::jsonb;
+CREATE INDEX IF NOT EXISTS idx_cert_requirements_catalog ON certification_requirements(producer_id, certification_type, certification_product) WHERE catalog_item_id IS NOT NULL;
+DROP INDEX IF EXISTS idx_cert_requirements_catalog_unique;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cert_requirements_catalog_product_unique
+    ON certification_requirements(producer_id, certification_type, certification_product, catalog_item_id)
+    WHERE catalog_item_id IS NOT NULL;
 
 -- 7d. Acceso a Mercados: Compradores Contactados y Oportunidades (Atribución QR)
 CREATE TABLE IF NOT EXISTS buyer_contacts (

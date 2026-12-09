@@ -57,6 +57,13 @@ import type {
   PodaData,
   SanidadData,
   AplicacionInsumosData,
+  PreparacionTerrenoData,
+  SiembraData,
+  DeshierboData,
+  MantenimientoCultivoData,
+  SeleccionData,
+  ClasificacionData,
+  PostcosechaData,
 } from '../../../packages/contracts/src';
 
 function triggerLightHaptic() {
@@ -79,6 +86,48 @@ interface LaborVisualMeta {
 
 const getLaborVisualMeta = (type: ActivityType, colors: ThemeColors): LaborVisualMeta => {
   switch (type) {
+    case 'PREPARACION_TERRENO':
+      return {
+        title: 'Preparación de Terreno',
+        iconName: 'agriculture',
+        color: colors.primaryDark,
+        bgColor: colors.warningSoft,
+      };
+    case 'SIEMBRA':
+      return {
+        title: 'Siembra',
+        iconName: 'sprout',
+        color: colors.primary,
+        bgColor: colors.primarySoft,
+      };
+    case 'DESHIERBO':
+      return {
+        title: 'Deshierbo',
+        iconName: 'tree',
+        color: colors.warning,
+        bgColor: colors.warningSoft,
+      };
+    case 'MANTENIMIENTO_CULTIVO':
+      return {
+        title: 'Mantenimiento de Cultivo',
+        iconName: 'maintenance',
+        color: colors.primaryDark,
+        bgColor: colors.surfaceSubtle,
+      };
+    case 'SELECCION':
+      return {
+        title: 'Selección de Fruta',
+        iconName: 'check_circle',
+        color: colors.harvest,
+        bgColor: colors.harvestSoft,
+      };
+    case 'CLASIFICACION':
+      return {
+        title: 'Clasificación por Calibre',
+        iconName: 'package',
+        color: colors.harvest,
+        bgColor: colors.harvestSoft,
+      };
     case 'COSECHA':
       return {
         title: 'Cosecha de Palta',
@@ -116,7 +165,7 @@ const getLaborVisualMeta = (type: ActivityType, colors: ThemeColors): LaborVisua
       };
     case 'POSTCOSECHA':
       return {
-        title: 'Clasificación de Fruta',
+        title: 'Postcosecha y Almacén',
         iconName: 'postcosecha',
         color: colors.tertiary,
         bgColor: colors.tertiarySoft,
@@ -156,6 +205,48 @@ const formatActivityDate = (dateStr: string) => {
 
 const renderSimpleActivityText = (act: Activity) => {
   switch (act.type) {
+    case 'PREPARACION_TERRENO': {
+      const d = act.specificData as PreparacionTerrenoData | undefined;
+      if (d?.workType) {
+        return `Preparación de terreno: ${d.workType.toLowerCase()} (${d.method.toLowerCase()})`;
+      }
+      return 'Preparación de terreno realizada';
+    }
+    case 'SIEMBRA': {
+      const d = act.specificData as SiembraData | undefined;
+      if (d?.plantsCount) {
+        return `Siembra: ${d.plantsCount} plantas registradas`;
+      }
+      return 'Siembra o replante realizado';
+    }
+    case 'DESHIERBO': {
+      const d = act.specificData as DeshierboData | undefined;
+      if (d?.method) {
+        return `Deshierbo por método ${d.method.toLowerCase()}`;
+      }
+      return 'Deshierbo realizado en el lote';
+    }
+    case 'MANTENIMIENTO_CULTIVO': {
+      const d = act.specificData as MantenimientoCultivoData | undefined;
+      if (d?.maintenanceType) {
+        return `Mantenimiento del cultivo: ${d.maintenanceType.toLowerCase()}`;
+      }
+      return 'Mantenimiento del cultivo realizado';
+    }
+    case 'SELECCION': {
+      const d = act.specificData as SeleccionData | undefined;
+      if (d?.totalKg) {
+        return `Selección de fruta: ${d.selectedKg || 0} kg aptos de ${d.totalKg} kg`;
+      }
+      return 'Selección de fruta realizada';
+    }
+    case 'CLASIFICACION': {
+      const d = act.specificData as ClasificacionData | undefined;
+      if (d?.totalKg) {
+        return `Clasificación por calibre: ${d.totalKg} kg evaluados`;
+      }
+      return 'Clasificación por calibre realizada';
+    }
     case 'COSECHA': {
       const d = act.specificData as CosechaData | undefined;
       if (d?.boxCount) {
@@ -167,7 +258,19 @@ const renderSimpleActivityText = (act: Activity) => {
     case 'RIEGO': {
       const d = act.specificData as RiegoData | undefined;
       if (d?.durationHours) {
-        const methodText = d.method ? ` por ${d.method === 'GOTEO' ? 'goteo' : 'surco'}` : '';
+        const methodLabel =
+          d.method === 'GOTEO'
+            ? 'goteo'
+            : d.method === 'GRAVEDAD'
+            ? 'gravedad'
+            : d.method === 'ASPERSION'
+            ? 'aspersión'
+            : d.method === 'MICROASPERSION'
+            ? 'microaspersión'
+            : d.method === 'SURCOS'
+            ? 'surcos'
+            : 'otro método';
+        const methodText = d.method ? ` por ${methodLabel}` : '';
         return `Riego: ${d.durationHours} horas${methodText}`;
       }
       return 'Riego realizado en el lote';
@@ -195,7 +298,11 @@ const renderSimpleActivityText = (act: Activity) => {
       return 'Control de plagas y sanidad vegetal';
     }
     case 'POSTCOSECHA': {
-      return act.description || 'Clasificación y selección de fruta';
+      const d = act.specificData as PostcosechaData | undefined;
+      if (d?.processType) {
+        return `Postcosecha: ${d.processType.toLowerCase()}`;
+      }
+      return act.description || 'Trabajo de postcosecha y almacenamiento';
     }
     case 'APLICACION_INSUMOS': {
       const d = act.specificData as AplicacionInsumosData | undefined;
@@ -804,6 +911,33 @@ export default function ProductorDashboard() {
               />
             </TourTarget>
 
+            <Pressable
+              onPress={() => router.push('/(productor)/certifications' as Href)}
+              style={({ pressed }) => [
+                styles.certificationShortcut,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  opacity: pressed ? 0.78 : 1,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Abrir autoevaluación de certificaciones"
+            >
+              <View style={[styles.certificationShortcutIcon, { backgroundColor: colors.primarySoft }]}>
+                <Icon name="shield-check" size={19} color={colors.primary} />
+              </View>
+              <View style={styles.certificationShortcutTextCol}>
+                <Text style={[styles.certificationShortcutTitle, { color: colors.text }]}>
+                  Evaluación de certificaciones
+                </Text>
+                <Text style={[styles.certificationShortcutSubtitle, { color: colors.textSecondary }]}>
+                  Revise requisitos, cumplimiento y evidencias de su producción
+                </Text>
+              </View>
+              <Icon name="chevron-right" size={17} color={colors.textMuted} />
+            </Pressable>
+
             {/* Resumen de Producción del Lote Activo */}
             <Card
               variant="default"
@@ -1238,6 +1372,40 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 1,
     fontWeight: '400',
+  },
+
+  // Acceso directo a autoevaluación de certificaciones
+  certificationShortcut: {
+    minHeight: 64,
+    borderWidth: 1,
+    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+  },
+  certificationShortcutIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  certificationShortcutTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  certificationShortcutTitle: {
+    fontFamily: Fonts.heading,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  certificationShortcutSubtitle: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    lineHeight: 15,
   },
 
   // Resumen de Producción

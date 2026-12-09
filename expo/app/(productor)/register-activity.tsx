@@ -24,7 +24,14 @@ import { useResponsive } from '../../src/theme/useResponsive';
 import { Radius, Spacing, Fonts } from '../../src/theme/tokens';
 import { Icon } from '../../src/theme/icons';
 import { Header } from '../../src/components/ui/Header';
-import { Card, Badge, TourTarget, CalligraphRNText as Text } from '../../src/components/ui';
+import {
+  Card,
+  Badge,
+  TourTarget,
+  Input,
+  CalendarDatePicker,
+  CalligraphRNText as Text,
+} from '../../src/components/ui';
 import { subscribeTourWizardStep } from '../../src/services/onboardingService';
 import { FieldStepper } from '../../src/components/FieldStepper';
 import { FieldChipGroup, type FieldChipOption } from '../../src/components/FieldChipGroup';
@@ -41,6 +48,7 @@ import {
 import { SIMPLE_LABORS, type SimpleLaborOption } from '../../src/utils/labors';
 import {
   getTodayLimaKey,
+  getSpecificDataSchema,
   validateNonFutureDate,
   type ActivityType,
   type ActivitySpecificData,
@@ -70,6 +78,32 @@ const WIZARD_STEPS: { step: WizardStep; shortLabel: string }[] = [
   { step: 3, shortLabel: 'Detalles' },
   { step: 4, shortLabel: 'Guardar' },
 ];
+
+const CLASSIFICATION_CALIBER_OPTIONS: FieldChipOption[] = [
+  { key: 'Calibre 12', label: 'Calibre 12' },
+  { key: 'Calibre 14', label: 'Calibre 14' },
+  { key: 'Calibre 16', label: 'Calibre 16' },
+  { key: 'Calibre 18', label: 'Calibre 18' },
+  { key: 'Calibre 20', label: 'Calibre 20' },
+  { key: 'Descarte', label: 'Descarte' },
+];
+
+interface ClassificationCaliberRow {
+  caliber: string;
+  kg: string;
+}
+
+function parseOptionalNumber(value: string): number | undefined {
+  const normalized = value.trim().replace(',', '.');
+  if (!normalized) return undefined;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function optionalText(value: string): string | undefined {
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
 
 export default function RegisterActivityScreen() {
   const router = useRouter();
@@ -127,7 +161,6 @@ export default function RegisterActivityScreen() {
   }, [todayLima]);
 
   const [date, setDate] = useState(todayLima);
-  const [customDateInput, setCustomDateInput] = useState(todayLima);
   const [isCustomDateMode, setIsCustomDateMode] = useState(false);
 
   const dateOptions: FieldChipOption[] = [
@@ -154,12 +187,12 @@ export default function RegisterActivityScreen() {
   const [caliber, setCaliber] = useState('Calibre 14-16');
 
   // 2. Riego
-  const [irrigationMethod, setIrrigationMethod] = useState<'GOTEO' | 'GRAVEDAD' | 'ASPERSION'>('GOTEO');
+  const [irrigationMethod, setIrrigationMethod] = useState<'GOTEO' | 'GRAVEDAD' | 'ASPERSION' | 'MICROASPERSION' | 'SURCOS' | 'OTRO'>('GOTEO');
   const [durationHours, setDurationHours] = useState(2.5);
   const [waterSource, setWaterSource] = useState('Canal Huaycco Alto');
 
   // 3. Fertilización
-  const [fertilizerType, setFertilizerType] = useState<'ORGANICO' | 'QUIMICO' | 'FOLIARES'>('ORGANICO');
+  const [fertilizerType, setFertilizerType] = useState<'ORGANICO' | 'QUIMICO' | 'FOLIARES' | 'ORGANOMINERAL' | 'BIOL' | 'ABONO_VERDE'>('ORGANICO');
   const [fertilizerName, setFertilizerName] = useState('Biol Enriquecido');
   const [doseKg, setDoseKg] = useState(25);
   const [applicationMethod, setApplicationMethod] = useState<'DRENCH' | 'FOLIAR' | 'AL_SUELO'>('DRENCH');
@@ -182,29 +215,210 @@ export default function RegisterActivityScreen() {
   const [insumoType, setInsumoType] = useState<'ENMIENDA_SUELO' | 'BIOESTIMULANTE' | 'REGULADOR_CRECIMIENTO'>('BIOESTIMULANTE');
   const [insumoName, setInsumoName] = useState('Extracto de Algas');
 
-  // Función de reinicio completo del formulario
+  // Detalle técnico ampliado de labores históricas
+  const [irrigationVolumeM3, setIrrigationVolumeM3] = useState('');
+  const [irrigationSector, setIrrigationSector] = useState('');
+  const [irrigationPressure, setIrrigationPressure] = useState('');
+  const [irrigationObservations, setIrrigationObservations] = useState('');
+  const [nutrientComposition, setNutrientComposition] = useState('');
+  const [phenologicalStage, setPhenologicalStage] = useState('');
+  const [fertilizerEquipment, setFertilizerEquipment] = useState('');
+  const [fertilizerInputsDetail, setFertilizerInputsDetail] = useState('');
+  const [pruningToolsUsed, setPruningToolsUsed] = useState('');
+  const [pruningAffectedTrees, setPruningAffectedTrees] = useState('');
+  const [pruningResidueManagement, setPruningResidueManagement] = useState('');
+  const [sanidadActiveIngredient, setSanidadActiveIngredient] = useState('Azadiractina 1%');
+  const [sanidadDosePerCylinder, setSanidadDosePerCylinder] = useState('250 ml / 200L');
+  const [sanidadApplicationMethod, setSanidadApplicationMethod] = useState<'MOCHILA' | 'TRACTOR' | 'DRON' | 'MANUAL' | 'OTRO'>('MOCHILA');
+  const [sanidadEquipment, setSanidadEquipment] = useState('');
+  const [sanidadIncidenceLevel, setSanidadIncidenceLevel] = useState<'BAJA' | 'MEDIA' | 'ALTA'>('MEDIA');
+  const [sanidadInputsDetail, setSanidadInputsDetail] = useState('');
+  const [harvestMethod, setHarvestMethod] = useState<'MANUAL' | 'COMBINADA' | 'OTRO'>('MANUAL');
+  const [harvestCrewCount, setHarvestCrewCount] = useState('');
+  const [selectionInFieldKey, setSelectionInFieldKey] = useState('SI');
+  const [harvestTransportMethod, setHarvestTransportMethod] = useState('');
+  const [packagingBatch, setPackagingBatch] = useState('');
+  const [postTemperature, setPostTemperature] = useState('5.5');
+  const [postProcessType, setPostProcessType] = useState<'LAVADO' | 'DESINFECCION' | 'ENCERADO' | 'SECADO' | 'ALMACENAMIENTO' | 'OTRO'>('DESINFECCION');
+  const [postPackagingType, setPostPackagingType] = useState('');
+  const [postSelectionMethod, setPostSelectionMethod] = useState('');
+  const [postInputsUsed, setPostInputsUsed] = useState('');
+  const [insumoDose, setInsumoDose] = useState('2.5 L/ha');
+  const [insumoPurpose, setInsumoPurpose] = useState('Estimular floración y cuajado del fruto');
+  const [insumoApplicationMethod, setInsumoApplicationMethod] = useState<'DRENCH' | 'FOLIAR' | 'AL_SUELO' | 'OTRO'>('FOLIAR');
+  const [insumoEquipment, setInsumoEquipment] = useState('');
+  const [insumoInputsDetail, setInsumoInputsDetail] = useState('');
+
+  // Nuevas labores agrícolas ampliadas
+  const [preparacionWorkType, setPreparacionWorkType] = useState<'LIMPIEZA' | 'ARADO' | 'RASTRA' | 'NIVELACION' | 'APORQUE' | 'OTRO'>('LIMPIEZA');
+  const [preparacionMethod, setPreparacionMethod] = useState<'MANUAL' | 'MECANICO' | 'MIXTO'>('MANUAL');
+  const [preparacionMachinery, setPreparacionMachinery] = useState('');
+  const [preparacionDepth, setPreparacionDepth] = useState('');
+  const [preparacionArea, setPreparacionArea] = useState('');
+  const [preparacionInputs, setPreparacionInputs] = useState('');
+  const [preparacionDetail, setPreparacionDetail] = useState('');
+
+  const [siembraMethod, setSiembraMethod] = useState<'PLANTILLA_INJERTADA' | 'TRANSPLANTE' | 'SIEMBRA_DIRECTA' | 'REPLANTE'>('PLANTILLA_INJERTADA');
+  const [siembraVariety, setSiembraVariety] = useState<'HASS' | 'FUERTE' | 'OTRO'>('HASS');
+  const [siembraRootstock, setSiembraRootstock] = useState('Topa Topa');
+  const [siembraPlantsCount, setSiembraPlantsCount] = useState('');
+  const [siembraHolesCount, setSiembraHolesCount] = useState('');
+  const [siembraDensity, setSiembraDensity] = useState('');
+  const [siembraInputs, setSiembraInputs] = useState('');
+  const [siembraDetail, setSiembraDetail] = useState('');
+
+  const [deshierboMethod, setDeshierboMethod] = useState<'MANUAL' | 'MECANICO' | 'QUIMICO' | 'MULCH' | 'COBERTURA_VIVA'>('MANUAL');
+  const [deshierboTools, setDeshierboTools] = useState('');
+  const [deshierboHerbicide, setDeshierboHerbicide] = useState('');
+  const [deshierboDose, setDeshierboDose] = useState('');
+  const [deshierboArea, setDeshierboArea] = useState('');
+  const [deshierboSpecies, setDeshierboSpecies] = useState('');
+  const [deshierboDetail, setDeshierboDetail] = useState('');
+
+  const [mantenimientoType, setMantenimientoType] = useState<'TUTORADO' | 'ACLAREO_FRUTOS' | 'MANEJO_COBERTURA' | 'REPARACION_INFRAESTRUCTURA' | 'MULCH' | 'OTRO'>('TUTORADO');
+  const [mantenimientoMethodDetail, setMantenimientoMethodDetail] = useState('');
+  const [mantenimientoMaterials, setMantenimientoMaterials] = useState('');
+  const [mantenimientoAffectedTrees, setMantenimientoAffectedTrees] = useState('');
+  const [mantenimientoDetail, setMantenimientoDetail] = useState('');
+
+  const [seleccionTotalKg, setSeleccionTotalKg] = useState('');
+  const [seleccionSelectedKg, setSeleccionSelectedKg] = useState('');
+  const [seleccionRejectedKg, setSeleccionRejectedKg] = useState('0');
+  const [seleccionCriteria, setSeleccionCriteria] = useState('');
+  const [seleccionRejectionReason, setSeleccionRejectionReason] = useState('');
+  const [seleccionDestination, setSeleccionDestination] = useState<'EXPORTACION' | 'NACIONAL' | 'AGROINDUSTRIA'>('EXPORTACION');
+  const [seleccionDetail, setSeleccionDetail] = useState('');
+
+  const [clasificacionTotalKg, setClasificacionTotalKg] = useState('');
+  const [clasificacionRows, setClasificacionRows] = useState<ClassificationCaliberRow[]>([
+    { caliber: 'Calibre 14', kg: '' },
+  ]);
+  const [clasificacionMethod, setClasificacionMethod] = useState<'MANUAL' | 'MECANICA' | 'OPTICA'>('MANUAL');
+  const [clasificacionPackaging, setClasificacionPackaging] = useState('');
+  const [clasificacionNotes, setClasificacionNotes] = useState('');
+  const [clasificacionDestination, setClasificacionDestination] = useState<'EXPORTACION' | 'NACIONAL' | 'AGROINDUSTRIA'>('EXPORTACION');
+
+  // Función de reinicio completo del formulario. Evita contaminar el siguiente
+  // registro con insumos, métodos o cantidades de una labor anterior.
   const resetForm = () => {
     setCurrentStep(1);
     setPhotos([]);
     setInspectIndex(0);
     setErrorMsg(null);
     setDate(getTodayLimaKey());
-    setCustomDateInput(getTodayLimaKey());
     setIsCustomDateMode(false);
-    setCratesCount(1);
-    setHarvestDestiny('EXPORTACION');
-    setDryMatter(23.4);
-    setDurationHours(2.5);
-    setDoseKg(25);
-    setFertilizerType('ORGANICO');
-    setFertilizerName('Biol Enriquecido');
-    setWaitingPeriodDays(14);
-    setStorageDays(3);
-    setWashDisinfectionKey('SI');
+    setActivityType('COSECHA');
+    setResponsibleName('');
     setSelectedScheduleId(null);
     setControlMode('NORMAL');
     setLinkedActivityId(null);
     setCorrectionReason('');
+
+    setCratesCount(1);
+    setHarvestDestiny('EXPORTACION');
+    setDryMatter(23.4);
+    setCaliber('Calibre 14-16');
+    setHarvestMethod('MANUAL');
+    setHarvestCrewCount('');
+    setSelectionInFieldKey('SI');
+    setHarvestTransportMethod('');
+
+    setIrrigationMethod('GOTEO');
+    setDurationHours(2.5);
+    setWaterSource('Canal Huaycco Alto');
+    setIrrigationVolumeM3('');
+    setIrrigationSector('');
+    setIrrigationPressure('');
+    setIrrigationObservations('');
+
+    setFertilizerType('ORGANICO');
+    setFertilizerName('Biol Enriquecido');
+    setDoseKg(25);
+    setApplicationMethod('DRENCH');
+    setNutrientComposition('');
+    setPhenologicalStage('');
+    setFertilizerEquipment('');
+    setFertilizerInputsDetail('');
+
+    setPruningType('SANITARIA');
+    setToolsDisinfectedKey('SI');
+    setWasteTreatedKey('SI');
+    setPruningToolsUsed('');
+    setPruningAffectedTrees('');
+    setPruningResidueManagement('');
+
+    setTargetPest('Trips');
+    setProductName('Bio-Neem Andino');
+    setWaitingPeriodDays(14);
+    setSanidadActiveIngredient('Azadiractina 1%');
+    setSanidadDosePerCylinder('250 ml / 200L');
+    setSanidadApplicationMethod('MOCHILA');
+    setSanidadEquipment('');
+    setSanidadIncidenceLevel('MEDIA');
+    setSanidadInputsDetail('');
+
+    setWashDisinfectionKey('SI');
+    setStorageDays(3);
+    setPackagingBatch('');
+    setPostTemperature('5.5');
+    setPostProcessType('DESINFECCION');
+    setPostPackagingType('');
+    setPostSelectionMethod('');
+    setPostInputsUsed('');
+
+    setInsumoType('BIOESTIMULANTE');
+    setInsumoName('Extracto de Algas');
+    setInsumoDose('2.5 L/ha');
+    setInsumoPurpose('Estimular floración y cuajado del fruto');
+    setInsumoApplicationMethod('FOLIAR');
+    setInsumoEquipment('');
+    setInsumoInputsDetail('');
+
+    setPreparacionWorkType('LIMPIEZA');
+    setPreparacionMethod('MANUAL');
+    setPreparacionMachinery('');
+    setPreparacionDepth('');
+    setPreparacionArea('');
+    setPreparacionInputs('');
+    setPreparacionDetail('');
+
+    setSiembraMethod('PLANTILLA_INJERTADA');
+    setSiembraVariety('HASS');
+    setSiembraRootstock('Topa Topa');
+    setSiembraPlantsCount('');
+    setSiembraHolesCount('');
+    setSiembraDensity('');
+    setSiembraInputs('');
+    setSiembraDetail('');
+
+    setDeshierboMethod('MANUAL');
+    setDeshierboTools('');
+    setDeshierboHerbicide('');
+    setDeshierboDose('');
+    setDeshierboArea('');
+    setDeshierboSpecies('');
+    setDeshierboDetail('');
+
+    setMantenimientoType('TUTORADO');
+    setMantenimientoMethodDetail('');
+    setMantenimientoMaterials('');
+    setMantenimientoAffectedTrees('');
+    setMantenimientoDetail('');
+
+    setSeleccionTotalKg('');
+    setSeleccionSelectedKg('');
+    setSeleccionRejectedKg('0');
+    setSeleccionCriteria('');
+    setSeleccionRejectionReason('');
+    setSeleccionDestination('EXPORTACION');
+    setSeleccionDetail('');
+
+    setClasificacionTotalKg('');
+    setClasificacionRows([{ caliber: 'Calibre 14', kg: '' }]);
+    setClasificacionMethod('MANUAL');
+    setClasificacionPackaging('');
+    setClasificacionNotes('');
+    setClasificacionDestination('EXPORTACION');
   };
 
   const activeLot = lots.find((l) => l.id === selectedLotId) || lots[0];
@@ -238,6 +452,32 @@ export default function RegisterActivityScreen() {
 
   const estimatedKg = cratesCount * 20;
   const isDryMatterExportPass = dryMatter >= 21.5;
+
+  const updateClassificationRow = (
+    index: number,
+    key: keyof ClassificationCaliberRow,
+    value: string
+  ) => {
+    setClasificacionRows((current) =>
+      current.map((row, rowIndex) => (rowIndex === index ? { ...row, [key]: value } : row))
+    );
+  };
+
+  const addClassificationRow = () => {
+    setClasificacionRows((current) => {
+      if (current.length >= CLASSIFICATION_CALIBER_OPTIONS.length) return current;
+      const used = new Set(current.map((row) => row.caliber));
+      const nextCaliber =
+        CLASSIFICATION_CALIBER_OPTIONS.find((option) => !used.has(option.key))?.key || 'Descarte';
+      return [...current, { caliber: nextCaliber, kg: '' }];
+    });
+  };
+
+  const removeClassificationRow = (index: number) => {
+    setClasificacionRows((current) =>
+      current.length <= 1 ? current : current.filter((_, rowIndex) => rowIndex !== index)
+    );
+  };
 
   const liveSummaryMetrics = useMemo(() => {
     switch (activityType) {
@@ -315,7 +555,7 @@ export default function RegisterActivityScreen() {
         ];
       case 'POSTCOSECHA':
         return [
-          { label: 'Tamaño', value: caliber },
+          { label: 'Proceso', value: postProcessType.toLowerCase() },
           { label: 'Guardada', value: `${storageDays} ${storageDays === 1 ? 'día' : 'días'}` },
           { label: 'Lavado', value: washDisinfectionKey === 'SI' ? 'Sí, lavada' : 'Sin lavar' },
         ];
@@ -352,7 +592,7 @@ export default function RegisterActivityScreen() {
     targetPest,
     productName,
     waitingPeriodDays,
-    caliber,
+    postProcessType,
     storageDays,
     washDisinfectionKey,
     insumoType,
@@ -484,16 +724,185 @@ export default function RegisterActivityScreen() {
     } else {
       setIsCustomDateMode(false);
       setDate(key);
-      setCustomDateInput(key);
     }
   };
 
-  const handleCustomDateChange = (val: string) => {
-    setErrorMsg(null);
-    setCustomDateInput(val);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
-      setDate(val);
+  const buildSpecificData = (): ActivitySpecificData | undefined => {
+    let specificData: ActivitySpecificData | undefined;
+    switch (activityType) {
+      case 'COSECHA':
+        specificData = {
+          totalKg: estimatedKg,
+          boxCount: cratesCount,
+          dryMatterPercentage: dryMatter,
+          destiny: harvestDestiny,
+          predominantCaliber: caliber,
+          harvestMethod,
+          crewCount: parseOptionalNumber(harvestCrewCount),
+          selectionInField: selectionInFieldKey === 'SI',
+          transportMethod: optionalText(harvestTransportMethod),
+        };
+        break;
+      case 'RIEGO':
+        specificData = {
+          method: irrigationMethod,
+          durationHours,
+          volumeM3: parseOptionalNumber(irrigationVolumeM3),
+          waterSource,
+          irrigationSector: optionalText(irrigationSector),
+          systemPressure: optionalText(irrigationPressure),
+          observations: optionalText(irrigationObservations),
+        };
+        break;
+      case 'FERTILIZACION':
+        specificData = {
+          fertilizerName,
+          fertilizerType,
+          doseKg,
+          applicationMethod,
+          nutrientComposition: optionalText(nutrientComposition),
+          phenologicalStage: optionalText(phenologicalStage),
+          applicationEquipment: optionalText(fertilizerEquipment),
+          inputsDetail: optionalText(fertilizerInputsDetail),
+        };
+        break;
+      case 'PODA':
+        specificData = {
+          pruningType,
+          toolsDisinfected: toolsDisinfectedKey === 'SI',
+          wasteTreated: wasteTreatedKey === 'SI',
+          toolsUsed: optionalText(pruningToolsUsed),
+          affectedTrees: parseOptionalNumber(pruningAffectedTrees),
+          residueManagement: optionalText(pruningResidueManagement),
+        };
+        break;
+      case 'SANIDAD':
+        specificData = {
+          targetPest,
+          productName,
+          activeIngredient: sanidadActiveIngredient,
+          dosePerCylinder: sanidadDosePerCylinder,
+          waitingPeriodDays,
+          applicationMethod: sanidadApplicationMethod,
+          applicationEquipment: optionalText(sanidadEquipment),
+          incidenceLevel: sanidadIncidenceLevel,
+          inputsDetail: optionalText(sanidadInputsDetail),
+        };
+        break;
+      case 'POSTCOSECHA':
+        specificData = {
+          packagingBatch,
+          washDisinfection: washDisinfectionKey === 'SI',
+          temperatureCelsius: parseOptionalNumber(postTemperature) ?? Number.NaN,
+          storageDays,
+          processType: postProcessType,
+          packagingType: optionalText(postPackagingType),
+          selectionMethod: optionalText(postSelectionMethod),
+          inputsUsed: optionalText(postInputsUsed),
+        };
+        break;
+      case 'APLICACION_INSUMOS':
+        specificData = {
+          productType: insumoType,
+          productName: insumoName,
+          doseTotal: insumoDose,
+          purpose: insumoPurpose,
+          applicationMethod: insumoApplicationMethod,
+          applicationEquipment: optionalText(insumoEquipment),
+          inputsDetail: optionalText(insumoInputsDetail),
+        };
+        break;
+      case 'PREPARACION_TERRENO':
+        specificData = {
+          workType: preparacionWorkType,
+          method: preparacionMethod,
+          machineryUsed: optionalText(preparacionMachinery),
+          depthCm: parseOptionalNumber(preparacionDepth),
+          areaWorkedM2: parseOptionalNumber(preparacionArea),
+          inputsUsed: optionalText(preparacionInputs),
+          workDetail: optionalText(preparacionDetail),
+        };
+        break;
+      case 'SIEMBRA':
+        specificData = {
+          plantingMethod: siembraMethod,
+          variety: siembraVariety,
+          rootstock: optionalText(siembraRootstock),
+          plantsCount: parseOptionalNumber(siembraPlantsCount) ?? Number.NaN,
+          holesCount: parseOptionalNumber(siembraHolesCount),
+          plantingDensity: optionalText(siembraDensity),
+          inputsUsed: optionalText(siembraInputs),
+          workDetail: optionalText(siembraDetail),
+        };
+        break;
+      case 'DESHIERBO':
+        specificData = {
+          method: deshierboMethod,
+          toolsUsed: optionalText(deshierboTools),
+          herbicideName: optionalText(deshierboHerbicide),
+          dose: optionalText(deshierboDose),
+          areaWorkedM2: parseOptionalNumber(deshierboArea),
+          weedSpecies: optionalText(deshierboSpecies),
+          workDetail: optionalText(deshierboDetail),
+        };
+        break;
+      case 'MANTENIMIENTO_CULTIVO':
+        specificData = {
+          maintenanceType: mantenimientoType,
+          methodDetail: mantenimientoMethodDetail,
+          materialsUsed: optionalText(mantenimientoMaterials),
+          affectedTrees: parseOptionalNumber(mantenimientoAffectedTrees),
+          workDetail: optionalText(mantenimientoDetail),
+        };
+        break;
+      case 'SELECCION':
+        specificData = {
+          totalKg: parseOptionalNumber(seleccionTotalKg) ?? Number.NaN,
+          selectedKg: parseOptionalNumber(seleccionSelectedKg) ?? Number.NaN,
+          rejectedKg: parseOptionalNumber(seleccionRejectedKg) ?? 0,
+          selectionCriteria: seleccionCriteria
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean),
+          rejectionReason: optionalText(seleccionRejectionReason),
+          destination: seleccionDestination,
+          workDetail: optionalText(seleccionDetail),
+        };
+        break;
+      case 'CLASIFICACION':
+        specificData = {
+          totalKg: parseOptionalNumber(clasificacionTotalKg) ?? Number.NaN,
+          caliberDistribution: Object.fromEntries(
+            clasificacionRows.map((row) => [row.caliber, parseOptionalNumber(row.kg) ?? Number.NaN])
+          ),
+          classificationMethod: clasificacionMethod,
+          packagingType: optionalText(clasificacionPackaging),
+          caliberNotes: optionalText(clasificacionNotes),
+          destination: clasificacionDestination,
+        };
+        break;
     }
+
+    return specificData;
+  };
+
+  const validateSpecificStep = (): boolean => {
+    const candidate = buildSpecificData();
+    if (!candidate) {
+      const msg = 'Seleccione un tipo de labor válido.';
+      setErrorMsg(msg);
+      toast.error('Labor inválida', msg);
+      return false;
+    }
+    const validation = getSpecificDataSchema(activityType).safeParse(candidate);
+    if (!validation.success) {
+      const detailMsg =
+        validation.error.issues[0]?.message || 'Complete correctamente los detalles de la labor.';
+      setErrorMsg(detailMsg);
+      toast.warning('Detalle técnico incompleto', detailMsg);
+      return false;
+    }
+    return true;
   };
 
   // Navegación inteligente entre pasos (Atrás / Continuar)
@@ -503,6 +912,9 @@ export default function RegisterActivityScreen() {
       const msg = 'RN-02: La fecha no puede ser futura en la zona horaria de Andarapa (America/Lima).';
       setErrorMsg(msg);
       toast.error('Fecha Inválida (RN-02)', msg);
+      return;
+    }
+    if (target === 4 && !validateSpecificStep()) {
       return;
     }
     if (target === 4 && activityType === 'COSECHA' && harvestDestiny === 'EXPORTACION' && dryMatter < 21.5) {
@@ -536,6 +948,9 @@ export default function RegisterActivityScreen() {
     }
 
     if (currentStep === 3) {
+      if (!validateSpecificStep()) {
+        return;
+      }
       if (activityType === 'COSECHA' && harvestDestiny === 'EXPORTACION' && dryMatter < 21.5) {
         const msg = 'RN-03: Para exportar palta Hass, la materia seca debe ser de 21.5% o más. Si cosechó antes, elija "Mercado Local".';
         setErrorMsg(msg);
@@ -576,65 +991,24 @@ export default function RegisterActivityScreen() {
     }
 
     // Preparación de datos específicos
-    let specificData: ActivitySpecificData;
-    switch (activityType) {
-      case 'COSECHA':
-        specificData = {
-          totalKg: estimatedKg,
-          boxCount: cratesCount,
-          dryMatterPercentage: dryMatter,
-          destiny: harvestDestiny,
-          caliberDistribution: { [caliber]: cratesCount },
-        };
-        break;
-      case 'RIEGO':
-        specificData = {
-          method: irrigationMethod,
-          durationHours,
-          waterSource,
-        };
-        break;
-      case 'FERTILIZACION':
-        specificData = {
-          fertilizerName,
-          fertilizerType,
-          doseKg,
-          applicationMethod,
-        };
-        break;
-      case 'PODA':
-        specificData = {
-          pruningType,
-          toolsDisinfected: toolsDisinfectedKey === 'SI',
-          wasteTreated: wasteTreatedKey === 'SI',
-        };
-        break;
-      case 'SANIDAD':
-        specificData = {
-          targetPest,
-          productName,
-          activeIngredient: productName === 'Bio-Neem Andino' ? 'Azadiractina 1%' : 'Azufre elemental',
-          dosePerCylinder: '250 ml / 200L',
-          waitingPeriodDays,
-        };
-        break;
-      case 'POSTCOSECHA':
-        specificData = {
-          packagingBatch: 'BATCH-2024-HASS-088',
-          washDisinfection: washDisinfectionKey === 'SI',
-          temperatureCelsius: 5.5,
-          storageDays,
-        };
-        break;
-      case 'APLICACION_INSUMOS':
-        specificData = {
-          productType: insumoType,
-          productName: insumoName,
-          doseTotal: '2.5 L/ha',
-          purpose: 'Estimular floración y cuajado del fruto',
-        };
-        break;
+    let specificData = buildSpecificData();
+
+    if (!specificData) {
+      const msg = 'Seleccione un tipo de labor válido.';
+      setErrorMsg(msg);
+      toast.error('Labor inválida', msg);
+      return;
     }
+
+    const specificValidation = getSpecificDataSchema(activityType).safeParse(specificData);
+    if (!specificValidation.success) {
+      const detailMsg = specificValidation.error.issues[0]?.message || 'Complete correctamente los detalles de la labor.';
+      const msg = `${detailMsg} Regrese al paso 3 para corregir el detalle técnico.`;
+      setErrorMsg(msg);
+      toast.warning('Detalles incompletos', msg);
+      return;
+    }
+    specificData = specificValidation.data as ActivitySpecificData;
 
     // Validación del control de correcciones: requiere labor vinculada y motivo
     if (controlMode === 'CORRECCION') {
@@ -707,13 +1081,31 @@ export default function RegisterActivityScreen() {
         summaryText = `Control fitosanitario contra ${targetPest} (${productName})`;
         break;
       case 'POSTCOSECHA':
-        summaryText = `Clasificación ${caliber} con ${storageDays} días de acopio`;
+        summaryText = `Proceso de ${postProcessType.toLowerCase()} con ${storageDays} días de almacenamiento`;
         break;
       case 'APLICACION_INSUMOS':
         summaryText = `Aplicación de ${insumoName} (${insumoType.toLowerCase()})`;
         break;
+      case 'PREPARACION_TERRENO':
+        summaryText = `Preparación de terreno: ${preparacionWorkType.toLowerCase()} por método ${preparacionMethod.toLowerCase()}`;
+        break;
+      case 'SIEMBRA':
+        summaryText = `Siembra de ${parseOptionalNumber(siembraPlantsCount) || 0} plantas de palto ${siembraVariety.toLowerCase()}`;
+        break;
+      case 'DESHIERBO':
+        summaryText = `Deshierbo ${deshierboMethod.toLowerCase()} en ${activeLot?.code || 'el lote'}`;
+        break;
+      case 'MANTENIMIENTO_CULTIVO':
+        summaryText = `Mantenimiento del cultivo: ${mantenimientoType.toLowerCase().replace(/_/g, ' ')}`;
+        break;
+      case 'SELECCION':
+        summaryText = `Selección de ${seleccionSelectedKg || 0} kg de fruta para ${seleccionDestination.toLowerCase()}`;
+        break;
+      case 'CLASIFICACION':
+        summaryText = `Clasificación de ${clasificacionTotalKg || 0} kg por ${clasificacionMethod.toLowerCase()}`;
+        break;
       default:
-        summaryText = `Labor de ${activityType} registrada`;
+        summaryText = `Labor de ${activeLaborOption.title} registrada`;
     }
 
     if (registerAnother) {
@@ -808,7 +1200,7 @@ export default function RegisterActivityScreen() {
           onSelect={handleDateSelect}
         />
 
-        {/* Input de Fecha Personalizada */}
+        {/* Selector interactivo de fecha personalizada */}
         {isCustomDateMode && (
           <View
             style={[
@@ -819,27 +1211,17 @@ export default function RegisterActivityScreen() {
               },
             ]}
           >
-            <View style={styles.customDateLabelRow}>
-              <Icon name="calendar" size={15} color={colors.primary} />
-              <Text style={[styles.customDateLabel, { color: colors.text }]}>
-                Fecha (Año-Mes-Día):
-              </Text>
-            </View>
-            <TextInput
-              style={[
-                styles.customDateInput,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: isCurrentDateValid ? colors.border : colors.danger,
-                  color: colors.text,
-                },
-              ]}
-              value={customDateInput}
-              onChangeText={handleCustomDateChange}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={colors.textMuted}
-              maxLength={10}
-              accessibilityLabel="Fecha de labor AAAA-MM-DD"
+            <CalendarDatePicker
+              label="Fecha personalizada de la labor"
+              value={date}
+              onChange={(nextDate) => {
+                setErrorMsg(null);
+                setDate(nextDate);
+              }}
+              maxDate={todayLima}
+              required
+              helperText="Toque el campo para abrir el calendario y seleccionar día, mes y año."
+              error={!isCurrentDateValid ? 'No se permiten fechas futuras (RN-02)' : undefined}
             />
           </View>
         )}
@@ -871,7 +1253,7 @@ export default function RegisterActivityScreen() {
         </Text>
         <TextInput
           style={[
-            styles.customDateInput,
+            styles.textInput,
             {
               backgroundColor: colors.surface,
               borderColor: colors.border,
@@ -1066,7 +1448,7 @@ export default function RegisterActivityScreen() {
               {controlMode === 'CORRECCION' && (
                 <TextInput
                   style={[
-                    styles.customDateInput,
+                    styles.textInput,
                     {
                       backgroundColor: colors.surface,
                       borderColor: colors.border,
@@ -1302,6 +1684,57 @@ export default function RegisterActivityScreen() {
               helperText={isDryMatterExportPass ? 'Apta RN-03' : 'Mín. 21.5% RN-03'}
             />
           )}
+
+          <FieldChipGroup
+            label="Calibre predominante estimado"
+            options={[
+              { key: 'Calibre 12', label: 'Calibre 12' },
+              { key: 'Calibre 14-16', label: 'Calibre 14-16' },
+              { key: 'Calibre 18-20', label: 'Calibre 18-20' },
+              { key: 'Calibre 22+', label: 'Calibre 22+' },
+            ]}
+            selectedKey={caliber}
+            onSelect={setCaliber}
+          />
+
+          <FieldChipGroup
+            label="Método de cosecha"
+            options={[
+              { key: 'MANUAL', label: 'Manual' },
+              { key: 'COMBINADA', label: 'Manual con herramientas' },
+              { key: 'OTRO', label: 'Otro método' },
+            ]}
+            selectedKey={harvestMethod}
+            onSelect={(k) => setHarvestMethod(k as any)}
+          />
+
+          <Input
+            label="Personas que participaron"
+            value={harvestCrewCount}
+            onChangeText={setHarvestCrewCount}
+            keyboardType="numeric"
+            placeholder="Ejemplo: 6"
+            helperText="Opcional. Registre el número de personas de la cuadrilla."
+          />
+
+          <FieldChipGroup
+            label="¿Seleccionó fruta en campo?"
+            options={[
+              { key: 'SI', label: 'Sí, seleccioné' },
+              { key: 'NO', label: 'No' },
+            ]}
+            selectedKey={selectionInFieldKey}
+            onSelect={setSelectionInFieldKey}
+          />
+
+          <Input
+            label="Transporte de la fruta"
+            value={harvestTransportMethod}
+            onChangeText={setHarvestTransportMethod}
+            placeholder="Ejemplo: carretilla, camión, acarreo manual"
+            maxLength={120}
+            helperText="Opcional. Indique cómo se trasladó la cosecha."
+          />
         </View>
       )}
 
@@ -1324,6 +1757,9 @@ export default function RegisterActivityScreen() {
               { key: 'GOTEO', label: 'Por Goteo' },
               { key: 'GRAVEDAD', label: 'Por Gravedad' },
               { key: 'ASPERSION', label: 'Por Aspersión' },
+              { key: 'MICROASPERSION', label: 'Microaspersión' },
+              { key: 'SURCOS', label: 'Por Surcos' },
+              { key: 'OTRO', label: 'Otro método' },
             ]}
             selectedKey={irrigationMethod}
             onSelect={(k) => setIrrigationMethod(k as any)}
@@ -1336,9 +1772,47 @@ export default function RegisterActivityScreen() {
               { key: 'Canal Huaycco Alto', label: 'Canal Huaycco Alto' },
               { key: 'Reservorio Comunal', label: 'Reservorio Comunal' },
               { key: 'Canal Principal', label: 'Canal Principal' },
+              { key: 'Pozo', label: 'Pozo' },
+              { key: 'Manante', label: 'Manante' },
             ]}
             selectedKey={waterSource}
             onSelect={setWaterSource}
+          />
+
+          <Input
+            label="Volumen aplicado"
+            value={irrigationVolumeM3}
+            onChangeText={setIrrigationVolumeM3}
+            keyboardType="decimal-pad"
+            unit="m³"
+            placeholder="Ejemplo: 35"
+            helperText="Opcional. Registre el volumen estimado de agua."
+          />
+
+          <Input
+            label="Sector o turno de riego"
+            value={irrigationSector}
+            onChangeText={setIrrigationSector}
+            placeholder="Ejemplo: Turno 2, sector alto"
+            maxLength={160}
+          />
+
+          <Input
+            label="Presión del sistema"
+            value={irrigationPressure}
+            onChangeText={setIrrigationPressure}
+            placeholder="Ejemplo: 1.2 bar"
+            maxLength={80}
+            helperText="Opcional, útil para riego presurizado."
+          />
+
+          <Input
+            label="Observaciones del método"
+            value={irrigationObservations}
+            onChangeText={setIrrigationObservations}
+            placeholder="Ejemplo: se revisaron emisores y fugas"
+            maxLength={500}
+            multiline
           />
         </View>
       )}
@@ -1349,12 +1823,24 @@ export default function RegisterActivityScreen() {
           <FieldChipGroup
             label="¿Qué tipo de abono usaste?"
             options={[
-              { key: 'ORGANICO', label: 'Abono Natural' },
-              { key: 'FOLIARES', label: 'Abono a la Hoja' },
-              { key: 'QUIMICO', label: 'Abono de Bolsa' },
+              { key: 'ORGANICO', label: 'Orgánico' },
+              { key: 'QUIMICO', label: 'Químico' },
+              { key: 'FOLIARES', label: 'Foliar' },
+              { key: 'ORGANOMINERAL', label: 'Organomineral' },
+              { key: 'BIOL', label: 'Biol' },
+              { key: 'ABONO_VERDE', label: 'Abono verde' },
             ]}
             selectedKey={fertilizerType}
             onSelect={(k) => setFertilizerType(k as any)}
+          />
+
+          <Input
+            label="Nombre del fertilizante o abono"
+            value={fertilizerName}
+            onChangeText={setFertilizerName}
+            placeholder="Ejemplo: Biol enriquecido, guano, NPK"
+            maxLength={120}
+            required
           />
 
           <FieldStepper
@@ -1377,6 +1863,39 @@ export default function RegisterActivityScreen() {
             selectedKey={applicationMethod}
             onSelect={(k) => setApplicationMethod(k as any)}
           />
+
+          <Input
+            label="Composición o nutrientes"
+            value={nutrientComposition}
+            onChangeText={setNutrientComposition}
+            placeholder="Ejemplo: NPK 20-20-20, materia orgánica"
+            maxLength={160}
+          />
+
+          <Input
+            label="Etapa del cultivo"
+            value={phenologicalStage}
+            onChangeText={setPhenologicalStage}
+            placeholder="Ejemplo: floración, cuajado, llenado"
+            maxLength={120}
+          />
+
+          <Input
+            label="Equipo o herramienta de aplicación"
+            value={fertilizerEquipment}
+            onChangeText={setFertilizerEquipment}
+            placeholder="Ejemplo: inyector, mochila, manual"
+            maxLength={160}
+          />
+
+          <Input
+            label="Detalle de insumos utilizados"
+            value={fertilizerInputsDetail}
+            onChangeText={setFertilizerInputsDetail}
+            placeholder="Ejemplo: 20 kg de guano y 5 L de biol"
+            maxLength={500}
+            multiline
+          />
         </View>
       )}
 
@@ -1386,9 +1905,10 @@ export default function RegisterActivityScreen() {
           <FieldChipGroup
             label="¿Qué tipo de poda hiciste?"
             options={[
-              { key: 'SANITARIA', label: 'Ramas secas' },
+              { key: 'SANITARIA', label: 'Sanitaria' },
               { key: 'FORMACION', label: 'Formación' },
-              { key: 'MANTENIMIENTO', label: 'Entrada de sol' },
+              { key: 'MANTENIMIENTO', label: 'Mantenimiento' },
+              { key: 'REJUVENECIMIENTO', label: 'Rejuvenecimiento' },
             ]}
             selectedKey={pruningType}
             onSelect={(k) => setPruningType(k as any)}
@@ -1403,6 +1923,41 @@ export default function RegisterActivityScreen() {
             selectedKey={toolsDisinfectedKey}
             onSelect={setToolsDisinfectedKey}
           />
+
+          <FieldChipGroup
+            label="¿Trataste los residuos de poda?"
+            options={[
+              { key: 'SI', label: 'Sí, tratados' },
+              { key: 'NO', label: 'No' },
+            ]}
+            selectedKey={wasteTreatedKey}
+            onSelect={setWasteTreatedKey}
+          />
+
+          <Input
+            label="Herramientas utilizadas"
+            value={pruningToolsUsed}
+            onChangeText={setPruningToolsUsed}
+            placeholder="Ejemplo: tijera, serrucho, motosierra"
+            maxLength={160}
+          />
+
+          <Input
+            label="Árboles podados"
+            value={pruningAffectedTrees}
+            onChangeText={setPruningAffectedTrees}
+            keyboardType="numeric"
+            placeholder="Ejemplo: 120"
+            helperText="Opcional. Número de árboles intervenidos."
+          />
+
+          <Input
+            label="Manejo de residuos"
+            value={pruningResidueManagement}
+            onChangeText={setPruningResidueManagement}
+            placeholder="Ejemplo: triturados y retirados del lote"
+            maxLength={300}
+          />
         </View>
       )}
 
@@ -1415,14 +1970,24 @@ export default function RegisterActivityScreen() {
               { key: 'Trips', label: 'Trips' },
               { key: 'Arañita roja', label: 'Arañita Roja' },
               { key: 'Queresa', label: 'Queresa' },
-              { key: 'Antracnosis', label: 'Hongo / Mancha' },
+              { key: 'Antracnosis', label: 'Antracnosis' },
+              { key: 'Phytophthora', label: 'Phytophthora' },
             ]}
             selectedKey={targetPest}
             onSelect={setTargetPest}
           />
 
+          <Input
+            label="Plaga, enfermedad o problema específico"
+            value={targetPest}
+            onChangeText={setTargetPest}
+            placeholder="Ejemplo: Trips, arañita roja, antracnosis"
+            maxLength={120}
+            required
+          />
+
           <FieldChipGroup
-            label="¿Con qué producto curaste?"
+            label="¿Con qué producto controlaste?"
             options={[
               { key: 'Bio-Neem Andino', label: 'Extracto de Neem' },
               { key: 'Caldo Sulfocálcico', label: 'Azufre y Cal' },
@@ -1431,6 +1996,74 @@ export default function RegisterActivityScreen() {
             ]}
             selectedKey={productName}
             onSelect={setProductName}
+          />
+
+          <Input
+            label="Nombre comercial del producto"
+            value={productName}
+            onChangeText={setProductName}
+            placeholder="Ejemplo: Bio-Neem Andino"
+            maxLength={120}
+            required
+          />
+
+          <Input
+            label="Ingrediente activo"
+            value={sanidadActiveIngredient}
+            onChangeText={setSanidadActiveIngredient}
+            placeholder="Ejemplo: Azadiractina 1%"
+            maxLength={160}
+            required
+          />
+
+          <Input
+            label="Dosis por cilindro o mezcla"
+            value={sanidadDosePerCylinder}
+            onChangeText={setSanidadDosePerCylinder}
+            placeholder="Ejemplo: 250 ml / 200L"
+            maxLength={120}
+            required
+          />
+
+          <FieldChipGroup
+            label="Método de aplicación"
+            options={[
+              { key: 'MOCHILA', label: 'Mochila' },
+              { key: 'TRACTOR', label: 'Tractor' },
+              { key: 'DRON', label: 'Dron' },
+              { key: 'MANUAL', label: 'Manual' },
+              { key: 'OTRO', label: 'Otro' },
+            ]}
+            selectedKey={sanidadApplicationMethod}
+            onSelect={(k) => setSanidadApplicationMethod(k as any)}
+          />
+
+          <FieldChipGroup
+            label="Nivel de incidencia observado"
+            options={[
+              { key: 'BAJA', label: 'Baja' },
+              { key: 'MEDIA', label: 'Media' },
+              { key: 'ALTA', label: 'Alta' },
+            ]}
+            selectedKey={sanidadIncidenceLevel}
+            onSelect={(k) => setSanidadIncidenceLevel(k as any)}
+          />
+
+          <Input
+            label="Equipo utilizado"
+            value={sanidadEquipment}
+            onChangeText={setSanidadEquipment}
+            placeholder="Ejemplo: mochila motorizada de 20 L"
+            maxLength={160}
+          />
+
+          <Input
+            label="Detalle de insumos o mezcla"
+            value={sanidadInputsDetail}
+            onChangeText={setSanidadInputsDetail}
+            placeholder="Ejemplo: producto, adherente y volumen total aplicado"
+            maxLength={500}
+            multiline
           />
 
           <FieldStepper
@@ -1445,20 +2078,9 @@ export default function RegisterActivityScreen() {
         </View>
       )}
 
-      {/* DETALLES DE POSTCOSECHA (CLASIFICAR FRUTA) */}
+      {/* DETALLES DE POSTCOSECHA */}
       {activityType === 'POSTCOSECHA' && (
         <View style={styles.detailsGap}>
-          <FieldChipGroup
-            label="¿Qué tamaño de palta separaste?"
-            options={[
-              { key: 'Calibre 14-16', label: 'Primera (14-16)' },
-              { key: 'Calibre 12-14', label: 'Grande (12-14)' },
-              { key: 'Calibre 18-20', label: 'Mediana (18-20)' },
-            ]}
-            selectedKey={caliber}
-            onSelect={setCaliber}
-          />
-
           <FieldStepper
             label="Días guardada en acopio"
             value={storageDays}
@@ -1470,13 +2092,70 @@ export default function RegisterActivityScreen() {
           />
 
           <FieldChipGroup
-            label="¿Lavaste la fruta?"
+            label="¿Lavaste o desinfectaste la fruta?"
             options={[
-              { key: 'SI', label: 'Sí, lavada' },
-              { key: 'NO', label: 'No, sin lavar' },
+              { key: 'SI', label: 'Sí, tratada' },
+              { key: 'NO', label: 'No' },
             ]}
             selectedKey={washDisinfectionKey}
             onSelect={setWashDisinfectionKey}
+          />
+
+          <FieldChipGroup
+            label="Proceso de poscosecha"
+            options={[
+              { key: 'LAVADO', label: 'Lavado' },
+              { key: 'DESINFECCION', label: 'Desinfección' },
+              { key: 'ENCERADO', label: 'Encerado' },
+              { key: 'SECADO', label: 'Secado' },
+              { key: 'ALMACENAMIENTO', label: 'Almacenamiento' },
+              { key: 'OTRO', label: 'Otro' },
+            ]}
+            selectedKey={postProcessType}
+            onSelect={(k) => setPostProcessType(k as any)}
+          />
+
+          <Input
+            label="Lote de empaque o procesamiento"
+            value={packagingBatch}
+            onChangeText={setPackagingBatch}
+            placeholder="Ejemplo: BATCH-2026-HASS-001"
+            maxLength={80}
+            required
+          />
+
+          <Input
+            label="Temperatura de almacenamiento"
+            value={postTemperature}
+            onChangeText={setPostTemperature}
+            keyboardType="decimal-pad"
+            unit="°C"
+            placeholder="Ejemplo: 5.5"
+            required
+          />
+
+          <Input
+            label="Tipo de empaque"
+            value={postPackagingType}
+            onChangeText={setPostPackagingType}
+            placeholder="Ejemplo: caja plástica, caja de cartón, bin"
+            maxLength={120}
+          />
+
+          <Input
+            label="Método de selección previo"
+            value={postSelectionMethod}
+            onChangeText={setPostSelectionMethod}
+            placeholder="Ejemplo: manual por calibre y defectos"
+            maxLength={160}
+          />
+
+          <Input
+            label="Insumos o productos usados"
+            value={postInputsUsed}
+            onChangeText={setPostInputsUsed}
+            placeholder="Ejemplo: cloro permitido, cera, detergente autorizado"
+            maxLength={300}
           />
         </View>
       )}
@@ -1499,11 +2178,550 @@ export default function RegisterActivityScreen() {
             label="¿Qué producto aplicaste?"
             options={[
               { key: 'Extracto de Algas', label: 'Extracto de Algas' },
-              { key: 'Aminoácidos', label: 'Vitaminas' },
-              { key: 'Ácidos Húmicos', label: 'Mejorador de Raíz' },
+              { key: 'Aminoácidos', label: 'Aminoácidos' },
+              { key: 'Ácidos Húmicos', label: 'Ácidos Húmicos' },
+              { key: 'Biol foliar', label: 'Biol foliar' },
             ]}
             selectedKey={insumoName}
             onSelect={setInsumoName}
+          />
+
+          <Input
+            label="Nombre del insumo"
+            value={insumoName}
+            onChangeText={setInsumoName}
+            placeholder="Ejemplo: Extracto de algas"
+            maxLength={120}
+            required
+          />
+
+          <Input
+            label="Dosis total o concentración"
+            value={insumoDose}
+            onChangeText={setInsumoDose}
+            placeholder="Ejemplo: 2.5 L/ha"
+            maxLength={120}
+            required
+          />
+
+          <Input
+            label="Propósito agronómico"
+            value={insumoPurpose}
+            onChangeText={setInsumoPurpose}
+            placeholder="Ejemplo: estimular floración y cuajado"
+            maxLength={240}
+            required
+          />
+
+          <FieldChipGroup
+            label="Método de aplicación"
+            options={[
+              { key: 'DRENCH', label: 'Drench' },
+              { key: 'FOLIAR', label: 'Foliar' },
+              { key: 'AL_SUELO', label: 'Al suelo' },
+              { key: 'OTRO', label: 'Otro' },
+            ]}
+            selectedKey={insumoApplicationMethod}
+            onSelect={(k) => setInsumoApplicationMethod(k as any)}
+          />
+
+          <Input
+            label="Equipo utilizado"
+            value={insumoEquipment}
+            onChangeText={setInsumoEquipment}
+            placeholder="Ejemplo: mochila, inyector, sistema de riego"
+            maxLength={160}
+          />
+
+          <Input
+            label="Detalle de insumos y mezcla"
+            value={insumoInputsDetail}
+            onChangeText={setInsumoInputsDetail}
+            placeholder="Ejemplo: volumen total, concentración y adjuvantes"
+            maxLength={500}
+            multiline
+          />
+        </View>
+      )}
+
+      {/* DETALLES DE PREPARACIÓN DEL TERRENO */}
+      {activityType === 'PREPARACION_TERRENO' && (
+        <View style={styles.detailsGap}>
+          <FieldChipGroup
+            label="Trabajo realizado"
+            options={[
+              { key: 'LIMPIEZA', label: 'Limpieza' },
+              { key: 'ARADO', label: 'Arado' },
+              { key: 'RASTRA', label: 'Rastra' },
+              { key: 'NIVELACION', label: 'Nivelación' },
+              { key: 'APORQUE', label: 'Aporque' },
+              { key: 'OTRO', label: 'Otro' },
+            ]}
+            selectedKey={preparacionWorkType}
+            onSelect={(k) => setPreparacionWorkType(k as any)}
+          />
+
+          <FieldChipGroup
+            label="Método aplicado"
+            options={[
+              { key: 'MANUAL', label: 'Manual' },
+              { key: 'MECANICO', label: 'Mecánico' },
+              { key: 'MIXTO', label: 'Mixto' },
+            ]}
+            selectedKey={preparacionMethod}
+            onSelect={(k) => setPreparacionMethod(k as any)}
+          />
+
+          <Input
+            label="Maquinaria o herramientas usadas"
+            value={preparacionMachinery}
+            onChangeText={setPreparacionMachinery}
+            placeholder="Ejemplo: tractor, motocultor, azadón"
+            maxLength={160}
+          />
+
+          <Input
+            label="Profundidad de trabajo"
+            value={preparacionDepth}
+            onChangeText={setPreparacionDepth}
+            keyboardType="decimal-pad"
+            unit="cm"
+            placeholder="Ejemplo: 25"
+          />
+
+          <Input
+            label="Área trabajada"
+            value={preparacionArea}
+            onChangeText={setPreparacionArea}
+            keyboardType="decimal-pad"
+            unit="m²"
+            placeholder="Ejemplo: 1200"
+          />
+
+          <Input
+            label="Insumos utilizados"
+            value={preparacionInputs}
+            onChangeText={setPreparacionInputs}
+            placeholder="Ejemplo: cal, materia orgánica, enmiendas"
+            maxLength={300}
+          />
+
+          <Input
+            label="Detalle del trabajo"
+            value={preparacionDetail}
+            onChangeText={setPreparacionDetail}
+            placeholder="Describa cómo quedó el terreno y qué zonas se trabajaron"
+            maxLength={500}
+            multiline
+          />
+        </View>
+      )}
+
+      {/* DETALLES DE SIEMBRA */}
+      {activityType === 'SIEMBRA' && (
+        <View style={styles.detailsGap}>
+          <FieldChipGroup
+            label="Método de siembra"
+            options={[
+              { key: 'PLANTILLA_INJERTADA', label: 'Plantilla injertada' },
+              { key: 'TRANSPLANTE', label: 'Transplante' },
+              { key: 'SIEMBRA_DIRECTA', label: 'Siembra directa' },
+              { key: 'REPLANTE', label: 'Replante' },
+            ]}
+            selectedKey={siembraMethod}
+            onSelect={(k) => setSiembraMethod(k as any)}
+            columns={1}
+          />
+
+          <FieldChipGroup
+            label="Variedad sembrada"
+            options={[
+              { key: 'HASS', label: 'Hass' },
+              { key: 'FUERTE', label: 'Fuerte' },
+              { key: 'OTRO', label: 'Otra' },
+            ]}
+            selectedKey={siembraVariety}
+            onSelect={(k) => setSiembraVariety(k as any)}
+          />
+
+          <Input
+            label="Número de plantas o plantillas"
+            value={siembraPlantsCount}
+            onChangeText={setSiembraPlantsCount}
+            keyboardType="numeric"
+            placeholder="Ejemplo: 80"
+            required
+          />
+
+          <Input
+            label="Portainjerto"
+            value={siembraRootstock}
+            onChangeText={setSiembraRootstock}
+            placeholder="Ejemplo: Topa Topa, criollo"
+            maxLength={120}
+          />
+
+          <Input
+            label="Hoyos preparados"
+            value={siembraHolesCount}
+            onChangeText={setSiembraHolesCount}
+            keyboardType="numeric"
+            placeholder="Ejemplo: 80"
+          />
+
+          <Input
+            label="Densidad o distanciamiento"
+            value={siembraDensity}
+            onChangeText={setSiembraDensity}
+            placeholder="Ejemplo: 5 m x 5 m"
+            maxLength={120}
+          />
+
+          <Input
+            label="Insumos utilizados"
+            value={siembraInputs}
+            onChangeText={setSiembraInputs}
+            placeholder="Ejemplo: compost, cascarilla, micorrizas"
+            maxLength={300}
+          />
+
+          <Input
+            label="Detalle del trabajo"
+            value={siembraDetail}
+            onChangeText={setSiembraDetail}
+            placeholder="Describa el estado de plantillas, riego inicial o reposición"
+            maxLength={500}
+            multiline
+          />
+        </View>
+      )}
+
+      {/* DETALLES DE DESHIERBO */}
+      {activityType === 'DESHIERBO' && (
+        <View style={styles.detailsGap}>
+          <FieldChipGroup
+            label="Método de deshierbo"
+            options={[
+              { key: 'MANUAL', label: 'Manual' },
+              { key: 'MECANICO', label: 'Mecánico' },
+              { key: 'QUIMICO', label: 'Químico' },
+              { key: 'MULCH', label: 'Mulch' },
+              { key: 'COBERTURA_VIVA', label: 'Cobertura viva' },
+            ]}
+            selectedKey={deshierboMethod}
+            onSelect={(k) => setDeshierboMethod(k as any)}
+          />
+
+          <Input
+            label="Herramientas utilizadas"
+            value={deshierboTools}
+            onChangeText={setDeshierboTools}
+            placeholder="Ejemplo: azadón, guadaña, motoguadaña"
+            maxLength={160}
+          />
+
+          {deshierboMethod === 'QUIMICO' && (
+            <>
+              <Input
+                label="Herbicida utilizado"
+                value={deshierboHerbicide}
+                onChangeText={setDeshierboHerbicide}
+                placeholder="Nombre comercial del herbicida"
+                maxLength={160}
+                required
+              />
+              <Input
+                label="Dosis aplicada"
+                value={deshierboDose}
+                onChangeText={setDeshierboDose}
+                placeholder="Ejemplo: 2 L/ha"
+                maxLength={120}
+                required
+              />
+            </>
+          )}
+
+          <Input
+            label="Área trabajada"
+            value={deshierboArea}
+            onChangeText={setDeshierboArea}
+            keyboardType="decimal-pad"
+            unit="m²"
+            placeholder="Ejemplo: 1500"
+          />
+
+          <Input
+            label="Maleza predominante"
+            value={deshierboSpecies}
+            onChangeText={setDeshierboSpecies}
+            placeholder="Ejemplo: kikuyo, cola de caballo"
+            maxLength={160}
+          />
+
+          <Input
+            label="Detalle del trabajo"
+            value={deshierboDetail}
+            onChangeText={setDeshierboDetail}
+            placeholder="Describa cobertura, residuos, precauciones o zonas intervenidas"
+            maxLength={500}
+            multiline
+          />
+        </View>
+      )}
+
+      {/* DETALLES DE MANTENIMIENTO DEL CULTIVO */}
+      {activityType === 'MANTENIMIENTO_CULTIVO' && (
+        <View style={styles.detailsGap}>
+          <FieldChipGroup
+            label="Tipo de mantenimiento"
+            options={[
+              { key: 'TUTORADO', label: 'Tutorado' },
+              { key: 'ACLAREO_FRUTOS', label: 'Aclareo de frutos' },
+              { key: 'MANEJO_COBERTURA', label: 'Cobertura' },
+              { key: 'REPARACION_INFRAESTRUCTURA', label: 'Infraestructura' },
+              { key: 'MULCH', label: 'Mulch' },
+              { key: 'OTRO', label: 'Otro' },
+            ]}
+            selectedKey={mantenimientoType}
+            onSelect={(k) => setMantenimientoType(k as any)}
+            columns={1}
+          />
+
+          <Input
+            label="Método aplicado"
+            value={mantenimientoMethodDetail}
+            onChangeText={setMantenimientoMethodDetail}
+            placeholder="Ejemplo: tutorado con estacas y amarre suave"
+            maxLength={300}
+            required
+            multiline
+          />
+
+          <Input
+            label="Materiales utilizados"
+            value={mantenimientoMaterials}
+            onChangeText={setMantenimientoMaterials}
+            placeholder="Ejemplo: estacas, soga, rafia, paja"
+            maxLength={300}
+          />
+
+          <Input
+            label="Árboles intervenidos"
+            value={mantenimientoAffectedTrees}
+            onChangeText={setMantenimientoAffectedTrees}
+            keyboardType="numeric"
+            placeholder="Ejemplo: 140"
+          />
+
+          <Input
+            label="Detalle adicional"
+            value={mantenimientoDetail}
+            onChangeText={setMantenimientoDetail}
+            placeholder="Describa observaciones del mantenimiento realizado"
+            maxLength={500}
+            multiline
+          />
+        </View>
+      )}
+
+      {/* DETALLES DE SELECCIÓN DE FRUTA */}
+      {activityType === 'SELECCION' && (
+        <View style={styles.detailsGap}>
+          <Input
+            label="Total evaluado"
+            value={seleccionTotalKg}
+            onChangeText={setSeleccionTotalKg}
+            keyboardType="decimal-pad"
+            unit="kg"
+            placeholder="Ejemplo: 850"
+            required
+          />
+
+          <Input
+            label="Fruta seleccionada"
+            value={seleccionSelectedKg}
+            onChangeText={setSeleccionSelectedKg}
+            keyboardType="decimal-pad"
+            unit="kg"
+            placeholder="Ejemplo: 790"
+            required
+          />
+
+          <Input
+            label="Fruta descartada"
+            value={seleccionRejectedKg}
+            onChangeText={setSeleccionRejectedKg}
+            keyboardType="decimal-pad"
+            unit="kg"
+            placeholder="Ejemplo: 60"
+          />
+
+          <Input
+            label="Criterios de selección"
+            value={seleccionCriteria}
+            onChangeText={setSeleccionCriteria}
+            placeholder="Separados por coma. Ejemplo: calibre, ausencia de daño, madurez"
+            maxLength={300}
+            required
+            multiline
+          />
+
+          <Input
+            label="Motivo principal de descarte"
+            value={seleccionRejectionReason}
+            onChangeText={setSeleccionRejectionReason}
+            placeholder="Ejemplo: daño de trips, golpes, bajo calibre"
+            maxLength={300}
+          />
+
+          <FieldChipGroup
+            label="Destino de la fruta seleccionada"
+            options={[
+              { key: 'EXPORTACION', label: 'Exportación' },
+              { key: 'NACIONAL', label: 'Mercado nacional' },
+              { key: 'AGROINDUSTRIA', label: 'Agroindustria' },
+            ]}
+            selectedKey={seleccionDestination}
+            onSelect={(k) => setSeleccionDestination(k as any)}
+            columns={1}
+          />
+
+          <Input
+            label="Detalle del trabajo"
+            value={seleccionDetail}
+            onChangeText={setSeleccionDetail}
+            placeholder="Observaciones del proceso de selección"
+            maxLength={500}
+            multiline
+          />
+        </View>
+      )}
+
+      {/* DETALLES DE CLASIFICACIÓN POR CALIBRE */}
+      {activityType === 'CLASIFICACION' && (
+        <View style={styles.detailsGap}>
+          <Input
+            label="Total clasificado"
+            value={clasificacionTotalKg}
+            onChangeText={setClasificacionTotalKg}
+            keyboardType="decimal-pad"
+            unit="kg"
+            placeholder="Ejemplo: 790"
+            required
+          />
+
+          {clasificacionRows.map((row, rowIndex) => {
+            const usedByOtherRows = new Set(
+              clasificacionRows
+                .filter((_, otherIndex) => otherIndex !== rowIndex)
+                .map((otherRow) => otherRow.caliber)
+            );
+            const availableOptions = CLASSIFICATION_CALIBER_OPTIONS.filter(
+              (option) => !usedByOtherRows.has(option.key)
+            );
+            return (
+              <View
+                key={`classification-row-${rowIndex}`}
+                style={[
+                  styles.classificationRow,
+                  {
+                    backgroundColor: colors.surfaceSubtle,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View style={styles.classificationRowHeader}>
+                  <Text style={[styles.fieldSubTitle, { color: colors.textSecondary }]}>
+                    {`Calibre o categoría ${rowIndex + 1}`}
+                  </Text>
+                  {clasificacionRows.length > 1 ? (
+                    <TouchableOpacity
+                      onPress={() => removeClassificationRow(rowIndex)}
+                      style={styles.classificationRemoveButton}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Quitar calibre o categoría ${rowIndex + 1}`}
+                      hitSlop={8}
+                    >
+                      <Icon name="x" size={14} color={colors.danger} />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+                <FieldChipGroup
+                  label="Seleccione el calibre"
+                  options={availableOptions}
+                  selectedKey={row.caliber}
+                  onSelect={(key) => updateClassificationRow(rowIndex, 'caliber', key)}
+                />
+                <Input
+                  label="Kilos registrados"
+                  value={row.kg}
+                  onChangeText={(value) => updateClassificationRow(rowIndex, 'kg', value)}
+                  keyboardType="decimal-pad"
+                  unit="kg"
+                  placeholder="Ejemplo: 420"
+                  required={rowIndex === 0}
+                />
+              </View>
+            );
+          })}
+
+          {clasificacionRows.length < CLASSIFICATION_CALIBER_OPTIONS.length ? (
+            <TouchableOpacity
+              onPress={addClassificationRow}
+              style={[
+                styles.classificationAddButton,
+                {
+                  borderColor: colors.primaryBorder,
+                  backgroundColor: colors.primarySoft,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Agregar otro calibre o categoría"
+            >
+              <Icon name="plus" size={15} color={colors.primary} />
+              <Text style={[styles.classificationAddText, { color: colors.primary }]}>
+                Agregar otro calibre o descarte
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          <FieldChipGroup
+            label="Método de clasificación"
+            options={[
+              { key: 'MANUAL', label: 'Manual' },
+              { key: 'MECANICA', label: 'Mecánica' },
+              { key: 'OPTICA', label: 'Óptica' },
+            ]}
+            selectedKey={clasificacionMethod}
+            onSelect={(k) => setClasificacionMethod(k as any)}
+          />
+
+          <Input
+            label="Tipo de empaque"
+            value={clasificacionPackaging}
+            onChangeText={setClasificacionPackaging}
+            placeholder="Ejemplo: caja de 10 kg, bin, malla"
+            maxLength={120}
+          />
+
+          <Input
+            label="Notas de calibres"
+            value={clasificacionNotes}
+            onChangeText={setClasificacionNotes}
+            placeholder="Ejemplo: resto distribuido en calibres 18 y 20"
+            maxLength={300}
+          />
+
+          <FieldChipGroup
+            label="Destino de la fruta clasificada"
+            options={[
+              { key: 'EXPORTACION', label: 'Exportación' },
+              { key: 'NACIONAL', label: 'Mercado nacional' },
+              { key: 'AGROINDUSTRIA', label: 'Agroindustria' },
+            ]}
+            selectedKey={clasificacionDestination}
+            onSelect={(k) => setClasificacionDestination(k as any)}
+            columns={1}
           />
         </View>
       )}
@@ -2369,17 +3587,7 @@ const styles = StyleSheet.create({
     gap: 6,
     marginBottom: Spacing.xs,
   },
-  customDateLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  customDateLabel: {
-    fontFamily: Fonts.heading,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  customDateInput: {
+  textInput: {
     fontFamily: Fonts.mono,
     fontSize: 15,
     fontWeight: '700',
@@ -2462,6 +3670,40 @@ const styles = StyleSheet.create({
 
   detailsGap: {
     gap: Spacing.sm,
+  },
+  classificationRow: {
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    padding: Spacing.sm,
+    gap: Spacing.xs,
+  },
+  classificationRowHeader: {
+    minHeight: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  classificationRemoveButton: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  classificationAddButton: {
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+  },
+  classificationAddText: {
+    fontFamily: Fonts.body,
+    fontSize: 13,
+    fontWeight: '700',
   },
 
   // Evidencia fotográfica compacta

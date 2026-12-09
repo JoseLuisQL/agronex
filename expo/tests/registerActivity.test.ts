@@ -168,6 +168,14 @@ import {
   SanidadDataSchema,
   PostcosechaDataSchema,
   AplicacionInsumosDataSchema,
+  PreparacionTerrenoDataSchema,
+  SiembraDataSchema,
+  DeshierboDataSchema,
+  MantenimientoCultivoDataSchema,
+  SeleccionDataSchema,
+  ClasificacionDataSchema,
+  ActivityTypeSchema,
+  getSpecificDataSchema,
   ActivitySchema,
   type ActivityType,
   type ClientAction,
@@ -181,18 +189,25 @@ const { SEMANTIC_ICON_MAP } = require('../src/theme/icons');
 
 describe('Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - VAL-PROD-004)', () => {
   describe('Selector de Labores con Iconografía Vectorial Limpia (Cero Emojis - VAL-CROSS-002)', () => {
-    it('cubre exactamente los 7 tipos de labores agronómicas de palto Hass', () => {
+    it('cubre exactamente los 13 tipos ampliados de labores agronómicas de palto Hass', () => {
       const keys = SIMPLE_LABORS.map((l) => l.key);
       const expectedKeys: ActivityType[] = [
-        'COSECHA',
+        'PREPARACION_TERRENO',
+        'SIEMBRA',
         'RIEGO',
         'FERTILIZACION',
-        'PODA',
         'SANIDAD',
+        'PODA',
+        'DESHIERBO',
+        'MANTENIMIENTO_CULTIVO',
+        'COSECHA',
+        'SELECCION',
+        'CLASIFICACION',
         'POSTCOSECHA',
         'APLICACION_INSUMOS',
       ];
       expect(keys).toEqual(expectedKeys);
+      expect(ActivityTypeSchema.options).toEqual(expectedKeys);
     });
 
     it('asigna un icono vectorial semántico de Lucide válido para cada labor', () => {
@@ -315,6 +330,167 @@ describe('Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - V
       const updated = removePhoto('photo-2');
       expect(updated.length).toBe(2);
       expect(updated.map((p) => p.id)).toEqual(['photo-1', 'photo-3']);
+    });
+  });
+
+  describe('Esquemas Zod de las nuevas labores agrícolas (Issue #17)', () => {
+    it('valida preparación del terreno con método, maquinaria, profundidad e insumos', () => {
+      const valid = {
+        workType: 'ARADO',
+        method: 'MECANICO',
+        machineryUsed: 'tractor agrícola',
+        depthCm: 28,
+        areaWorkedM2: 1200,
+        inputsUsed: 'materia orgánica incorporada',
+        workDetail: 'Terreno suelto y nivelado para replante',
+      };
+      expect(PreparacionTerrenoDataSchema.safeParse(valid).success).toBe(true);
+      expect(getSpecificDataSchema('PREPARACION_TERRENO').safeParse(valid).success).toBe(true);
+    });
+
+    it('valida siembra detallada y rechaza un conteo de plantas inválido', () => {
+      const valid = {
+        plantingMethod: 'PLANTILLA_INJERTADA',
+        variety: 'HASS',
+        rootstock: 'Topa Topa',
+        plantsCount: 80,
+        holesCount: 80,
+        plantingDensity: '5 m x 5 m',
+        inputsUsed: 'compost y cascarilla',
+      };
+      expect(SiembraDataSchema.safeParse(valid).success).toBe(true);
+      expect(SiembraDataSchema.safeParse({ ...valid, plantsCount: 0 }).success).toBe(false);
+    });
+
+    it('exige herbicida y dosis cuando el deshierbo es químico', () => {
+      const base = {
+        method: 'QUIMICO',
+        toolsUsed: 'mochila de 20 litros',
+        areaWorkedM2: 1000,
+        weedSpecies: 'kikuyo',
+      };
+      expect(DeshierboDataSchema.safeParse(base).success).toBe(false);
+      expect(
+        DeshierboDataSchema.safeParse({
+          ...base,
+          herbicideName: 'Glifosato registrado',
+          dose: '2 L/ha',
+        }).success
+      ).toBe(true);
+    });
+
+    it('valida mantenimiento del cultivo con método, materiales y árboles intervenidos', () => {
+      const valid = {
+        maintenanceType: 'TUTORADO',
+        methodDetail: 'Tutorado con estacas y amarre suave',
+        materialsUsed: 'estacas, soga y rafia',
+        affectedTrees: 140,
+        workDetail: 'Se corrigieron ramas bajas',
+      };
+      expect(MantenimientoCultivoDataSchema.safeParse(valid).success).toBe(true);
+    });
+
+    it('valida selección de fruta y bloquea sumas mayores al total evaluado', () => {
+      const valid = {
+        totalKg: 850,
+        selectedKg: 790,
+        rejectedKg: 60,
+        selectionCriteria: ['calibre', 'ausencia de daño', 'madurez'],
+        rejectionReason: 'daño de trips',
+        destination: 'EXPORTACION',
+      };
+      expect(SeleccionDataSchema.safeParse(valid).success).toBe(true);
+      expect(
+        SeleccionDataSchema.safeParse({
+          ...valid,
+          selectedKg: 840,
+          rejectedKg: 60,
+        }).success
+      ).toBe(false);
+    });
+
+    it('valida clasificación con distribución de calibres y destino comercial', () => {
+      const valid = {
+        totalKg: 790,
+        caliberDistribution: {
+          'Calibre 14': 420,
+          'Calibre 16': 370,
+        },
+        classificationMethod: 'MANUAL',
+        packagingType: 'caja de 10 kg',
+        destination: 'EXPORTACION',
+      };
+      expect(ClasificacionDataSchema.safeParse(valid).success).toBe(true);
+      expect(
+        ClasificacionDataSchema.safeParse({
+          ...valid,
+          caliberDistribution: {},
+        }).success
+      ).toBe(false);
+      expect(
+        ClasificacionDataSchema.safeParse({
+          ...valid,
+          caliberDistribution: {
+            'Calibre 14': 500,
+            'Calibre 16': 400,
+          },
+        }).success
+      ).toBe(false);
+    });
+
+    it('valida métodos ampliados de riego y tipos ampliados de fertilización', () => {
+      expect(
+        RiegoDataSchema.safeParse({
+          method: 'MICROASPERSION',
+          durationHours: 2,
+          waterSource: 'Pozo',
+          volumeM3: 12,
+          irrigationSector: 'sector norte',
+          systemPressure: '1.8 bar',
+        }).success
+      ).toBe(true);
+      expect(
+        FertilizacionDataSchema.safeParse({
+          fertilizerType: 'BIOL',
+          fertilizerName: 'Biol de alfalfa',
+          doseKg: 12,
+          applicationMethod: 'DRENCH',
+          nutrientComposition: 'N-P-K y microorganismos',
+          phenologicalStage: 'cuajado',
+          applicationEquipment: 'inyector venturi',
+          inputsDetail: '10 litros por cilindro',
+        }).success
+      ).toBe(true);
+    });
+
+    it('la interfaz permite registrar una distribución completa con varios calibres o descarte', async () => {
+      const source = await Bun.file('expo/app/(productor)/register-activity.tsx').text();
+      expect(source).toContain('CLASSIFICATION_CALIBER_OPTIONS');
+      expect(source).toContain('clasificacionRows');
+      expect(source).toContain('addClassificationRow');
+      expect(source).toContain('removeClassificationRow');
+      expect(source).toContain('Agregar otro calibre o descarte');
+      expect(source).toContain('Object.fromEntries');
+      expect(source).not.toContain('Calibre principal registrado');
+    });
+
+    it('ActivitySchema acepta una nueva labor completa con correspondencia tipo-datos', () => {
+      const result = ActivitySchema.safeParse({
+        id: crypto.randomUUID(),
+        lotId: crypto.randomUUID(),
+        producerId: crypto.randomUUID(),
+        type: 'SELECCION',
+        date: getTodayLimaKey(),
+        specificData: {
+          totalKg: 500,
+          selectedKg: 480,
+          rejectedKg: 20,
+          selectionCriteria: ['calibre', 'sanidad'],
+          destination: 'EXPORTACION',
+        },
+        createdAt: new Date().toISOString(),
+      });
+      expect(result.success).toBe(true);
     });
   });
 

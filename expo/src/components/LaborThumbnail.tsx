@@ -33,6 +33,30 @@ export interface LaborVisualConfig {
 }
 
 export const LABOR_VISUAL_MAP: Record<string, LaborVisualConfig> = {
+  PREPARACION_TERRENO: {
+    icon: 'agriculture',
+    title: 'Preparación de Terreno',
+  },
+  SIEMBRA: {
+    icon: 'sprout',
+    title: 'Siembra',
+  },
+  DESHIERBO: {
+    icon: 'tree',
+    title: 'Deshierbo',
+  },
+  MANTENIMIENTO_CULTIVO: {
+    icon: 'maintenance',
+    title: 'Mantenimiento de Cultivo',
+  },
+  SELECCION: {
+    icon: 'check_circle',
+    title: 'Selección de Fruta',
+  },
+  CLASIFICACION: {
+    icon: 'package',
+    title: 'Clasificación por Calibre',
+  },
   COSECHA: {
     icon: 'harvest',
     title: 'Cosecha y Acopio',
@@ -114,7 +138,15 @@ export function LaborThumbnail({
     switch (upperType) {
       case 'COSECHA':
       case 'POSTCOSECHA':
+      case 'SELECCION':
+      case 'CLASIFICACION':
         return { bgColor: colors.harvestSoft, borderColor: colors.border };
+      case 'PREPARACION_TERRENO':
+      case 'MANTENIMIENTO_CULTIVO':
+        return { bgColor: colors.warningSoft, borderColor: colors.border };
+      case 'SIEMBRA':
+      case 'DESHIERBO':
+        return { bgColor: colors.primarySoft, borderColor: colors.border };
       case 'RIEGO':
         return { bgColor: colors.irrigationSoft, borderColor: colors.border };
       case 'FERTILIZACION':

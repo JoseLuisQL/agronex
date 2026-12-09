@@ -31,16 +31,22 @@ import {
   EmptyState,
   Text,
   TourTarget,
+  CalendarDatePicker,
 } from '../../src/components/ui';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
+import { getLaborIcon } from '../../src/utils/labors';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
 import {
   loadUploadQueue,
   dequeueUpload,
   resetUploadAttempt,
+  loadCertificationUploadQueue,
+  dequeueCertificationUpload,
+  resetCertificationUploadAttempt,
   type PendingUpload,
+  type PendingCertificationUpload,
 } from '../../src/sync/outbox';
-import { processUploadQueue } from '../../src/sync/engine';
+import { processCertificationUploadQueue, processUploadQueue } from '../../src/sync/engine';
 import {
   getTodayLimaKey,
   type Evidence,
@@ -74,18 +80,26 @@ export default function OfflineQueueScreen() {
   const [inspectModalVisible, setInspectModalVisible] = useState<boolean>(false);
   const [inspectEvidence, setInspectEvidence] = useState<Evidence | null>(null);
 
-  // Cola de subidas binarias de evidencias fotográficas
+  // Colas de subidas binarias de evidencias fotográficas y documentos de certificación
   const [uploadQueue, setUploadQueue] = useState<PendingUpload[]>([]);
+  const [certificationUploadQueue, setCertificationUploadQueue] = useState<PendingCertificationUpload[]>([]);
   const [isUploading, setIsUploading] = useState<boolean>(false);
 
   const fetchUploadQueue = useCallback((dni?: string) => {
     if (!dni) {
       setUploadQueue([]);
+      setCertificationUploadQueue([]);
       return;
     }
-    loadUploadQueue(dni)
-      .then(setUploadQueue)
-      .catch(() => setUploadQueue([]));
+    Promise.all([loadUploadQueue(dni), loadCertificationUploadQueue(dni)])
+      .then(([activityUploads, certificationUploads]) => {
+        setUploadQueue(activityUploads);
+        setCertificationUploadQueue(certificationUploads);
+      })
+      .catch(() => {
+        setUploadQueue([]);
+        setCertificationUploadQueue([]);
+      });
   }, []);
 
   useEffect(() => {
@@ -100,6 +114,14 @@ export default function OfflineQueueScreen() {
   const [isSavingCorrection, setIsSavingCorrection] = useState<boolean>(false);
 
   const pendingCount = outbox.length;
+  const totalUploadsCount = uploadQueue.length + certificationUploadQueue.length;
+  const combinedUploads = useMemo(
+    () => [
+      ...uploadQueue.map((item) => ({ ...item, uploadKind: 'ACTIVITY' as const })),
+      ...certificationUploadQueue.map((item) => ({ ...item, uploadKind: 'CERTIFICATION' as const })),
+    ],
+    [uploadQueue, certificationUploadQueue]
+  );
 
   // Sincronización manual de la cola Outbox
   const handleManualSync = async () => {
@@ -139,19 +161,24 @@ export default function OfflineQueueScreen() {
     setIsUploading(true);
     toast.info('Subiendo Evidencias', 'Transmitiendo fotos de campo al servidor...');
     try {
-      const res = await processUploadQueue(user);
+      const [res, certRes] = await Promise.all([
+        processUploadQueue(user),
+        processCertificationUploadQueue(user),
+      ]);
       fetchUploadQueue(user.dni);
-      if (res.uploaded.length > 0 && res.failed.length === 0) {
+      const uploadedCount = res.uploaded.length + certRes.uploaded.length;
+      const failedCount = res.failed.length + certRes.failed.length;
+      if (uploadedCount > 0 && failedCount === 0) {
         toast.success(
           'Evidencias Enviadas',
-          `${res.uploaded.length} evidencia(s) transmitida(s) correctamente.`
+          `${uploadedCount} evidencia(s) transmitida(s) correctamente.`
         );
-      } else if (res.uploaded.length === 0 && res.failed.length === 0) {
+      } else if (uploadedCount === 0 && failedCount === 0) {
         toast.info('Evidencias sincronizadas', 'La cola de evidencias ya se encuentra al día.');
       } else {
         toast.warning(
           'Subida Parcial',
-          `${res.uploaded.length} exitosa(s), ${res.failed.length} con error. Revise el detalle e intente de nuevo.`
+          `${uploadedCount} exitosa(s), ${failedCount} con error. Revise el detalle e intente de nuevo.`
         );
       }
     } catch {
@@ -242,10 +269,14 @@ export default function OfflineQueueScreen() {
     setInspectModalVisible(true);
   };
 
-  const handleRetrySingleUpload = async (evidenceId: string) => {
+  const handleRetrySingleUpload = async (item: (typeof combinedUploads)[number]) => {
     if (!user) return;
     try {
-      await resetUploadAttempt(user.dni, evidenceId);
+      if (item.uploadKind === 'CERTIFICATION') {
+        await resetCertificationUploadAttempt(user.dni, item.attachmentId);
+      } else {
+        await resetUploadAttempt(user.dni, item.evidenceId);
+      }
       fetchUploadQueue(user.dni);
       toast.info('Reintentar Subida', 'La evidencia fue reiniciada para un nuevo intento de subida.');
       if (isOnline) {
@@ -256,12 +287,16 @@ export default function OfflineQueueScreen() {
     }
   };
 
-  const handleDiscardUpload = async (evidenceId: string) => {
+  const handleDiscardUpload = async (item: (typeof combinedUploads)[number]) => {
     if (!user) return;
     try {
-      await dequeueUpload(user.dni, evidenceId);
+      if (item.uploadKind === 'CERTIFICATION') {
+        await dequeueCertificationUpload(user.dni, item.attachmentId);
+      } else {
+        await dequeueUpload(user.dni, item.evidenceId);
+      }
       fetchUploadQueue(user.dni);
-      toast.info('Evidencia Descartada', 'La fotografía pendiente fue retirada de la cola de subida.');
+      toast.info('Evidencia Descartada', 'El archivo pendiente fue retirado de la cola de subida.');
     } catch {
       toast.error('Error', 'No se pudo descartar la evidencia.');
     }
@@ -270,24 +305,7 @@ export default function OfflineQueueScreen() {
   const getActionSemanticIcon = (action: ClientAction): SemanticIconName => {
     if (action.type === 'ACTIVITY_CREATE') {
       const actType = action.payload.type;
-      switch (actType) {
-        case 'COSECHA':
-          return 'harvest';
-        case 'RIEGO':
-          return 'irrigation';
-        case 'FERTILIZACION':
-          return 'fertilizacion';
-        case 'PODA':
-          return 'pruning';
-        case 'SANIDAD':
-          return 'sanidad';
-        case 'POSTCOSECHA':
-          return 'postcosecha';
-        case 'APLICACION_INSUMOS':
-          return 'insumos';
-        default:
-          return 'activity';
-      }
+      return getLaborIcon(actType);
     }
     if (action.type === 'PARCEL_CREATE' || action.type === 'PARCEL_UPDATE') return 'parcela';
     if (action.type === 'LOT_CREATE' || action.type === 'LOT_UPDATE') return 'lote_qr';
@@ -318,6 +336,28 @@ export default function OfflineQueueScreen() {
       if (actType === 'SANIDAD') {
         const pest = act.specificData && 'targetPest' in act.specificData ? act.specificData.targetPest : 'Control Fitosanitario';
         return `Sanidad (${pest})`;
+      }
+      if (actType === 'PREPARACION_TERRENO') {
+        const workType = act.specificData && 'workType' in act.specificData ? act.specificData.workType : 'Trabajo';
+        return `Preparación de terreno (${workType})`;
+      }
+      if (actType === 'SIEMBRA') {
+        const plantingMethod = act.specificData && 'plantingMethod' in act.specificData ? act.specificData.plantingMethod : 'Siembra';
+        return `Siembra (${plantingMethod})`;
+      }
+      if (actType === 'DESHIERBO') {
+        const method = act.specificData && 'method' in act.specificData ? act.specificData.method : 'Manual';
+        return `Deshierbo (${method})`;
+      }
+      if (actType === 'MANTENIMIENTO_CULTIVO') {
+        const maintenanceType = act.specificData && 'maintenanceType' in act.specificData ? act.specificData.maintenanceType : 'General';
+        return `Mantenimiento (${maintenanceType})`;
+      }
+      if (actType === 'SELECCION') {
+        return 'Selección de fruta';
+      }
+      if (actType === 'CLASIFICACION') {
+        return 'Clasificación por calibre';
       }
       if (actType === 'POSTCOSECHA') {
         return 'Postcosecha y Almacén';
@@ -409,7 +449,7 @@ export default function OfflineQueueScreen() {
     {
       key: 'uploads',
       label: 'Evidencias',
-      count: uploadQueue.length,
+      count: totalUploadsCount,
       icon: 'camera',
     },
   ];
@@ -973,17 +1013,17 @@ export default function OfflineQueueScreen() {
                       style={[styles.cardSectionTitle, { color: colors.text }]}
                       numberOfLines={1}
                     >
-                      Subida de Evidencias Fotográficas
+                      Subida de Evidencias y Documentos
                     </Text>
                   </View>
                   <Badge
                     variant="neutral"
-                    label={uploadQueue.length === 0 ? 'Sincronizadas' : `${uploadQueue.length} en cola`}
+                    label={totalUploadsCount === 0 ? 'Sincronizadas' : `${totalUploadsCount} en cola`}
                     size="sm"
                   />
                 </View>
 
-                {uploadQueue.length > 0 && (
+                {totalUploadsCount > 0 && (
                   <View style={styles.uploadAllActionWrap}>
                     <Button
                       variant="primary"
@@ -995,28 +1035,30 @@ export default function OfflineQueueScreen() {
                       }
                       iconName="upload"
                       loading={isUploading}
-                      disabled={isUploading || uploadQueue.length === 0 || !isOnline}
+                      disabled={isUploading || totalUploadsCount === 0 || !isOnline}
                       onPress={handleRetryUploads}
-                      accessibilityLabel="Transmitir todas las evidencias fotográficas pendientes"
+                      accessibilityLabel="Transmitir todas las evidencias y documentos pendientes"
                     />
                   </View>
                 )}
 
-                {uploadQueue.length === 0 ? (
+                {combinedUploads.length === 0 ? (
                   <EmptyState
                     compact={!isDesktop}
                     icon="camera"
-                    title="Sin Fotografías Pendientes"
-                    description="Todas las evidencias fotográficas de campo han sido transferidas al servidor central de AGRONEX."
+                    title="Sin Archivos Pendientes"
+                    description="Todas las fotografías de campo y documentos de certificación han sido transferidos al servidor central de AGRONEX."
                   />
                 ) : (
                   <View style={styles.queueList}>
-                    {uploadQueue.map((up) => {
+                    {combinedUploads.map((up) => {
                       const exhausted = up.attemptCount >= 5;
                       const progressRatio = Math.min(1, up.attemptCount / 5);
+                      const isCertification = up.uploadKind === 'CERTIFICATION';
+                      const uploadId = isCertification ? up.attachmentId : up.evidenceId;
                       return (
                         <View
-                          key={up.evidenceId}
+                          key={`${up.uploadKind}-${uploadId}`}
                           style={[
                             styles.queueItemCard,
                             {
@@ -1036,7 +1078,7 @@ export default function OfflineQueueScreen() {
                                 ]}
                               >
                                 <Icon
-                                  name="image"
+                                  name={isCertification ? 'file' : 'image'}
                                   size={16}
                                   color={exhausted ? colors.danger : colors.primary}
                                 />
@@ -1047,14 +1089,18 @@ export default function OfflineQueueScreen() {
                                   style={[styles.queueItemTitle, { color: colors.text }]}
                                   numberOfLines={1}
                                 >
-                                  Fotografía #{up.evidenceId.substring(0, 8).toUpperCase()}
+                                  {isCertification
+                                    ? `Certificación: ${up.fileName}`
+                                    : `Fotografía #${up.evidenceId.substring(0, 8).toUpperCase()}`}
                                 </Text>
                                 <Text
                                   variant="caption"
                                   style={[styles.queueItemSub, { color: colors.textSecondary }]}
                                   numberOfLines={1}
                                 >
-                                  Lote {up.lotId || 'Activo'} • {up.mimeType === 'image/png' ? 'PNG' : 'JPEG'}
+                                  {isCertification
+                                    ? `Documento de requisito • ${up.mimeType || 'archivo'}`
+                                    : `Lote ${up.lotId || 'Activo'} • ${up.mimeType === 'image/png' ? 'PNG' : 'JPEG'}`}
                                   {up.sizeBytes ? ` • ${(up.sizeBytes / 1024).toFixed(0)} KB` : ''}
                                 </Text>
                               </View>
@@ -1152,8 +1198,8 @@ export default function OfflineQueueScreen() {
                                 size="sm"
                                 title="Descartar"
                                 iconName="trash"
-                                onPress={() => handleDiscardUpload(up.evidenceId)}
-                                accessibilityLabel="Descartar fotografía pendiente de subida"
+                                onPress={() => handleDiscardUpload(up)}
+                                accessibilityLabel="Descartar archivo pendiente de subida"
                               />
 
                               <Button
@@ -1161,8 +1207,8 @@ export default function OfflineQueueScreen() {
                                 size="sm"
                                 title="Reintentar"
                                 iconName="upload"
-                                onPress={() => handleRetrySingleUpload(up.evidenceId)}
-                                accessibilityLabel="Reintentar transmisión de fotografía"
+                                onPress={() => handleRetrySingleUpload(up)}
+                                accessibilityLabel="Reintentar transmisión de archivo"
                               />
                             </View>
                           </View>
@@ -1223,35 +1269,14 @@ export default function OfflineQueueScreen() {
               </View>
             </View>
 
-            {/* Campo Fecha (con botón rápido para asignar fecha actual de Andarapa) */}
-            <Input
-              label="Fecha de Labor (YYYY-MM-DD)"
+            {/* Campo Fecha mediante calendario interactivo */}
+            <CalendarDatePicker
+              label="Fecha de Labor"
               value={correctedDate}
-              onChangeText={setCorrectedDate}
-              placeholder="YYYY-MM-DD"
+              onChange={setCorrectedDate}
+              maxDate={getTodayLimaKey()}
               helperText="Regla RN-02: Ninguna labor puede registrarse con fecha futura."
               required
-              labelAccessory={
-                <TouchableOpacity
-                  onPress={() => setCorrectedDate(getTodayLimaKey())}
-                  style={[
-                    styles.todayButton,
-                    {
-                      backgroundColor: colors.primarySoft,
-                      borderColor: colors.primaryBorder,
-                    },
-                  ]}
-                  activeOpacity={0.8}
-                >
-                  <Icon name="calendar" size={12} color={colors.primary} />
-                  <Text
-                    variant="caption"
-                    style={{ color: colors.primary, fontWeight: '700', marginLeft: 4 }}
-                  >
-                    Fecha de Hoy
-                  </Text>
-                </TouchableOpacity>
-              }
             />
 
             {/* Campo Materia Seca si la labor es COSECHA */}

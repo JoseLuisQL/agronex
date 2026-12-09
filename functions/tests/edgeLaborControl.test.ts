@@ -436,13 +436,20 @@ describe('Paridad Edge: Control de Labores y Acceso a Mercados (AgronexStore Dur
   // CERT_REQUIREMENT_* en Edge
   // ---------------------------------------------------------------
   describe('CERT_REQUIREMENT_CREATE/UPDATE/DELETE en Edge', () => {
-    it('es exclusivo del administrador: el productor recibe FORBIDDEN', async () => {
-      const res = await store.sync([certCreateAction('cccc0000-0000-4000-8000-000000000001')], mockProductor);
-      expect(res.results[0].ok).toBe(false);
-      expect(res.results[0].errorCode).toBe('FORBIDDEN');
+    it('el productor autoevalúa requisitos propios pero recibe FORBIDDEN en registros ajenos', async () => {
+      const own = await store.sync([certCreateAction('cccc0000-0000-4000-8000-000000000001')], mockProductor);
+      expect(own.results[0].ok).toBe(true);
+
+      await seedForeignProducerAndLot();
+      const foreign = await store.sync(
+        [certCreateAction('cccc0000-0000-4000-8000-00000000001f', { producerId: otherProducerEntityId })],
+        mockProductor
+      );
+      expect(foreign.results[0].ok).toBe(false);
+      expect(foreign.results[0].errorCode).toBe('FORBIDDEN');
 
       const reqsMap = await storage.list({ prefix: 'certreq_' });
-      expect(reqsMap.size).toBe(0);
+      expect(reqsMap.size).toBe(1);
     });
 
     it('el administrador registra el requisito con estado PENDIENTE por defecto', async () => {
@@ -506,27 +513,313 @@ describe('Paridad Edge: Control de Labores y Acceso a Mercados (AgronexStore Dur
       expect(res.results[0].errorCode).toBe('NOT_FOUND');
     });
 
-    it('CERT_REQUIREMENT_DELETE es exclusivo del administrador y elimina el requisito', async () => {
+    it('CERT_REQUIREMENT_DELETE permite al propietario y bloquea requisitos ajenos', async () => {
       await store.sync([certCreateAction('cccc0000-0000-4000-8000-000000000008')], mockAdmin);
 
-      const forbidden: ClientAction = {
+      const ownDelete: ClientAction = {
         id: 'cccc0000-0000-4000-8000-000000000009',
         type: 'CERT_REQUIREMENT_DELETE',
         payload: { id: 'cccc0000-0000-4000-8000-000000000008' },
       };
-      const resForbidden = await store.sync([forbidden], mockProductor);
-      expect(resForbidden.results[0].ok).toBe(false);
+      const resOwn = await store.sync([ownDelete], mockProductor);
+      expect(resOwn.results[0].ok).toBe(true);
+
+      await seedForeignProducerAndLot();
+      await store.sync(
+        [certCreateAction('cccc0000-0000-4000-8000-00000000000b', { producerId: otherProducerEntityId })],
+        mockAdmin
+      );
+      const foreignDelete: ClientAction = {
+        id: 'cccc0000-0000-4000-8000-00000000000c',
+        type: 'CERT_REQUIREMENT_DELETE',
+        payload: { id: 'cccc0000-0000-4000-8000-00000000000b' },
+      };
+      const resForeign = await store.sync([foreignDelete], mockProductor);
+      expect(resForeign.results[0].ok).toBe(false);
+      expect(resForeign.results[0].errorCode).toBe('FORBIDDEN');
 
       const del: ClientAction = {
         id: 'cccc0000-0000-4000-8000-00000000000a',
         type: 'CERT_REQUIREMENT_DELETE',
-        payload: { id: 'cccc0000-0000-4000-8000-000000000008' },
+        payload: { id: 'cccc0000-0000-4000-8000-00000000000b' },
       };
       const res = await store.sync([del], mockAdmin);
       expect(res.results[0].ok).toBe(true);
 
-      const stored = await storage.get<CertificationRequirement>('certreq_cccc0000-0000-4000-8000-000000000008');
+      const stored = await storage.get<CertificationRequirement>('certreq_cccc0000-0000-4000-8000-00000000000b');
       expect(stored).toBeUndefined();
+    });
+
+    it('persiste metadatos de catálogo e institución para evaluación inteligente', async () => {
+      const action = certCreateAction('cccc0000-0000-4000-8000-00000000000b', {
+        certificationType: 'SENASA_BPA',
+        certificationProduct: 'PALTA_HASS',
+        institution: 'SENASA',
+        catalogItemId: 'senasa-bpa-palta-001',
+        catalogVersion: '2025.11-senasa-bpa-pro-siag-22',
+        requirementCode: 'BPA-01',
+        requirement: 'Identificación del predio, titularidad y croquis de unidades productivas',
+        evidenceRequired: true,
+      });
+      const res = await store.sync([action], mockAdmin);
+      expect(res.results[0].ok).toBe(true);
+
+      const stored = await storage.get<CertificationRequirement>(
+        'certreq_cccc0000-0000-4000-8000-00000000000b'
+      );
+      expect(stored?.institution).toBe('SENASA');
+      expect(stored?.catalogItemId).toBe('senasa-bpa-palta-001');
+      expect(stored?.catalogVersion).toBe('2025.11-senasa-bpa-pro-siag-22');
+      expect(stored?.requirementCode).toBe('BPA-01');
+      expect(stored?.evidenceRequired).toBe(true);
+    });
+
+    it('deduplica requisitos del mismo item de catálogo aunque lleguen con action.id distinto', async () => {
+      const payload = {
+        certificationType: 'SENASA_BPA' as const,
+        catalogItemId: 'senasa-bpa-palta-002',
+        requirement: 'Plan de implementación de BPA documentado y aprobado',
+      };
+      const first = await store.sync(
+        [certCreateAction('cccc0000-0000-4000-8000-00000000000c', payload)],
+        mockAdmin
+      );
+      const second = await store.sync(
+        [certCreateAction('cccc0000-0000-4000-8000-00000000000d', payload)],
+        mockAdmin
+      );
+      expect(first.results[0].ok).toBe(true);
+      expect(second.results[0].ok).toBe(true);
+      expect(second.results[0].affectedId).toBe('cccc0000-0000-4000-8000-00000000000c');
+
+      const reqsMap = await storage.list({ prefix: 'certreq_' });
+      expect(reqsMap.size).toBe(1);
+    });
+
+    it('permite evaluar el mismo item de catálogo en productos diferentes sin colisionar', async () => {
+      const basePayload = {
+        certificationType: 'SENASA_BPA' as const,
+        catalogItemId: 'senasa-bpa-palta-producto-001',
+        requirement: 'Plan de implementación de BPA documentado y aprobado',
+      };
+      const first = await store.sync(
+        [
+          certCreateAction('cccc0000-0000-4000-8000-000000000020', {
+            ...basePayload,
+            certificationProduct: 'PALTA_HASS',
+          }),
+        ],
+        mockAdmin
+      );
+      const second = await store.sync(
+        [
+          certCreateAction('cccc0000-0000-4000-8000-000000000021', {
+            ...basePayload,
+            certificationProduct: 'PALTA',
+          }),
+        ],
+        mockAdmin
+      );
+
+      expect(first.results[0].ok).toBe(true);
+      expect(second.results[0].ok).toBe(true);
+      const reqsMap = await storage.list({ prefix: 'certreq_' });
+      expect(reqsMap.size).toBe(2);
+      expect(
+        Array.from(reqsMap.values()).map((req) => req.certificationProduct).sort()
+      ).toEqual(['PALTA', 'PALTA_HASS']);
+    });
+
+    it('sanea localUri de adjuntos antes de persistir el canon en Durable Object', async () => {
+      const attachmentId = 'cccc0000-0000-4000-8000-00000000000e';
+      const action = certCreateAction('cccc0000-0000-4000-8000-00000000000f', {
+        certificationType: 'GLOBALGAP',
+        evidenceRequired: true,
+        evidenceAttachments: [
+          {
+            id: attachmentId,
+            kind: 'DOCUMENTO',
+            fileName: 'plan-globalgap.pdf',
+            mimeType: 'application/pdf',
+            localUri: 'data:application/pdf;base64,JVBERi0xLjQ=',
+            uploadStatus: 'PENDING',
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      });
+      const res = await store.sync([action], mockAdmin);
+      expect(res.results[0].ok).toBe(true);
+
+      const stored = await storage.get<CertificationRequirement>(
+        'certreq_cccc0000-0000-4000-8000-00000000000f'
+      );
+      expect(stored?.evidenceAttachments?.[0].localUri).toBeUndefined();
+      expect(stored?.evidenceAttachments?.[0].uploadStatus).toBe('PENDING');
+    });
+
+    it('uploadCertificationEvidence materializa PDF remoto y responde idempotentemente', async () => {
+      const requirementId = 'cccc0000-0000-4000-8000-000000000010';
+      const attachmentId = 'cccc0000-0000-4000-8000-000000000011';
+      await store.sync(
+        [
+          certCreateAction(requirementId, {
+            certificationType: 'SENASA_BPA',
+            evidenceRequired: true,
+            evidenceAttachments: [
+              {
+                id: attachmentId,
+                kind: 'DOCUMENTO',
+                fileName: 'croquis.pdf',
+                mimeType: 'application/pdf',
+                uploadStatus: 'PENDING',
+                createdAt: new Date().toISOString(),
+              },
+            ],
+          }),
+        ],
+        mockAdmin
+      );
+
+      const pdfBytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 52]).buffer;
+      const uploaded = await store.uploadCertificationEvidence(
+        requirementId,
+        attachmentId,
+        'application/pdf',
+        pdfBytes,
+        mockAdmin
+      );
+      expect(uploaded.ok).toBe(true);
+      expect(uploaded.remoteUrl).toBe(`/uploads/cert-${requirementId}/${attachmentId}.pdf`);
+
+      const stored = await storage.get<CertificationRequirement>(`certreq_${requirementId}`);
+      expect(stored?.evidenceAttachments?.[0].remoteUrl).toBe(uploaded.remoteUrl);
+      expect(stored?.evidenceAttachments?.[0].uploadStatus).toBe('UPLOADED');
+
+      const downloaded = await store.readBinaryFile(`certification/${requirementId}/${attachmentId}.pdf`);
+      expect(downloaded).not.toBeNull();
+      expect(new Uint8Array(downloaded!.body)).toEqual(new Uint8Array(pdfBytes));
+
+      const repeated = await store.uploadCertificationEvidence(
+        requirementId,
+        attachmentId,
+        'application/pdf',
+        pdfBytes,
+        mockAdmin
+      );
+      expect(repeated.ok).toBe(true);
+      expect(repeated.remoteUrl).toBe(uploaded.remoteUrl);
+    });
+
+    it('uploadCertificationEvidence rechaza MIME no permitido con error estructurado', async () => {
+      const requirementId = 'cccc0000-0000-4000-8000-000000000012';
+      const attachmentId = 'cccc0000-0000-4000-8000-000000000013';
+      await store.sync(
+        [
+          certCreateAction(requirementId, {
+            certificationType: 'ORGANICO',
+            evidenceRequired: true,
+            evidenceAttachments: [
+              {
+                id: attachmentId,
+                kind: 'DOCUMENTO',
+                fileName: 'script.exe',
+                mimeType: 'application/x-msdownload',
+                uploadStatus: 'PENDING',
+                createdAt: new Date().toISOString(),
+              },
+            ],
+          }),
+        ],
+        mockAdmin
+      );
+
+      const result = await store.uploadCertificationEvidence(
+        requirementId,
+        attachmentId,
+        'application/x-msdownload',
+        new Uint8Array([77, 90]).buffer,
+        mockAdmin
+      );
+      expect(result.ok).toBe(false);
+      expect(result.errorCode).toBe('INVALID_MIME');
+    });
+
+    it('uploadCertificationEvidence rechaza contenido ejecutable disfrazado de PDF', async () => {
+      const requirementId = 'cccc0000-0000-4000-8000-000000000014';
+      const attachmentId = 'cccc0000-0000-4000-8000-000000000015';
+      await store.sync(
+        [
+          certCreateAction(requirementId, {
+            certificationType: 'ORGANICO',
+            evidenceRequired: true,
+            evidenceAttachments: [
+              {
+                id: attachmentId,
+                kind: 'DOCUMENTO',
+                fileName: 'documento.pdf',
+                mimeType: 'application/pdf',
+                uploadStatus: 'PENDING',
+                createdAt: new Date().toISOString(),
+              },
+            ],
+          }),
+        ],
+        mockAdmin
+      );
+
+      const result = await store.uploadCertificationEvidence(
+        requirementId,
+        attachmentId,
+        'application/pdf',
+        new TextEncoder().encode('MZexecutable').buffer,
+        mockAdmin
+      );
+      expect(result.ok).toBe(false);
+      expect(result.errorCode).toBe('INVALID_FILE_SIGNATURE');
+
+      const stored = await storage.get<CertificationRequirement>(`certreq_${requirementId}`);
+      expect(stored?.evidenceAttachments?.[0].uploadStatus).toBe('PENDING');
+    });
+
+    it('persiste binarios fragmentados y los reconstruye byte a byte sin depender de R2', async () => {
+      const key = 'certification/test-requirement/test-attachment.pdf';
+      const bytes = new Uint8Array(150_000);
+      for (let index = 0; index < bytes.length; index += 1) {
+        bytes[index] = index % 251;
+      }
+
+      await store.storeBinaryFile(key, 'application/pdf', bytes.buffer);
+      const downloaded = await store.readBinaryFile(key);
+
+      expect(downloaded).not.toBeNull();
+      expect(downloaded!.sizeBytes).toBe(bytes.length);
+      expect(downloaded!.mimeType).toBe('application/pdf');
+      expect(new Uint8Array(downloaded!.body)).toEqual(bytes);
+    });
+
+    it('usa Cloudflare R2 cuando el binding EVIDENCE_BUCKET está configurado', async () => {
+      const writes: Array<{ key: string; size: number; contentType?: string }> = [];
+      const objects = new Map<string, ArrayBuffer>();
+      const bucket = {
+        async put(key: string, value: ArrayBuffer, options?: { httpMetadata?: { contentType?: string } }) {
+          objects.set(key, value);
+          writes.push({ key, size: value.byteLength, contentType: options?.httpMetadata?.contentType });
+        },
+        async get(key: string) {
+          const value = objects.get(key);
+          return value ? { arrayBuffer: async () => value } : null;
+        },
+      };
+      const r2Store = new AgronexStore({ storage: new MockDurableStorage() }, { EVIDENCE_BUCKET: bucket });
+      const bytes = new Uint8Array([1, 2, 3, 4, 5]).buffer;
+
+      await r2Store.storeBinaryFile('certification/r2/test.pdf', 'application/pdf', bytes);
+      const downloaded = await r2Store.readBinaryFile('certification/r2/test.pdf');
+
+      expect(writes).toEqual([
+        { key: 'certification/r2/test.pdf', size: 5, contentType: 'application/pdf' },
+      ]);
+      expect(new Uint8Array(downloaded!.body)).toEqual(new Uint8Array(bytes));
     });
   });
 

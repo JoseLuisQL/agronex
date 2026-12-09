@@ -167,23 +167,33 @@ export type LotUpdateChanges = z.infer<typeof LotUpdateChangesSchema>;
 // Labores del Palto Hass - Datos Específicos
 // -------------------------------------------------------------
 export const RiegoDataSchema = z.object({
-  method: z.enum(['GRAVEDAD', 'GOTEO', 'ASPERSION']),
+  method: z.enum(['GRAVEDAD', 'GOTEO', 'ASPERSION', 'MICROASPERSION', 'SURCOS', 'OTRO']),
   durationHours: z.number().positive('La duración del riego debe ser mayor a 0 horas'),
   volumeM3: z.number().positive().optional(),
-  waterSource: z.string().optional(),
+  waterSource: z.string().max(160).optional(),
+  irrigationSector: z.string().max(160).optional(),
+  systemPressure: z.string().max(80).optional(),
+  observations: z.string().max(500).optional(),
 });
 
 export const FertilizacionDataSchema = z.object({
   fertilizerName: z.string().min(2, 'Nombre del fertilizante requerido'),
-  fertilizerType: z.enum(['QUIMICO', 'ORGANICO', 'FOLIARES']),
+  fertilizerType: z.enum(['QUIMICO', 'ORGANICO', 'FOLIARES', 'ORGANOMINERAL', 'BIOL', 'ABONO_VERDE']),
   doseKg: z.number().positive('La dosis debe ser mayor a 0 kg'),
   applicationMethod: z.enum(['DRENCH', 'FOLIAR', 'AL_SUELO']),
+  nutrientComposition: z.string().max(160).optional(),
+  phenologicalStage: z.string().max(120).optional(),
+  applicationEquipment: z.string().max(160).optional(),
+  inputsDetail: z.string().max(500).optional(),
 });
 
 export const PodaDataSchema = z.object({
   pruningType: z.enum(['FORMACION', 'MANTENIMIENTO', 'SANITARIA', 'REJUVENECIMIENTO']),
   toolsDisinfected: z.boolean(),
   wasteTreated: z.boolean(),
+  toolsUsed: z.string().max(160).optional(),
+  affectedTrees: z.number().int().positive().optional(),
+  residueManagement: z.string().max(300).optional(),
 });
 
 export const SanidadDataSchema = z.object({
@@ -192,6 +202,10 @@ export const SanidadDataSchema = z.object({
   activeIngredient: z.string().min(2, 'Ingrediente activo requerido'),
   dosePerCylinder: z.string().min(1, 'Dosis por cilindro requerida'),
   waitingPeriodDays: z.number().int().min(0, 'El periodo de carencia (LMR) no puede ser negativo'),
+  applicationMethod: z.enum(['MOCHILA', 'TRACTOR', 'DRON', 'MANUAL', 'OTRO']).optional(),
+  applicationEquipment: z.string().max(160).optional(),
+  incidenceLevel: z.enum(['BAJA', 'MEDIA', 'ALTA']).optional(),
+  inputsDetail: z.string().max(500).optional(),
 });
 
 // RN-03: Cosecha y validación de Materia Seca >= 21.5% para Hass de exportación
@@ -204,7 +218,12 @@ export const CosechaDataSchema = z
       .min(10, 'Porcentaje de materia seca fuera de rango biológico')
       .max(45, 'Porcentaje de materia seca fuera de rango biológico'),
     caliberDistribution: z.record(z.string(), z.number()).optional(),
+    predominantCaliber: z.string().max(40).optional(),
     destiny: z.enum(['EXPORTACION', 'NACIONAL', 'AGROINDUSTRIA']),
+    harvestMethod: z.enum(['MANUAL', 'COMBINADA', 'OTRO']).optional(),
+    crewCount: z.number().int().positive().optional(),
+    selectionInField: z.boolean().optional(),
+    transportMethod: z.string().max(120).optional(),
   })
   .refine(
     (data) => {
@@ -225,6 +244,10 @@ export const PostcosechaDataSchema = z.object({
   washDisinfection: z.boolean(),
   temperatureCelsius: z.number().min(-5).max(35),
   storageDays: z.number().int().min(0),
+  processType: z.enum(['LAVADO', 'DESINFECCION', 'ENCERADO', 'SECADO', 'ALMACENAMIENTO', 'OTRO']).optional(),
+  packagingType: z.string().max(120).optional(),
+  selectionMethod: z.string().max(160).optional(),
+  inputsUsed: z.string().max(300).optional(),
 });
 
 export const AplicacionInsumosDataSchema = z.object({
@@ -232,7 +255,103 @@ export const AplicacionInsumosDataSchema = z.object({
   productName: z.string().min(2, 'Nombre del producto requerido'),
   doseTotal: z.string().min(1, 'Dosis total requerida'),
   purpose: z.string().min(2, 'Propósito agronómico de la aplicación requerido'),
+  applicationMethod: z.enum(['DRENCH', 'FOLIAR', 'AL_SUELO', 'OTRO']).optional(),
+  applicationEquipment: z.string().max(160).optional(),
+  inputsDetail: z.string().max(500).optional(),
 });
+
+export const PreparacionTerrenoDataSchema = z.object({
+  workType: z.enum(['LIMPIEZA', 'ARADO', 'RASTRA', 'NIVELACION', 'APORQUE', 'OTRO']),
+  method: z.enum(['MANUAL', 'MECANICO', 'MIXTO']),
+  machineryUsed: z.string().max(160).optional(),
+  depthCm: z.number().positive().max(200).optional(),
+  areaWorkedM2: z.number().positive().optional(),
+  inputsUsed: z.string().max(300).optional(),
+  workDetail: z.string().max(500).optional(),
+});
+
+export const SiembraDataSchema = z.object({
+  plantingMethod: z.enum(['PLANTILLA_INJERTADA', 'TRANSPLANTE', 'SIEMBRA_DIRECTA', 'REPLANTE']),
+  variety: z.enum(['HASS', 'FUERTE', 'OTRO']),
+  rootstock: z.string().max(120).optional(),
+  plantsCount: z.number().int().positive('Debe registrar al menos una planta o plantilla'),
+  holesCount: z.number().int().positive().optional(),
+  plantingDensity: z.string().max(120).optional(),
+  inputsUsed: z.string().max(300).optional(),
+  workDetail: z.string().max(500).optional(),
+});
+
+export const DeshierboDataSchema = z
+  .object({
+    method: z.enum(['MANUAL', 'MECANICO', 'QUIMICO', 'MULCH', 'COBERTURA_VIVA']),
+    toolsUsed: z.string().max(160).optional(),
+    herbicideName: z.string().max(160).optional(),
+    dose: z.string().max(120).optional(),
+    areaWorkedM2: z.number().positive().optional(),
+    weedSpecies: z.string().max(160).optional(),
+    workDetail: z.string().max(500).optional(),
+  })
+  .refine((data) => data.method !== 'QUIMICO' || Boolean(data.herbicideName?.trim()), {
+    message: 'Si el deshierbo es químico debe registrar el herbicida utilizado',
+    path: ['herbicideName'],
+  })
+  .refine((data) => data.method !== 'QUIMICO' || Boolean(data.dose?.trim()), {
+    message: 'Si el deshierbo es químico debe registrar la dosis aplicada',
+    path: ['dose'],
+  });
+
+export const MantenimientoCultivoDataSchema = z.object({
+  maintenanceType: z.enum([
+    'TUTORADO',
+    'ACLAREO_FRUTOS',
+    'MANEJO_COBERTURA',
+    'REPARACION_INFRAESTRUCTURA',
+    'MULCH',
+    'OTRO',
+  ]),
+  methodDetail: z.string().min(3, 'Describa el método de mantenimiento aplicado').max(300),
+  materialsUsed: z.string().max(300).optional(),
+  affectedTrees: z.number().int().positive().optional(),
+  workDetail: z.string().max(500).optional(),
+});
+
+export const SeleccionDataSchema = z
+  .object({
+    totalKg: z.number().positive('El peso total evaluado debe ser mayor a 0 kg'),
+    selectedKg: z.number().min(0, 'Los kilos seleccionados no pueden ser negativos'),
+    rejectedKg: z.number().min(0, 'Los kilos rechazados no pueden ser negativos'),
+    selectionCriteria: z.array(z.string().min(2).max(120)).min(1, 'Registre al menos un criterio de selección'),
+    rejectionReason: z.string().max(300).optional(),
+    destination: z.enum(['EXPORTACION', 'NACIONAL', 'AGROINDUSTRIA']).optional(),
+    workDetail: z.string().max(500).optional(),
+  })
+  .refine((data) => data.selectedKg + data.rejectedKg <= data.totalKg, {
+    message: 'La suma de fruta seleccionada y rechazada no puede superar el total evaluado',
+    path: ['selectedKg'],
+  });
+
+export const ClasificacionDataSchema = z
+  .object({
+    totalKg: z.number().positive('El peso total clasificado debe ser mayor a 0 kg'),
+    caliberDistribution: z.record(z.string(), z.number().min(0)),
+    classificationMethod: z.enum(['MANUAL', 'MECANICA', 'OPTICA']),
+    packagingType: z.string().max(120).optional(),
+    caliberNotes: z.string().max(300).optional(),
+    destination: z.enum(['EXPORTACION', 'NACIONAL', 'AGROINDUSTRIA']).optional(),
+  })
+  .refine((data) => Object.keys(data.caliberDistribution).length > 0, {
+    message: 'Registre al menos un calibre o categoría de clasificación',
+    path: ['caliberDistribution'],
+  })
+  .refine(
+    (data) =>
+      Object.values(data.caliberDistribution).reduce((sum, value) => sum + value, 0) <=
+      data.totalKg + 0.0001,
+    {
+      message: 'La suma de kilos por calibre no puede superar el total clasificado',
+      path: ['caliberDistribution'],
+    }
+  );
 
 /**
  * Obtiene el esquema de validación Zod correspondiente al tipo de labor agronómica de Palto Hass en Andarapa.
@@ -253,6 +372,18 @@ export function getSpecificDataSchema(type: ActivityType): z.ZodTypeAny {
       return PostcosechaDataSchema;
     case 'APLICACION_INSUMOS':
       return AplicacionInsumosDataSchema;
+    case 'PREPARACION_TERRENO':
+      return PreparacionTerrenoDataSchema;
+    case 'SIEMBRA':
+      return SiembraDataSchema;
+    case 'DESHIERBO':
+      return DeshierboDataSchema;
+    case 'MANTENIMIENTO_CULTIVO':
+      return MantenimientoCultivoDataSchema;
+    case 'SELECCION':
+      return SeleccionDataSchema;
+    case 'CLASIFICACION':
+      return ClasificacionDataSchema;
     default:
       return z.never();
   }
@@ -262,11 +393,17 @@ export function getSpecificDataSchema(type: ActivityType): z.ZodTypeAny {
 // Validación de Actividades (RN-02)
 // -------------------------------------------------------------
 export const ActivityTypeSchema = z.enum([
+  'PREPARACION_TERRENO',
+  'SIEMBRA',
   'RIEGO',
   'FERTILIZACION',
-  'PODA',
   'SANIDAD',
+  'PODA',
+  'DESHIERBO',
+  'MANTENIMIENTO_CULTIVO',
   'COSECHA',
+  'SELECCION',
+  'CLASIFICACION',
   'POSTCOSECHA',
   'APLICACION_INSUMOS',
 ]);
@@ -276,6 +413,46 @@ export function validateNonFutureDate(dateStr: string, referenceDate: Date = new
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
   const todayKey = getTodayLimaKey(referenceDate);
   return dateStr <= todayKey;
+}
+
+/**
+ * Verificación mínima de firma binaria para evidencias documentales.
+ * El MIME multipart declarado por el cliente no es confiable por sí solo:
+ * esta comprobación evita almacenar ejecutables u otro contenido activo
+ * disfrazado como JPG, PNG, PDF o TXT.
+ */
+export function binaryMatchesEvidenceMimeType(mimeType: string, fileBuffer: ArrayBuffer): boolean {
+  const bytes = new Uint8Array(fileBuffer);
+  if (bytes.length === 0) return false;
+  const normalized = mimeType.split(';')[0].trim().toLowerCase();
+
+  if (normalized === 'image/jpeg' || normalized === 'image/jpg' || normalized === 'image/pjpeg') {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (normalized === 'image/png') {
+    const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    return bytes.length >= signature.length && signature.every((value, index) => bytes[index] === value);
+  }
+  if (normalized === 'application/pdf') {
+    return (
+      bytes.length >= 5 &&
+      bytes[0] === 0x25 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x44 &&
+      bytes[3] === 0x46 &&
+      bytes[4] === 0x2d
+    );
+  }
+  if (normalized === 'text/plain') {
+    const sampleLength = Math.min(bytes.length, 4096);
+    for (let index = 0; index < sampleLength; index += 1) {
+      const byte = bytes[index];
+      const isControlAllowed = byte === 0x09 || byte === 0x0a || byte === 0x0d;
+      if (byte === 0x00 || (byte < 0x20 && !isControlAllowed)) return false;
+    }
+    return true;
+  }
+  return false;
 }
 
 export const ActivitySchema = z
@@ -301,6 +478,12 @@ export const ActivitySchema = z
       CosechaDataSchema,
       PostcosechaDataSchema,
       AplicacionInsumosDataSchema,
+      PreparacionTerrenoDataSchema,
+      SiembraDataSchema,
+      DeshierboDataSchema,
+      MantenimientoCultivoDataSchema,
+      SeleccionDataSchema,
+      ClasificacionDataSchema,
     ]),
     evidenceCount: z.number().int().min(0).default(0),
     isAudited: z.boolean().default(false),
@@ -432,11 +615,55 @@ export const CertificationTypeSchema = z.enum([
   'OTRO',
 ]);
 
+export const CertificationProductSchema = z.enum(['PALTA_HASS', 'PALTA', 'OTRO']);
+
+export const CertificationEvidenceKindSchema = z.enum([
+  'DOCUMENTO',
+  'FOTO',
+  'REGISTRO',
+  'ENLACE',
+  'OTRO',
+]);
+
+export const CertificationEvidenceAttachmentSchema = z
+  .object({
+    id: z.string().uuid(),
+    kind: CertificationEvidenceKindSchema,
+    fileName: z.string().min(2, 'El nombre o referencia de la evidencia es requerido').max(240),
+    mimeType: z.string().max(120).optional(),
+    sizeBytes: z.number().int().positive().optional(),
+    localUri: z.string().max(3_000_000).optional(),
+    remoteUrl: z
+      .string()
+      .max(2048)
+      .refine(
+        (value) =>
+          value.startsWith('/') ||
+          value.startsWith('http://') ||
+          value.startsWith('https://'),
+        'La URL de evidencia debe ser una ruta interna o un enlace HTTP válido'
+      )
+      .optional(),
+    uploadStatus: z.enum(['PENDING', 'UPLOADED', 'FAILED']).optional(),
+    notes: z.string().max(500).optional(),
+    createdAt: z.string().datetime(),
+    uploadedAt: z.string().datetime().optional(),
+  })
+  .strict();
+
 export const CertificationRequirementSchema = z.object({
   id: z.string().uuid(),
   producerId: z.string().uuid(),
   certificationType: CertificationTypeSchema,
+  certificationProduct: CertificationProductSchema.optional(),
+  institution: z.string().max(120).optional(),
+  catalogItemId: z.string().max(120).optional(),
+  catalogVersion: z.string().max(80).optional(),
+  requirementCode: z.string().max(80).optional(),
   requirement: z.string().min(3, 'La descripción del requisito es requerida').max(300),
+  isMandatory: z.boolean().optional(),
+  evidenceRequired: z.boolean().optional(),
+  evidenceAttachments: z.array(CertificationEvidenceAttachmentSchema).max(30).optional(),
   status: z.enum(['PENDIENTE', 'EN_PROCESO', 'CUMPLIDO', 'NO_APLICA']).default('PENDIENTE'),
   notes: z.string().max(500).optional(),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -448,7 +675,15 @@ export const CertificationRequirementSchema = z.object({
 export const CertificationRequirementCreatePayloadSchema = z.object({
   producerId: z.string().uuid('El productor debe ser un UUID válido'),
   certificationType: CertificationTypeSchema,
+  certificationProduct: CertificationProductSchema.optional(),
+  institution: z.string().max(120).optional(),
+  catalogItemId: z.string().max(120).optional(),
+  catalogVersion: z.string().max(80).optional(),
+  requirementCode: z.string().max(80).optional(),
   requirement: z.string().min(3, 'La descripción del requisito es requerida').max(300),
+  isMandatory: z.boolean().optional(),
+  evidenceRequired: z.boolean().optional(),
+  evidenceAttachments: z.array(CertificationEvidenceAttachmentSchema).max(30).optional(),
   status: z.enum(['PENDIENTE', 'EN_PROCESO', 'CUMPLIDO', 'NO_APLICA']).optional(),
   notes: z.string().max(500).optional(),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD requerido').optional(),
@@ -460,7 +695,15 @@ export type CertificationRequirementCreatePayload = z.infer<
 
 export const CertificationRequirementUpdateChangesSchema = z
   .object({
+    certificationProduct: CertificationProductSchema.optional(),
+    institution: z.string().max(120).optional(),
+    catalogItemId: z.string().max(120).optional(),
+    catalogVersion: z.string().max(80).optional(),
+    requirementCode: z.string().max(80).optional(),
     requirement: z.string().min(3).max(300).optional(),
+    isMandatory: z.boolean().optional(),
+    evidenceRequired: z.boolean().optional(),
+    evidenceAttachments: z.array(CertificationEvidenceAttachmentSchema).max(30).optional(),
     status: z.enum(['PENDIENTE', 'EN_PROCESO', 'CUMPLIDO', 'NO_APLICA']).optional(),
     notes: z.string().max(500).optional(),
     dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),

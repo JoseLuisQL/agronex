@@ -12,7 +12,9 @@ import {
   loadUploadQueue,
   dequeueUpload,
   updateUploadAttempt,
-  type PendingUpload,
+  loadCertificationUploadQueue,
+  dequeueCertificationUpload,
+  updateCertificationUploadAttempt,
 } from './outbox';
 import {
   errorMessage,
@@ -21,6 +23,7 @@ import {
   type SyncResponse,
   type ClientAction,
   type RejectedAction,
+  type CertificationEvidenceAttachment,
 } from '../../../packages/contracts/src';
 
 /** Parte de archivo en el formato nativo de FormData en React Native. */
@@ -71,6 +74,56 @@ export function isDeviceOnline(): boolean {
     return navigator.onLine;
   }
   return currentOnlineState;
+}
+
+export function stripCertificationLocalBinaries(
+  attachments: CertificationEvidenceAttachment[] | undefined
+): CertificationEvidenceAttachment[] | undefined {
+  if (!attachments) return attachments;
+  return attachments.map((attachment) => {
+    const { localUri: _localUri, ...canonical } = attachment;
+    if (attachment.localUri && !attachment.remoteUrl && !attachment.uploadStatus) {
+      return { ...canonical, uploadStatus: 'PENDING' as const };
+    }
+    return canonical;
+  });
+}
+
+/**
+ * Las URI locales pueden ser data URLs de varios megabytes y solo pertenecen al
+ * dispositivo. Se conservan en el estado optimista volátil y en la cola binaria,
+ * pero nunca viajan dentro del canal estructural /api/sync ni se duplican en el
+ * outbox persistente ni en el canon del servidor.
+ */
+export function prepareActionForTransport(action: ClientAction): ClientAction {
+  if (action.type === 'CERT_REQUIREMENT_UPDATE') {
+    const attachments = stripCertificationLocalBinaries(action.payload.changes.evidenceAttachments);
+    if (!attachments) return action;
+    return {
+      ...action,
+      payload: {
+        ...action.payload,
+        changes: {
+          ...action.payload.changes,
+          evidenceAttachments: attachments,
+        },
+      },
+    };
+  }
+
+  if (action.type === 'CERT_REQUIREMENT_CREATE') {
+    const attachments = stripCertificationLocalBinaries(action.payload.evidenceAttachments);
+    if (!attachments) return action;
+    return {
+      ...action,
+      payload: {
+        ...action.payload,
+        evidenceAttachments: attachments,
+      },
+    };
+  }
+
+  return action;
 }
 
 let networkMonitoringCleanup: (() => void) | null = null;
@@ -153,7 +206,7 @@ export async function syncNow(
 
   // Aunque la outbox este vacia, se puede sincronizar para obtener el ultimo snapshot del servidor
   const syncPayload = {
-    actions: outbox,
+    actions: outbox.map(prepareActionForTransport),
     presence: presenceLotId ? { currentLotId: presenceLotId } : undefined,
   };
 
@@ -189,9 +242,13 @@ export async function syncNow(
   queryClient.setQueryData(['outbox', user.dni], remainingOutbox);
   queryClient.setQueryData(['rejected', user.dni], rejected);
 
-  // 4. Tras sincronizacion exitosa de acciones estructuradas, procesar en segundo plano la cola de subidas
+  // 4. Tras sincronizacion exitosa de acciones estructuradas, procesar en segundo plano
+  // las colas binarias independientes. Nunca bloquean la interfaz ni el snapshot canonico.
   processUploadQueue(user).catch((err) => {
     console.warn('[AGRONEX] Error en subida de evidencias en segundo plano:', err);
+  });
+  processCertificationUploadQueue(user).catch((err) => {
+    console.warn('[AGRONEX] Error en subida de evidencias de certificacion:', err);
   });
 
   return {
@@ -322,6 +379,122 @@ export async function processUploadQueue(
         errorMessage(err)
       );
       failed.push(item.evidenceId);
+    }
+  }
+
+  return { uploaded, failed };
+}
+
+function certificationFileExtension(mimeType: string, fileName: string): string {
+  const normalized = mimeType.toLowerCase();
+  if (normalized === 'image/png') return 'png';
+  if (normalized === 'image/jpeg' || normalized === 'image/jpg') return 'jpg';
+  if (normalized === 'application/pdf') return 'pdf';
+  if (normalized === 'text/plain') return 'txt';
+  const match = fileName.match(/\.([A-Za-z0-9]{2,5})$/);
+  return match ? match[1].toLowerCase() : 'bin';
+}
+
+/**
+ * Procesa la cola offline de archivos de evidencia de certificaciones.
+ * El metadato del checklist viaja por /api/sync; el binario se sube luego por
+ * multipart de forma idempotente y actualiza el snapshot local con remoteUrl.
+ */
+export async function processCertificationUploadQueue(
+  user: User
+): Promise<{ uploaded: string[]; failed: string[] }> {
+  if (!isDeviceOnline()) {
+    return { uploaded: [], failed: [] };
+  }
+
+  const queue = await loadCertificationUploadQueue(user.dni);
+  if (queue.length === 0) {
+    return { uploaded: [], failed: [] };
+  }
+
+  const uploaded: string[] = [];
+  const failed: string[] = [];
+
+  for (const item of queue) {
+    if (item.attemptCount >= 5) {
+      failed.push(item.attachmentId);
+      continue;
+    }
+
+    try {
+      const formData = new FormData();
+      const ext = certificationFileExtension(item.mimeType, item.fileName);
+      const filename = `${item.attachmentId}.${ext}`;
+
+      if (
+        typeof fetch !== 'undefined' &&
+        (item.localUri.startsWith('data:') ||
+          item.localUri.startsWith('blob:') ||
+          item.localUri.startsWith('http'))
+      ) {
+        try {
+          const blobRes = await fetch(item.localUri);
+          const blob = await blobRes.blob();
+          formData.append('file', blob, filename);
+        } catch {
+          formData.append('file', rnPart(item.localUri, filename, item.mimeType) as unknown as Blob);
+        }
+      } else {
+        formData.append('file', rnPart(item.localUri, filename, item.mimeType) as unknown as Blob);
+      }
+
+      const res = await apiRequest<{
+        ok: boolean;
+        requirementId: string;
+        attachmentId: string;
+        remoteUrl: string;
+      }>(`/api/upload/certification/${item.requirementId}/${item.attachmentId}`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (res.ok && res.data?.remoteUrl) {
+        await dequeueCertificationUpload(user.dni, item.attachmentId);
+        uploaded.push(item.attachmentId);
+
+        const cachedSnap = await loadCachedSnapshot(user.dni);
+        if (cachedSnap && Array.isArray(cachedSnap.certificationRequirements)) {
+          let found = false;
+          const updatedRequirements = cachedSnap.certificationRequirements.map((req) => {
+            if (req.id !== item.requirementId) return req;
+            const currentAttachments = Array.isArray(req.evidenceAttachments)
+              ? req.evidenceAttachments
+              : [];
+            const updatedAttachments = currentAttachments.map((attachment) => {
+              if (attachment.id !== item.attachmentId) return attachment;
+              found = true;
+              return {
+                ...attachment,
+                localUri: undefined,
+                remoteUrl: res.data?.remoteUrl,
+                uploadStatus: 'UPLOADED' as const,
+                uploadedAt: new Date().toISOString(),
+              };
+            });
+            return { ...req, evidenceAttachments: updatedAttachments };
+          });
+
+          if (found) {
+            const newSnapshot: Snapshot = {
+              ...cachedSnap,
+              certificationRequirements: updatedRequirements,
+            };
+            await saveCachedSnapshot(user.dni, newSnapshot);
+            queryClient.setQueryData(['snapshot', user.dni], newSnapshot);
+          }
+        }
+      } else {
+        await updateCertificationUploadAttempt(user.dni, item.attachmentId, res.error);
+        failed.push(item.attachmentId);
+      }
+    } catch (err: unknown) {
+      await updateCertificationUploadAttempt(user.dni, item.attachmentId, errorMessage(err));
+      failed.push(item.attachmentId);
     }
   }
 

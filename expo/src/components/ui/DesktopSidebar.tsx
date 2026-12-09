@@ -308,6 +308,14 @@ export function DesktopSidebar({
       isActive: pathname.includes('register-activity'),
     },
     {
+      label: 'Certificaciones',
+      subtitle: 'Autoevaluación y evidencias',
+      iconName: 'shield-check',
+      materialIcon: 'verified',
+      route: '/(productor)/certifications',
+      isActive: pathname.includes('certifications'),
+    },
+    {
       label: 'Sincronización',
       subtitle: pendingCount > 0 ? `${pendingCount} pendiente(s)` : 'Al día',
       iconName: 'sync',

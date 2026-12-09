@@ -17,6 +17,9 @@ import {
   BuyerContactUpdateChangesSchema,
   ClientActionSchema,
   buildXlsxFile,
+  computeCertificationCompliance,
+  getCertificationCatalog,
+  type CertificationRequirement,
   type ClientAction,
   type LaborSchedule,
   type Snapshot,
@@ -286,6 +289,278 @@ describe('Reducer Optimista applyOutbox: Requisitos de Certificación', () => {
       mockUser
     );
     expect(view.certificationRequirements?.length).toBe(0);
+  });
+
+  it('proyecta metadatos de catálogo, institución y evidencias documentales', () => {
+    const snapshot = buildSnapshot();
+    const evidenceId = 'eeee0000-0000-4000-8000-0000000000aa';
+    const view = applyOutbox(
+      snapshot,
+      [
+        certCreate('cccc0000-0000-4000-8000-0000000000a9', {
+          certificationType: 'SENASA_BPA',
+          certificationProduct: 'PALTA_HASS',
+          institution: 'SENASA',
+          catalogItemId: 'senasa-bpa-palta-001',
+          catalogVersion: '2025.11-senasa-bpa-pro-siag-22',
+          requirementCode: 'BPA-01',
+          isMandatory: true,
+          evidenceRequired: true,
+          evidenceAttachments: [
+            {
+              id: evidenceId,
+              kind: 'DOCUMENTO',
+              fileName: 'croquis-predio.pdf',
+              mimeType: 'application/pdf',
+              uploadStatus: 'PENDING',
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        }),
+      ],
+      mockUser
+    );
+    const req = view.certificationRequirements![0];
+    expect(req.catalogItemId).toBe('senasa-bpa-palta-001');
+    expect(req.institution).toBe('SENASA');
+    expect(req.evidenceAttachments?.[0].id).toBe(evidenceId);
+  });
+
+  it('deduplica por producto y permite evaluaciones paralelas de palta Hass y palta genérica', () => {
+    const snapshot = buildSnapshot();
+    const base = {
+      certificationType: 'SENASA_BPA' as const,
+      catalogItemId: 'senasa-bpa-palta-producto-001',
+      requirement: 'Plan de implementación de BPA documentado',
+    };
+    const view = applyOutbox(
+      snapshot,
+      [
+        certCreate('cccc0000-0000-4000-8000-0000000000b1', {
+          ...base,
+          certificationProduct: 'PALTA_HASS',
+        }),
+        certCreate('cccc0000-0000-4000-8000-0000000000b2', {
+          ...base,
+          certificationProduct: 'PALTA_HASS',
+        }),
+        certCreate('cccc0000-0000-4000-8000-0000000000b3', {
+          ...base,
+          certificationProduct: 'PALTA',
+        }),
+      ],
+      mockUser
+    );
+
+    expect(view.certificationRequirements?.length).toBe(2);
+    expect(
+      view.certificationRequirements?.map((req) => req.certificationProduct).sort()
+    ).toEqual(['PALTA', 'PALTA_HASS']);
+  });
+});
+
+// -------------------------------------------------------------
+// Catálogo Inteligente y Cumplimiento de Certificaciones (Issue #16)
+// -------------------------------------------------------------
+describe('Catálogo inteligente de certificaciones y cálculo de cumplimiento', () => {
+  it('devuelve automáticamente requisitos SENASA al seleccionar palta Hass', () => {
+    const catalog = getCertificationCatalog('SENASA_BPA', 'PALTA_HASS');
+    expect(catalog).toBeDefined();
+    expect(catalog?.institution).toBe('SENASA');
+    expect(catalog?.items.length).toBeGreaterThanOrEqual(10);
+    expect(catalog?.sourceReference).toContain('PRO-SIAG-22');
+    expect(catalog?.items.every((item) => item.code.startsWith('BPA-'))).toBe(true);
+  });
+
+  it('aplica catálogo base de palta cuando el usuario selecciona otro producto sin catálogo específico', () => {
+    const catalog = getCertificationCatalog('GLOBALGAP', 'OTRO');
+    expect(catalog).toBeDefined();
+    expect(catalog?.product).toBe('PALTA_HASS');
+  });
+
+  it('mantiene catálogos diferenciados por institución certificadora', () => {
+    const types = ['SENASA_BPA', 'GLOBALGAP', 'ORGANICO', 'FAIRTRADE'] as const;
+    for (const type of types) {
+      const catalog = getCertificationCatalog(type, 'PALTA_HASS');
+      expect(catalog).toBeDefined();
+      expect(catalog?.certificationType).toBe(type);
+      expect(catalog?.items.length).toBeGreaterThanOrEqual(8);
+      expect(catalog?.items.every((item) => item.requirement.length >= 10)).toBe(true);
+    }
+  });
+
+  it('calcula porcentaje, pendientes y evidencias faltantes sin emitir certificación automática', () => {
+    const base: CertificationRequirement = {
+      id: 'f0000000-0000-4000-8000-000000000001',
+      producerId: producer1Id,
+      certificationType: 'SENASA_BPA',
+      requirement: 'Requisito documental de prueba',
+      status: 'PENDIENTE',
+      isMandatory: true,
+      evidenceRequired: true,
+      createdAt: new Date().toISOString(),
+    };
+    const requirements: CertificationRequirement[] = [
+      {
+        ...base,
+        status: 'CUMPLIDO',
+        completedAt: new Date().toISOString(),
+        evidenceAttachments: [
+          {
+            id: 'f0000000-0000-4000-8000-000000000002',
+            kind: 'DOCUMENTO',
+            fileName: 'registro.pdf',
+            mimeType: 'application/pdf',
+            uploadStatus: 'UPLOADED',
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      },
+      { ...base, id: 'f0000000-0000-4000-8000-000000000003', status: 'EN_PROCESO' },
+      { ...base, id: 'f0000000-0000-4000-8000-000000000004', status: 'PENDIENTE' },
+      { ...base, id: 'f0000000-0000-4000-8000-000000000005', status: 'NO_APLICA' },
+    ];
+
+    const compliance = computeCertificationCompliance(requirements);
+    expect(compliance.totalRequirements).toBe(4);
+    expect(compliance.applicableRequirements).toBe(3);
+    expect(compliance.completedRequirements).toBe(1);
+    expect(compliance.compliancePercent).toBe(33);
+    expect(compliance.missingRequirementIds).toEqual([
+      'f0000000-0000-4000-8000-000000000004',
+      'f0000000-0000-4000-8000-000000000003',
+    ]);
+    expect(compliance.isReadyForOfficialEvaluation).toBe(false);
+  });
+
+  it('bloquea preparación oficial si un requisito cumplido carece de evidencia exigida', () => {
+    const requirement: CertificationRequirement = {
+      id: 'f0000000-0000-4000-8000-000000000006',
+      producerId: producer1Id,
+      certificationType: 'GLOBALGAP',
+      requirement: 'Registro de aplicaciones fitosanitarias',
+      status: 'CUMPLIDO',
+      isMandatory: true,
+      evidenceRequired: true,
+      completedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+    };
+    const compliance = computeCertificationCompliance([requirement]);
+    expect(compliance.compliancePercent).toBe(100);
+    expect(compliance.evidencePendingRequirements).toBe(1);
+    expect(compliance.isReadyForOfficialEvaluation).toBe(false);
+  });
+
+  it('no cuenta como evidencia una referencia sin archivo ni enlace verificable', () => {
+    const requirement: CertificationRequirement = {
+      id: 'f0000000-0000-4000-8000-000000000006',
+      producerId: producer1Id,
+      certificationType: 'GLOBALGAP',
+      requirement: 'Registro de aplicaciones fitosanitarias',
+      status: 'CUMPLIDO',
+      isMandatory: true,
+      evidenceRequired: true,
+      completedAt: new Date().toISOString(),
+      evidenceAttachments: [
+        {
+          id: 'f0000000-0000-4000-8000-000000000008',
+          kind: 'DOCUMENTO',
+          fileName: 'referencia sin respaldo',
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      createdAt: new Date().toISOString(),
+    };
+    const compliance = computeCertificationCompliance([requirement]);
+    expect(compliance.evidencePendingRequirements).toBe(1);
+    expect(compliance.isReadyForOfficialEvaluation).toBe(false);
+  });
+
+  it('marca preparación oficial solo cuando todo lo aplicable está cumplido y evidenciado', () => {
+    const requirement: CertificationRequirement = {
+      id: 'f0000000-0000-4000-8000-000000000007',
+      producerId: producer1Id,
+      certificationType: 'ORGANICO',
+      requirement: 'Registro de insumos orgánicos permitidos',
+      status: 'CUMPLIDO',
+      isMandatory: true,
+      evidenceRequired: true,
+      completedAt: new Date().toISOString(),
+      evidenceAttachments: [
+        {
+          id: 'f0000000-0000-4000-8000-000000000008',
+          kind: 'REGISTRO',
+          fileName: 'registro-insumos.txt',
+          mimeType: 'text/plain',
+          uploadStatus: 'UPLOADED',
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      createdAt: new Date().toISOString(),
+    };
+    const compliance = computeCertificationCompliance([requirement]);
+    expect(compliance.compliancePercent).toBe(100);
+    expect(compliance.evidencePendingRequirements).toBe(0);
+    expect(compliance.isReadyForOfficialEvaluation).toBe(true);
+  });
+
+  it('expone la autoevaluación al productor y al panel administrativo con navegación visible', async () => {
+    const producerRoute = await Bun.file('expo/app/(productor)/certifications.tsx').text();
+    const producerDashboard = await Bun.file('expo/app/(productor)/index.tsx').text();
+    const adminMarket = await Bun.file('expo/app/(admin)/market.tsx').text();
+    const sidebar = await Bun.file('expo/src/components/ui/DesktopSidebar.tsx').text();
+
+    expect(producerRoute).toContain('CertificationEvaluationModule');
+    expect(producerDashboard).toContain('/(productor)/certifications');
+    expect(adminMarket).toContain('CertificationEvaluationModule');
+    expect(sidebar).toContain('Certificaciones');
+    expect(sidebar).toContain('/(productor)/certifications');
+  });
+
+  it('muestra documentos de certificación en la cola offline y limpia adjuntos retirados', async () => {
+    const offlineQueue = await Bun.file('expo/app/(productor)/offline-queue.tsx').text();
+    const provider = await Bun.file('expo/src/context/AppProvider.tsx').text();
+
+    expect(offlineQueue).toContain('loadCertificationUploadQueue');
+    expect(offlineQueue).toContain('Subida de Evidencias y Documentos');
+    expect(offlineQueue).toContain('resetCertificationUploadAttempt');
+    expect(provider).toContain('dequeueCertificationUpload');
+    expect(provider).toContain('activeAttachmentIds');
+    expect(provider).toContain("action.type === 'CERT_REQUIREMENT_DELETE'");
+    expect(provider).toContain('enqueueAction(user.dni, prepareActionForTransport(action))');
+    expect(provider).toContain('reassignCertificationUploadRequirement');
+    expect(provider).toContain('initialOutboxIds');
+    expect(provider).toContain('hasLateActions');
+  });
+
+  it('usa selector documental nativo y permite adjuntar evidencia antes de marcar cumplimiento', async () => {
+    const moduleSource = await Bun.file('expo/src/components/CertificationEvaluationModule.tsx').text();
+    const packageJson = JSON.parse(await Bun.file('expo/package.json').text());
+
+    expect(packageJson.dependencies['expo-document-picker']).toBeDefined();
+    expect(packageJson.dependencies['expo-file-system']).toBeDefined();
+    expect(moduleSource).toContain('expo-document-picker');
+    expect(moduleSource).toContain('expo-file-system/legacy');
+    expect(moduleSource).toContain('persistNativeEvidenceCopy');
+    expect(moduleSource).toContain('certification-evidence/');
+    expect(moduleSource).toContain("type: 'CERT_REQUIREMENT_CREATE'");
+    expect(moduleSource).toContain('evidenceAttachments: [attachment]');
+    expect(moduleSource).toContain('Evidencia sin respaldo');
+    expect(moduleSource).toContain('inferEvidenceMimeType');
+    expect(moduleSource).not.toContain('Primero marque el requisito');
+  });
+
+  it('detecta y aplica actualizaciones normativas versionadas sin perder evidencias', async () => {
+    const moduleSource = await Bun.file('expo/src/components/CertificationEvaluationModule.tsx').text();
+
+    expect(moduleSource).toContain('outdatedCatalogRequirements');
+    expect(moduleSource).toContain('handleApplyNormativeUpdate');
+    expect(moduleSource).toContain('Actualizacion normativa disponible');
+    expect(moduleSource).toContain('catalogVersion: catalog.version');
+    expect(moduleSource).toContain('requirementCode: item.code');
+    expect(moduleSource).toContain('sin perder estados ni evidencias');
+    expect(moduleSource).toContain('Catalogo base de palta Hass aplicado como referencia');
+    expect(moduleSource).toContain('Faltan por cumplir:');
   });
 });
 

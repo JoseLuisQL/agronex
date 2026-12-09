@@ -145,7 +145,18 @@ traceRouter.get('/:token', async (c) => {
             date: act.date,
             activityType: act.type,
             productName: String(sd.fertilizerName),
-            category: sd.fertilizerType === 'ORGANICO' ? 'Fertilizante orgánico' : sd.fertilizerType === 'FOLIARES' ? 'Fertilizante foliar' : 'Fertilizante químico',
+            category:
+              sd.fertilizerType === 'ORGANICO'
+                ? 'Fertilizante orgánico'
+                : sd.fertilizerType === 'FOLIARES'
+                ? 'Fertilizante foliar'
+                : sd.fertilizerType === 'BIOL'
+                ? 'Biol o extracto fermentado'
+                : sd.fertilizerType === 'ABONO_VERDE'
+                ? 'Abono verde'
+                : sd.fertilizerType === 'ORGANOMINERAL'
+                ? 'Fertilizante organomineral'
+                : 'Fertilizante químico',
             dose: `${sd.doseKg} kg`,
           });
         } else if (act.type === 'SANIDAD' && sd.productName) {
@@ -157,6 +168,14 @@ traceRouter.get('/:token', async (c) => {
             dose: String(sd.dosePerCylinder || ''),
             activeIngredient: sd.activeIngredient ? String(sd.activeIngredient) : undefined,
             waitingPeriodDays: typeof sd.waitingPeriodDays === 'number' ? sd.waitingPeriodDays : undefined,
+          });
+        } else if (act.type === 'DESHIERBO' && sd.herbicideName) {
+          inputs.push({
+            date: act.date,
+            activityType: act.type,
+            productName: String(sd.herbicideName),
+            category: 'Control químico de malezas',
+            dose: String(sd.dose || ''),
           });
         } else if (act.type === 'APLICACION_INSUMOS' && sd.productName) {
           inputs.push({

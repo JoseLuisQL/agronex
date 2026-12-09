@@ -5,15 +5,25 @@
 import { describe, it, expect, beforeEach } from 'bun:test';
 import { resolveMediaUrl } from '../src/utils/mediaUrl';
 import { getBaseApiUrl } from '../src/api/client';
-import { processUploadQueue } from '../src/sync/engine';
+import {
+  prepareActionForTransport,
+  processCertificationUploadQueue,
+  processUploadQueue,
+} from '../src/sync/engine';
 import {
   saveCachedSnapshot,
   loadCachedSnapshot,
+  enqueueCertificationUploads,
   enqueueUploads,
+  loadCertificationUploadQueue,
+  resetCertificationUploadAttempt,
+  dequeueCertificationUpload,
+  reassignCertificationUploadRequirement,
   setCustomStorage,
+  type PendingCertificationUpload,
   type PendingUpload,
 } from '../src/sync/outbox';
-import type { User, Snapshot, Evidence } from '../../packages/contracts/src';
+import type { CertificationRequirement, ClientAction, User, Snapshot, Evidence } from '../../packages/contracts/src';
 import appJson from '../app.json';
 
 describe('Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VAL-EVID-002, VAL-EVID-003)', () => {
@@ -167,7 +177,221 @@ describe('Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VA
     });
   });
 
-  describe('4. Directiva de Diseno: Cero Emojis y Cero Em-Dashes (VAL-CROSS-002)', () => {
+  describe('4. Pipeline de evidencias documentales de certificaciones (Issue #16)', () => {
+    const testUser: User = {
+      id: 'usr-prod-cert-001',
+      dni: '20000002',
+      name: 'Faustino Quispe',
+      role: 'productor',
+      isActive: true,
+      createdAt: '2026-01-01T00:00:00Z',
+    };
+
+    it('retira localUri de acciones CERT_REQUIREMENT antes de viajar por /api/sync', () => {
+      const attachment = {
+        id: 'f1000000-0000-4000-8000-000000000001',
+        kind: 'DOCUMENTO' as const,
+        fileName: 'plan-bpa.pdf',
+        mimeType: 'application/pdf',
+        localUri: 'data:application/pdf;base64,JVBERi0xLjQ=',
+        createdAt: new Date().toISOString(),
+      };
+      const action: ClientAction = {
+        id: 'f1000000-0000-4000-8000-000000000002',
+        type: 'CERT_REQUIREMENT_UPDATE',
+        payload: {
+          id: 'f1000000-0000-4000-8000-000000000003',
+          changes: {
+            evidenceAttachments: [attachment],
+          },
+        },
+      };
+
+      const prepared = prepareActionForTransport(action);
+      expect(prepared.type).toBe('CERT_REQUIREMENT_UPDATE');
+      if (prepared.type !== 'CERT_REQUIREMENT_UPDATE') throw new Error('tipo inesperado');
+      const transported = prepared.payload.changes.evidenceAttachments?.[0];
+      expect(transported).toBeDefined();
+      expect(transported?.localUri).toBeUndefined();
+      expect(transported?.uploadStatus).toBe('PENDING');
+
+      if (action.type !== 'CERT_REQUIREMENT_UPDATE') throw new Error('tipo original inesperado');
+      expect(action.payload.changes.evidenceAttachments?.[0].localUri).toBe(attachment.localUri);
+    });
+
+    it('sube PDF por endpoint multipart dedicado y reconcilia remoteUrl en cachedSnapshot', async () => {
+      const requirementId = 'f1000000-0000-4000-8000-000000000004';
+      const attachmentId = 'f1000000-0000-4000-8000-000000000005';
+      const requirement: CertificationRequirement = {
+        id: requirementId,
+        producerId: 'f1000000-0000-4000-8000-000000000006',
+        certificationType: 'SENASA_BPA',
+        certificationProduct: 'PALTA_HASS',
+        institution: 'SENASA',
+        requirement: 'Croquis y documentación del predio',
+        status: 'PENDIENTE',
+        evidenceRequired: true,
+        evidenceAttachments: [
+          {
+            id: attachmentId,
+            kind: 'DOCUMENTO',
+            fileName: 'croquis.pdf',
+            mimeType: 'application/pdf',
+            localUri: 'data:application/pdf;base64,JVBERi0xLjQ=',
+            uploadStatus: 'PENDING',
+            createdAt: new Date().toISOString(),
+          },
+        ],
+        createdAt: new Date().toISOString(),
+      };
+
+      const initialSnapshot: Snapshot = {
+        serverTimeISO: '2026-12-09T20:00:00.000Z',
+        todayKey: '2026-12-09',
+        me: testUser,
+        producers: [],
+        parcels: [],
+        lots: [],
+        activities: [],
+        evidences: [],
+        certificationRequirements: [requirement],
+        config: {
+          minDryMatterHass: 21.5,
+          publicTraceUrlBase: 'https://agronex.pe/trace/',
+          spssExportVersion: '28.0',
+        },
+      };
+      await saveCachedSnapshot(testUser.dni, initialSnapshot);
+
+      const uploadItem: PendingCertificationUpload = {
+        requirementId,
+        attachmentId,
+        fileName: 'croquis.pdf',
+        localUri: 'data:application/pdf;base64,JVBERi0xLjQ=',
+        mimeType: 'application/pdf',
+        attemptCount: 0,
+      };
+      await enqueueCertificationUploads(testUser.dni, [uploadItem]);
+
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const urlStr = String(input);
+        if (urlStr.includes(`/api/upload/certification/${requirementId}/${attachmentId}`)) {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              requirementId,
+              attachmentId,
+              remoteUrl: `/uploads/cert-${requirementId}/${attachmentId}.pdf`,
+            }),
+            {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }
+          );
+        }
+        return originalFetch(input, init);
+      }) as typeof fetch;
+
+      try {
+        const res = await processCertificationUploadQueue(testUser);
+        expect(res.uploaded).toContain(attachmentId);
+        expect((await loadCertificationUploadQueue(testUser.dni)).length).toBe(0);
+
+        const updatedSnapshot = await loadCachedSnapshot(testUser.dni);
+        const updatedReq = updatedSnapshot?.certificationRequirements?.find((req) => req.id === requirementId);
+        const updatedAttachment = updatedReq?.evidenceAttachments?.find((item) => item.id === attachmentId);
+        expect(updatedAttachment?.uploadStatus).toBe('UPLOADED');
+        expect(updatedAttachment?.remoteUrl).toBe(`/uploads/cert-${requirementId}/${attachmentId}.pdf`);
+        expect(updatedAttachment?.localUri).toBeUndefined();
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it('mantiene la evidencia en cola e incrementa reintento cuando el servidor rechaza la subida', async () => {
+      const requirementId = 'f1000000-0000-4000-8000-000000000007';
+      const attachmentId = 'f1000000-0000-4000-8000-000000000008';
+      await enqueueCertificationUploads(testUser.dni, [
+        {
+          requirementId,
+          attachmentId,
+          fileName: 'registro.txt',
+          localUri: 'data:text/plain;base64,cmVnaXN0cm8=',
+          mimeType: 'text/plain',
+          attemptCount: 0,
+        },
+      ]);
+
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = (async () =>
+        new Response(JSON.stringify({ error: 'Tipo de archivo no permitido' }), {
+          status: 415,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      ) as typeof fetch;
+
+      try {
+        const res = await processCertificationUploadQueue(testUser);
+        expect(res.failed).toContain(attachmentId);
+        const queue = await loadCertificationUploadQueue(testUser.dni);
+        expect(queue.length).toBe(1);
+        expect(queue[0].attemptCount).toBe(1);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it('permite reiniciar y descartar manualmente documentos de certificación pendientes', async () => {
+      const requirementId = 'f1000000-0000-4000-8000-000000000009';
+      const attachmentId = 'f1000000-0000-4000-8000-00000000000a';
+      await enqueueCertificationUploads(testUser.dni, [
+        {
+          requirementId,
+          attachmentId,
+          fileName: 'manual-bpa.pdf',
+          localUri: 'data:application/pdf;base64,JVBERi0xLjQ=',
+          mimeType: 'application/pdf',
+          attemptCount: 4,
+          error: 'timeout',
+        },
+      ]);
+
+      const resetQueue = await resetCertificationUploadAttempt(testUser.dni, attachmentId);
+      expect(resetQueue[0].attemptCount).toBe(0);
+      expect(resetQueue[0].error).toBeUndefined();
+
+      const remaining = await dequeueCertificationUpload(testUser.dni, attachmentId);
+      expect(remaining.length).toBe(0);
+      expect((await loadCertificationUploadQueue(testUser.dni)).length).toBe(0);
+    });
+
+    it('reasigna binarios pendientes cuando una creación rechazada se reintenta con nuevo actionId', async () => {
+      const oldRequirementId = 'f1000000-0000-4000-8000-000000000010';
+      const newRequirementId = 'f1000000-0000-4000-8000-000000000011';
+      const attachmentId = 'f1000000-0000-4000-8000-000000000012';
+      await enqueueCertificationUploads(testUser.dni, [
+        {
+          requirementId: oldRequirementId,
+          attachmentId,
+          fileName: 'manual-bpa.pdf',
+          localUri: 'data:application/pdf;base64,JVBERi0xLjQ=',
+          mimeType: 'application/pdf',
+          attemptCount: 0,
+        },
+      ]);
+
+      const reassigned = await reassignCertificationUploadRequirement(
+        testUser.dni,
+        oldRequirementId,
+        newRequirementId
+      );
+      expect(reassigned[0].requirementId).toBe(newRequirementId);
+      expect((await loadCertificationUploadQueue(testUser.dni))[0].requirementId).toBe(newRequirementId);
+    });
+  });
+
+  describe('5. Directiva de Diseno: Cero Emojis y Cero Em-Dashes (VAL-CROSS-002)', () => {
     it('garantiza la ausencia total de emojis en mediaUrl.ts', async () => {
       const file = Bun.file('expo/src/utils/mediaUrl.ts');
       const text = await file.text();

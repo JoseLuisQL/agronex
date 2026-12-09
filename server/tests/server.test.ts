@@ -384,7 +384,10 @@ class MockPgDatabase implements IDbClient {
       }
       return { rowCount: 1, rows: [{ id: returnedId }] };
     }
-    if (q.includes('SELECT ID FROM PRODUCERS WHERE USER_ID = $1')) {
+    if (
+      q.includes('SELECT ID FROM PRODUCERS WHERE USER_ID = $1') ||
+      q.includes('SELECT ID FROM PRODUCERS WHERE USER_ID::TEXT = $1')
+    ) {
       const prod = this.producers.find((p) => p.user_id === values[0]);
       return { rowCount: prod ? 1 : 0, rows: prod ? [prod] : [] };
     }
@@ -1124,16 +1127,48 @@ class MockPgDatabase implements IDbClient {
     }
 
     // 16. CERTIFICATION_REQUIREMENTS: Acceso a Mercados
+    if (
+      q.includes('SELECT PRODUCER_ID FROM CERTIFICATION_REQUIREMENTS') &&
+      q.includes('WHERE ID::TEXT = $1')
+    ) {
+      const target = this.certificationRequirements.find((r) => r.id === values[0]);
+      return {
+        rowCount: target ? 1 : 0,
+        rows: target ? [{ producer_id: target.producer_id }] : [],
+      };
+    }
+    if (
+      q.includes('SELECT ID FROM CERTIFICATION_REQUIREMENTS') &&
+      q.includes('CERTIFICATION_PRODUCT = $3') &&
+      q.includes('CATALOG_ITEM_ID = $4')
+    ) {
+      const target = this.certificationRequirements.find(
+        (r) =>
+          r.producer_id === values[0] &&
+          r.certification_type === values[1] &&
+          (r.certification_product || 'PALTA_HASS') === values[2] &&
+          r.catalog_item_id === values[3]
+      );
+      return { rowCount: target ? 1 : 0, rows: target ? [{ id: target.id }] : [] };
+    }
     if (q.includes('INSERT INTO CERTIFICATION_REQUIREMENTS')) {
       this.certificationRequirements.push({
         id: values[0],
         producer_id: values[1],
         certification_type: values[2],
-        requirement: values[3],
-        status: values[4],
-        notes: values[5],
-        due_date: values[6],
-        completed_at: values[7],
+        certification_product: values[3],
+        institution: values[4],
+        catalog_item_id: values[5],
+        catalog_version: values[6],
+        requirement_code: values[7],
+        requirement: values[8],
+        is_mandatory: values[9],
+        evidence_required: values[10],
+        evidence_attachments: typeof values[11] === 'string' ? JSON.parse(values[11]) : values[11],
+        status: values[12],
+        notes: values[13],
+        due_date: values[14],
+        completed_at: values[15],
         created_at: new Date().toISOString(),
       });
       return { rowCount: 1, rows: [] };
@@ -1141,23 +1176,36 @@ class MockPgDatabase implements IDbClient {
     if (q.includes('UPDATE CERTIFICATION_REQUIREMENTS SET')) {
       const target = this.certificationRequirements.find((r) => r.id === values[0]);
       if (target) {
-        if (values[1] !== null) target.requirement = values[1];
-        if (values[2] !== null) {
-          target.status = values[2];
-          if (values[2] === 'CUMPLIDO' && !target.completed_at) {
+        if (values[1] !== null) target.certification_product = values[1];
+        if (values[2] !== null) target.institution = values[2];
+        if (values[3] !== null) target.catalog_item_id = values[3];
+        if (values[4] !== null) target.catalog_version = values[4];
+        if (values[5] !== null) target.requirement_code = values[5];
+        if (values[6] !== null) target.requirement = values[6];
+        if (values[7] !== null) target.is_mandatory = values[7];
+        if (values[8] !== null) target.evidence_required = values[8];
+        if (values[9] !== null) {
+          target.evidence_attachments = typeof values[9] === 'string' ? JSON.parse(values[9]) : values[9];
+        }
+        if (values[10] !== null) {
+          target.status = values[10];
+          if (values[10] === 'CUMPLIDO' && !target.completed_at) {
             target.completed_at = new Date().toISOString();
           }
-          if (values[2] !== 'CUMPLIDO') {
+          if (values[10] !== 'CUMPLIDO') {
             target.completed_at = null;
           }
         }
-        if (values[3] !== null) target.notes = values[3];
-        if (values[4] !== null) target.due_date = values[4];
+        if (values[11] !== null) target.notes = values[11];
+        if (values[12] !== null) target.due_date = values[12];
         target.updated_at = new Date().toISOString();
       }
       return { rowCount: target ? 1 : 0, rows: [] };
     }
-    if (q.includes('DELETE FROM CERTIFICATION_REQUIREMENTS WHERE ID = $1')) {
+    if (
+      q.includes('DELETE FROM CERTIFICATION_REQUIREMENTS WHERE ID = $1') ||
+      q.includes('DELETE FROM CERTIFICATION_REQUIREMENTS WHERE ID::TEXT = $1')
+    ) {
       const prevLen = this.certificationRequirements.length;
       this.certificationRequirements = this.certificationRequirements.filter((r) => r.id !== values[0]);
       return { rowCount: prevLen - this.certificationRequirements.length, rows: [] };
@@ -2062,11 +2110,19 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         },
       } as ClientAction);
 
-    it('es exclusivo del administrador: el productor recibe FORBIDDEN', async () => {
-      const res = await processClientAction(mockDb, certCreateAction('cccc0000-0000-4000-8000-000000000001'), productorUser);
-      expect(res.ok).toBe(false);
-      expect(res.errorCode).toBe('FORBIDDEN');
-      expect(mockDb.certificationRequirements.length).toBe(0);
+    it('el productor autoevalúa requisitos propios pero recibe FORBIDDEN en productores ajenos', async () => {
+      const own = await processClientAction(mockDb, certCreateAction('cccc0000-0000-4000-8000-000000000001'), productorUser);
+      expect(own.ok).toBe(true);
+      expect(mockDb.certificationRequirements.length).toBe(1);
+
+      const foreign = await processClientAction(
+        mockDb,
+        certCreateAction('cccc0000-0000-4000-8000-00000000000d', { producerId: otherProducerId }),
+        productorUser
+      );
+      expect(foreign.ok).toBe(false);
+      expect(foreign.errorCode).toBe('FORBIDDEN');
+      expect(mockDb.certificationRequirements.length).toBe(1);
     });
 
     it('el administrador registra el requisito con estado PENDIENTE por defecto', async () => {
@@ -2143,25 +2199,47 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(res.errorCode).toBe('VALIDATION_ERROR');
     });
 
-    it('CERT_REQUIREMENT_DELETE es exclusivo del administrador y elimina el requisito', async () => {
+    it('CERT_REQUIREMENT_DELETE permite al propietario y al administrador, pero bloquea productores ajenos', async () => {
+      mockDb.producers.push({
+        id: otherProducerId,
+        user_id: otherProdUserId,
+        community: 'Otra comunidad',
+        sector: 'Otro sector',
+        status: 'ACTIVO',
+        created_at: new Date().toISOString(),
+      });
       await processClientAction(mockDb, certCreateAction('cccc0000-0000-4000-8000-00000000000a'), adminUser);
+      await processClientAction(
+        mockDb,
+        certCreateAction('cccc0000-0000-4000-8000-00000000000e', { producerId: otherProducerId }),
+        adminUser
+      );
 
-      const forbidden: ClientAction = {
+      const foreignDelete: ClientAction = {
         id: 'cccc0000-0000-4000-8000-00000000000b',
         type: 'CERT_REQUIREMENT_DELETE',
-        payload: { id: 'cccc0000-0000-4000-8000-00000000000a' },
+        payload: { id: 'cccc0000-0000-4000-8000-00000000000e' },
       };
-      const resForbidden = await processClientAction(mockDb, forbidden, productorUser);
+      const resForbidden = await processClientAction(mockDb, foreignDelete, productorUser);
       expect(resForbidden.ok).toBe(false);
-      expect(mockDb.certificationRequirements.length).toBe(1);
+      expect(mockDb.certificationRequirements.length).toBe(2);
 
-      const del: ClientAction = {
+      const ownDelete: ClientAction = {
         id: 'cccc0000-0000-4000-8000-00000000000c',
         type: 'CERT_REQUIREMENT_DELETE',
         payload: { id: 'cccc0000-0000-4000-8000-00000000000a' },
       };
-      const res = await processClientAction(mockDb, del, adminUser);
-      expect(res.ok).toBe(true);
+      const resOwn = await processClientAction(mockDb, ownDelete, productorUser);
+      expect(resOwn.ok).toBe(true);
+      expect(mockDb.certificationRequirements.length).toBe(1);
+
+      const adminDelete: ClientAction = {
+        id: 'cccc0000-0000-4000-8000-00000000000f',
+        type: 'CERT_REQUIREMENT_DELETE',
+        payload: { id: 'cccc0000-0000-4000-8000-00000000000e' },
+      };
+      const resAdmin = await processClientAction(mockDb, adminDelete, adminUser);
+      expect(resAdmin.ok).toBe(true);
       expect(mockDb.certificationRequirements.length).toBe(0);
     });
   });

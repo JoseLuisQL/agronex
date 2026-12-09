@@ -259,6 +259,7 @@ export async function clearLocalData(dni: string): Promise<void> {
   await removeItem(getOutboxStorageKey(dni));
   await removeItem(getRejectedStorageKey(dni));
   await removeItem(getUploadQueueStorageKey(dni));
+  await removeItem(getCertificationUploadQueueStorageKey(dni));
 }
 
 // -------------------------------------------------------------
@@ -361,4 +362,125 @@ export async function resetUploadAttempt(
 
 export async function clearUploadQueue(dni: string): Promise<void> {
   await removeItem(getUploadQueueStorageKey(dni));
+}
+
+// -------------------------------------------------------------
+// Cola Particionada de Evidencias de Certificación
+// (agro_cert_uploads_v1_{dni})
+// -------------------------------------------------------------
+
+export interface PendingCertificationUpload {
+  requirementId: string;
+  attachmentId: string;
+  fileName: string;
+  localUri: string;
+  mimeType: string;
+  sizeBytes?: number;
+  attemptCount: number;
+  lastAttemptAt?: string;
+  error?: string;
+}
+
+export function getCertificationUploadQueueStorageKey(dni: string): string {
+  return `agro_cert_uploads_v1_${dni}`;
+}
+
+export async function loadCertificationUploadQueue(
+  dni: string
+): Promise<PendingCertificationUpload[]> {
+  const raw = await getItem(getCertificationUploadQueueStorageKey(dni));
+  if (!raw) return [];
+  try {
+    return JSON.parse(raw) as PendingCertificationUpload[];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCertificationUploadQueue(
+  dni: string,
+  queue: PendingCertificationUpload[]
+): Promise<void> {
+  await setItem(getCertificationUploadQueueStorageKey(dni), JSON.stringify(queue));
+}
+
+export async function enqueueCertificationUploads(
+  dni: string,
+  uploads: PendingCertificationUpload[]
+): Promise<PendingCertificationUpload[]> {
+  const current = await loadCertificationUploadQueue(dni);
+  const byId = new Set(current.map((u) => u.attachmentId));
+  const toAdd = uploads.filter((u) => !byId.has(u.attachmentId));
+  const updated = [...current, ...toAdd];
+  await saveCertificationUploadQueue(dni, updated);
+  return updated;
+}
+
+export async function dequeueCertificationUpload(
+  dni: string,
+  attachmentId: string
+): Promise<PendingCertificationUpload[]> {
+  const current = await loadCertificationUploadQueue(dni);
+  const updated = current.filter((u) => u.attachmentId !== attachmentId);
+  await saveCertificationUploadQueue(dni, updated);
+  return updated;
+}
+
+export async function reassignCertificationUploadRequirement(
+  dni: string,
+  previousRequirementId: string,
+  nextRequirementId: string
+): Promise<PendingCertificationUpload[]> {
+  const current = await loadCertificationUploadQueue(dni);
+  const updated = current.map((upload) =>
+    upload.requirementId === previousRequirementId
+      ? { ...upload, requirementId: nextRequirementId }
+      : upload
+  );
+  await saveCertificationUploadQueue(dni, updated);
+  return updated;
+}
+
+export async function updateCertificationUploadAttempt(
+  dni: string,
+  attachmentId: string,
+  error?: string
+): Promise<PendingCertificationUpload[]> {
+  const current = await loadCertificationUploadQueue(dni);
+  const updated = current.map((u) => {
+    if (u.attachmentId === attachmentId) {
+      return {
+        ...u,
+        attemptCount: u.attemptCount + 1,
+        lastAttemptAt: new Date().toISOString(),
+        error: error || u.error,
+      };
+    }
+    return u;
+  });
+  await saveCertificationUploadQueue(dni, updated);
+  return updated;
+}
+
+export async function resetCertificationUploadAttempt(
+  dni: string,
+  attachmentId: string
+): Promise<PendingCertificationUpload[]> {
+  const current = await loadCertificationUploadQueue(dni);
+  const updated = current.map((u) => {
+    if (u.attachmentId === attachmentId) {
+      return {
+        ...u,
+        attemptCount: 0,
+        error: undefined,
+      };
+    }
+    return u;
+  });
+  await saveCertificationUploadQueue(dni, updated);
+  return updated;
+}
+
+export async function clearCertificationUploadQueue(dni: string): Promise<void> {
+  await removeItem(getCertificationUploadQueueStorageKey(dni));
 }

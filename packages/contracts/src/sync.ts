@@ -690,13 +690,33 @@ export function applyOutbox(
           id: act.id,
           producerId: act.payload.producerId,
           certificationType: act.payload.certificationType,
+          certificationProduct: act.payload.certificationProduct,
+          institution: act.payload.institution,
+          catalogItemId: act.payload.catalogItemId,
+          catalogVersion: act.payload.catalogVersion,
+          requirementCode: act.payload.requirementCode,
           requirement: act.payload.requirement,
+          isMandatory: act.payload.isMandatory,
+          evidenceRequired: act.payload.evidenceRequired,
+          evidenceAttachments: act.payload.evidenceAttachments ?? [],
           status: act.payload.status ?? 'PENDIENTE',
           notes: act.payload.notes,
           dueDate: act.payload.dueDate,
           createdAt: new Date().toISOString(),
         };
-        certificationRequirements = [tempReq, ...certificationRequirements];
+        const duplicatedCatalogItem =
+          Boolean(tempReq.catalogItemId) &&
+          certificationRequirements.some(
+            (req) =>
+              req.producerId === tempReq.producerId &&
+              req.certificationType === tempReq.certificationType &&
+              (req.certificationProduct || 'PALTA_HASS') ===
+                (tempReq.certificationProduct || 'PALTA_HASS') &&
+              req.catalogItemId === tempReq.catalogItemId
+          );
+        if (!duplicatedCatalogItem) {
+          certificationRequirements = [tempReq, ...certificationRequirements];
+        }
         break;
       }
 

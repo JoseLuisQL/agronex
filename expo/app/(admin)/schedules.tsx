@@ -24,7 +24,7 @@ import {
   GuideStrip,
   useToast,
 } from '../../src/components';
-import { CalligraphRNText as Text } from '../../src/components/ui';
+import { CalendarDatePicker, CalligraphRNText as Text } from '../../src/components/ui';
 import {
   computeScheduleDelayDays,
   getScheduleControlState,
@@ -35,11 +35,17 @@ import {
 } from '../../../packages/contracts/src';
 
 const ACTIVITY_TYPES: Array<{ key: ActivityType; label: string }> = [
+  { key: 'PREPARACION_TERRENO', label: 'Preparación del terreno' },
+  { key: 'SIEMBRA', label: 'Siembra' },
   { key: 'RIEGO', label: 'Riego' },
   { key: 'FERTILIZACION', label: 'Fertilización' },
-  { key: 'PODA', label: 'Poda' },
   { key: 'SANIDAD', label: 'Sanidad' },
+  { key: 'PODA', label: 'Poda' },
+  { key: 'DESHIERBO', label: 'Deshierbo' },
+  { key: 'MANTENIMIENTO_CULTIVO', label: 'Mantenimiento' },
   { key: 'COSECHA', label: 'Cosecha' },
+  { key: 'SELECCION', label: 'Selección' },
+  { key: 'CLASIFICACION', label: 'Clasificación' },
   { key: 'POSTCOSECHA', label: 'Postcosecha' },
   { key: 'APLICACION_INSUMOS', label: 'Insumos' },
 ];
@@ -120,7 +126,7 @@ export default function SchedulesScreen() {
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(formDate)) {
-      toast.warning('Fecha inválida', 'Ingrese la fecha programada en formato AAAA-MM-DD.');
+      toast.warning('Fecha inválida', 'Seleccione la fecha programada desde el calendario.');
       return;
     }
     const action: ClientAction = {
@@ -143,7 +149,7 @@ export default function SchedulesScreen() {
 
   const handleReprogram = (schedule: LaborSchedule) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(reprogramDate)) {
-      toast.warning('Fecha inválida', 'Ingrese la nueva fecha en formato AAAA-MM-DD.');
+      toast.warning('Fecha inválida', 'Seleccione la nueva fecha desde el calendario.');
       return;
     }
     // La reprogramación crea una nueva programación vinculada y cancela la original
@@ -337,20 +343,12 @@ export default function SchedulesScreen() {
                 })}
               </View>
 
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                3. ¿Para qué día se programa? (AAAA-MM-DD)
-              </Text>
-              <TextInput
-                style={[
-                  styles.textInput,
-                  { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text },
-                ]}
+              <CalendarDatePicker
+                label="3. ¿Para qué día se programa?"
                 value={formDate}
-                onChangeText={setFormDate}
-                placeholder="2025-06-15"
-                placeholderTextColor={colors.textMuted}
-                maxLength={10}
-                accessibilityLabel="Fecha programada"
+                onChange={setFormDate}
+                required
+                helperText="Toque el campo para abrir el calendario y seleccionar día, mes y año."
               />
 
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>4. ¿Quién será el responsable de ejecutarla?</Text>
@@ -578,23 +576,14 @@ export default function SchedulesScreen() {
                 {/* Panel inline de reprogramación */}
                 {isReprogramming && (
                   <View style={[styles.inlinePanel, { borderColor: colors.border, backgroundColor: colors.surfaceSubtle }]}>
-                    <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                      Nueva fecha (AAAA-MM-DD):
-                    </Text>
+                    <CalendarDatePicker
+                      label="Nueva fecha programada"
+                      value={reprogramDate}
+                      onChange={setReprogramDate}
+                      required
+                      helperText="Seleccione la nueva fecha desde el calendario."
+                    />
                     <View style={styles.inlinePanelRow}>
-                      <TextInput
-                        style={[
-                          styles.textInput,
-                          styles.inlineInput,
-                          { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text },
-                        ]}
-                        value={reprogramDate}
-                        onChangeText={setReprogramDate}
-                        placeholder="2025-06-20"
-                        placeholderTextColor={colors.textMuted}
-                        maxLength={10}
-                        accessibilityLabel="Nueva fecha programada"
-                      />
                       <Button
                         title="Aplicar"
                         variant="primary"

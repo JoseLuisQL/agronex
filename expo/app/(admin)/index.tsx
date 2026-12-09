@@ -54,6 +54,12 @@ import type {
   SanidadData,
   PostcosechaData,
   AplicacionInsumosData,
+  PreparacionTerrenoData,
+  SiembraData,
+  DeshierboData,
+  MantenimientoCultivoData,
+  SeleccionData,
+  ClasificacionData,
 } from '../../../packages/contracts/src';
 
 /**
@@ -69,6 +75,54 @@ interface LaborTagMeta {
 
 const getLaborTagMeta = (type: ActivityType | string, colors: ThemeColors): LaborTagMeta => {
   switch (type) {
+    case 'PREPARACION_TERRENO':
+      return {
+        title: 'Preparación de Terreno',
+        iconName: 'agriculture',
+        color: colors.primaryDark,
+        bgColor: colors.warningSoft,
+        borderColor: colors.warningBorder,
+      };
+    case 'SIEMBRA':
+      return {
+        title: 'Siembra',
+        iconName: 'sprout',
+        color: colors.primary,
+        bgColor: colors.primarySoft,
+        borderColor: colors.primary,
+      };
+    case 'DESHIERBO':
+      return {
+        title: 'Deshierbo',
+        iconName: 'tree',
+        color: colors.warning,
+        bgColor: colors.warningSoft,
+        borderColor: colors.warningBorder,
+      };
+    case 'MANTENIMIENTO_CULTIVO':
+      return {
+        title: 'Mantenimiento',
+        iconName: 'maintenance',
+        color: colors.primaryDark,
+        bgColor: colors.surfaceSubtle,
+        borderColor: colors.borderStrong,
+      };
+    case 'SELECCION':
+      return {
+        title: 'Selección',
+        iconName: 'check_circle',
+        color: colors.harvest,
+        bgColor: colors.harvestSoft,
+        borderColor: colors.harvest,
+      };
+    case 'CLASIFICACION':
+      return {
+        title: 'Clasificación',
+        iconName: 'package',
+        color: colors.harvest,
+        bgColor: colors.harvestSoft,
+        borderColor: colors.harvest,
+      };
     case 'COSECHA':
       return {
         title: 'Cosecha',
@@ -113,7 +167,7 @@ const getLaborTagMeta = (type: ActivityType | string, colors: ThemeColors): Labo
       };
     case 'POSTCOSECHA':
       return {
-        title: 'Clasificación',
+        title: 'Postcosecha',
         iconName: 'postcosecha',
         color: colors.warning,
         bgColor: colors.warningSoft,
@@ -182,6 +236,44 @@ const renderSpecificLaborSummary = (act: Activity) => {
   const spec = act.specificData;
 
   switch (act.type) {
+    case 'PREPARACION_TERRENO': {
+      const prep = spec as PreparacionTerrenoData;
+      const work = prep.workType ? `Trabajo ${prep.workType.toLowerCase()}` : null;
+      const method = prep.method ? `Método ${prep.method.toLowerCase()}` : null;
+      const depth = prep.depthCm ? `${prep.depthCm} cm` : null;
+      return [work, method, depth].filter(Boolean).join(' - ');
+    }
+    case 'SIEMBRA': {
+      const siembra = spec as SiembraData;
+      const plants = siembra.plantsCount ? `${siembra.plantsCount} plantas` : null;
+      const variety = siembra.variety ? `Variedad ${siembra.variety}` : null;
+      return [plants, variety, siembra.plantingMethod].filter(Boolean).join(' - ');
+    }
+    case 'DESHIERBO': {
+      const deshierbo = spec as DeshierboData;
+      const method = deshierbo.method ? `Método ${deshierbo.method.toLowerCase()}` : null;
+      const area = deshierbo.areaWorkedM2 ? `${deshierbo.areaWorkedM2} m2` : null;
+      return [method, area, deshierbo.herbicideName].filter(Boolean).join(' - ');
+    }
+    case 'MANTENIMIENTO_CULTIVO': {
+      const mantenimiento = spec as MantenimientoCultivoData;
+      const type = mantenimiento.maintenanceType ? mantenimiento.maintenanceType.toLowerCase() : null;
+      const trees = mantenimiento.affectedTrees ? `${mantenimiento.affectedTrees} árboles` : null;
+      return [type, trees].filter(Boolean).join(' - ');
+    }
+    case 'SELECCION': {
+      const seleccion = spec as SeleccionData;
+      const total = seleccion.totalKg ? `${seleccion.totalKg} kg evaluados` : null;
+      const selected = seleccion.selectedKg !== undefined ? `${seleccion.selectedKg} kg aptos` : null;
+      return [selected, total].filter(Boolean).join(' - ');
+    }
+    case 'CLASIFICACION': {
+      const clasificacion = spec as ClasificacionData;
+      const total = clasificacion.totalKg ? `${clasificacion.totalKg} kg` : null;
+      const caliberCount = Object.keys(clasificacion.caliberDistribution || {}).length;
+      const calibres = caliberCount > 0 ? `${caliberCount} calibres` : null;
+      return [total, calibres].filter(Boolean).join(' - ');
+    }
     case 'COSECHA': {
       const cosecha = spec as CosechaData;
       const kg = cosecha.totalKg ? `${cosecha.totalKg} kg` : null;
@@ -189,7 +281,8 @@ const renderSpecificLaborSummary = (act: Activity) => {
       const ms = cosecha.dryMatterPercentage
         ? `M.S. ${cosecha.dryMatterPercentage}%`
         : null;
-      return [kg, jabas, ms].filter(Boolean).join(' - ');
+      const caliber = cosecha.predominantCaliber ? `Predom. ${cosecha.predominantCaliber}` : null;
+      return [kg, jabas, ms, caliber].filter(Boolean).join(' - ');
     }
     case 'RIEGO': {
       const riego = spec as RiegoData;

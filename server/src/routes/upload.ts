@@ -8,7 +8,7 @@ import fs from 'fs';
 import fsPromises from 'fs/promises';
 import { authenticateToken } from './auth';
 import { withTx } from '../db';
-import { errorMessage } from '../../../packages/contracts/src';
+import { binaryMatchesEvidenceMimeType, errorMessage } from '../../../packages/contracts/src';
 
 export const uploadRouter = new Hono();
 
@@ -50,6 +50,203 @@ function asUploadedFile(value: unknown): UploadedFileLike | null {
   }
   return null;
 }
+
+function parseCertificationAttachments(raw: unknown): Array<Record<string, unknown>> {
+  if (Array.isArray(raw)) return raw as Array<Record<string, unknown>>;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as Array<Record<string, unknown>>) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function certificationUploadExtension(mimeType: string): string {
+  if (mimeType === 'image/png') return '.png';
+  if (mimeType === 'image/jpeg' || mimeType === 'image/jpg' || mimeType === 'image/pjpeg') return '.jpg';
+  if (mimeType === 'application/pdf') return '.pdf';
+  if (mimeType === 'text/plain') return '.txt';
+  return '.bin';
+}
+
+/**
+ * POST /api/upload/certification/:requirementId/:attachmentId
+ * Subida binaria idempotente de documentos, fotos y registros asociados al
+ * checklist inteligente de certificaciones. El canal de metadatos permanece
+ * en /api/sync; este endpoint solo materializa el archivo y su URL remota.
+ */
+uploadRouter.post('/certification/:requirementId/:attachmentId', async (c) => {
+  const token =
+    c.req.header('X-AGRO-Token') ||
+    c.req.header('Authorization')?.replace('Bearer ', '');
+  const user = await authenticateToken(token);
+  if (!user) {
+    return c.json({ ok: false, error: 'No autorizado para subir archivos' }, 401);
+  }
+
+  const requirementId = c.req.param('requirementId');
+  const attachmentId = c.req.param('attachmentId');
+  if (!UUID_REGEX.test(requirementId) || !UUID_REGEX.test(attachmentId)) {
+    return c.json({ ok: false, error: 'Identificadores de evidencia de certificación inválidos' }, 400);
+  }
+
+  try {
+    return await withTx(async (client) => {
+      const reqRes = await client.query(
+        `SELECT id, producer_id, evidence_attachments
+         FROM certification_requirements
+         WHERE id = $1`,
+        [requirementId]
+      );
+
+      if (!reqRes.rowCount || reqRes.rowCount === 0) {
+        return c.json({ ok: false, error: 'Requisito de certificación no encontrado' }, 404);
+      }
+
+      const requirement = reqRes.rows[0];
+
+      if (user.role === 'productor') {
+        const prodRes = await client.query(
+          'SELECT id FROM producers WHERE user_id = $1',
+          [user.id]
+        );
+        if (!prodRes.rowCount || prodRes.rows[0].id !== requirement.producer_id) {
+          return c.json(
+            { ok: false, error: 'No autorizado para subir evidencias de esta certificación' },
+            403
+          );
+        }
+      } else if (user.role !== 'admin') {
+        return c.json(
+          { ok: false, error: 'No autorizado para subir evidencias de certificación' },
+          403
+        );
+      }
+
+      const attachments = parseCertificationAttachments(requirement.evidence_attachments);
+      const attachmentIndex = attachments.findIndex((item) => item.id === attachmentId);
+      if (attachmentIndex < 0) {
+        return c.json({ ok: false, error: 'Adjunto de certificación no encontrado' }, 404);
+      }
+
+      const existing = attachments[attachmentIndex];
+      if (existing.uploadStatus === 'UPLOADED' && typeof existing.remoteUrl === 'string') {
+        return c.json({
+          ok: true,
+          requirementId,
+          attachmentId,
+          remoteUrl: existing.remoteUrl,
+          alreadyUploaded: true,
+        });
+      }
+
+      const body = await c.req.parseBody();
+      const file = asUploadedFile(body['file'] || body['document'] || body['photo']);
+      if (!file) {
+        return c.json(
+          { ok: false, error: 'Archivo no encontrado en el campo "file"' },
+          400
+        );
+      }
+
+      const fileBuffer = await file.arrayBuffer();
+      const mimeType = (file.type || '').split(';')[0].trim().toLowerCase();
+      const size = file.size || fileBuffer.byteLength;
+      const allowedMimes = [
+        'image/jpeg',
+        'image/png',
+        'image/jpg',
+        'image/pjpeg',
+        'application/pdf',
+        'text/plain',
+      ];
+
+      if (!allowedMimes.includes(mimeType)) {
+        return c.json(
+          {
+            ok: false,
+            error: 'Tipo de archivo no permitido. Use JPG, PNG, PDF o TXT para evidencias de certificación',
+          },
+          400
+        );
+      }
+
+      if (size > MAX_FILE_SIZE_BYTES) {
+        return c.json(
+          { ok: false, error: 'El archivo excede el tamaño máximo permitido de 5 MB' },
+          413
+        );
+      }
+
+      if (!binaryMatchesEvidenceMimeType(mimeType, fileBuffer)) {
+        return c.json(
+          {
+            ok: false,
+            error: 'El contenido del archivo no coincide con el tipo JPG, PNG, PDF o TXT declarado',
+          },
+          400
+        );
+      }
+
+      const ext = certificationUploadExtension(mimeType);
+      const directoryName = `cert-${requirementId}`;
+      const certDir = path.join(UPLOADS_BASE_DIR, directoryName);
+      await fsPromises.mkdir(certDir, { recursive: true });
+
+      const filename = `${attachmentId}${ext}`;
+      const destinationPath = path.join(certDir, filename);
+      await fsPromises.writeFile(destinationPath, Buffer.from(fileBuffer));
+
+      const remoteUrl = `/uploads/${directoryName}/${filename}`;
+      const latestRes = await client.query(
+        `SELECT evidence_attachments
+         FROM certification_requirements
+         WHERE id = $1
+         FOR UPDATE`,
+        [requirementId]
+      );
+      const latestAttachments = parseCertificationAttachments(latestRes.rows[0]?.evidence_attachments);
+      const latestIndex = latestAttachments.findIndex((item) => item.id === attachmentId);
+      if (latestIndex < 0) {
+        await fsPromises.unlink(destinationPath).catch(() => {});
+        return c.json(
+          { ok: false, error: 'El adjunto fue retirado mientras se subía el archivo' },
+          409
+        );
+      }
+
+      const updatedAttachments = latestAttachments.map((item, index) => {
+        if (index !== latestIndex) return item;
+        const { localUri: _localUri, ...canonical } = item;
+        return {
+          ...canonical,
+          remoteUrl,
+          uploadStatus: 'UPLOADED',
+          uploadedAt: new Date().toISOString(),
+        };
+      });
+
+      await client.query(
+        `UPDATE certification_requirements
+         SET evidence_attachments = $2::jsonb, updated_at = NOW()
+         WHERE id = $1`,
+        [requirementId, JSON.stringify(updatedAttachments)]
+      );
+
+      return c.json({
+        ok: true,
+        requirementId,
+        attachmentId,
+        remoteUrl,
+      });
+    });
+  } catch (err) {
+    return c.json({ ok: false, error: errorMessage(err) }, 500);
+  }
+});
 
 /**
  * POST /api/upload/:evidenceId

@@ -16,6 +16,12 @@
       }
     ]
   },
+  "r2_buckets": [
+    {
+      "binding": "EVIDENCE_BUCKET",
+      "bucket_name": "agronex-evidences"
+    }
+  ],
   "migrations": [
     {
       "tag": "v1",

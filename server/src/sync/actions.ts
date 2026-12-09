@@ -7,6 +7,7 @@ import type {
   ActionResult,
   User,
   CosechaData,
+  CertificationEvidenceAttachment,
 } from '../../../packages/contracts/src';
 import {
   validateNonFutureDate,
@@ -43,6 +44,43 @@ export async function requireRow(
 ): Promise<boolean> {
   const r = await client.query(`SELECT 1 FROM ${table} WHERE id::text = $1`, [id]);
   return Boolean(r.rowCount && r.rowCount > 0);
+}
+
+function sanitizeCertificationEvidenceAttachments(
+  attachments: CertificationEvidenceAttachment[] | undefined
+): CertificationEvidenceAttachment[] {
+  return (attachments || []).map((attachment) => {
+    const { localUri, ...canonical } = attachment;
+    const hasBinary = Boolean(localUri);
+    return {
+      ...canonical,
+      uploadStatus: canonical.remoteUrl
+        ? 'UPLOADED'
+        : hasBinary || canonical.uploadStatus === 'PENDING'
+        ? 'PENDING'
+        : canonical.uploadStatus === 'FAILED'
+        ? 'FAILED'
+        : undefined,
+    };
+  });
+}
+
+async function canManageCertificationForProducer(
+  client: IDbClient,
+  user: User,
+  producerId: string
+): Promise<boolean> {
+  if (user.role === 'admin') return true;
+  if (user.role !== 'productor') return false;
+  const ownProducer = await client.query(
+    'SELECT id FROM producers WHERE user_id::text = $1 LIMIT 1',
+    [user.id]
+  );
+  return Boolean(
+    ownProducer.rowCount &&
+      ownProducer.rowCount > 0 &&
+      String(ownProducer.rows[0].id) === producerId
+  );
 }
 
 interface UpsertProducerParams {
@@ -1466,16 +1504,17 @@ export async function processClientAction(
       }
 
       case 'CERT_REQUIREMENT_CREATE': {
-        if (user.role !== 'admin') {
+        const p = action.payload;
+
+        if (!(await canManageCertificationForProducer(client, user, p.producerId))) {
           return {
             id: action.id,
             ok: false,
-            error: 'Solo administradores pueden registrar requisitos de certificación',
+            error: 'No autorizado para evaluar certificaciones de otro productor',
             errorKind: 'REJECTED',
             errorCode: 'FORBIDDEN',
           };
         }
-        const p = action.payload;
 
         const prodExists = await requireRow(client, 'producers', p.producerId);
         if (!prodExists) {
@@ -1488,15 +1527,49 @@ export async function processClientAction(
           };
         }
 
+        if (p.catalogItemId) {
+          const existingCatalogReq = await client.query(
+            `SELECT id FROM certification_requirements
+             WHERE producer_id = $1 AND certification_type = $2
+               AND certification_product = $3 AND catalog_item_id = $4
+             LIMIT 1`,
+            [
+              p.producerId,
+              p.certificationType,
+              p.certificationProduct || 'PALTA_HASS',
+              p.catalogItemId,
+            ]
+          );
+          if (existingCatalogReq.rowCount && existingCatalogReq.rowCount > 0) {
+            return {
+              id: action.id,
+              ok: true,
+              affectedId: existingCatalogReq.rows[0].id,
+            };
+          }
+        }
+
         await client.query(
-          `INSERT INTO certification_requirements (id, producer_id, certification_type, requirement,
-             status, notes, due_date, completed_at, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
+          `INSERT INTO certification_requirements (
+             id, producer_id, certification_type, certification_product, institution,
+             catalog_item_id, catalog_version, requirement_code, requirement,
+             is_mandatory, evidence_required, evidence_attachments,
+             status, notes, due_date, completed_at, created_at
+           )
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $15, $16, NOW())`,
           [
             action.id,
             p.producerId,
             p.certificationType,
+            p.certificationProduct || 'PALTA_HASS',
+            p.institution || null,
+            p.catalogItemId || null,
+            p.catalogVersion || null,
+            p.requirementCode || null,
             p.requirement,
+            p.isMandatory ?? true,
+            p.evidenceRequired ?? false,
+            JSON.stringify(sanitizeCertificationEvidenceAttachments(p.evidenceAttachments)),
             p.status || 'PENDIENTE',
             p.notes || null,
             p.dueDate || null,
@@ -1507,16 +1580,36 @@ export async function processClientAction(
       }
 
       case 'CERT_REQUIREMENT_UPDATE': {
-        if (user.role !== 'admin') {
+        const { id, changes } = action.payload;
+
+        const requirementOwner = await client.query(
+          'SELECT producer_id FROM certification_requirements WHERE id::text = $1 LIMIT 1',
+          [id]
+        );
+        if (!requirementOwner.rowCount || requirementOwner.rowCount === 0) {
           return {
             id: action.id,
             ok: false,
-            error: 'Solo administradores pueden actualizar requisitos de certificación',
+            error: 'Requisito de certificación no encontrado',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
+        }
+        if (
+          !(await canManageCertificationForProducer(
+            client,
+            user,
+            String(requirementOwner.rows[0].producer_id)
+          ))
+        ) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'No autorizado para actualizar certificaciones de otro productor',
             errorKind: 'REJECTED',
             errorCode: 'FORBIDDEN',
           };
         }
-        const { id, changes } = action.payload;
 
         const parsed = CertificationRequirementUpdateChangesSchema.safeParse(changes);
         if (!parsed.success) {
@@ -1531,20 +1624,38 @@ export async function processClientAction(
 
         const updateRes = await client.query(
           `UPDATE certification_requirements SET
-             requirement = COALESCE($2, requirement),
-             status = COALESCE($3, status),
-             notes = COALESCE($4, notes),
-             due_date = COALESCE($5, due_date),
+             certification_product = COALESCE($2, certification_product),
+             institution = COALESCE($3, institution),
+             catalog_item_id = COALESCE($4, catalog_item_id),
+             catalog_version = COALESCE($5, catalog_version),
+             requirement_code = COALESCE($6, requirement_code),
+             requirement = COALESCE($7, requirement),
+             is_mandatory = COALESCE($8, is_mandatory),
+             evidence_required = COALESCE($9, evidence_required),
+             evidence_attachments = COALESCE($10::jsonb, evidence_attachments),
+             status = COALESCE($11, status),
+             notes = COALESCE($12, notes),
+             due_date = COALESCE($13, due_date),
              completed_at = CASE
-               WHEN $3 = 'CUMPLIDO' AND completed_at IS NULL THEN NOW()
-               WHEN $3 IS NOT NULL AND $3 != 'CUMPLIDO' THEN NULL
+               WHEN $11 = 'CUMPLIDO' AND completed_at IS NULL THEN NOW()
+               WHEN $11 IS NOT NULL AND $11 != 'CUMPLIDO' THEN NULL
                ELSE completed_at
              END,
              updated_at = NOW()
            WHERE id = $1`,
           [
             id,
+            changes.certificationProduct !== undefined ? changes.certificationProduct : null,
+            changes.institution !== undefined ? changes.institution : null,
+            changes.catalogItemId !== undefined ? changes.catalogItemId : null,
+            changes.catalogVersion !== undefined ? changes.catalogVersion : null,
+            changes.requirementCode !== undefined ? changes.requirementCode : null,
             changes.requirement !== undefined ? changes.requirement : null,
+            changes.isMandatory !== undefined ? changes.isMandatory : null,
+            changes.evidenceRequired !== undefined ? changes.evidenceRequired : null,
+            changes.evidenceAttachments !== undefined
+              ? JSON.stringify(sanitizeCertificationEvidenceAttachments(changes.evidenceAttachments))
+              : null,
             changes.status !== undefined ? changes.status : null,
             changes.notes !== undefined ? changes.notes : null,
             changes.dueDate !== undefined ? changes.dueDate : null,
@@ -1564,17 +1675,36 @@ export async function processClientAction(
       }
 
       case 'CERT_REQUIREMENT_DELETE': {
-        if (user.role !== 'admin') {
+        const requirementOwner = await client.query(
+          'SELECT producer_id FROM certification_requirements WHERE id::text = $1 LIMIT 1',
+          [action.payload.id]
+        );
+        if (!requirementOwner.rowCount || requirementOwner.rowCount === 0) {
           return {
             id: action.id,
             ok: false,
-            error: 'Solo administradores pueden eliminar requisitos de certificación',
+            error: 'Requisito de certificación no encontrado',
+            errorKind: 'REJECTED',
+            errorCode: 'NOT_FOUND',
+          };
+        }
+        if (
+          !(await canManageCertificationForProducer(
+            client,
+            user,
+            String(requirementOwner.rows[0].producer_id)
+          ))
+        ) {
+          return {
+            id: action.id,
+            ok: false,
+            error: 'No autorizado para eliminar certificaciones de otro productor',
             errorKind: 'REJECTED',
             errorCode: 'FORBIDDEN',
           };
         }
         await client.query(
-          'DELETE FROM certification_requirements WHERE id = $1',
+          'DELETE FROM certification_requirements WHERE id::text = $1',
           [action.payload.id]
         );
         break;
