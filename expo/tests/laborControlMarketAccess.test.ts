@@ -531,6 +531,8 @@ describe('Catálogo inteligente de certificaciones y cálculo de cumplimiento', 
     expect(provider).toContain('reassignCertificationUploadRequirement');
     expect(provider).toContain('initialOutboxIds');
     expect(provider).toContain('hasLateActions');
+    expect(provider).toContain('addSnapshotListener');
+    expect(provider).toContain('setCachedSnapshot(nextSnapshot)');
   });
 
   it('usa selector documental nativo y permite adjuntar evidencia antes de marcar cumplimiento', async () => {

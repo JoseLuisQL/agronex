@@ -474,6 +474,15 @@ describe('Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - V
       expect(source).not.toContain('Calibre principal registrado');
     });
 
+    it('reinicia el scroll entre pasos y retira el error RN-03 al corregir la materia seca', async () => {
+      const source = await Bun.file('expo/app/(productor)/register-activity.tsx').text();
+      expect(source).toContain('wizardScrollRef');
+      expect(source).toContain('ref={wizardScrollRef}');
+      expect(source).toContain('scrollTo({ y: 0, animated: true })');
+      expect(source).toContain('exportDryMatterInvalid');
+      expect(source).toContain("errorMsg?.includes('RN-03')");
+    });
+
     it('ActivitySchema acepta una nueva labor completa con correspondencia tipo-datos', () => {
       const result = ActivitySchema.safeParse({
         id: crypto.randomUUID(),

@@ -47,6 +47,7 @@ import { UserProfileModal } from '../../src/components/modals/UserProfileModal';
 import { hasCompletedOnboarding } from '../../src/services/onboardingService';
 import { useBranches } from '../../src/services/branchService';
 import type { ThemeColors } from '../../src/theme/colors';
+import { getTodayLimaKey } from '../../../packages/contracts/src';
 import type {
   Evidence,
   Activity,
@@ -190,11 +191,14 @@ const getLaborVisualMeta = (type: ActivityType, colors: ThemeColors): LaborVisua
 const formatActivityDate = (dateStr: string) => {
   if (!dateStr) return 'Hoy';
   try {
-    const today = new Date().toISOString().split('T')[0];
-    if (dateStr.startsWith(today)) {
+    const dateKey = dateStr.slice(0, 10);
+    if (dateKey === getTodayLimaKey()) {
       return 'Hoy';
     }
-    const d = new Date(dateStr);
+    const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+    const d = dateOnlyMatch
+      ? new Date(Number(dateOnlyMatch[1]), Number(dateOnlyMatch[2]) - 1, Number(dateOnlyMatch[3]))
+      : new Date(dateStr);
     const day = d.getDate().toString().padStart(2, '0');
     const month = d.toLocaleDateString('es-PE', { month: 'short' });
     return `${day} ${month}`;
@@ -667,7 +671,7 @@ export default function ProductorDashboard() {
   const displayActivities = useMemo(() => {
     const lotFiltered = activities.filter((a) => a.lotId === selectedLotId || !selectedLotId);
     return lotFiltered.sort(
-      (a, b) => new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime()
+      (a, b) => new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime()
     );
   }, [activities, selectedLotId]);
 
@@ -1110,7 +1114,7 @@ export default function ProductorDashboard() {
 
                         <View style={styles.historyItemRight}>
                           <Text style={[styles.dateText, { color: colors.textMuted }]}>
-                            {formatActivityDate(act.createdAt || act.date)}
+                            {formatActivityDate(act.date || act.createdAt)}
                           </Text>
                           <Icon name="chevron_right" size={16} color={colors.textMuted} />
                         </View>

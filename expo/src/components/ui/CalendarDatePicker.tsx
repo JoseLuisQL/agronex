@@ -223,7 +223,7 @@ export function CalendarDatePicker({
         <View style={styles.calendarContent}>
           <View style={styles.monthNavigationRow}>
             <IconButton
-              icon="chevron-left"
+              name="chevron-left"
               variant="ghost"
               size="sm"
               accessibilityLabel="Mes anterior"
@@ -235,7 +235,7 @@ export function CalendarDatePicker({
               </Text>
             </View>
             <IconButton
-              icon="chevron-right"
+              name="chevron-right"
               variant="ghost"
               size="sm"
               accessibilityLabel="Mes siguiente"

@@ -29,6 +29,7 @@ import {
 import {
   isDeviceOnline,
   addNetworkListener,
+  addSnapshotListener,
   initNetworkMonitoring,
   syncNow as runEngineSync,
   prepareActionForTransport,
@@ -719,6 +720,16 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
     });
     return unsubscribe;
   }, [triggerSync]);
+
+  // 1b. Reflejar reconciliaciones locales del motor que ocurren después de una
+  // subida binaria exitosa, sin obligar al usuario a sincronizar manualmente.
+  useEffect(() => {
+    return addSnapshotListener((dni, nextSnapshot) => {
+      const currentUser = userRef.current;
+      if (!currentUser || currentUser.dni !== dni) return;
+      setCachedSnapshot(nextSnapshot);
+    });
+  }, []);
 
   // 5. Despacho Inmediato de Acciones (Patrón Offline-First Radical)
   const dispatch = useCallback(

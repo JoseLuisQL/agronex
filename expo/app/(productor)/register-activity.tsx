@@ -4,7 +4,7 @@
 // Conexión reactiva instantánea (0 ms de latencia visual) con Snapshot y Outbox offline-first.
 // Cumple con reglas agronómicas: RN-02 (fecha válida en America/Lima), RN-03 (materia seca >= 21.5% exportación).
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View,
   TouchableOpacity,
@@ -119,6 +119,7 @@ export default function RegisterActivityScreen() {
 
   // Paso activo del asistente secuencial (1 -> 2 -> 3 -> 4)
   const [currentStep, setCurrentStep] = useState<WizardStep>(1);
+  const wizardScrollRef = useRef<ScrollView>(null);
 
   // Sincronización en tiempo real con el recorrido guiado Spotlight
   useEffect(() => {
@@ -127,6 +128,10 @@ export default function RegisterActivityScreen() {
     });
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    wizardScrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, [currentStep]);
 
   // Lote y Modales
   const [selectedLotId, setSelectedLotId] = useState(resolvedInitialLotId);
@@ -452,6 +457,14 @@ export default function RegisterActivityScreen() {
 
   const estimatedKg = cratesCount * 20;
   const isDryMatterExportPass = dryMatter >= 21.5;
+
+  useEffect(() => {
+    const exportDryMatterInvalid =
+      activityType === 'COSECHA' && harvestDestiny === 'EXPORTACION' && dryMatter < 21.5;
+    if (!exportDryMatterInvalid && errorMsg?.includes('RN-03')) {
+      setErrorMsg(null);
+    }
+  }, [activityType, harvestDestiny, dryMatter, errorMsg]);
 
   const updateClassificationRow = (
     index: number,
@@ -3100,6 +3113,7 @@ export default function RegisterActivityScreen() {
       />
 
       <ScrollView
+        ref={wizardScrollRef}
         style={styles.container}
         contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}
         showsVerticalScrollIndicator={false}

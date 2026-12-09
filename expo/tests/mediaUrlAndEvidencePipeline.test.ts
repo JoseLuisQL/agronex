@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach } from 'bun:test';
 import { resolveMediaUrl } from '../src/utils/mediaUrl';
 import { getBaseApiUrl } from '../src/api/client';
 import {
+  addSnapshotListener,
   prepareActionForTransport,
   processCertificationUploadQueue,
   processUploadQueue,
@@ -293,6 +294,13 @@ describe('Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VA
         return originalFetch(input, init);
       }) as typeof fetch;
 
+      const notifiedSnapshots: Snapshot[] = [];
+      const unsubscribeSnapshotListener = addSnapshotListener((dni, nextSnapshot) => {
+        if (dni === testUser.dni) {
+          notifiedSnapshots.push(nextSnapshot);
+        }
+      });
+
       try {
         const res = await processCertificationUploadQueue(testUser);
         expect(res.uploaded).toContain(attachmentId);
@@ -304,7 +312,18 @@ describe('Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VA
         expect(updatedAttachment?.uploadStatus).toBe('UPLOADED');
         expect(updatedAttachment?.remoteUrl).toBe(`/uploads/cert-${requirementId}/${attachmentId}.pdf`);
         expect(updatedAttachment?.localUri).toBeUndefined();
+
+        expect(notifiedSnapshots.length).toBeGreaterThan(0);
+        const notifiedReq = notifiedSnapshots.at(-1)?.certificationRequirements?.find(
+          (req) => req.id === requirementId
+        );
+        const notifiedAttachment = notifiedReq?.evidenceAttachments?.find(
+          (item) => item.id === attachmentId
+        );
+        expect(notifiedAttachment?.uploadStatus).toBe('UPLOADED');
+        expect(notifiedAttachment?.remoteUrl).toBe(`/uploads/cert-${requirementId}/${attachmentId}.pdf`);
       } finally {
+        unsubscribeSnapshotListener();
         globalThis.fetch = originalFetch;
       }
     });

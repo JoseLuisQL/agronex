@@ -46,8 +46,8 @@ export interface IconButtonProps extends Omit<PressableProps, 'style' | 'childre
    * Etiqueta de accesibilidad OBLIGATORIA para lectores de pantalla (WCAG 4.1.2)
    */
   accessibilityLabel: string;
-  /** Icono personalizado o elemento React */
-  icon?: React.ReactNode;
+  /** Icono personalizado como elemento React; para texto semántico usar `name` */
+  icon?: React.ReactElement | null;
   /** Nombre semántico unificado de icono (Lucide) */
   name?: SemanticIconName;
   /** Variante semántica visual */

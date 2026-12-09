@@ -362,7 +362,7 @@ describe('Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001
           producerId: 'p-1',
           type: 'COSECHA',
           date: '2026-10-08',
-          createdAt: '2026-10-08T12:00:00Z',
+          createdAt: '2026-10-09T12:00:00Z',
           description: 'Cosecha tardía',
         },
         {
@@ -371,18 +371,26 @@ describe('Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001
           producerId: 'p-1',
           type: 'PODA',
           date: '2026-10-05',
-          createdAt: '2026-10-05T09:00:00Z',
+          createdAt: '2026-10-10T09:00:00Z',
           description: 'Poda sanitaria',
         },
       ];
 
       const sorted = [...acts].sort(
-        (a, b) => new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime()
+        (a, b) => new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime()
       );
 
       expect(sorted[0].id).toBe('2'); // Oct 08
       expect(sorted[1].id).toBe('3'); // Oct 05
       expect(sorted[2].id).toBe('1'); // Oct 01
+    });
+
+    it('muestra en Últimas Labores la fecha agronómica de la labor, no la fecha de captura local', async () => {
+      const source = await Bun.file('expo/app/(productor)/index.tsx').text();
+      expect(source).toContain('formatActivityDate(act.date || act.createdAt)');
+      expect(source).toContain('new Date(b.date || b.createdAt)');
+      expect(source).toContain('getTodayLimaKey()');
+      expect(source).not.toContain('formatActivityDate(act.createdAt || act.date)');
     });
 
     it('verifica que la barra de telemetría (dashboard-telemetry-bar) sea minimalista, simétrica y soporte Online/Offline en tiempo real', () => {
