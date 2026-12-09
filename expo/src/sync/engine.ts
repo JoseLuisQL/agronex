@@ -52,12 +52,33 @@ export interface SyncEngineStatus {
 
 let networkListeners: ((online: boolean) => void)[] = [];
 let currentOnlineState = true;
+type SnapshotListener = (dni: string, snapshot: Snapshot) => void;
+let snapshotListeners: SnapshotListener[] = [];
 
 export function addNetworkListener(listener: (online: boolean) => void) {
   networkListeners.push(listener);
   return () => {
     networkListeners = networkListeners.filter((l) => l !== listener);
   };
+}
+
+/**
+ * Notifica actualizaciones locales del snapshot canónico producidas fuera del
+ * ciclo principal de sync, por ejemplo cuando una evidencia binaria termina de
+ * subirse. AppProvider usa este canal para reflejar el cambio sin esperar otra
+ * sincronización manual.
+ */
+export function addSnapshotListener(listener: SnapshotListener) {
+  snapshotListeners.push(listener);
+  return () => {
+    snapshotListeners = snapshotListeners.filter((l) => l !== listener);
+  };
+}
+
+function notifySnapshotListeners(dni: string, snapshot: Snapshot) {
+  for (const listener of snapshotListeners) {
+    listener(dni, snapshot);
+  }
 }
 
 export function notifyNetworkChange(online: boolean) {
@@ -241,6 +262,7 @@ export async function syncNow(
   queryClient.setQueryData(['snapshot', user.dni], snapshot);
   queryClient.setQueryData(['outbox', user.dni], remainingOutbox);
   queryClient.setQueryData(['rejected', user.dni], rejected);
+  notifySnapshotListeners(user.dni, snapshot);
 
   // 4. Tras sincronizacion exitosa de acciones estructuradas, procesar en segundo plano
   // las colas binarias independientes. Nunca bloquean la interfaz ni el snapshot canonico.
@@ -366,6 +388,7 @@ export async function processUploadQueue(
             };
             await saveCachedSnapshot(user.dni, newSnapshot);
             queryClient.setQueryData(['snapshot', user.dni], newSnapshot);
+            notifySnapshotListeners(user.dni, newSnapshot);
           }
         }
       } else {
@@ -486,6 +509,7 @@ export async function processCertificationUploadQueue(
             };
             await saveCachedSnapshot(user.dni, newSnapshot);
             queryClient.setQueryData(['snapshot', user.dni], newSnapshot);
+            notifySnapshotListeners(user.dni, newSnapshot);
           }
         }
       } else {

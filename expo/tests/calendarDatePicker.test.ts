@@ -109,6 +109,14 @@ describe('Selector de Fechas mediante Calendario Interactivo (Issue #15)', () =>
       }
     });
 
+    it('renderiza la navegación mensual con iconos vectoriales y no texto literal', async () => {
+      const source = await Bun.file('expo/src/components/ui/CalendarDatePicker.tsx').text();
+      expect(source).toContain('name="chevron-left"');
+      expect(source).toContain('name="chevron-right"');
+      expect(source).not.toContain('icon="chevron-left"');
+      expect(source).not.toContain('icon="chevron-right"');
+    });
+
     it('el sistema ya no solicita escribir fechas manualmente con placeholder AAAA-MM-DD', async () => {
       const files = [
         'expo/app/(productor)/register-activity.tsx',

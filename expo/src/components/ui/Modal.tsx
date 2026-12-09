@@ -137,7 +137,7 @@ export function ModalHeader({
         {rightAccessory}
         {onClose ? (
           <IconButton
-            icon="x"
+            name="x"
             size="sm"
             variant="ghost"
             accessibilityLabel="Cerrar ventana"
