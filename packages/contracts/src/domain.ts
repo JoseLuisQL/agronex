@@ -59,34 +59,68 @@ export interface Lot {
   createdAt: string;
 }
 
-// Los 7 Tipos de Labores del Cuaderno de Campo de Palto Hass
+// Catálogo ampliado de labores del cuaderno de campo de palto Hass.
+// Mantiene los tipos históricos y agrega las labores culturales y de poscosecha
+// requeridas para trazabilidad operativa completa en Andarapa.
 export type ActivityType =
+  | 'PREPARACION_TERRENO'
+  | 'SIEMBRA'
   | 'RIEGO'
   | 'FERTILIZACION'
-  | 'PODA'
   | 'SANIDAD'
+  | 'PODA'
+  | 'DESHIERBO'
+  | 'MANTENIMIENTO_CULTIVO'
   | 'COSECHA'
+  | 'SELECCION'
+  | 'CLASIFICACION'
   | 'POSTCOSECHA'
   | 'APLICACION_INSUMOS';
 
+export type IrrigationMethod =
+  | 'GRAVEDAD'
+  | 'GOTEO'
+  | 'ASPERSION'
+  | 'MICROASPERSION'
+  | 'SURCOS'
+  | 'OTRO';
+
 export interface RiegoData {
-  method: 'GRAVEDAD' | 'GOTEO' | 'ASPERSION';
+  method: IrrigationMethod;
   durationHours: number;
   volumeM3?: number;
   waterSource?: string;
+  irrigationSector?: string;
+  systemPressure?: string;
+  observations?: string;
 }
+
+export type FertilizerType =
+  | 'QUIMICO'
+  | 'ORGANICO'
+  | 'FOLIARES'
+  | 'ORGANOMINERAL'
+  | 'BIOL'
+  | 'ABONO_VERDE';
 
 export interface FertilizacionData {
   fertilizerName: string;
-  fertilizerType: 'QUIMICO' | 'ORGANICO' | 'FOLIARES';
+  fertilizerType: FertilizerType;
   doseKg: number;
   applicationMethod: 'DRENCH' | 'FOLIAR' | 'AL_SUELO';
+  nutrientComposition?: string;
+  phenologicalStage?: string;
+  applicationEquipment?: string;
+  inputsDetail?: string;
 }
 
 export interface PodaData {
   pruningType: 'FORMACION' | 'MANTENIMIENTO' | 'SANITARIA' | 'REJUVENECIMIENTO';
   toolsDisinfected: boolean;
   wasteTreated: boolean;
+  toolsUsed?: string;
+  affectedTrees?: number;
+  residueManagement?: string;
 }
 
 export interface SanidadData {
@@ -95,14 +129,23 @@ export interface SanidadData {
   activeIngredient: string;
   dosePerCylinder: string;
   waitingPeriodDays: number; // LMR - Límite Máximo de Residuos
+  applicationMethod?: 'MOCHILA' | 'TRACTOR' | 'DRON' | 'MANUAL' | 'OTRO';
+  applicationEquipment?: string;
+  incidenceLevel?: 'BAJA' | 'MEDIA' | 'ALTA';
+  inputsDetail?: string;
 }
 
 export interface CosechaData {
   totalKg: number;
   boxCount: number;
   dryMatterPercentage: number; // RN-03: Mínimo 21.5% para Hass de exportación
-  caliberDistribution?: Record<string, number>; // Calibres: 12, 14, 16, 18, 20...
+  caliberDistribution?: Record<string, number>; // Distribución real si fue medida durante cosecha
+  predominantCaliber?: string; // Calibre predominante estimado visualmente en campo
   destiny: 'EXPORTACION' | 'NACIONAL' | 'AGROINDUSTRIA';
+  harvestMethod?: 'MANUAL' | 'COMBINADA' | 'OTRO';
+  crewCount?: number;
+  selectionInField?: boolean;
+  transportMethod?: string;
 }
 
 export interface PostcosechaData {
@@ -110,6 +153,10 @@ export interface PostcosechaData {
   washDisinfection: boolean;
   temperatureCelsius: number;
   storageDays: number;
+  processType?: 'LAVADO' | 'DESINFECCION' | 'ENCERADO' | 'SECADO' | 'ALMACENAMIENTO' | 'OTRO';
+  packagingType?: string;
+  selectionMethod?: string;
+  inputsUsed?: string;
 }
 
 export interface AplicacionInsumosData {
@@ -117,6 +164,73 @@ export interface AplicacionInsumosData {
   productName: string;
   doseTotal: string;
   purpose: string;
+  applicationMethod?: 'DRENCH' | 'FOLIAR' | 'AL_SUELO' | 'OTRO';
+  applicationEquipment?: string;
+  inputsDetail?: string;
+}
+
+export interface PreparacionTerrenoData {
+  workType: 'LIMPIEZA' | 'ARADO' | 'RASTRA' | 'NIVELACION' | 'APORQUE' | 'OTRO';
+  method: 'MANUAL' | 'MECANICO' | 'MIXTO';
+  machineryUsed?: string;
+  depthCm?: number;
+  areaWorkedM2?: number;
+  inputsUsed?: string;
+  workDetail?: string;
+}
+
+export interface SiembraData {
+  plantingMethod: 'PLANTILLA_INJERTADA' | 'TRANSPLANTE' | 'SIEMBRA_DIRECTA' | 'REPLANTE';
+  variety: 'HASS' | 'FUERTE' | 'OTRO';
+  rootstock?: string;
+  plantsCount: number;
+  holesCount?: number;
+  plantingDensity?: string;
+  inputsUsed?: string;
+  workDetail?: string;
+}
+
+export interface DeshierboData {
+  method: 'MANUAL' | 'MECANICO' | 'QUIMICO' | 'MULCH' | 'COBERTURA_VIVA';
+  toolsUsed?: string;
+  herbicideName?: string;
+  dose?: string;
+  areaWorkedM2?: number;
+  weedSpecies?: string;
+  workDetail?: string;
+}
+
+export interface MantenimientoCultivoData {
+  maintenanceType:
+    | 'TUTORADO'
+    | 'ACLAREO_FRUTOS'
+    | 'MANEJO_COBERTURA'
+    | 'REPARACION_INFRAESTRUCTURA'
+    | 'MULCH'
+    | 'OTRO';
+  methodDetail: string;
+  materialsUsed?: string;
+  affectedTrees?: number;
+  workDetail?: string;
+}
+
+export interface SeleccionData {
+  totalKg: number;
+  selectedKg: number;
+  rejectedKg: number;
+  selectionCriteria: string[];
+  rejectionReason?: string;
+  destination?: 'EXPORTACION' | 'NACIONAL' | 'AGROINDUSTRIA';
+  workDetail?: string;
+}
+
+export interface ClasificacionData {
+  totalKg: number;
+  caliberDistribution: Record<string, number>;
+  classificationMethod: 'MANUAL' | 'MECANICA' | 'OPTICA';
+  packagingType?: string;
+  caliberNotes?: string;
+  destination?: 'EXPORTACION' | 'NACIONAL' | 'AGROINDUSTRIA';
 }
 
 export type ActivitySpecificData =
@@ -126,7 +240,13 @@ export type ActivitySpecificData =
   | SanidadData
   | CosechaData
   | PostcosechaData
-  | AplicacionInsumosData;
+  | AplicacionInsumosData
+  | PreparacionTerrenoData
+  | SiembraData
+  | DeshierboData
+  | MantenimientoCultivoData
+  | SeleccionData
+  | ClasificacionData;
 
 // Actividad Agrícola Canónica
 export interface Activity {
@@ -193,12 +313,46 @@ export type CertificationRequirementStatus =
   | 'CUMPLIDO'
   | 'NO_APLICA';
 
+export type CertificationProduct = 'PALTA_HASS' | 'PALTA' | 'OTRO';
+
+export type CertificationEvidenceKind =
+  | 'DOCUMENTO'
+  | 'FOTO'
+  | 'REGISTRO'
+  | 'ENLACE'
+  | 'OTRO';
+
+// Evidencia documental, fotográfica o de registros asociada al cumplimiento
+// de un requisito de certificación. Los binarios se sincronizan de forma
+// desacoplada; la entidad conserva solo metadatos y URLs canónicas limpias.
+export interface CertificationEvidenceAttachment {
+  id: string;
+  kind: CertificationEvidenceKind;
+  fileName: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  localUri?: string;
+  remoteUrl?: string;
+  uploadStatus?: 'PENDING' | 'UPLOADED' | 'FAILED';
+  notes?: string;
+  createdAt: string;
+  uploadedAt?: string;
+}
+
 // Requisito de certificación de acceso a mercados por productor
 export interface CertificationRequirement {
   id: string;
   producerId: string;
   certificationType: CertificationType;
+  certificationProduct?: CertificationProduct;
+  institution?: string;
+  catalogItemId?: string;
+  catalogVersion?: string;
+  requirementCode?: string;
   requirement: string; // Descripción del requisito (ej: "Registro de aplicaciones LMR")
+  isMandatory?: boolean;
+  evidenceRequired?: boolean;
+  evidenceAttachments?: CertificationEvidenceAttachment[];
   status: CertificationRequirementStatus;
   notes?: string;
   dueDate?: string;      // YYYY-MM-DD

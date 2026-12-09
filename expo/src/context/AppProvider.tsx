@@ -16,6 +16,10 @@ import {
   clearRejected,
   enqueueAction,
   enqueueUploads,
+  enqueueCertificationUploads,
+  dequeueCertificationUpload,
+  loadCertificationUploadQueue,
+  reassignCertificationUploadRequirement,
   purgeConfirmedActions,
   applyOutbox,
   saveAuthSession,
@@ -27,6 +31,7 @@ import {
   addNetworkListener,
   initNetworkMonitoring,
   syncNow as runEngineSync,
+  prepareActionForTransport,
 } from '../sync/engine';
 import { useToast } from './ToastContext';
 import { getInitialSeedSnapshot } from '../sync/initialSeed';
@@ -617,6 +622,8 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
       isSyncingRef.current = true;
       setIsSyncing(true);
       try {
+        const initialOutbox = await loadOutbox(currentUser.dni);
+        const initialOutboxIds = new Set(initialOutbox.map((action) => action.id));
         const result = await runEngineSync(currentUser, undefined, {
           force: options?.force ?? false,
         });
@@ -642,6 +649,17 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
             setRejectedActions(result.rejected);
           }
           setLastSyncTime(new Date().toLocaleTimeString('es-PE'));
+          // Si nuevas acciones entraron a la outbox mientras este lote viajaba,
+          // ejecutar un ciclo de drenaje posterior. No se reagendan acciones
+          // RETRYABLE antiguas para evitar bucles calientes contra el servidor.
+          const hasLateActions = (result.remainingOutbox || []).some(
+            (action) => !initialOutboxIds.has(action.id)
+          );
+          if (hasLateActions && isOnlineRef.current) {
+            setTimeout(() => {
+              void triggerSync(currentUser, { force: options?.force ?? false });
+            }, 0);
+          }
           // VAL-MOTION-001: Retroalimentación acústica opcional en sincronización exitosa
           playSoundFeedback('sync_success').catch(() => {});
           return { ok: true, status: 200 };
@@ -710,8 +728,10 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
       // 5.1 Actualización optimista instantánea en memoria (0 ms)
       setOutbox((prev) => [...prev, action]);
 
-      // 5.2 Persistir en AsyncStorage particionado
-      await enqueueAction(user.dni, action);
+      // 5.2 Persistir en AsyncStorage particionado. Los binarios locales de
+      // certificaciones no se duplican en el outbox estructural: permanecen solo
+      // en la cola multipart y el reductor mantiene los metadatos del adjunto.
+      await enqueueAction(user.dni, prepareActionForTransport(action));
 
       // VAL-MOTION-001: Retroalimentación acústica opcional en guardado offline exitoso
       playSoundFeedback('outbox_save').catch(() => {});
@@ -741,6 +761,54 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
           }));
         if (uploadsToEnqueue.length > 0) {
           await enqueueUploads(user.dni, uploadsToEnqueue);
+        }
+      }
+
+      // Encolar archivos documentales/fotograficos asociados a evidencias de certificacion.
+      // El canal estructural sigue siendo /api/sync; el binario se transmite despues por
+      // una cola idempotente independiente para no bloquear el registro offline.
+      if (action.type === 'CERT_REQUIREMENT_UPDATE' || action.type === 'CERT_REQUIREMENT_CREATE') {
+        const attachments =
+          action.type === 'CERT_REQUIREMENT_UPDATE'
+            ? action.payload.changes.evidenceAttachments
+            : action.payload.evidenceAttachments;
+        const requirementId =
+          action.type === 'CERT_REQUIREMENT_UPDATE' ? action.payload.id : action.id;
+        if (Array.isArray(attachments)) {
+          const certUploads = attachments
+            .filter((attachment) => Boolean(attachment.localUri))
+            .map((attachment) => ({
+              requirementId,
+              attachmentId: attachment.id,
+              fileName: attachment.fileName,
+              localUri: attachment.localUri || '',
+              mimeType: attachment.mimeType || 'application/octet-stream',
+              sizeBytes: attachment.sizeBytes,
+              attemptCount: 0,
+            }));
+          if (certUploads.length > 0) {
+            await enqueueCertificationUploads(user.dni, certUploads);
+          }
+
+          // Cuando una actualización reemplaza la lista completa de adjuntos,
+          // cualquier binario eliminado debe salir también de la cola pendiente
+          // para evitar reintentos eternos contra un adjunto ya descartado.
+          const activeAttachmentIds = new Set(attachments.map((attachment) => attachment.id));
+          const pendingQueue = await loadCertificationUploadQueue(user.dni);
+          for (const pending of pendingQueue) {
+            if (pending.requirementId === requirementId && !activeAttachmentIds.has(pending.attachmentId)) {
+              await dequeueCertificationUpload(user.dni, pending.attachmentId);
+            }
+          }
+        }
+      }
+
+      if (action.type === 'CERT_REQUIREMENT_DELETE') {
+        const pendingQueue = await loadCertificationUploadQueue(user.dni);
+        for (const pending of pendingQueue) {
+          if (pending.requirementId === action.payload.id) {
+            await dequeueCertificationUpload(user.dni, pending.attachmentId);
+          }
         }
       }
 
@@ -776,6 +844,14 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
         id: crypto.randomUUID(),
         payload: modifiedPayload ?? rejected.action.payload,
       } as ClientAction;
+
+      if (newAction.type === 'CERT_REQUIREMENT_CREATE') {
+        await reassignCertificationUploadRequirement(
+          user.dni,
+          rejected.action.id,
+          newAction.id
+        );
+      }
 
       await dispatch(newAction);
     },

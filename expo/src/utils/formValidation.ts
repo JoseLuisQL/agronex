@@ -158,10 +158,10 @@ export function validateAreaField(areaM2: number | string, label = 'el área'): 
 export function validateActivityDateField(dateStr: string, todayIso?: string): string | undefined {
   const clean = (dateStr || '').trim();
   if (!clean) {
-    return 'La fecha de la labor es obligatoria. Use el formato AAAA-MM-DD.';
+    return 'La fecha de la labor es obligatoria. Seleccione el día desde el calendario.';
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
-    return 'El formato de fecha es inválido. Ingrese año, mes y día como AAAA-MM-DD (ej. 2026-05-14).';
+    return 'La fecha seleccionada no es válida. Vuelva a elegir día, mes y año desde el calendario.';
   }
   if (todayIso && clean > todayIso) {
     return `No se permiten fechas futuras en campo (${clean} > ${todayIso}). Seleccione hoy o una fecha pasada (RN-02).`;

@@ -4,7 +4,7 @@
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { cors } from 'hono/cors';
-import { AgronexStore } from './AgronexStore';
+import { AgronexStore, type R2BucketLike } from './AgronexStore';
 import {
   LoginRequestSchema,
   SyncRequestSchema,
@@ -24,6 +24,7 @@ export interface DurableObjectNamespaceLike<T> {
 export interface Env {
   AGRONEX_STORE: DurableObjectNamespaceLike<AgronexStore>;
   CORS_ORIGINS?: string;
+  EVIDENCE_BUCKET?: R2BucketLike;
 }
 
 export { AgronexStore };
@@ -37,6 +38,16 @@ app.use(
     origin: '*',
     allowMethods: ['GET', 'POST', 'OPTIONS'],
     maxAge: 600,
+  })
+);
+
+// CORS permisivo para evidencias binarias servidas desde R2 o almacenamiento del actor
+app.use(
+  '/uploads/*',
+  cors({
+    origin: '*',
+    allowMethods: ['GET', 'HEAD', 'OPTIONS'],
+    maxAge: 86400,
   })
 );
 
@@ -209,6 +220,115 @@ app.get('/api/trace/:token', async (c) => {
     ok: true,
     traceData: trace,
   });
+});
+
+// GET /uploads/:directory/:file en el Edge. La ruta contiene identificadores UUID
+// no predecibles y permite descargar evidencias en web y Android sin bloquear la UI.
+app.get('/uploads/:directory/:file', async (c) => {
+  const directory = c.req.param('directory');
+  const file = c.req.param('file');
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const certificationPrefix = 'cert-';
+
+  let objectKey: string | null = null;
+  if (directory.startsWith(certificationPrefix)) {
+    const requirementId = directory.slice(certificationPrefix.length);
+    const fileMatch = file.match(/^([0-9a-f-]{36})\.(jpg|jpeg|png|pdf|txt)$/i);
+    if (uuidRegex.test(requirementId) && fileMatch && uuidRegex.test(fileMatch[1])) {
+      const extension = fileMatch[2].toLowerCase() === 'jpeg' ? 'jpg' : fileMatch[2].toLowerCase();
+      objectKey = `certification/${requirementId}/${fileMatch[1]}.${extension}`;
+    }
+  } else if (uuidRegex.test(directory)) {
+    const fileMatch = file.match(/^([0-9a-f-]{36})\.(jpg|jpeg|png)$/i);
+    if (fileMatch && uuidRegex.test(fileMatch[1])) {
+      const extension = fileMatch[2].toLowerCase() === 'jpeg' ? 'jpg' : fileMatch[2].toLowerCase();
+      objectKey = `activities/${directory}/${fileMatch[1]}.${extension}`;
+    }
+  }
+
+  if (!objectKey) {
+    return c.text('Ruta de archivo no válida', 400);
+  }
+
+  const store = getStore(c.env);
+  const storedFile = await store.readBinaryFile(objectKey);
+  if (!storedFile) {
+    return c.text('Evidencia no encontrada', 404);
+  }
+
+  const isCertificationFile = objectKey.startsWith('certification/');
+  return new Response(storedFile.body, {
+    headers: {
+      'Content-Type': storedFile.mimeType,
+      'Content-Length': String(storedFile.sizeBytes),
+      'Cache-Control': isCertificationFile ? 'private, max-age=3600' : 'public, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+      'Access-Control-Allow-Origin': '*',
+    },
+  });
+});
+
+// POST /api/upload/certification/:requirementId/:attachmentId en el Edge
+app.post('/api/upload/certification/:requirementId/:attachmentId', async (c) => {
+  const token =
+    c.req.header('X-AGRO-Token') ||
+    c.req.header('Authorization')?.replace('Bearer ', '');
+
+  const store = getStore(c.env);
+  const user = await store.authenticateToken(token);
+  if (!user) {
+    return c.json({ ok: false, error: 'No autorizado para subir archivos' }, 401);
+  }
+
+  const requirementId = c.req.param('requirementId');
+  const attachmentId = c.req.param('attachmentId');
+  if (!requirementId || !attachmentId) {
+    return c.json({ ok: false, error: 'Identificadores de evidencia de certificación requeridos' }, 400);
+  }
+
+  try {
+    const body = await c.req.parseBody();
+    const rawFile = body['file'] || body['document'] || body['photo'];
+    const file =
+      rawFile && typeof rawFile === 'object' && 'arrayBuffer' in rawFile
+        ? (rawFile as File)
+        : null;
+    if (!file) {
+      return c.json({ ok: false, error: 'Archivo requerido en el campo "file"' }, 400);
+    }
+
+    const mimeType = file.type || 'application/octet-stream';
+    const buffer = await file.arrayBuffer();
+
+    const uploadRes = await store.uploadCertificationEvidence(
+      requirementId,
+      attachmentId,
+      mimeType,
+      buffer,
+      user
+    );
+    if (!uploadRes.ok) {
+      const status: ContentfulStatusCode =
+        uploadRes.errorCode === 'NOT_FOUND'
+          ? 404
+          : uploadRes.errorCode === 'FORBIDDEN'
+          ? 403
+          : uploadRes.errorCode === 'FILE_TOO_LARGE'
+          ? 413
+          : 400;
+      return c.json({ ok: false, error: uploadRes.error }, status);
+    }
+
+    return c.json({
+      ok: true,
+      requirementId,
+      attachmentId,
+      remoteUrl: uploadRes.remoteUrl,
+    });
+  } catch (err) {
+    void err;
+    return c.json({ ok: false, error: 'EDGE_ERROR' }, 500);
+  }
 });
 
 // POST /api/upload/:evidenceId en el Edge

@@ -12,6 +12,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useApp } from '../../src/context/AppProvider';
+import CertificationEvaluationModule from '../../src/components/CertificationEvaluationModule';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useResponsive } from '../../src/theme/useResponsive';
 import { Icon } from '../../src/theme/icons';
@@ -25,30 +26,13 @@ import {
   GuideStrip,
   useToast,
 } from '../../src/components';
-import { CalligraphRNText as Text } from '../../src/components/ui';
+import { CalendarDatePicker, CalligraphRNText as Text } from '../../src/components/ui';
 import {
   getTodayLimaKey,
   type BuyerContactOrigin,
   type BuyerContactStatus,
-  type CertificationType,
-  type CertificationRequirementStatus,
   type ClientAction,
 } from '../../../packages/contracts/src';
-
-const CERT_TYPES: Array<{ key: CertificationType; label: string }> = [
-  { key: 'GLOBALGAP', label: 'GlobalG.A.P.' },
-  { key: 'SENASA_BPA', label: 'SENASA BPA' },
-  { key: 'ORGANICO', label: 'Orgánico' },
-  { key: 'FAIRTRADE', label: 'Fairtrade' },
-  { key: 'OTRO', label: 'Otro' },
-];
-
-const CERT_STATUS_META: Record<CertificationRequirementStatus, { label: string; variant: 'success' | 'warning' | 'danger' | 'neutral' | 'info' }> = {
-  PENDIENTE: { label: 'Pendiente', variant: 'neutral' },
-  EN_PROCESO: { label: 'En proceso', variant: 'info' },
-  CUMPLIDO: { label: 'Cumplido', variant: 'success' },
-  NO_APLICA: { label: 'No aplica', variant: 'neutral' },
-};
 
 const BUYER_ORIGINS: Array<{ key: BuyerContactOrigin; label: string }> = [
   { key: 'QR_PUBLICO', label: 'QR Público' },
@@ -76,12 +60,6 @@ const BUYER_STATUS_META: Record<BuyerContactStatus, { variant: 'success' | 'warn
   DESCARTADO: { variant: 'danger' },
 };
 
-const NEXT_STATUS: Partial<Record<CertificationRequirementStatus, CertificationRequirementStatus>> = {
-  PENDIENTE: 'EN_PROCESO',
-  EN_PROCESO: 'CUMPLIDO',
-  CUMPLIDO: 'PENDIENTE',
-};
-
 export default function MarketScreen() {
   const { snapshot, dispatch } = useApp();
   const { colors } = useTheme();
@@ -98,13 +76,6 @@ export default function MarketScreen() {
   const lots = useMemo(() => snapshot?.lots || [], [snapshot?.lots]);
 
   const [selectedProducerId, setSelectedProducerId] = useState<string>('TODOS');
-
-  // Formulario de nuevo requisito de certificación
-  const [showCertForm, setShowCertForm] = useState(false);
-  const [certProducerId, setCertProducerId] = useState('');
-  const [certType, setCertType] = useState<CertificationType>('GLOBALGAP');
-  const [certRequirement, setCertRequirement] = useState('');
-  const [certDueDate, setCertDueDate] = useState('');
 
   // Formulario de nuevo comprador contactado
   const [showBuyerForm, setShowBuyerForm] = useState(false);
@@ -132,28 +103,6 @@ export default function MarketScreen() {
     };
   }, [buyerContacts, requirements]);
 
-  const filteredRequirements = useMemo(() => {
-    if (selectedProducerId === 'TODOS') return requirements;
-    return requirements.filter((r) => r.producerId === selectedProducerId);
-  }, [requirements, selectedProducerId]);
-
-  // Progreso por tipo de certificacion para la visualizacion guiada
-  const certProgressByType = useMemo(() => {
-    const grouped = new Map<string, { total: number; completed: number }>();
-    for (const req of filteredRequirements) {
-      const entry = grouped.get(req.certificationType) || { total: 0, completed: 0 };
-      entry.total += 1;
-      if (req.status === 'CUMPLIDO') entry.completed += 1;
-      grouped.set(req.certificationType, entry);
-    }
-    return Array.from(grouped.entries()).map(([type, data]) => ({
-      type: type as CertificationType,
-      total: data.total,
-      completed: data.completed,
-      percent: Math.round((data.completed / data.total) * 100),
-    }));
-  }, [filteredRequirements]);
-
 
   const filteredBuyers = useMemo(() => {
     if (selectedProducerId === 'TODOS') return buyerContacts;
@@ -162,57 +111,6 @@ export default function MarketScreen() {
 
   const resolveProducerName = (producerId: string) =>
     producers.find((p) => p.id === producerId)?.fullName || 'Productor';
-
-  const handleCreateRequirement = () => {
-    if (!certProducerId) {
-      toast.warning('Productor requerido', 'Seleccione el productor para el requisito.');
-      return;
-    }
-    if (certRequirement.trim().length < 3) {
-      toast.warning('Requisito inválido', 'Describa el requisito de certificación.');
-      return;
-    }
-    const action: ClientAction = {
-      id: crypto.randomUUID(),
-      type: 'CERT_REQUIREMENT_CREATE',
-      payload: {
-        producerId: certProducerId,
-        certificationType: certType,
-        requirement: certRequirement.trim(),
-        dueDate: /^\d{4}-\d{2}-\d{2}$/.test(certDueDate) ? certDueDate : undefined,
-      },
-    };
-    dispatch(action);
-    toast.success('Requisito Registrado', 'El requisito de certificación fue agregado al plan.');
-    setCertRequirement('');
-    setCertDueDate('');
-    setShowCertForm(false);
-  };
-
-  const handleCycleRequirementStatus = (id: string, current: CertificationRequirementStatus) => {
-    const next = NEXT_STATUS[current];
-    if (!next) return;
-    const action: ClientAction = {
-      id: crypto.randomUUID(),
-      type: 'CERT_REQUIREMENT_UPDATE',
-      payload: { id, changes: { status: next } },
-    };
-    dispatch(action);
-    toast.success(
-      'Estado Actualizado',
-      next === 'CUMPLIDO' ? 'Requisito marcado como cumplido.' : `Requisito en estado ${CERT_STATUS_META[next].label}.`
-    );
-  };
-
-  const handleDeleteRequirement = (id: string) => {
-    const action: ClientAction = {
-      id: crypto.randomUUID(),
-      type: 'CERT_REQUIREMENT_DELETE',
-      payload: { id },
-    };
-    dispatch(action);
-    toast.success('Requisito Eliminado', 'El requisito fue retirado del plan de certificación.');
-  };
 
   const handleCreateBuyer = () => {
     if (!buyerProducerId) {
@@ -224,7 +122,7 @@ export default function MarketScreen() {
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(buyerDate)) {
-      toast.warning('Fecha inválida', 'Ingrese la fecha de contacto en formato AAAA-MM-DD.');
+      toast.warning('Fecha inválida', 'Seleccione la fecha de contacto desde el calendario.');
       return;
     }
     const producerLots = lots.filter((l) => l.producerId === buyerProducerId);
@@ -387,185 +285,7 @@ export default function MarketScreen() {
             })}
           </View>
 
-          {/* SECCIÓN 1: REQUISITOS DE CERTIFICACIÓN */}
-          <Card style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={styles.sectionHeaderRow}>
-              <View style={styles.sectionTitleRow}>
-                <Icon name="shield-check" size={16} color={colors.primary} />
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  Requisitos de Certificación
-                </Text>
-              </View>
-              <Button
-                title="Agregar"
-                variant="secondary"
-                size="sm"
-                icon={<Icon name="add" size={13} color={colors.primary} />}
-                onPress={() => setShowCertForm((v) => !v)}
-              />
-            </View>
-
-            {showCertForm && (
-              <View style={[styles.inlineForm, { borderColor: colors.border, backgroundColor: colors.surfaceSubtle }]}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Productor:</Text>
-                <View style={styles.chipsRow}>
-                  {producers.slice(0, 6).map((prod) => {
-                    const isSel = certProducerId === prod.id;
-                    return (
-                      <Pressable
-                        key={prod.id}
-                        onPress={() => setCertProducerId(prod.id)}
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: isSel ? colors.primarySoft : colors.surface,
-                            borderColor: isSel ? colors.primary : colors.border,
-                          },
-                        ]}
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected: isSel }}
-                        accessibilityLabel={prod.fullName}
-                      >
-                        <Text style={[styles.chipText, { color: isSel ? colors.primary : colors.text }]} numberOfLines={1}>
-                          {prod.fullName.split(' ')[0]}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Certificación:</Text>
-                <View style={styles.chipsRow}>
-                  {CERT_TYPES.map((t) => {
-                    const isSel = certType === t.key;
-                    return (
-                      <Pressable
-                        key={t.key}
-                        onPress={() => setCertType(t.key)}
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: isSel ? colors.primarySoft : colors.surface,
-                            borderColor: isSel ? colors.primary : colors.border,
-                          },
-                        ]}
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected: isSel }}
-                        accessibilityLabel={t.label}
-                      >
-                        <Text style={[styles.chipText, { color: isSel ? colors.primary : colors.text }]}>
-                          {t.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Requisito:</Text>
-                <TextInput
-                  style={[styles.textInput, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text }]}
-                  value={certRequirement}
-                  onChangeText={setCertRequirement}
-                  placeholder="Ej: Registro de aplicaciones con periodo de carencia LMR"
-                  placeholderTextColor={colors.textMuted}
-                  maxLength={200}
-                  accessibilityLabel="Descripción del requisito"
-                />
-
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Fecha límite (opcional):</Text>
-                <TextInput
-                  style={[styles.textInput, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text }]}
-                  value={certDueDate}
-                  onChangeText={setCertDueDate}
-                  placeholder="AAAA-MM-DD"
-                  placeholderTextColor={colors.textMuted}
-                  maxLength={10}
-                  accessibilityLabel="Fecha límite del requisito"
-                />
-
-                <View style={styles.formActionsRow}>
-                  <Button title="Guardar Requisito" variant="primary" size="sm" iconName="check" onPress={handleCreateRequirement} />
-                  <Button title="Cerrar" variant="ghost" size="sm" onPress={() => setShowCertForm(false)} />
-                </View>
-              </View>
-            )}
-
-            {certProgressByType.length > 0 && (
-              <View style={styles.certProgressList}>
-                {certProgressByType.map((cp) => (
-                  <View key={cp.type} style={styles.certProgressItem}>
-                    <View style={styles.certProgressHeader}>
-                      <Text style={[styles.certProgressLabel, { color: colors.text }]}>
-                        {CERT_TYPES.find((t) => t.key === cp.type)?.label || cp.type}
-                      </Text>
-                      <Text style={[styles.certProgressCount, { color: colors.textSecondary }]}>
-                        {cp.completed} de {cp.total} cumplidos
-                      </Text>
-                    </View>
-                    <View style={[styles.certProgressTrack, { backgroundColor: colors.border }]}>
-                      <View
-                        style={[
-                          styles.certProgressFill,
-                          {
-                            backgroundColor: cp.percent === 100 ? colors.primary : colors.harvest,
-                            width: `${cp.percent}%`,
-                          },
-                        ]}
-                      />
-                    </View>
-                  </View>
-                ))}
-              </View>
-            )}
-
-            {filteredRequirements.length === 0 ? (
-              <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-                Sin requisitos registrados. Agregue los requisitos de certificación para acceder a mercados de exportación.
-              </Text>
-            ) : (
-              filteredRequirements.map((req) => {
-                const meta = CERT_STATUS_META[req.status];
-                return (
-                  <View key={req.id} style={[styles.listRow, { borderColor: colors.border }]}>
-                    <View style={styles.listRowMain}>
-                      <View style={styles.listRowTitleRow}>
-                        <Badge variant="info" size="sm" label={CERT_TYPES.find((t) => t.key === req.certificationType)?.label || req.certificationType} />
-                        <Badge variant={meta.variant} size="sm" label={meta.label} />
-                      </View>
-                      <Text style={[styles.listRowTitle, { color: colors.text }]} numberOfLines={2}>
-                        {req.requirement}
-                      </Text>
-                      <Text style={[styles.listRowMeta, { color: colors.textSecondary }]}>
-                        {resolveProducerName(req.producerId)}
-                        {req.dueDate ? ` - Límite: ${req.dueDate}` : ''}
-                      </Text>
-                    </View>
-                    <View style={styles.listRowActions}>
-                      {req.status !== 'NO_APLICA' && (
-                        <Pressable
-                          onPress={() => handleCycleRequirementStatus(req.id, req.status)}
-                          style={[styles.actionBtn, { borderColor: colors.border, backgroundColor: colors.surface }]}
-                          accessibilityRole="button"
-                          accessibilityLabel="Avanzar estado del requisito"
-                        >
-                          <Icon name="check" size={13} color={colors.primary} />
-                          <Text style={[styles.actionBtnText, { color: colors.primary }]}>Avanzar</Text>
-                        </Pressable>
-                      )}
-                      <Pressable
-                        onPress={() => handleDeleteRequirement(req.id)}
-                        style={[styles.actionBtn, { borderColor: colors.border, backgroundColor: colors.surface }]}
-                        accessibilityRole="button"
-                        accessibilityLabel="Eliminar requisito"
-                      >
-                        <Icon name="trash" size={13} color={colors.danger} />
-                      </Pressable>
-                    </View>
-                  </View>
-                );
-              })
-            )}
-          </Card>
+          <CertificationEvaluationModule />
 
           {/* SECCIÓN 2: COMPRADORES CONTACTADOS */}
           <Card style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -722,15 +442,13 @@ export default function MarketScreen() {
                   })}
                 </View>
 
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Fecha de contacto:</Text>
-                <TextInput
-                  style={[styles.textInput, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text }]}
+                <CalendarDatePicker
+                  label="Fecha de contacto"
                   value={buyerDate}
-                  onChangeText={setBuyerDate}
-                  placeholder="AAAA-MM-DD"
-                  placeholderTextColor={colors.textMuted}
-                  maxLength={10}
-                  accessibilityLabel="Fecha de contacto"
+                  onChange={setBuyerDate}
+                  maxDate={todayKey}
+                  required
+                  helperText="Toque el campo para abrir el calendario y seleccionar día, mes y año."
                 />
 
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Notas:</Text>

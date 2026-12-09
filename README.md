@@ -187,7 +187,7 @@ agronex/
 │   ├── src/
 │   │   ├── store.ts               # Actor distribuido Durable Object AgronexStore
 │   │   └── index.ts               # Router Edge con Hono
-│   └── wrangler.toml              # Configuracion de despliegue Cloudflare
+│   └── wrangler.jsonc             # Configuracion de despliegue Cloudflare y binding R2
 ├── expo/                          # Frontend Multiplataforma (Android APK + Web SPA)
 │   ├── app/                       # Enrutamiento basado en archivos (Expo Router v6)
 │   │   ├── (auth)/login.tsx       # Pantalla de acceso con seleccion de credenciales
@@ -393,6 +393,8 @@ El archivo `.env.example` en la raiz define la configuracion de referencia. Cada
 | `SEED_PRODUCER_PASSWORD` | Contrasena asignada a los 14 productores en `seedAll.ts` | Obligatoria para sembrado | `server` (Script) |
 | `ENABLE_DEMO_SEED` | `"1"` habilita el sembrado demo en backend Edge | `"0"` (desactivado) | `functions` |
 | `EXPO_PUBLIC_ENABLE_DEMO_ACCESS` | `"1"` muestra botones de acceso rapido demo en login | `"0"` (desactivado) | `expo` |
+
+Para el backend Edge, `functions/wrangler.jsonc` declara el binding `EVIDENCE_BUCKET` apuntando al bucket R2 `agronex-evidences`. Antes del primer despliegue productivo del Worker debe crearse ese bucket en Cloudflare R2; si el binding no esta disponible en un entorno de prueba, el Durable Object conserva un almacenamiento fragmentado de respaldo con el mismo contrato funcional.
 
 ---
 

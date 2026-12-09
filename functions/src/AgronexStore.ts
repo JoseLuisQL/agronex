@@ -16,6 +16,7 @@ import type {
   ResearchAssessment,
   LaborSchedule,
   CertificationRequirement,
+  CertificationEvidenceAttachment,
   BuyerContact,
 } from '../../packages/contracts/src';
 import {
@@ -30,6 +31,7 @@ import {
   getSpecificDataSchema,
   cosechaRn03Signal,
   asCosechaDataLike,
+  binaryMatchesEvidenceMimeType,
 } from '../../packages/contracts/src';
 
 export interface IDurableStorage {
@@ -64,6 +66,25 @@ export type LoginResult =
     };
 
 const BCRYPT_ROUNDS = 12;
+
+function sanitizeCertificationEvidenceAttachments(
+  attachments: CertificationEvidenceAttachment[] | undefined
+): CertificationEvidenceAttachment[] {
+  return (attachments || []).map((attachment) => {
+    const { localUri, ...canonical } = attachment;
+    const hasBinary = Boolean(localUri);
+    return {
+      ...canonical,
+      uploadStatus: canonical.remoteUrl
+        ? 'UPLOADED'
+        : hasBinary || canonical.uploadStatus === 'PENDING'
+        ? 'PENDING'
+        : canonical.uploadStatus === 'FAILED'
+        ? 'FAILED'
+        : undefined,
+    };
+  });
+}
 
 export async function hashPassword(plain: string): Promise<string> {
   return bcrypt.hash(plain, BCRYPT_ROUNDS);
@@ -175,10 +196,38 @@ export interface PublicTraceResponse {
   evidences: Evidence[];
 }
 
+/** Interfaz mínima de Cloudflare R2 usada por el actor sin acoplar pruebas al runtime. */
+export interface R2BucketLike {
+  put(
+    key: string,
+    value: ArrayBuffer,
+    options?: { httpMetadata?: { contentType?: string } }
+  ): Promise<unknown>;
+  get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
+}
+
+interface StoredFileMetadata {
+  key: string;
+  mimeType: string;
+  sizeBytes: number;
+  chunkCount: number;
+  backend: 'R2' | 'DURABLE_OBJECT';
+  updatedAt: string;
+}
+
+export interface StoredFileDownload {
+  body: ArrayBuffer;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+const EDGE_FILE_CHUNK_SIZE = 64 * 1024;
+
 /** Bindings del Worker que el DO consume directamente (resto ignorado). */
 export interface AgronexEnv {
   CORS_ORIGINS?: string;
   ENABLE_DEMO_SEED?: string;
+  EVIDENCE_BUCKET?: R2BucketLike;
 }
 
 export class AgronexStore {
@@ -1502,17 +1551,29 @@ export class AgronexStore {
           }
 
           case 'CERT_REQUIREMENT_CREATE': {
-            if (user.role !== 'admin') {
+            const p = act.payload;
+            if (user.role === 'productor') {
+              const myProd = await this.resolveMyProducer(user);
+              if (!myProd || myProd.id !== p.producerId) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'No autorizado para evaluar certificaciones de otro productor',
+                  errorKind: 'REJECTED',
+                  errorCode: 'FORBIDDEN',
+                });
+                continue;
+              }
+            } else if (user.role !== 'admin') {
               results.push({
                 id: act.id,
                 ok: false,
-                error: 'Solo administradores pueden registrar requisitos de certificación',
+                error: 'Rol no autorizado para evaluar certificaciones',
                 errorKind: 'REJECTED',
                 errorCode: 'FORBIDDEN',
               });
               continue;
             }
-            const p = act.payload;
             const producer = await this.storage.get<Producer>(`producer_${p.producerId}`);
             if (!producer) {
               results.push({
@@ -1525,11 +1586,36 @@ export class AgronexStore {
               continue;
             }
 
+            if (p.catalogItemId) {
+              const existingReqs = await this.storage.list<CertificationRequirement>({
+                prefix: 'certreq_',
+              });
+              const duplicated = Array.from(existingReqs.values()).find(
+                (req) =>
+                  req.producerId === p.producerId &&
+                  req.certificationType === p.certificationType &&
+                  (req.certificationProduct || 'PALTA_HASS') === (p.certificationProduct || 'PALTA_HASS') &&
+                  req.catalogItemId === p.catalogItemId
+              );
+              if (duplicated) {
+                results.push({ id: act.id, ok: true, affectedId: duplicated.id });
+                continue;
+              }
+            }
+
             const newReq: CertificationRequirement = {
               id: act.id,
               producerId: p.producerId,
               certificationType: p.certificationType,
+              certificationProduct: p.certificationProduct || 'PALTA_HASS',
+              institution: p.institution,
+              catalogItemId: p.catalogItemId,
+              catalogVersion: p.catalogVersion,
+              requirementCode: p.requirementCode,
               requirement: p.requirement,
+              isMandatory: p.isMandatory ?? true,
+              evidenceRequired: p.evidenceRequired ?? false,
+              evidenceAttachments: sanitizeCertificationEvidenceAttachments(p.evidenceAttachments),
               status: p.status || 'PENDIENTE',
               notes: p.notes,
               dueDate: p.dueDate,
@@ -1541,16 +1627,6 @@ export class AgronexStore {
           }
 
           case 'CERT_REQUIREMENT_UPDATE': {
-            if (user.role !== 'admin') {
-              results.push({
-                id: act.id,
-                ok: false,
-                error: 'Solo administradores pueden actualizar requisitos de certificación',
-                errorKind: 'REJECTED',
-                errorCode: 'FORBIDDEN',
-              });
-              continue;
-            }
             const req = await this.storage.get<CertificationRequirement>(
               `certreq_${act.payload.id}`
             );
@@ -1561,6 +1637,28 @@ export class AgronexStore {
                 error: 'Requisito de certificación no encontrado',
                 errorKind: 'REJECTED',
                 errorCode: 'NOT_FOUND',
+              });
+              continue;
+            }
+            if (user.role === 'productor') {
+              const myProd = await this.resolveMyProducer(user);
+              if (!myProd || req.producerId !== myProd.id) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'No autorizado para actualizar certificaciones de otro productor',
+                  errorKind: 'REJECTED',
+                  errorCode: 'FORBIDDEN',
+                });
+                continue;
+              }
+            } else if (user.role !== 'admin') {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Rol no autorizado para actualizar certificaciones',
+                errorKind: 'REJECTED',
+                errorCode: 'FORBIDDEN',
               });
               continue;
             }
@@ -1582,7 +1680,27 @@ export class AgronexStore {
             const changes = act.payload.changes;
             const updatedReq: CertificationRequirement = {
               ...req,
+              certificationProduct:
+                changes.certificationProduct !== undefined
+                  ? changes.certificationProduct
+                  : req.certificationProduct,
+              institution: changes.institution !== undefined ? changes.institution : req.institution,
+              catalogItemId:
+                changes.catalogItemId !== undefined ? changes.catalogItemId : req.catalogItemId,
+              catalogVersion:
+                changes.catalogVersion !== undefined ? changes.catalogVersion : req.catalogVersion,
+              requirementCode:
+                changes.requirementCode !== undefined ? changes.requirementCode : req.requirementCode,
               requirement: changes.requirement !== undefined ? changes.requirement : req.requirement,
+              isMandatory: changes.isMandatory !== undefined ? changes.isMandatory : req.isMandatory,
+              evidenceRequired:
+                changes.evidenceRequired !== undefined
+                  ? changes.evidenceRequired
+                  : req.evidenceRequired,
+              evidenceAttachments:
+                changes.evidenceAttachments !== undefined
+                  ? sanitizeCertificationEvidenceAttachments(changes.evidenceAttachments)
+                  : req.evidenceAttachments,
               status: changes.status !== undefined ? changes.status : req.status,
               notes: changes.notes !== undefined ? changes.notes : req.notes,
               dueDate: changes.dueDate !== undefined ? changes.dueDate : req.dueDate,
@@ -1599,11 +1717,36 @@ export class AgronexStore {
           }
 
           case 'CERT_REQUIREMENT_DELETE': {
-            if (user.role !== 'admin') {
+            const req = await this.storage.get<CertificationRequirement>(
+              `certreq_${act.payload.id}`
+            );
+            if (!req) {
               results.push({
                 id: act.id,
                 ok: false,
-                error: 'Solo administradores pueden eliminar requisitos de certificación',
+                error: 'Requisito de certificación no encontrado',
+                errorKind: 'REJECTED',
+                errorCode: 'NOT_FOUND',
+              });
+              continue;
+            }
+            if (user.role === 'productor') {
+              const myProd = await this.resolveMyProducer(user);
+              if (!myProd || req.producerId !== myProd.id) {
+                results.push({
+                  id: act.id,
+                  ok: false,
+                  error: 'No autorizado para eliminar certificaciones de otro productor',
+                  errorKind: 'REJECTED',
+                  errorCode: 'FORBIDDEN',
+                });
+                continue;
+              }
+            } else if (user.role !== 'admin') {
+              results.push({
+                id: act.id,
+                ok: false,
+                error: 'Rol no autorizado para eliminar certificaciones',
                 errorKind: 'REJECTED',
                 errorCode: 'FORBIDDEN',
               });
@@ -1939,6 +2082,12 @@ export class AgronexStore {
               ? 'Fertilizante orgánico'
               : sd.fertilizerType === 'FOLIARES'
               ? 'Fertilizante foliar'
+              : sd.fertilizerType === 'BIOL'
+              ? 'Biol o extracto fermentado'
+              : sd.fertilizerType === 'ABONO_VERDE'
+              ? 'Abono verde'
+              : sd.fertilizerType === 'ORGANOMINERAL'
+              ? 'Fertilizante organomineral'
               : 'Fertilizante químico',
           dose: `${sd.doseKg} kg`,
         });
@@ -1952,6 +2101,14 @@ export class AgronexStore {
           activeIngredient: sd.activeIngredient ? String(sd.activeIngredient) : undefined,
           waitingPeriodDays:
             typeof sd.waitingPeriodDays === 'number' ? sd.waitingPeriodDays : undefined,
+        });
+      } else if (act.type === 'DESHIERBO' && sd.herbicideName) {
+        inputs.push({
+          date: act.date,
+          activityType: act.type,
+          productName: String(sd.herbicideName),
+          category: 'Control químico de malezas',
+          dose: String(sd.dose || ''),
         });
       } else if (act.type === 'APLICACION_INSUMOS' && sd.productName) {
         inputs.push({
@@ -2030,6 +2187,180 @@ export class AgronexStore {
   }
 
   /**
+   * Persiste un binario en Cloudflare R2 cuando el binding esta disponible.
+   * En pruebas o despliegues sin R2 usa fragmentos de 64 KiB en el almacenamiento
+   * transaccional del Durable Object, manteniendo paridad funcional del contrato.
+   */
+  async storeBinaryFile(key: string, mimeType: string, fileBuffer: ArrayBuffer): Promise<void> {
+    if (this.env?.EVIDENCE_BUCKET) {
+      await this.env.EVIDENCE_BUCKET.put(key, fileBuffer, {
+        httpMetadata: { contentType: mimeType },
+      });
+      await this.storage.put(`filemeta_${key}`, {
+        key,
+        mimeType,
+        sizeBytes: fileBuffer.byteLength,
+        chunkCount: 0,
+        backend: 'R2',
+        updatedAt: new Date().toISOString(),
+      } satisfies StoredFileMetadata);
+      return;
+    }
+
+    const existingChunks = await this.storage.list<ArrayBuffer>({ prefix: `filechunk_${key}_` });
+    for (const chunkKey of existingChunks.keys()) {
+      await this.storage.delete(chunkKey);
+    }
+
+    const chunkCount = Math.max(1, Math.ceil(fileBuffer.byteLength / EDGE_FILE_CHUNK_SIZE));
+    for (let index = 0; index < chunkCount; index += 1) {
+      const start = index * EDGE_FILE_CHUNK_SIZE;
+      const end = Math.min(start + EDGE_FILE_CHUNK_SIZE, fileBuffer.byteLength);
+      await this.storage.put(`filechunk_${key}_${index}`, fileBuffer.slice(start, end));
+    }
+
+    await this.storage.put(`filemeta_${key}`, {
+      key,
+      mimeType,
+      sizeBytes: fileBuffer.byteLength,
+      chunkCount,
+      backend: 'DURABLE_OBJECT',
+      updatedAt: new Date().toISOString(),
+    } satisfies StoredFileMetadata);
+  }
+
+  /** Lee un binario previamente persistido en R2 o en fragmentos del actor. */
+  async readBinaryFile(key: string): Promise<StoredFileDownload | null> {
+    const meta = await this.storage.get<StoredFileMetadata>(`filemeta_${key}`);
+    if (!meta) return null;
+
+    if (meta.backend === 'R2') {
+      const object = await this.env?.EVIDENCE_BUCKET?.get(key);
+      if (!object) return null;
+      return {
+        body: await object.arrayBuffer(),
+        mimeType: meta.mimeType,
+        sizeBytes: meta.sizeBytes,
+      };
+    }
+
+    const merged = new Uint8Array(meta.sizeBytes);
+    let offset = 0;
+    for (let index = 0; index < meta.chunkCount; index += 1) {
+      const chunk = await this.storage.get<ArrayBuffer>(`filechunk_${key}_${index}`);
+      if (!chunk) return null;
+      merged.set(new Uint8Array(chunk), offset);
+      offset += chunk.byteLength;
+    }
+
+    if (offset !== meta.sizeBytes) return null;
+    return {
+      body: merged.buffer,
+      mimeType: meta.mimeType,
+      sizeBytes: meta.sizeBytes,
+    };
+  }
+
+  /**
+   * Carga binaria idempotente de evidencias del checklist de certificaciones.
+   * El objeto actor conserva el estado canonico y la URL remota compatible con VPS.
+   */
+  async uploadCertificationEvidence(
+    requirementId: string,
+    attachmentId: string,
+    mimeType: string,
+    fileBuffer: ArrayBuffer,
+    user: User
+  ): Promise<{ ok: boolean; remoteUrl?: string; error?: string; errorCode?: string }> {
+    const req = await this.storage.get<CertificationRequirement>(`certreq_${requirementId}`);
+    if (!req) {
+      return { ok: false, error: 'Requisito de certificación no encontrado', errorCode: 'NOT_FOUND' };
+    }
+
+    if (user.role === 'productor') {
+      const myProducer = await this.resolveMyProducer(user);
+      if (!myProducer || req.producerId !== myProducer.id) {
+        return {
+          ok: false,
+          error: 'No autorizado para subir evidencias de esta certificación',
+          errorCode: 'FORBIDDEN',
+        };
+      }
+    } else if (user.role !== 'admin') {
+      return {
+        ok: false,
+        error: 'No autorizado para subir evidencias de certificación',
+        errorCode: 'FORBIDDEN',
+      };
+    }
+
+    const attachments = Array.isArray(req.evidenceAttachments) ? req.evidenceAttachments : [];
+    const attachment = attachments.find((item) => item.id === attachmentId);
+    if (!attachment) {
+      return { ok: false, error: 'Adjunto de certificación no encontrado', errorCode: 'NOT_FOUND' };
+    }
+
+    if (attachment.uploadStatus === 'UPLOADED' && attachment.remoteUrl) {
+      return { ok: true, remoteUrl: attachment.remoteUrl };
+    }
+
+    const normalizedMime = (mimeType || '').split(';')[0].trim().toLowerCase();
+    const allowedMimes = [
+      'image/jpeg',
+      'image/png',
+      'image/jpg',
+      'image/pjpeg',
+      'application/pdf',
+      'text/plain',
+    ];
+    if (!allowedMimes.includes(normalizedMime)) {
+      return { ok: false, error: 'Tipo MIME no permitido', errorCode: 'INVALID_MIME' };
+    }
+
+    if (fileBuffer.byteLength > 5 * 1024 * 1024) {
+      return { ok: false, error: 'Tamaño de archivo excede 5 MB', errorCode: 'FILE_TOO_LARGE' };
+    }
+
+    if (!binaryMatchesEvidenceMimeType(normalizedMime, fileBuffer)) {
+      return {
+        ok: false,
+        error: 'El contenido del archivo no coincide con el tipo declarado',
+        errorCode: 'INVALID_FILE_SIGNATURE',
+      };
+    }
+
+    const ext =
+      normalizedMime === 'image/png'
+        ? '.png'
+        : normalizedMime === 'application/pdf'
+        ? '.pdf'
+        : normalizedMime === 'text/plain'
+        ? '.txt'
+        : '.jpg';
+    const objectKey = `certification/${requirementId}/${attachmentId}${ext}`;
+    await this.storeBinaryFile(objectKey, normalizedMime, fileBuffer);
+
+    const remoteUrl = `/uploads/cert-${requirementId}/${attachmentId}${ext}`;
+    const updatedAttachments = attachments.map((item) => {
+      if (item.id !== attachmentId) return item;
+      const { localUri: _localUri, ...canonical } = item;
+      return {
+        ...canonical,
+        remoteUrl,
+        uploadStatus: 'UPLOADED' as const,
+        uploadedAt: new Date().toISOString(),
+      };
+    });
+
+    await this.storage.put(`certreq_${requirementId}`, {
+      ...req,
+      evidenceAttachments: updatedAttachments,
+      updatedAt: new Date().toISOString(),
+    });
+    return { ok: true, remoteUrl };
+  }
+
+  /**
    * Carga de evidencia binaria en el Edge (Fase B).
    */
   async uploadEvidence(
@@ -2070,6 +2401,9 @@ export class AgronexStore {
     }
 
     const ext = mimeType === 'image/png' ? '.png' : '.jpg';
+    const objectKey = `activities/${ev.lotId}/${evidenceId}${ext}`;
+    await this.storeBinaryFile(objectKey, mimeType, fileBuffer);
+
     const remoteUrl = `/uploads/${ev.lotId}/${evidenceId}${ext}`;
     const updatedEv: Evidence = {
       ...ev,

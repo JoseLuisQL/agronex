@@ -20,6 +20,7 @@ import { Radius, Spacing, Shadows, Fonts } from '../../src/theme/tokens';
 import { Icon, type SemanticIconName } from '../../src/theme/icons';
 import { apiRequest, getBaseApiUrl } from '../../src/api/client';
 import { resolveMediaUrl } from '../../src/utils/mediaUrl';
+import { getLaborIcon } from '../../src/utils/labors';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
 import { LotGpsMapCard } from '../../src/components/LotGpsMapCard';
 import {
@@ -30,7 +31,7 @@ import {
 } from '../../src/components';
 import { CalligraphRNText as Text } from '../../src/components/ui';
 import { useToast } from '../../src/context/ToastContext';
-import type { Evidence } from '../../../packages/contracts/src';
+import type { ActivityType, Evidence } from '../../../packages/contracts/src';
 
 const DON_FORTUNATO_AVATAR =
   'https://lh3.googleusercontent.com/aida/AEtjO1WxLk_6jBkzbPkAqjaqo6revmqbLzTMyNwewpWw6BsDRobMr-LDcX0Agd_RZ-ltaAsVYv1wbKH6yWhjW2rbz1jYrQdVgPki_GC_Yu9K__Lkni24VOxwyvNH-o6AiBINXhY3BqX85LfeJgv0CPFZuEdQw2pq6ux1eBYY5ED0xgg4SvcuKwEKWwmKMt3T76kDO0MPTNu50VuVSWtmZnMW9369Sf754YMUuOC1cOWbYycqPQkQI-xcfElxLLo';
@@ -127,22 +128,7 @@ interface TraceData {
 }
 
 function getLaborIconName(type?: string): SemanticIconName {
-  switch (type) {
-    case 'COSECHA':
-      return 'harvest';
-    case 'RIEGO':
-      return 'irrigation';
-    case 'PODA':
-      return 'pruning';
-    case 'SANIDAD':
-    case 'FITOSANITARIO':
-      return 'sanidad';
-    case 'FERTILIZACION':
-    case 'APLICACION_INSUMOS':
-      return 'fertilizacion';
-    default:
-      return 'activity';
-  }
+  return type ? getLaborIcon(type as ActivityType) : 'activity';
 }
 
 function formatShortDate(dateStr?: string): string {

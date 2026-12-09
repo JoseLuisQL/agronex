@@ -121,9 +121,11 @@ app.get('/uploads/:lotId/:file', async (c) => {
   const lotId = c.req.param('lotId');
   const file = c.req.param('file');
 
+  const isLotDirectory = /^[0-9a-fA-F-]+$/.test(lotId);
+  const isCertificationDirectory = /^cert-[0-9a-fA-F-]+$/.test(lotId);
   if (
-    !/^[0-9a-fA-F-]+$/.test(lotId) ||
-    !/^[0-9a-fA-F-]+\.(jpg|jpeg|png)$/i.test(file)
+    (!isLotDirectory && !isCertificationDirectory) ||
+    !/^[0-9a-fA-F-]+\.(jpg|jpeg|png|pdf|txt)$/i.test(file)
   ) {
     return c.text('Ruta de archivo no válida', 400);
   }
@@ -140,13 +142,20 @@ app.get('/uploads/:lotId/:file', async (c) => {
   }
 
   const ext = path.extname(file).toLowerCase();
-  const contentType = ext === '.png' ? 'image/png' : 'image/jpeg';
+  const contentType =
+    ext === '.png'
+      ? 'image/png'
+      : ext === '.pdf'
+      ? 'application/pdf'
+      : ext === '.txt'
+      ? 'text/plain; charset=utf-8'
+      : 'image/jpeg';
   const fileBytes = await Bun.file(resolvedPath).arrayBuffer();
 
   return new Response(fileBytes, {
     headers: {
       'Content-Type': contentType,
-      'Cache-Control': 'public, max-age=86400',
+      'Cache-Control': isCertificationDirectory ? 'private, max-age=3600' : 'public, max-age=86400',
       'X-Content-Type-Options': 'nosniff',
       'Access-Control-Allow-Origin': '*',
     },

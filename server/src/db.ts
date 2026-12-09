@@ -131,6 +131,31 @@ export async function ensureSchemaMigrated(client?: IDbClient): Promise<void> {
       `);
 
       await db.query(`
+        ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS certification_product VARCHAR(24) DEFAULT 'PALTA_HASS';
+        ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS institution VARCHAR(120);
+        ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS catalog_item_id VARCHAR(120);
+        ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS catalog_version VARCHAR(80);
+        ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS requirement_code VARCHAR(80);
+        ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS is_mandatory BOOLEAN DEFAULT TRUE;
+        ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS evidence_required BOOLEAN DEFAULT FALSE;
+        ALTER TABLE certification_requirements ADD COLUMN IF NOT EXISTS evidence_attachments JSONB DEFAULT '[]'::jsonb;
+        CREATE INDEX IF NOT EXISTS idx_cert_requirements_catalog
+          ON certification_requirements(producer_id, certification_type, certification_product)
+          WHERE catalog_item_id IS NOT NULL;
+      `);
+
+      try {
+        await db.query(`
+          DROP INDEX IF EXISTS idx_cert_requirements_catalog_unique;
+          CREATE UNIQUE INDEX IF NOT EXISTS idx_cert_requirements_catalog_product_unique
+            ON certification_requirements(producer_id, certification_type, certification_product, catalog_item_id)
+            WHERE catalog_item_id IS NOT NULL;
+        `);
+      } catch (e) {
+        console.warn('[DB MIGRATION] Indice unico de catalogo de certificacion no aplicado aun:', e);
+      }
+
+      await db.query(`
         CREATE TABLE IF NOT EXISTS buyer_contacts (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
           producer_id UUID NOT NULL REFERENCES producers(id) ON DELETE CASCADE,

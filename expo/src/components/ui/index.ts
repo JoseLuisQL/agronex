@@ -10,6 +10,7 @@ export * from './Stack';
 export * from './Button';
 export * from './IconButton';
 export * from './Input';
+export * from './CalendarDatePicker';
 export * from './Card';
 export * from './Badge';
 export * from './Skeleton';

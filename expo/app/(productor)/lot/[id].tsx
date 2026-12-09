@@ -38,6 +38,14 @@ import type {
   PodaData,
   SanidadData,
   AplicacionInsumosData,
+  ActivitySpecificData,
+  PreparacionTerrenoData,
+  SiembraData,
+  DeshierboData,
+  MantenimientoCultivoData,
+  SeleccionData,
+  ClasificacionData,
+  PostcosechaData,
 } from '../../../../packages/contracts/src';
 
 type FilterType = 'TODAS' | ActivityType;
@@ -51,11 +59,17 @@ interface FilterOption {
 
 const FILTER_OPTIONS: FilterOption[] = [
   { key: 'TODAS', label: 'Todas', icon: 'list_filter' },
+  { key: 'PREPARACION_TERRENO', label: 'Terreno', icon: 'agriculture', optional: true },
+  { key: 'SIEMBRA', label: 'Siembra', icon: 'sprout', optional: true },
   { key: 'COSECHA', label: 'Cosecha', icon: 'harvest' },
   { key: 'RIEGO', label: 'Riego', icon: 'irrigation' },
   { key: 'FERTILIZACION', label: 'Abono', icon: 'fertilizacion' },
   { key: 'PODA', label: 'Poda', icon: 'pruning' },
   { key: 'SANIDAD', label: 'Sanidad', icon: 'sanidad' },
+  { key: 'DESHIERBO', label: 'Deshierbo', icon: 'tree', optional: true },
+  { key: 'MANTENIMIENTO_CULTIVO', label: 'Mantenimiento', icon: 'maintenance', optional: true },
+  { key: 'SELECCION', label: 'Selección', icon: 'check_circle', optional: true },
+  { key: 'CLASIFICACION', label: 'Clasificación', icon: 'package', optional: true },
   { key: 'POSTCOSECHA', label: 'Postcosecha', icon: 'postcosecha', optional: true },
   { key: 'APLICACION_INSUMOS', label: 'Insumos', icon: 'insumos', optional: true },
 ];
@@ -780,6 +794,18 @@ export default function LotDetailScreen() {
 
 function getLaborFriendlyTitle(type: ActivityType): string {
   switch (type) {
+    case 'PREPARACION_TERRENO':
+      return 'Preparación de Terreno';
+    case 'SIEMBRA':
+      return 'Siembra';
+    case 'DESHIERBO':
+      return 'Deshierbo';
+    case 'MANTENIMIENTO_CULTIVO':
+      return 'Mantenimiento del Cultivo';
+    case 'SELECCION':
+      return 'Selección de Fruta';
+    case 'CLASIFICACION':
+      return 'Clasificación por Calibre';
     case 'COSECHA':
       return 'Cosecha de Palta';
     case 'RIEGO':
@@ -791,7 +817,7 @@ function getLaborFriendlyTitle(type: ActivityType): string {
     case 'PODA':
       return 'Poda de Ramas';
     case 'POSTCOSECHA':
-      return 'Clasificación de Fruta';
+      return 'Postcosecha y Almacén';
     case 'APLICACION_INSUMOS':
       return 'Aplicación de Insumo';
     default:
@@ -800,15 +826,53 @@ function getLaborFriendlyTitle(type: ActivityType): string {
 }
 
 function renderSimpleLaborSummary(act: Activity): string {
-  const specific = (act.specificData || {}) as Record<string, any>;
+  const specific = (act.specificData || {}) as ActivitySpecificData;
 
   switch (act.type) {
+    case 'PREPARACION_TERRENO': {
+      const d = specific as PreparacionTerrenoData;
+      const work = d.workType ? d.workType.toLowerCase() : 'trabajo de terreno';
+      const method = d.method ? `• método ${d.method.toLowerCase()}` : '';
+      return [work, method].filter(Boolean).join(' ');
+    }
+    case 'SIEMBRA': {
+      const d = specific as SiembraData;
+      const plants = d.plantsCount ? `${d.plantsCount} plantas` : 'Siembra realizada';
+      const variety = d.variety ? `• variedad ${d.variety}` : '';
+      return [plants, variety].filter(Boolean).join(' ');
+    }
+    case 'DESHIERBO': {
+      const d = specific as DeshierboData;
+      const method = d.method ? `Método ${d.method.toLowerCase()}` : 'Deshierbo realizado';
+      const area = d.areaWorkedM2 ? `• ${d.areaWorkedM2} m2` : '';
+      return [method, area].filter(Boolean).join(' ');
+    }
+    case 'MANTENIMIENTO_CULTIVO': {
+      const d = specific as MantenimientoCultivoData;
+      const type = d.maintenanceType ? d.maintenanceType.toLowerCase() : 'mantenimiento general';
+      const trees = d.affectedTrees ? `• ${d.affectedTrees} árboles` : '';
+      return [type, trees].filter(Boolean).join(' ');
+    }
+    case 'SELECCION': {
+      const d = specific as SeleccionData;
+      const selected = d.selectedKg !== undefined ? `${d.selectedKg} kg aptos` : 'Selección realizada';
+      const total = d.totalKg ? `de ${d.totalKg} kg` : '';
+      return [selected, total].filter(Boolean).join(' ');
+    }
+    case 'CLASIFICACION': {
+      const d = specific as ClasificacionData;
+      const total = d.totalKg ? `${d.totalKg} kg clasificados` : 'Clasificación realizada';
+      const caliberCount = Object.keys(d.caliberDistribution || {}).length;
+      const calibres = caliberCount > 0 ? `• ${caliberCount} calibres` : '';
+      return [total, calibres].filter(Boolean).join(' ');
+    }
     case 'COSECHA': {
       const d = specific as CosechaData;
       const boxes = d?.boxCount ? `${d.boxCount} jabas` : 'Cosecha realizada';
       const kg = d?.totalKg ? `(${d.totalKg} kg)` : '';
       const dm = d?.dryMatterPercentage ? `• ${d.dryMatterPercentage}% MS` : '';
-      return [boxes, kg, dm].filter(Boolean).join(' ');
+      const caliber = d?.predominantCaliber ? `• ${d.predominantCaliber}` : '';
+      return [boxes, kg, dm, caliber].filter(Boolean).join(' ');
     }
     case 'RIEGO': {
       const d = specific as RiegoData;
@@ -820,6 +884,12 @@ function renderSimpleLaborSummary(act: Activity): string {
           ? 'por gravedad'
           : d?.method === 'ASPERSION'
           ? 'por aspersión'
+          : d?.method === 'MICROASPERSION'
+          ? 'por microaspersión'
+          : d?.method === 'SURCOS'
+          ? 'por surcos'
+          : d?.method === 'OTRO'
+          ? 'por otro método'
           : '';
       return [hours, method].filter(Boolean).join(' ');
     }
@@ -845,8 +915,12 @@ function renderSimpleLaborSummary(act: Activity): string {
           : 'Mantenimiento';
       return type;
     }
-    case 'POSTCOSECHA':
-      return 'Clasificación y pesado';
+    case 'POSTCOSECHA': {
+      const d = specific as PostcosechaData;
+      const process = d.processType ? d.processType.toLowerCase() : 'postcosecha';
+      const batch = d.packagingBatch ? `• lote ${d.packagingBatch}` : '';
+      return [process, batch].filter(Boolean).join(' ');
+    }
     case 'APLICACION_INSUMOS': {
       const d = specific as AplicacionInsumosData;
       return d?.productName || 'Insumo foliar';
