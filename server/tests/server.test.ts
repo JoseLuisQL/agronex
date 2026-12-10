@@ -3378,6 +3378,39 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(entries['xl/worksheets/sheet1.xml']).toContain('<c r="K2"><v>2</v></c>');
       });
 
+      it('usa el puntaje más reciente cuando una evaluación fue registrada nuevamente', async () => {
+        mockDb.researchAssessments.push(
+          {
+            id: crypto.randomUUID(),
+            producer_id: producer1Id,
+            instrument_type: 'VD_GESTION_AGRICOLA',
+            phase: 'POSTEST',
+            responses: { q1: 4 },
+            total_score: 20,
+            evaluated_at: '2026-10-01T10:00:00.000Z',
+          },
+          {
+            id: crypto.randomUUID(),
+            producer_id: producer1Id,
+            instrument_type: 'VD_GESTION_AGRICOLA',
+            phase: 'POSTEST',
+            responses: { q1: 5 },
+            total_score: 24,
+            evaluated_at: '2026-10-09T10:00:00.000Z',
+          }
+        );
+
+        const token = makeSession(adminUserId);
+        const res = await app.request('/api/export/excel/report', {
+          headers: { 'X-AGRO-Token': token },
+        });
+        expect(res.status).toBe(200);
+        const entries = extractStoredZipTextEntries(new Uint8Array(await res.arrayBuffer()));
+
+        expect(entries['xl/worksheets/sheet8.xml']).toContain('<c r="F2"><v>24</v></c>');
+        expect(entries['xl/worksheets/sheet8.xml']).not.toContain('<c r="F2"><v>20</v></c>');
+      });
+
       it('el reporte con datos sembrados incluye al productor en la hoja Productores', async () => {
         const token = makeSession(adminUserId);
         const res = await app.request('/api/export/excel/report', {

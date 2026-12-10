@@ -212,9 +212,10 @@ exportRouter.get('/excel/report', async (c) => {
     }
 
     const assRows = await client.query(`
-      SELECT p.id as producer_id, ra.instrument_type, ra.phase, ra.total_score
+      SELECT p.id as producer_id, ra.instrument_type, ra.phase, ra.total_score, ra.evaluated_at
       FROM producers p
       LEFT JOIN research_assessments ra ON ra.producer_id = p.id
+      ORDER BY ra.evaluated_at ASC
     `);
 
     // Indexadores auxiliares
