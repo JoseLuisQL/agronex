@@ -2923,6 +2923,63 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(html).toContain('2500 kg • 250 jabas');
     });
 
+    it('las métricas públicas y la constancia usan solo la cosecha vigente tras una corrección', async () => {
+      const originalHarvestId = crypto.randomUUID();
+      mockDb.activities.push(
+        {
+          id: originalHarvestId,
+          lot_id: lot1Id,
+          producer_id: producer1Id,
+          type: 'COSECHA',
+          date: getTodayLimaKey(),
+          description: 'Cosecha original con error de digitación',
+          specific_data: {
+            totalKg: 100,
+            boxCount: 10,
+            dryMatterPercentage: 22.0,
+            destiny: 'EXPORTACION',
+          },
+          is_audited: true,
+          created_at: '2026-10-01T10:00:00.000Z',
+          deleted_at: null,
+        },
+        {
+          id: crypto.randomUUID(),
+          lot_id: lot1Id,
+          producer_id: producer1Id,
+          type: 'COSECHA',
+          date: getTodayLimaKey(),
+          description: 'Cosecha corregida con peso real',
+          specific_data: {
+            totalKg: 80,
+            boxCount: 8,
+            dryMatterPercentage: 23.1,
+            destiny: 'EXPORTACION',
+          },
+          corrects_activity_id: originalHarvestId,
+          correction_reason: 'Corrección del peso registrado en campo',
+          is_audited: true,
+          created_at: '2026-10-02T10:00:00.000Z',
+          deleted_at: null,
+        }
+      );
+
+      const traceRes = await app.request(`/api/trace/${qrToken1}`);
+      expect(traceRes.status).toBe(200);
+      const traceJson = await traceRes.json();
+      expect(traceJson.traceData.metrics.totalKg).toBe(80);
+      expect(traceJson.traceData.metrics.cratesCount).toBe(8);
+      expect(traceJson.traceData.metrics.maxDryMatterPercentage).toBe(23.1);
+      expect(traceJson.traceData.metrics.totalActivities).toBe(2);
+
+      const certificateRes = await app.request(`/api/trace/${qrToken1}/certificate`);
+      expect(certificateRes.status).toBe(200);
+      const certificateHtml = await certificateRes.text();
+      expect(certificateHtml).toContain('23.1% (Apto exportación)');
+      expect(certificateHtml).toContain('80 kg • 8 jabas');
+      expect(certificateHtml).not.toContain('180 kg');
+    });
+
     it('GET /api/trace/:token/certificate responde 404 para tokens inexistentes', async () => {
       const res = await app.request(`/api/trace/${crypto.randomUUID()}/certificate`);
       expect(res.status).toBe(404);

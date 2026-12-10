@@ -23,6 +23,7 @@ import {
   getTodayLimaKey,
   validateNonFutureDate,
   applyOutbox,
+  withoutSupersededActivities,
   type Snapshot,
   type User,
   type ClientAction,
@@ -427,6 +428,28 @@ describe('FASE 1: Contratos y Reglas de Negocio Agronómico (Andarapa)', () => {
       };
       const res = LotSchema.safeParse(lotEliminado);
       expect(res.success).toBe(true);
+    });
+  });
+
+  describe('Métricas de labores corregidas', () => {
+    it('withoutSupersededActivities excluye la labor original y conserva la corrección vigente', () => {
+      const metricRows = withoutSupersededActivities([
+        { id: 'origen', correctsActivityId: null },
+        { id: 'correccion', correctsActivityId: 'origen' },
+        { id: 'independiente', correctsActivityId: null },
+      ]);
+
+      expect(metricRows.map((row) => row.id)).toEqual(['correccion', 'independiente']);
+    });
+
+    it('withoutSupersededActivities resuelve cadenas de corrección usando solo el estado final', () => {
+      const metricRows = withoutSupersededActivities([
+        { id: 'origen', correctsActivityId: null },
+        { id: 'primera-correccion', correctsActivityId: 'origen' },
+        { id: 'correccion-final', correctsActivityId: 'primera-correccion' },
+      ]);
+
+      expect(metricRows.map((row) => row.id)).toEqual(['correccion-final']);
     });
   });
 

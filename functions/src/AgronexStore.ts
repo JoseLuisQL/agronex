@@ -40,6 +40,7 @@ import {
   getScheduleReprogramCancelReason,
   buildPublicTraceActivity,
   buildPublicTraceEvidence,
+  withoutSupersededActivities,
 } from '../../packages/contracts/src';
 
 export interface IDurableStorage {
@@ -2062,7 +2063,8 @@ export class AgronexStore {
     let totalKg = 0;
     let cratesCount = 0;
 
-    for (const a of activities) {
+    const metricActivities = withoutSupersededActivities(activities);
+    for (const a of metricActivities) {
       const cosechaSd = a.type === 'COSECHA'
         ? asCosechaDataLike(a.specificData)
         : null;
