@@ -161,8 +161,17 @@ export function AssessmentModal({
 
   useEffect(() => {
     if (visible) {
-      const targetProdId =
-        defaultProducerId || selectedProducerId || producers[0]?.id || '';
+      const defaultIsSelectable = Boolean(
+        defaultProducerId && producers.some((producer) => producer.id === defaultProducerId)
+      );
+      const currentIsSelectable = producers.some((producer) => producer.id === selectedProducerId);
+      const targetProdId = defaultIsSelectable
+        ? defaultProducerId || ''
+        : defaultProducerId
+        ? ''
+        : currentIsSelectable
+        ? selectedProducerId
+        : producers[0]?.id || '';
       setSelectedProducerId(targetProdId);
       setInstrumentType(defaultInstrument);
       setPhase(defaultPhase);
@@ -257,8 +266,9 @@ export function AssessmentModal({
 
   const handleSaveAssessment = async () => {
     if (isSubmitting) return;
-    if (!selectedProducerId) {
-      toast.error('Productor requerido', 'No hay un productor activo seleccionado.');
+    const selectedProducer = producers.find((producer) => producer.id === selectedProducerId);
+    if (!selectedProducerId || !selectedProducer) {
+      toast.error('Productor requerido', 'Seleccione un productor activo elegible para evaluación.');
       return;
     }
     if (!isComplete || totalScore === null) {

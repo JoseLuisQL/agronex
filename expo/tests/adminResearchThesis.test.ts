@@ -256,6 +256,20 @@ describe('Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research
       expect(screenSource).toContain("defaultPhase={defaultInstrumentForModal === 'SUS_USABILIDAD' ? 'POSTEST' : 'PRETEST'}");
     });
 
+    it('impide guardar evaluaciones nuevas para productores inactivos no seleccionables', () => {
+      const source = readFileSync(join(process.cwd(), 'expo/src/components/modals/AssessmentModal.tsx'), 'utf8');
+      const inactiveProducer: Producer = { ...makeProducer(99), status: 'INACTIVO' };
+      const selectableProducers = [makeProducer(1), inactiveProducer].filter(
+        (producer) => producer.status === 'ACTIVO'
+      );
+
+      expect(selectableProducers.some((producer) => producer.id === inactiveProducer.id)).toBe(false);
+      expect(source).toContain('const selectedProducer = producers.find');
+      expect(source).toContain('!selectedProducerId || !selectedProducer');
+      expect(source).toContain('Seleccione un productor activo elegible para evaluación');
+      expect(source).toContain('defaultIsSelectable');
+    });
+
     it('genera una accion ClientAction de tipo ASSESSMENT_RECORD estructurada y valida', () => {
       const action: ClientAction = {
         id: crypto.randomUUID(),
