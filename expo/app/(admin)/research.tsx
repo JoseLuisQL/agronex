@@ -760,6 +760,7 @@ export default function ResearchScreen() {
         onClose={() => setIsAssessmentModalVisible(false)}
         defaultProducerId={selectedProducerForAssessment}
         defaultInstrument={defaultInstrumentForModal}
+        defaultPhase={defaultInstrumentForModal === 'SUS_USABILIDAD' ? 'POSTEST' : 'PRETEST'}
       />
     </View>
   );

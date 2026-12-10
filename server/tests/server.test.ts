@@ -1344,11 +1344,12 @@ class MockPgDatabase implements IDbClient {
 
     // 17. BUYER_CONTACTS: exportación integral, compradores y atribucion QR
     if (
-      q.includes('SELECT PRODUCER_ID, COMPANY_NAME, CONTACT_NAME, PHONE, EMAIL, COUNTRY, CHANNEL') &&
+      q.includes('SELECT PRODUCER_ID, LOT_ID, COMPANY_NAME, CONTACT_NAME, PHONE, EMAIL, COUNTRY, CHANNEL') &&
       q.includes('FROM BUYER_CONTACTS')
     ) {
       const rows = this.buyerContacts.map((b) => ({
         producer_id: b.producer_id,
+        lot_id: b.lot_id,
         company_name: b.company_name,
         contact_name: b.contact_name,
         phone: b.phone,
@@ -2923,6 +2924,63 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(html).toContain('2500 kg • 250 jabas');
     });
 
+    it('las métricas públicas y la constancia usan solo la cosecha vigente tras una corrección', async () => {
+      const originalHarvestId = crypto.randomUUID();
+      mockDb.activities.push(
+        {
+          id: originalHarvestId,
+          lot_id: lot1Id,
+          producer_id: producer1Id,
+          type: 'COSECHA',
+          date: getTodayLimaKey(),
+          description: 'Cosecha original con error de digitación',
+          specific_data: {
+            totalKg: 100,
+            boxCount: 10,
+            dryMatterPercentage: 22.0,
+            destiny: 'EXPORTACION',
+          },
+          is_audited: true,
+          created_at: '2026-10-01T10:00:00.000Z',
+          deleted_at: null,
+        },
+        {
+          id: crypto.randomUUID(),
+          lot_id: lot1Id,
+          producer_id: producer1Id,
+          type: 'COSECHA',
+          date: getTodayLimaKey(),
+          description: 'Cosecha corregida con peso real',
+          specific_data: {
+            totalKg: 80,
+            boxCount: 8,
+            dryMatterPercentage: 23.1,
+            destiny: 'EXPORTACION',
+          },
+          corrects_activity_id: originalHarvestId,
+          correction_reason: 'Corrección del peso registrado en campo',
+          is_audited: true,
+          created_at: '2026-10-02T10:00:00.000Z',
+          deleted_at: null,
+        }
+      );
+
+      const traceRes = await app.request(`/api/trace/${qrToken1}`);
+      expect(traceRes.status).toBe(200);
+      const traceJson = await traceRes.json();
+      expect(traceJson.traceData.metrics.totalKg).toBe(80);
+      expect(traceJson.traceData.metrics.cratesCount).toBe(8);
+      expect(traceJson.traceData.metrics.maxDryMatterPercentage).toBe(23.1);
+      expect(traceJson.traceData.metrics.totalActivities).toBe(2);
+
+      const certificateRes = await app.request(`/api/trace/${qrToken1}/certificate`);
+      expect(certificateRes.status).toBe(200);
+      const certificateHtml = await certificateRes.text();
+      expect(certificateHtml).toContain('23.1% (Apto exportación)');
+      expect(certificateHtml).toContain('80 kg • 8 jabas');
+      expect(certificateHtml).not.toContain('180 kg');
+    });
+
     it('GET /api/trace/:token/certificate responde 404 para tokens inexistentes', async () => {
       const res = await app.request(`/api/trace/${crypto.randomUUID()}/certificate`);
       expect(res.status).toBe(404);
@@ -3240,6 +3298,117 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(entries['xl/worksheets/sheet6.xml']).toContain('Registro de aplicaciones');
         expect(entries['xl/worksheets/sheet7.xml']).toContain('Exportadora Andes');
         expect(entries['xl/worksheets/sheet8.xml']).toContain('Don Fortunato');
+      });
+
+      it('excluye compradores vinculados a lotes fuera del alcance filtrado', async () => {
+        const otherParcelId = crypto.randomUUID();
+        const otherLotId = crypto.randomUUID();
+        mockDb.parcels.push({
+          id: otherParcelId,
+          producer_id: producer1Id,
+          name: 'Parcela Fuera de Alcance',
+          latitude: -13.59,
+          longitude: -73.35,
+          altitude_msnm: 2900,
+          total_area_m2: 5000,
+          irrigation_type: 'GRAVEDAD',
+          status: 'ACTIVA',
+          created_at: new Date().toISOString(),
+        });
+        mockDb.lots.push({
+          id: otherLotId,
+          parcel_id: otherParcelId,
+          producer_id: producer1Id,
+          code: 'LOTE-AND-099',
+          variety: 'HASS',
+          rootstock: 'Zutano',
+          tree_count: 80,
+          year_planted: 2021,
+          area_m2: 2500,
+          qr_token: crypto.randomUUID(),
+          is_public_trace_active: true,
+          status: 'ACTIVO',
+          created_at: new Date().toISOString(),
+        });
+
+        const buyerBase = {
+          id: crypto.randomUUID(),
+          producer_id: producer1Id,
+          contact_name: 'Comprador Demo',
+          phone: '999000111',
+          email: 'compras@example.com',
+          country: 'Perú',
+          channel: 'EMAIL',
+          origin: 'QR_PUBLICO',
+          status: 'OPORTUNIDAD',
+          contact_date: getTodayLimaKey(),
+          notes: 'Contacto de prueba',
+        };
+        mockDb.buyerContacts.push(
+          {
+            ...buyerBase,
+            id: crypto.randomUUID(),
+            lot_id: lot1Id,
+            company_name: 'Comprador Lote Uno',
+          },
+          {
+            ...buyerBase,
+            id: crypto.randomUUID(),
+            lot_id: otherLotId,
+            company_name: 'Comprador Lote Dos',
+          },
+          {
+            ...buyerBase,
+            id: crypto.randomUUID(),
+            lot_id: null,
+            company_name: 'Comprador General',
+          }
+        );
+
+        const token = makeSession(adminUserId);
+        const res = await app.request(`/api/export/excel/report?lotId=${lot1Id}`, {
+          headers: { 'X-AGRO-Token': token },
+        });
+        expect(res.status).toBe(200);
+        const entries = extractStoredZipTextEntries(new Uint8Array(await res.arrayBuffer()));
+
+        expect(entries['xl/worksheets/sheet7.xml']).toContain('Comprador Lote Uno');
+        expect(entries['xl/worksheets/sheet7.xml']).toContain('Comprador General');
+        expect(entries['xl/worksheets/sheet7.xml']).not.toContain('Comprador Lote Dos');
+        expect(entries['xl/worksheets/sheet1.xml']).toContain('<c r="K2"><v>2</v></c>');
+      });
+
+      it('usa el puntaje más reciente cuando una evaluación fue registrada nuevamente', async () => {
+        mockDb.researchAssessments.push(
+          {
+            id: crypto.randomUUID(),
+            producer_id: producer1Id,
+            instrument_type: 'VD_GESTION_AGRICOLA',
+            phase: 'POSTEST',
+            responses: { q1: 4 },
+            total_score: 20,
+            evaluated_at: '2026-10-01T10:00:00.000Z',
+          },
+          {
+            id: crypto.randomUUID(),
+            producer_id: producer1Id,
+            instrument_type: 'VD_GESTION_AGRICOLA',
+            phase: 'POSTEST',
+            responses: { q1: 5 },
+            total_score: 24,
+            evaluated_at: '2026-10-09T10:00:00.000Z',
+          }
+        );
+
+        const token = makeSession(adminUserId);
+        const res = await app.request('/api/export/excel/report', {
+          headers: { 'X-AGRO-Token': token },
+        });
+        expect(res.status).toBe(200);
+        const entries = extractStoredZipTextEntries(new Uint8Array(await res.arrayBuffer()));
+
+        expect(entries['xl/worksheets/sheet8.xml']).toContain('<c r="F2"><v>24</v></c>');
+        expect(entries['xl/worksheets/sheet8.xml']).not.toContain('<c r="F2"><v>20</v></c>');
       });
 
       it('el reporte con datos sembrados incluye al productor en la hoja Productores', async () => {

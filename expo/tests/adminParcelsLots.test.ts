@@ -270,6 +270,7 @@ describe('Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.ts
       expect(lotsCode).toContain('Confirmar Publicación del Pasaporte');
       expect(lotsCode).toContain('autorización del titular quedó registrada');
       expect(lotsCode).toContain('isPublicTraceActive: nextValue');
+      expect(lotsCode).toContain('(!isDeleted || lot.isPublicTraceActive)');
       expect(lotsCode).toContain('PÚBLICO');
       expect(lotsCode).toContain('PRIVADO');
     });
@@ -306,6 +307,19 @@ describe('Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.ts
 
       expect(activeCount).toBe(2);
       expect(deletedCount).toBe(1);
+    });
+
+    it('permite retirar el pasaporte de un lote archivado público, pero no publicar uno archivado privado', () => {
+      const canTogglePublication = (lot: Lot) =>
+        lot.status !== 'ELIMINADO_LOGICO' || lot.isPublicTraceActive;
+
+      expect(canTogglePublication(mockLots[2])).toBe(true);
+      expect(
+        canTogglePublication({
+          ...mockLots[2],
+          isPublicTraceActive: false,
+        })
+      ).toBe(false);
     });
   });
 

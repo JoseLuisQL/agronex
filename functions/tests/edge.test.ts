@@ -868,6 +868,54 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
       expect(JSON.stringify(trace.producer)).not.toContain('Fortunato');
     });
 
+    it('las métricas públicas en Edge no suman una cosecha reemplazada por su corrección', async () => {
+      const originalAction: ClientAction = {
+        id: 'act-edge-cosecha-original',
+        type: 'ACTIVITY_CREATE',
+        payload: {
+          lotId: mockLotEntity.id,
+          producerId: mockProducerEntity.id,
+          type: 'COSECHA',
+          date: getTodayLimaKey(),
+          description: 'Cosecha original con error de digitación',
+          specificData: {
+            totalKg: 100,
+            boxCount: 10,
+            dryMatterPercentage: 22.0,
+            destiny: 'EXPORTACION',
+          },
+        },
+      };
+      const correctionAction: ClientAction = {
+        id: 'act-edge-cosecha-corregida',
+        type: 'ACTIVITY_CREATE',
+        payload: {
+          lotId: mockLotEntity.id,
+          producerId: mockProducerEntity.id,
+          type: 'COSECHA',
+          date: getTodayLimaKey(),
+          description: 'Cosecha corregida con peso real',
+          correctsActivityId: originalAction.id,
+          correctionReason: 'Corrección del peso registrado en campo',
+          specificData: {
+            totalKg: 80,
+            boxCount: 8,
+            dryMatterPercentage: 23.1,
+            destiny: 'EXPORTACION',
+          },
+        },
+      };
+      await store.sync([originalAction, correctionAction], mockProductor);
+
+      const trace = await store.getTrace(mockLotEntity.qrToken);
+      expect(trace).not.toBeNull();
+      if (!trace) return;
+      expect(trace.metrics.totalKg).toBe(80);
+      expect(trace.metrics.cratesCount).toBe(8);
+      expect(trace.metrics.maxDryMatterPercentage).toBe(23.1);
+      expect(trace.metrics.totalActivities).toBe(2);
+    });
+
     it('el DTO público de evidencias elimina IDs y estados internos en Edge', async () => {
       const activityAction: ClientAction = {
         id: 'act-edge-public-evidence',

@@ -46,6 +46,22 @@ export function cosechaRn03Signal(
   );
 }
 
+/**
+ * Excluye labores reemplazadas por una corrección posterior al calcular métricas.
+ * La línea de tiempo puede conservar ambas para auditoría, pero una métrica de
+ * producción no debe sumar el valor original y su corrección como si fueran dos cosechas.
+ */
+export function withoutSupersededActivities<T extends { id: string; correctsActivityId?: string | null }>(
+  activities: T[]
+): T[] {
+  const supersededIds = new Set(
+    activities
+      .map((activity) => activity.correctsActivityId)
+      .filter((id): id is string => Boolean(id))
+  );
+  return activities.filter((activity) => !supersededIds.has(activity.id));
+}
+
 // DTOs públicos explícitos para /trace/:token. No exponen identificadores internos,
 // responsables, motivos de corrección, observaciones privadas ni destino comercial detallado.
 export interface PublicTraceLotDto {

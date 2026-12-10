@@ -53,10 +53,23 @@ describe('Estadistica del Modulo de Investigacion (t de Student, datos reales)',
     expect(pairedTVerdict(null)).toBe('INSUFFICIENT');
   });
 
-  it('criticalTFor cubre gl 1..30 y cae a la aproximacion normal para gl mayores', () => {
+  it('criticalTFor cubre gl 1..30 y mantiene la corrección de Student para gl mayores', () => {
     expect(criticalTFor(1)).toBeCloseTo(12.706, 3);
     expect(criticalTFor(13)).toBeCloseTo(2.16, 2);
     expect(criticalTFor(30)).toBeCloseTo(2.042, 3);
-    expect(criticalTFor(60)).toBeCloseTo(1.96, 2);
+    expect(criticalTFor(31)).toBeCloseTo(2.0395, 3);
+    expect(criticalTFor(60)).toBeCloseTo(2.0003, 3);
+    expect(criticalTFor(120)).toBeCloseTo(1.9799, 3);
+  });
+
+  it('no declara significativo un t de 2.00 con gl 31', () => {
+    expect(
+      pairedTVerdict({
+        t: 2.0,
+        gl: 31,
+        meanDiff: 1,
+        n: 32,
+      })
+    ).toBe('NOT_SIGNIFICANT');
   });
 });

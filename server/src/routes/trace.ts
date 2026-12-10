@@ -3,7 +3,12 @@
 
 import { Hono } from 'hono';
 import { withTx } from '../db';
-import { errorMessage, buildPublicTraceActivity, buildPublicTraceEvidence } from '../../../packages/contracts/src';
+import {
+  errorMessage,
+  buildPublicTraceActivity,
+  buildPublicTraceEvidence,
+  withoutSupersededActivities,
+} from '../../../packages/contracts/src';
 
 export const traceRouter = new Hono();
 
@@ -64,8 +69,9 @@ traceRouter.get('/:token', async (c) => {
       // 2. Obtener únicamente los campos necesarios para construir el DTO público
       // de labores vigentes; los metadatos internos no salen de la base de datos.
       const actRes = await client.query(
-        `SELECT type, TO_CHAR(date, 'YYYY-MM-DD') as date,
-                specific_data as "specificData", created_at as "createdAt"
+        `SELECT id, type, TO_CHAR(date, 'YYYY-MM-DD') as date,
+                specific_data as "specificData", created_at as "createdAt",
+                corrects_activity_id as "correctsActivityId"
          FROM activities
          WHERE lot_id = $1 AND deleted_at IS NULL
          ORDER BY date ASC, created_at ASC`,
@@ -101,7 +107,8 @@ traceRouter.get('/:token', async (c) => {
       let totalKg = 0;
       let cratesCount = 0;
 
-      for (const act of actRes.rows) {
+      const metricActivities = withoutSupersededActivities(actRes.rows);
+      for (const act of metricActivities) {
         if (act.type === 'COSECHA') {
           const kg = Number(act.specificData?.totalKg);
           if (Number.isFinite(kg) && kg > 0) {
@@ -350,7 +357,8 @@ traceRouter.get('/:token/certificate', async (c) => {
         : 'PA';
       const producerPublicText = `Productor ${producerInitials}`;
       const actRes = await client.query(
-        `SELECT type, specific_data as "specificData"
+        `SELECT id, type, specific_data as "specificData",
+                corrects_activity_id as "correctsActivityId"
          FROM activities
          WHERE lot_id = $1 AND deleted_at IS NULL AND type = 'COSECHA'`,
         [lot.id]
@@ -359,7 +367,7 @@ traceRouter.get('/:token/certificate', async (c) => {
       let maxDryMatter: number | null = null;
       let totalKg = 0;
       let boxCount = 0;
-      for (const act of actRes.rows) {
+      for (const act of withoutSupersededActivities(actRes.rows)) {
         const dm = Number(act.specificData?.dryMatterPercentage);
         if (Number.isFinite(dm) && (maxDryMatter === null || dm > maxDryMatter)) {
           maxDryMatter = dm;

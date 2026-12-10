@@ -10,7 +10,7 @@ export interface PairedTResult {
   n: number;
 }
 
-/** Tabla critica t bilateral (alpha = 0.05) para gl = 1..30; aproximacion normal para gl > 30. */
+/** Tabla critica t bilateral (alpha = 0.05) para gl = 1..30; expansion asintotica para gl > 30. */
 export const CRITICAL_T_005_TWO_TAILED: number[] = [
   12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
   2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086,
@@ -20,7 +20,19 @@ export const CRITICAL_T_005_TWO_TAILED: number[] = [
 export function criticalTFor(gl: number): number {
   if (gl < 1) return NaN;
   if (gl <= 30) return CRITICAL_T_005_TWO_TAILED[gl - 1];
-  return 1.96;
+  // Expansión de Cornish-Fisher alrededor de z(0.975). Evita degradar la prueba
+  // a una aproximación normal cuando gl apenas supera 30 (por ejemplo gl=31).
+  const z = 1.959963984540054;
+  const z2 = z * z;
+  const z3 = z2 * z;
+  const z5 = z3 * z2;
+  const z7 = z5 * z2;
+  return (
+    z +
+    (z3 + z) / (4 * gl) +
+    (5 * z5 + 16 * z3 + 3 * z) / (96 * gl * gl) +
+    (3 * z7 + 19 * z5 + 17 * z3 - 15 * z) / (384 * gl * gl * gl)
+  );
 }
 
 /** Media aritmetica simple; null si la lista esta vacia. */

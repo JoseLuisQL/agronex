@@ -520,7 +520,7 @@ export default function LotsScreen() {
                               <Icon name="qr-code" size={13} color={colors.primary} />
                             </Pressable>
 
-                            {!isDeleted && (
+                            {(!isDeleted || lot.isPublicTraceActive) && (
                               <Pressable
                                 hitSlop={6}
                                 style={({ pressed }) => [
@@ -657,7 +657,7 @@ export default function LotsScreen() {
                         </View>
 
                         <View style={styles.actionsRightMobile}>
-                          {!isDeleted && (
+                          {(!isDeleted || lot.isPublicTraceActive) && (
                             <Pressable
                               hitSlop={6}
                               style={({ pressed }) => [

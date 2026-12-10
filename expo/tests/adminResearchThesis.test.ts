@@ -210,6 +210,19 @@ describe('Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research
       expect(getSusRating(45).grade).toBe('F');
       expect(getSusRating(null).adjective).toBe('Sin datos');
     });
+
+    it('conserva la precisión de efectos pequeños de Cohen d para mostrarlos con dos decimales', () => {
+      const producers = [makeProducer(1), makeProducer(2), makeProducer(3)];
+      const assessments: ResearchAssessment[] = [];
+      addScores(assessments, producers[0].id, { vdPre: 0, vdPost: 22 });
+      addScores(assessments, producers[1].id, { vdPre: 22, vdPost: 0 });
+      addScores(assessments, producers[2].id, { vdPre: 0, vdPost: 3 });
+
+      const stats = calculateResearchStats(buildResearchMatrix(producers, assessments));
+
+      expect(stats.cohenDVd).toBeCloseTo(0.045314, 4);
+      expect(stats.cohenDVd.toFixed(2)).toBe('0.05');
+    });
   });
 
   describe('Acciones de exportacion de sintaxis SPSS (.sps) y matriz CSV (.csv)', () => {
@@ -235,6 +248,26 @@ describe('Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research
       expect(source).not.toContain('q1: phase');
       expect(source).toContain('setResponses({})');
       expect(source).toContain('Instrumento incompleto');
+    });
+
+    it('abre el acceso directo SUS en fase postest por defecto', () => {
+      const screenSource = readFileSync(join(process.cwd(), 'expo/app/(admin)/research.tsx'), 'utf8');
+
+      expect(screenSource).toContain("defaultPhase={defaultInstrumentForModal === 'SUS_USABILIDAD' ? 'POSTEST' : 'PRETEST'}");
+    });
+
+    it('impide guardar evaluaciones nuevas para productores inactivos no seleccionables', () => {
+      const source = readFileSync(join(process.cwd(), 'expo/src/components/modals/AssessmentModal.tsx'), 'utf8');
+      const inactiveProducer: Producer = { ...makeProducer(99), status: 'INACTIVO' };
+      const selectableProducers = [makeProducer(1), inactiveProducer].filter(
+        (producer) => producer.status === 'ACTIVO'
+      );
+
+      expect(selectableProducers.some((producer) => producer.id === inactiveProducer.id)).toBe(false);
+      expect(source).toContain('const selectedProducer = producers.find');
+      expect(source).toContain('!selectedProducerId || !selectedProducer');
+      expect(source).toContain('Seleccione un productor activo elegible para evaluación');
+      expect(source).toContain('defaultIsSelectable');
     });
 
     it('genera una accion ClientAction de tipo ASSESSMENT_RECORD estructurada y valida', () => {
