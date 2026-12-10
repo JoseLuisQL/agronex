@@ -237,6 +237,12 @@ describe('Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research
       expect(source).toContain('Instrumento incompleto');
     });
 
+    it('abre el acceso directo SUS en fase postest por defecto', () => {
+      const screenSource = readFileSync(join(process.cwd(), 'expo/app/(admin)/research.tsx'), 'utf8');
+
+      expect(screenSource).toContain("defaultPhase={defaultInstrumentForModal === 'SUS_USABILIDAD' ? 'POSTEST' : 'PRETEST'}");
+    });
+
     it('genera una accion ClientAction de tipo ASSESSMENT_RECORD estructurada y valida', () => {
       const action: ClientAction = {
         id: crypto.randomUUID(),
