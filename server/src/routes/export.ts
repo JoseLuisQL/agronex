@@ -10,7 +10,7 @@ export const exportRouter = new Hono();
 
 export const SPSS_SYNTAX_CONTENT = `* ====================================================================
 * SINTAXIS SPSS: PRUEBA T DE STUDENT PARA MUESTRAS EMPAREJADAS
-* PROYECTO AGRONEX - ANDARAPA (N = 14 PRODUCTORES)
+* PROYECTO AGRONEX - ANDARAPA (N SEGUN MATRIZ EXPORTADA)
 * ====================================================================.
 
 VARIABLE LABELS
@@ -31,7 +31,7 @@ VALUE LABELS
 
 EXECUTE.
 
-* 1. Prueba de Normalidad Shapiro-Wilk para muestras pequeñas (N = 14).
+* 1. Prueba de Normalidad Shapiro-Wilk para muestras pequeñas.
 EXAMINE VARIABLES=VI_PRE VI_POST VD_PRE VD_POST
   /PLOT NPPLOT
   /STATISTICS DESCRIPTIVES.
@@ -67,29 +67,29 @@ exportRouter.get('/spss/data', async (c) => {
   }
 
   return await withTx(async (client) => {
-    // Obtener evaluaciones de los 14 productores de muestra
+    // Obtener evaluaciones reales persistidas. RN-14: no se imputan respuestas faltantes.
     const assRes = await client.query(`
       SELECT p.id as producer_id, u.dni, u.name,
-             ra.instrument_type, ra.phase, ra.total_score
+             ra.instrument_type, ra.phase, ra.total_score, ra.evaluated_at
       FROM producers p
       JOIN users u ON u.id = p.user_id
       LEFT JOIN research_assessments ra ON ra.producer_id = p.id
-      ORDER BY p.created_at ASC
+      ORDER BY p.created_at ASC, ra.evaluated_at ASC NULLS FIRST
     `);
 
-    // Armar matriz pivoteada
-    const matrix: Record<string, { dni: string; name: string; viPre: number; viPost: number; vdPre: number; vdPost: number; sus: number }> = {};
+    // Armar matriz pivoteada con celdas vacías cuando el instrumento no fue aplicado
+    const matrix: Record<string, { dni: string; name: string; viPre: number | null; viPost: number | null; vdPre: number | null; vdPost: number | null; sus: number | null }> = {};
 
     for (const row of assRes.rows) {
       if (!matrix[row.producer_id]) {
         matrix[row.producer_id] = {
           dni: row.dni,
           name: row.name,
-          viPre: 18.5,  // Base de referencia pretest
-          viPost: 44.0, // Base de referencia postest con sistema QR
-          vdPre: 19.0,
-          vdPost: 46.5,
-          sus: 82.5,
+          viPre: null,
+          viPost: null,
+          vdPre: null,
+          vdPost: null,
+          sus: null,
         };
       }
       if (row.instrument_type === 'VI_SISTEMA_QR') {
@@ -103,10 +103,16 @@ exportRouter.get('/spss/data', async (c) => {
       }
     }
 
+    const csvEscape = (value: string) => {
+      const safeValue = /^[=+\-@]/.test(value) ? `'${value}` : value;
+      return `"${safeValue.replace(/"/g, '""')}"`;
+    };
+    const csvNumber = (value: number | null) => (value === null ? '' : String(value));
+
     let csv = 'ID_PROD,DNI,NOMBRE,VI_PRE,VI_POST,VD_PRE,VD_POST,SUS_SCORE\n';
     let idx = 1;
-    for (const [prodId, data] of Object.entries(matrix)) {
-      csv += `${idx++},"${data.dni}","${data.name}",${data.viPre},${data.viPost},${data.vdPre},${data.vdPost},${data.sus}\n`;
+    for (const [, data] of Object.entries(matrix)) {
+      csv += `${idx++},${csvEscape(data.dni)},${csvEscape(data.name)},${csvNumber(data.viPre)},${csvNumber(data.viPost)},${csvNumber(data.vdPre)},${csvNumber(data.vdPost)},${csvNumber(data.sus)}\n`;
     }
 
     return c.text(csv, 200, {
@@ -216,10 +222,34 @@ exportRouter.get('/excel/report', async (c) => {
     const parcelById = new Map<string, any>(parcelRows.rows.map((p: any) => [p.id, p]));
     const lotById = new Map<string, any>(lotRows.rows.map((l: any) => [l.id, l]));
 
-    const matchScope = (producerId: string, parcelId?: string | null, lotId?: string | null) => {
-      if (filterProducerId && producerId !== filterProducerId) return false;
-      if (filterParcelId && parcelId !== filterParcelId) return false;
-      if (filterLotId && lotId !== filterLotId) return false;
+    const selectedLot = filterLotId ? lotById.get(filterLotId) : null;
+    const selectedParcel = filterParcelId ? parcelById.get(filterParcelId) : null;
+    const scopeValid =
+      (!filterLotId || Boolean(selectedLot)) &&
+      (!filterParcelId || Boolean(selectedParcel)) &&
+      (!filterLotId || !filterParcelId || selectedLot?.parcel_id === filterParcelId) &&
+      (!filterLotId || !filterProducerId || selectedLot?.producer_id === filterProducerId) &&
+      (!filterParcelId || !filterProducerId || selectedParcel?.producer_id === filterProducerId);
+    const scopeProducerId =
+      selectedLot?.producer_id || selectedParcel?.producer_id || filterProducerId;
+    const scopeParcelId = selectedLot?.parcel_id || filterParcelId;
+    const scopeLotId = filterLotId;
+
+    const matchProducerScope = (producerId: string) => {
+      if (!scopeValid) return false;
+      if (scopeProducerId && producerId !== scopeProducerId) return false;
+      return true;
+    };
+
+    const matchParcelScope = (producerId: string, parcelId?: string | null) => {
+      if (!matchProducerScope(producerId)) return false;
+      if (scopeParcelId && parcelId !== scopeParcelId) return false;
+      return true;
+    };
+
+    const matchLotScope = (producerId: string, parcelId?: string | null, lotId?: string | null) => {
+      if (!matchParcelScope(producerId, parcelId)) return false;
+      if (scopeLotId && lotId !== scopeLotId) return false;
       return true;
     };
 
@@ -253,10 +283,17 @@ exportRouter.get('/excel/report', async (c) => {
     };
 
     for (const prod of prodRows.rows) {
-      if (!matchScope(prod.id)) continue;
-      const myParcels = parcelRows.rows.filter((p: any) => p.producer_id === prod.id);
-      const myLots = lotRows.rows.filter((l: any) => l.producer_id === prod.id);
-      const myActs = actRows.rows.filter((a: any) => a.producer_id === prod.id);
+      if (!matchProducerScope(prod.id)) continue;
+      const myParcels = parcelRows.rows.filter(
+        (p: any) => p.producer_id === prod.id && matchParcelScope(p.producer_id, p.id)
+      );
+      const myLots = lotRows.rows.filter(
+        (l: any) => l.producer_id === prod.id && matchLotScope(l.producer_id, l.parcel_id, l.id)
+      );
+      const myLotIds = new Set(myLots.map((l: any) => l.id));
+      const myActs = actRows.rows.filter(
+        (a: any) => a.producer_id === prod.id && myLotIds.has(a.lot_id)
+      );
       const totalKg = myActs
         .filter((a: any) => a.type === 'COSECHA')
         .reduce((acc: number, a: any) => acc + (Number(a.specific_data?.totalKg) || 0), 0);
@@ -298,8 +335,11 @@ exportRouter.get('/excel/report', async (c) => {
     };
     for (const parcel of parcelRows.rows) {
       const prod = producerById.get(parcel.producer_id);
-      if (!matchScope(parcel.producer_id, parcel.id)) continue;
-      const lotsInParcel = lotRows.rows.filter((l: any) => l.parcel_id === parcel.id);
+      if (!matchParcelScope(parcel.producer_id, parcel.id)) continue;
+      const lotsInParcel = lotRows.rows.filter(
+        (l: any) =>
+          l.parcel_id === parcel.id && matchLotScope(l.producer_id, l.parcel_id, l.id)
+      );
       const lotIds = new Set(lotsInParcel.map((l: any) => l.id));
       const actsCount = actRows.rows.filter((a: any) => lotIds.has(a.lot_id)).length;
       parcelSheet.rows.push([
@@ -325,7 +365,7 @@ exportRouter.get('/excel/report', async (c) => {
     for (const lot of lotRows.rows) {
       const prod = producerById.get(lot.producer_id);
       const parcel = parcelById.get(lot.parcel_id);
-      if (!matchScope(lot.producer_id, lot.parcel_id, lot.id)) continue;
+      if (!matchLotScope(lot.producer_id, lot.parcel_id, lot.id)) continue;
       const lotActs = actRows.rows.filter((a: any) => a.lot_id === lot.id);
       let maxDm: number | null = null;
       for (const a of lotActs) {
@@ -361,7 +401,7 @@ exportRouter.get('/excel/report', async (c) => {
     for (const act of actRows.rows) {
       const lot = lotById.get(act.lot_id);
       const prod = producerById.get(act.producer_id);
-      if (!matchScope(act.producer_id, lot?.parcel_id, act.lot_id)) continue;
+      if (!matchLotScope(act.producer_id, lot?.parcel_id, act.lot_id)) continue;
       let delayDays: number | null = null;
       if (act.scheduled_date) {
         const diff = Date.parse(act.date) - Date.parse(act.scheduled_date);
@@ -394,7 +434,7 @@ exportRouter.get('/excel/report', async (c) => {
     for (const sch of scheduleRows.rows) {
       const lot = lotById.get(sch.lot_id);
       const prod = producerById.get(sch.producer_id);
-      if (!matchScope(sch.producer_id, lot?.parcel_id, sch.lot_id)) continue;
+      if (!matchLotScope(sch.producer_id, lot?.parcel_id, sch.lot_id)) continue;
       const delayDays = computeScheduleDelayDays(
         {
           plannedDate: sch.planned_date,
@@ -425,7 +465,7 @@ exportRouter.get('/excel/report', async (c) => {
     };
     for (const cert of certRows.rows) {
       const prod = producerById.get(cert.producer_id);
-      if (!matchScope(cert.producer_id)) continue;
+      if (!matchProducerScope(cert.producer_id)) continue;
       certSheet.rows.push([
         prod?.name || '',
         cert.certification_type,
@@ -445,7 +485,7 @@ exportRouter.get('/excel/report', async (c) => {
     };
     for (const buyer of buyerRows.rows) {
       const prod = producerById.get(buyer.producer_id);
-      if (!matchScope(buyer.producer_id)) continue;
+      if (!matchProducerScope(buyer.producer_id)) continue;
       buyerSheet.rows.push([
         buyer.contact_date,
         prod?.name || '',
@@ -468,7 +508,7 @@ exportRouter.get('/excel/report', async (c) => {
       ],
     };
     for (const prod of prodRows.rows) {
-      if (!matchScope(prod.id)) continue;
+      if (!matchProducerScope(prod.id)) continue;
       const research = researchPivot.get(prod.id) || {};
       researchSheet.rows.push([
         prod.dni,

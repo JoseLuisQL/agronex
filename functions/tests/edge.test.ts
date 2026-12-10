@@ -854,6 +854,8 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
       expect(trace.lot.code).toBe('LOTE-AND-001');
       expect(trace.metrics.meetsExportStandard).toBe(true);
       expect(trace.metrics.maxDryMatterPercentage).toBe(23.5);
+      expect(trace.metrics.totalKg).toBe(2000);
+      expect(trace.metrics.cratesCount).toBe(200);
     });
 
     it('retorna null para tokens QR inexistentes o inactivos', async () => {

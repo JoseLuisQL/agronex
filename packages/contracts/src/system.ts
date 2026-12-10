@@ -33,6 +33,8 @@ export interface SwitchModeRequest {
   mode: SystemMode;
   reason?: string;
   adminPassword?: string;
+  /** Confirmacion explicita obligatoria al activar PRODUCCION: "PRODUCCION_CONFIRM". */
+  confirmToken?: string;
 }
 
 export interface ResetDataRequest {

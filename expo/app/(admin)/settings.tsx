@@ -56,6 +56,8 @@ interface HealthData {
   system: string;
   runtime: string;
   framework: string;
+  databaseStatus?: 'online' | 'unavailable';
+  databaseVersion?: string | null;
   timestamp: string;
 }
 
@@ -88,6 +90,7 @@ export default function AdminSettingsScreen() {
   const [showSwitchModeModal, setShowSwitchModeModal] = useState<boolean>(false);
   const [switchModeTarget, setSwitchModeTarget] = useState<SystemMode | null>(null);
   const [switchModeReason, setSwitchModeReason] = useState<string>('');
+  const [switchModeConfirmInput, setSwitchModeConfirmInput] = useState<string>('');
   const [isSubmittingSwitchMode, setIsSubmittingSwitchMode] = useState<boolean>(false);
 
   const [showResetModal, setShowResetModal] = useState<boolean>(false);
@@ -173,10 +176,18 @@ export default function AdminSettingsScreen() {
   };
 
   const handleToggleMaintenance = async (newValue: boolean) => {
+    const rollbackMaintenanceState = async () => {
+      setIsMaintenanceActive(globalMaintenanceMode);
+      setMaintenanceMessage(globalMaintenanceMessage);
+      await applyMaintenanceState(globalMaintenanceMode, globalMaintenanceMessage, {
+        broadcast: true,
+      });
+    };
+
     setIsMaintenanceActive(newValue);
     setIsSavingMaintenance(true);
     try {
-      // 1. Propagación inmediata en tiempo real (0 ms) a las sesiones de productores
+      // Propagación optimista local; se revierte si el backend no confirma el cambio global.
       await applyMaintenanceState(newValue, maintenanceMessage.trim(), {
         broadcast: true,
       });
@@ -193,39 +204,41 @@ export default function AdminSettingsScreen() {
         body: JSON.stringify(payload),
       });
 
-      if (res.ok || res.status === 0 || !token) {
+      if (res.ok) {
         toast.success(
           newValue ? 'Mantenimiento Activo' : 'Operación Normal',
           newValue
-            ? 'Vista de mantenimiento activada en tiempo real para productores.'
-            : 'Operaciones reactivadas en tiempo real para productores.'
+            ? 'Vista de mantenimiento activada para productores.'
+            : 'Operaciones reactivadas para productores.'
         );
-        if (res.ok) {
-          await fetchSystemData();
-        }
+        await fetchSystemData();
       } else {
-        setIsMaintenanceActive(!newValue);
-        await applyMaintenanceState(!newValue, maintenanceMessage.trim(), {
-          broadcast: true,
-        });
-        toast.error('Error', res.error || 'No se pudo actualizar.');
+        await rollbackMaintenanceState();
+        toast.error(
+          res.status === 0 || !isOnline ? 'Sin conexión con el servidor' : 'Error',
+          res.error || 'El modo de mantenimiento global no fue actualizado.'
+        );
       }
     } catch {
-      toast.success(
-        newValue ? 'Mantenimiento Activo' : 'Operación Normal',
-        newValue
-          ? 'Vista de mantenimiento activada en tiempo real.'
-          : 'Operaciones reactivadas en tiempo real.'
-      );
+      await rollbackMaintenanceState();
+      toast.error('Error', 'El modo de mantenimiento global no fue actualizado.');
     } finally {
       setIsSavingMaintenance(false);
     }
   };
 
   const handleSaveMaintenanceMessage = async () => {
+    const rollbackMaintenanceState = async () => {
+      setIsMaintenanceActive(globalMaintenanceMode);
+      setMaintenanceMessage(globalMaintenanceMessage);
+      await applyMaintenanceState(globalMaintenanceMode, globalMaintenanceMessage, {
+        broadcast: true,
+      });
+    };
+
     setIsSavingMaintenance(true);
     try {
-      // 1. Propagación inmediata del mensaje en tiempo real a los productores
+      // Propagación optimista local; se revierte si el backend no confirma el aviso global.
       await applyMaintenanceState(isMaintenanceActive, maintenanceMessage.trim(), {
         broadcast: true,
       });
@@ -242,16 +255,19 @@ export default function AdminSettingsScreen() {
         body: JSON.stringify(payload),
       });
 
-      if (res.ok || res.status === 0 || !token) {
-        toast.success('Aviso Guardado', 'Mensaje actualizado en tiempo real para los productores.');
-        if (res.ok) {
-          await fetchSystemData();
-        }
+      if (res.ok) {
+        toast.success('Aviso Guardado', 'Mensaje actualizado para los productores.');
+        await fetchSystemData();
       } else {
-        toast.error('Error', res.error || 'No se pudo guardar.');
+        await rollbackMaintenanceState();
+        toast.error(
+          res.status === 0 || !isOnline ? 'Sin conexión con el servidor' : 'Error',
+          res.error || 'El aviso global de mantenimiento no fue actualizado.'
+        );
       }
     } catch {
-      toast.success('Aviso Guardado', 'Mensaje actualizado en tiempo real.');
+      await rollbackMaintenanceState();
+      toast.error('Error', 'El aviso global de mantenimiento no fue actualizado.');
     } finally {
       setIsSavingMaintenance(false);
     }
@@ -260,16 +276,26 @@ export default function AdminSettingsScreen() {
   const openSwitchModeModal = (targetMode: SystemMode) => {
     setSwitchModeTarget(targetMode);
     setSwitchModeReason('');
+    setSwitchModeConfirmInput('');
     setShowSwitchModeModal(true);
   };
 
   const confirmSwitchMode = async () => {
     if (!switchModeTarget) return;
+    if (
+      switchModeTarget === 'PRODUCCION' &&
+      switchModeConfirmInput.trim() !== 'PRODUCCION_CONFIRM'
+    ) {
+      toast.error('Confirmación Inválida', 'Escriba PRODUCCION_CONFIRM para activar Producción Limpia.');
+      return;
+    }
     setIsSubmittingSwitchMode(true);
     try {
       const payload: SwitchModeRequest = {
         mode: switchModeTarget,
         reason: switchModeReason.trim() || `Cambio a ${switchModeTarget}`,
+        confirmToken:
+          switchModeTarget === 'PRODUCCION' ? switchModeConfirmInput.trim() : undefined,
       };
 
       const res = await apiRequest<{ ok: boolean; mode: SystemMode; snapshot?: any }>('/api/system/mode', {
@@ -299,24 +325,10 @@ export default function AdminSettingsScreen() {
         setShowSwitchModeModal(false);
         await fetchSystemData();
       } else if (res.status === 0 || !isOnline) {
-        await applySystemModeSnapshot(switchModeTarget);
-        setConfig((prev) =>
-          prev
-            ? { ...prev, mode: switchModeTarget }
-            : {
-                mode: switchModeTarget,
-                isMaintenanceMode: isMaintenanceActive,
-                maintenanceMessage,
-                auditHistory: [],
-              }
+        toast.error(
+          'Sin conexión con el servidor',
+          'El modo de entorno es global y no se cambia localmente sin confirmación del backend.'
         );
-        toast.success(
-          'Entorno Local Actualizado',
-          switchModeTarget === 'PRODUCCION'
-            ? 'Producción Limpia activa.'
-            : 'Modo Pruebas activo.'
-        );
-        setShowSwitchModeModal(false);
       } else {
         toast.error('Error', res.error || 'No se pudo cambiar el entorno.');
       }
@@ -358,9 +370,10 @@ export default function AdminSettingsScreen() {
         setShowResetModal(false);
         await fetchSystemData();
       } else if (res.status === 0 || !isOnline) {
-        await applySystemModeSnapshot(currentMode);
-        toast.success('Datos Locales Restablecidos', 'Caché local reiniciada.');
-        setShowResetModal(false);
+        toast.error(
+          'Sin conexión con el servidor',
+          'El restablecimiento de datos es global y no se ejecuta localmente.'
+        );
       } else {
         toast.error('Error', res.error || 'No se pudo restablecer.');
       }
@@ -873,7 +886,7 @@ export default function AdminSettingsScreen() {
                       ESTADO SERVICIO
                     </Text>
                     <Text variant="bodySm" weight="bold" style={{ color: colors.primary }}>
-                      {health?.status === 'online' ? 'Operativo' : 'Activo'}
+                      {health?.status === 'online' ? 'Operativo' : health?.status === 'degraded' ? 'Degradado' : 'Activo'}
                     </Text>
                   </View>
 
@@ -901,7 +914,7 @@ export default function AdminSettingsScreen() {
                       BASE DE DATOS
                     </Text>
                     <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>
-                      PostgreSQL 17
+                      {health?.databaseVersion ? `PostgreSQL ${health.databaseVersion}` : 'Sin telemetría'}
                     </Text>
                   </View>
 
@@ -978,13 +991,25 @@ export default function AdminSettingsScreen() {
           onClose={() => !isSubmittingSwitchMode && setShowSwitchModeModal(false)}
         />
         <ModalBody>
-          <Input
-            label="Motivo (Opcional)"
-            placeholder="Ej. Inicio de operación oficial"
-            value={switchModeReason}
-            onChangeText={setSwitchModeReason}
-            editable={!isSubmittingSwitchMode}
-          />
+          <View style={{ gap: Spacing.sm }}>
+            {switchModeTarget === 'PRODUCCION' && (
+              <Input
+                label='Escriba "PRODUCCION_CONFIRM" para confirmar'
+                placeholder="PRODUCCION_CONFIRM"
+                value={switchModeConfirmInput}
+                onChangeText={setSwitchModeConfirmInput}
+                editable={!isSubmittingSwitchMode}
+                autoCapitalize="characters"
+              />
+            )}
+            <Input
+              label="Motivo (Opcional)"
+              placeholder="Ej. Inicio de operación oficial"
+              value={switchModeReason}
+              onChangeText={setSwitchModeReason}
+              editable={!isSubmittingSwitchMode}
+            />
+          </View>
         </ModalBody>
         <ModalFooter>
           <View style={styles.modalFooterRow}>

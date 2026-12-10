@@ -32,6 +32,7 @@ import {
   cosechaRn03Signal,
   asCosechaDataLike,
   binaryMatchesEvidenceMimeType,
+  getScheduleReprogramCancelReason,
 } from '../../packages/contracts/src';
 
 export interface IDurableStorage {
@@ -176,9 +177,10 @@ export interface PublicTraceResponse {
   metrics: {
     maxDryMatterPercentage: number | null;
     meetsExportStandard: boolean;
-    sanitarySafe: boolean;
     totalActivities: number;
     totalEvidences: number;
+    totalKg: number;
+    cratesCount: number;
   };
   inputs?: Array<{
     date: string;
@@ -1436,7 +1438,7 @@ export class AgronexStore {
                 await this.storage.put(`schedule_${original.id}`, {
                   ...original,
                   status: 'CANCELADA',
-                  cancelReason: 'Reprogramada por retraso',
+                  cancelReason: getScheduleReprogramCancelReason(original, getTodayLimaKey()),
                   updatedAt: new Date().toISOString(),
                 });
               }
@@ -2056,15 +2058,23 @@ export class AgronexStore {
 
     let maxDryMatter: number | null = null;
     let meetsExportStandard = false;
+    let totalKg = 0;
+    let cratesCount = 0;
 
     for (const a of activities) {
       const cosechaSd = a.type === 'COSECHA'
         ? asCosechaDataLike(a.specificData)
         : null;
-      if (cosechaSd && cosechaSd.dryMatterPercentage !== undefined) {
-        const dm = Number(cosechaSd.dryMatterPercentage);
-        if (maxDryMatter === null || dm > maxDryMatter) maxDryMatter = dm;
-        if (dm >= 21.5) meetsExportStandard = true;
+      if (cosechaSd) {
+        const kg = Number(cosechaSd.totalKg);
+        if (Number.isFinite(kg) && kg > 0) totalKg += kg;
+        const boxes = Number(cosechaSd.boxCount ?? cosechaSd.cratesCount);
+        if (Number.isFinite(boxes) && boxes > 0) cratesCount += boxes;
+        if (cosechaSd.dryMatterPercentage !== undefined) {
+          const dm = Number(cosechaSd.dryMatterPercentage);
+          if (maxDryMatter === null || dm > maxDryMatter) maxDryMatter = dm;
+          if (dm >= 21.5) meetsExportStandard = true;
+        }
       }
     }
 
@@ -2173,9 +2183,10 @@ export class AgronexStore {
       metrics: {
         maxDryMatterPercentage: maxDryMatter,
         meetsExportStandard,
-        sanitarySafe: true,
         totalActivities: activities.length,
         totalEvidences: evidences.length,
+        totalKg: Math.round(totalKg * 100) / 100,
+        cratesCount,
       },
       inputs,
       responsibles,

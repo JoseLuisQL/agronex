@@ -101,6 +101,36 @@ describe('VAL-PRODMODE-001: Conmutacion a Produccion Limpia sin fallos SQL ni co
     });
   });
 
+  it('1.5a. POST /api/system/mode rechaza PRODUCCION sin frase de confirmacion explícita', async () => {
+    const loginRes = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        dni: '10000001',
+        password: process.env.ADMIN_PASSWORD || 'Admin1234!',
+      }),
+    });
+    expect(loginRes.status).toBe(200);
+    const loginJson = await loginRes.json();
+
+    const modeRes = await app.request('/api/system/mode', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-AGRO-Token': loginJson.token,
+      },
+      body: JSON.stringify({
+        mode: 'PRODUCCION',
+        reason: 'Intento sin confirmacion',
+      }),
+    });
+
+    expect(modeRes.status).toBe(400);
+    const modeJson = await modeRes.json();
+    expect(modeJson.ok).toBe(false);
+    expect(modeJson.error).toContain('PRODUCCION_CONFIRM');
+  });
+
   it('1.5. POST /api/system/mode conmuta a PRODUCCION y registra auditoria en system_audit_logs', async () => {
     // Autenticar primero como admin para obtener sesion
     const loginRes = await app.request('/api/auth/login', {
@@ -126,6 +156,7 @@ describe('VAL-PRODMODE-001: Conmutacion a Produccion Limpia sin fallos SQL ni co
       body: JSON.stringify({
         mode: 'PRODUCCION',
         reason: 'Pase a produccion limpia verificado por test automatizado',
+        confirmToken: 'PRODUCCION_CONFIRM',
       }),
     });
 

@@ -14,7 +14,7 @@ import { uploadRouter, UPLOADS_BASE_DIR } from './routes/upload';
 import { exportRouter } from './routes/export';
 import { presenceRouter } from './routes/presence';
 import { systemRouter } from './routes/system';
-import { ensureSchemaMigrated } from './db';
+import { ensureSchemaMigrated, pool } from './db';
 
 export const app = new Hono();
 
@@ -97,12 +97,25 @@ app.use(
 );
 
 // Verificación de Salud del Sistema
-app.get('/api/health', (c) => {
+app.get('/api/health', async (c) => {
+  let databaseStatus: 'online' | 'unavailable' = 'unavailable';
+  let databaseVersion: string | null = null;
+
+  try {
+    const versionRes = await pool.query('SHOW server_version');
+    databaseVersion = String(versionRes.rows[0]?.server_version || '') || null;
+    databaseStatus = databaseVersion ? 'online' : 'unavailable';
+  } catch {
+    databaseStatus = 'unavailable';
+  }
+
   return c.json({
-    status: 'online',
+    status: databaseStatus === 'online' ? 'online' : 'degraded',
     system: 'AGRONEX V2 Backend VPS',
     runtime: 'Bun ' + Bun.version,
     framework: 'Hono v4',
+    databaseStatus,
+    databaseVersion,
     timestamp: new Date().toISOString(),
   });
 });

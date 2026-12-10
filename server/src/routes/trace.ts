@@ -7,6 +7,22 @@ import { errorMessage } from '../../../packages/contracts/src';
 
 export const traceRouter = new Hono();
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function htmlText(value: unknown, fallback = 'Sin registro'): string {
+  if (value === null || value === undefined || String(value).trim() === '') {
+    return fallback;
+  }
+  return escapeHtml(value);
+}
+
 traceRouter.get('/:token', async (c) => {
   const token = c.req.param('token');
   if (!token) {
@@ -95,34 +111,37 @@ traceRouter.get('/:token', async (c) => {
         );
       } catch (err: any) {
         if (err?.code === '42703' || String(err).includes('audit_status')) {
-          evRes = await client.query(
-            `SELECT e.id, e.activity_id as "activityId", e.remote_url as "remoteUrl",
-                    caption, e.captured_at as "capturedAt"
-             FROM evidences e
-             JOIN activities a ON a.id = e.activity_id
-             WHERE e.lot_id = $1 AND a.deleted_at IS NULL
-               AND e.remote_url IS NOT NULL
-             ORDER BY e.captured_at ASC`,
-            [lotData.id]
-          );
+          // Fail-closed: si la columna de auditoría aún no existe, no se publica evidencia alguna.
+          evRes = { rowCount: 0, rows: [] };
         } else {
           throw err;
         }
       }
 
-      // 4. Calcular métricas agronómicas de certificación
+      // 4. Calcular métricas agronómicas de certificación sin inventar datos faltantes
       let maxDryMatter: number | null = null;
       let hasExportDryMatter = false;
-      let sanitarySafe = true;
+      let totalKg = 0;
+      let cratesCount = 0;
 
       for (const act of actRes.rows) {
-        if (act.type === 'COSECHA' && act.specificData?.dryMatterPercentage) {
-          const dm = Number(act.specificData.dryMatterPercentage);
-          if (maxDryMatter === null || dm > maxDryMatter) {
-            maxDryMatter = dm;
+        if (act.type === 'COSECHA') {
+          const kg = Number(act.specificData?.totalKg);
+          if (Number.isFinite(kg) && kg > 0) {
+            totalKg += kg;
           }
-          if (dm >= 21.5) {
-            hasExportDryMatter = true;
+          const boxes = Number(act.specificData?.boxCount ?? act.specificData?.cratesCount);
+          if (Number.isFinite(boxes) && boxes > 0) {
+            cratesCount += boxes;
+          }
+          if (act.specificData?.dryMatterPercentage) {
+            const dm = Number(act.specificData.dryMatterPercentage);
+            if (maxDryMatter === null || dm > maxDryMatter) {
+              maxDryMatter = dm;
+            }
+            if (dm >= 21.5) {
+              hasExportDryMatter = true;
+            }
           }
         }
       }
@@ -259,14 +278,15 @@ traceRouter.get('/:token', async (c) => {
                   .split(' ')
                   .map((w: string) => w[0])
                   .join('. ') + '.'
-              : 'Productor Certificado',
+              : 'PA',
           },
           metrics: {
             maxDryMatterPercentage: maxDryMatter,
             meetsExportStandard: hasExportDryMatter,
-            sanitarySafe,
             totalActivities: actRes.rowCount,
             totalEvidences: evRes.rowCount,
+            totalKg: Math.round(totalKg * 100) / 100,
+            cratesCount,
           },
           inputs,
           responsibles,
@@ -300,10 +320,16 @@ traceRouter.post('/:token/feedback', async (c) => {
       // La tabla consumer_feedback se crea en schema.sql (DDL centralizado)
       // Obtener lote asociado
       const lotRes = await client.query(
-        `SELECT id FROM lots WHERE qr_token = $1`,
+        `SELECT id FROM lots WHERE qr_token = $1 AND is_public_trace_active = TRUE`,
         [token]
       );
       const lotId = lotRes.rows[0]?.id || null;
+      if (!lotId) {
+        return c.json(
+          { ok: false, error: 'Ficha de trazabilidad no encontrada o inactiva' },
+          404
+        );
+      }
 
       await client.query(
         `INSERT INTO consumer_feedback (lot_id, qr_token, message)
@@ -321,7 +347,7 @@ traceRouter.post('/:token/feedback', async (c) => {
   }
 });
 
-// 3. Emisión y Descarga Oficial del Certificado Fitosanitario y de Origen (HTML Imprimible / PDF)
+// 3. Emisión de constancia operativa de trazabilidad (HTML imprimible / guardable como PDF)
 traceRouter.get('/:token/certificate', async (c) => {
   const token = c.req.param('token');
   if (!token) {
@@ -336,33 +362,70 @@ traceRouter.get('/:token/certificate', async (c) => {
                 l.status, l.created_at as "createdAt",
                 p.name as "parcelName", p.altitude_msnm as "altitudeMsnm",
                 p.irrigation_type as "irrigationType",
-                pr.community, pr.sector, u.name as "producerName", u.dni as "producerDni"
+                pr.community, pr.sector, u.name as "producerName"
          FROM lots l
          JOIN parcels p ON p.id = l.parcel_id
          JOIN producers pr ON pr.id = l.producer_id
          JOIN users u ON u.id = pr.user_id
-         WHERE l.qr_token = $1`,
+         WHERE l.qr_token = $1 AND l.is_public_trace_active = TRUE`,
         [token]
       );
 
-      const lot = lotRes.rows[0] || {
-        code: 'LOTE-AND-001',
-        variety: 'HASS',
-        treeCount: 320,
-        areaM2: 5000,
-        altitudeMsnm: 2850,
-        parcelName: 'Parcela Chuspi Alta',
-        producerName: 'Don Fortunato Quispe Condori',
-        producerDni: '20000002',
-        community: 'Huancas',
-        sector: 'Chuspi',
-      };
+      if (!lotRes.rowCount || lotRes.rowCount === 0) {
+        return c.text('Certificado de trazabilidad no encontrado o inactivo', 404);
+      }
+
+      const lot = lotRes.rows[0];
+      const actRes = await client.query(
+        `SELECT type, specific_data as "specificData"
+         FROM activities
+         WHERE lot_id = $1 AND deleted_at IS NULL AND type = 'COSECHA'`,
+        [lot.id]
+      );
+
+      let maxDryMatter: number | null = null;
+      let totalKg = 0;
+      let boxCount = 0;
+      for (const act of actRes.rows) {
+        const dm = Number(act.specificData?.dryMatterPercentage);
+        if (Number.isFinite(dm) && (maxDryMatter === null || dm > maxDryMatter)) {
+          maxDryMatter = dm;
+        }
+        const kg = Number(act.specificData?.totalKg);
+        if (Number.isFinite(kg) && kg > 0) totalKg += kg;
+        const boxes = Number(act.specificData?.boxCount ?? act.specificData?.cratesCount);
+        if (Number.isFinite(boxes) && boxes > 0) boxCount += boxes;
+      }
+
+      const dryMatterText = maxDryMatter === null
+        ? 'Sin cosecha registrada'
+        : `${maxDryMatter}% (${maxDryMatter >= 21.5 ? 'Apto exportación' : 'No apto exportación'})`;
+      const harvestText = totalKg > 0 || boxCount > 0
+        ? `${Math.round(totalKg * 100) / 100} kg • ${boxCount} jabas`
+        : 'Sin producción registrada';
+      const lotCodeHtml = htmlText(lot.code);
+      const varietyText = `${htmlText(lot.variety)} • ${htmlText(lot.rootstock)}`;
+      const altitudeText = typeof lot.altitudeMsnm === 'number'
+        ? `${lot.altitudeMsnm} m s.n.m.`
+        : 'Altitud sin registro';
+      const locationText = [
+        htmlText(lot.parcelName),
+        altitudeText,
+        htmlText(lot.community, 'Andarapa'),
+        lot.sector ? `Sector ${escapeHtml(lot.sector)}` : null,
+      ].filter(Boolean).join(' • ');
+      const areaText = Number.isFinite(Number(lot.areaM2))
+        ? `${(Number(lot.areaM2) / 10000).toFixed(2)} Ha`
+        : 'Sin registro';
+      const treeText = Number.isFinite(Number(lot.treeCount))
+        ? `${Number(lot.treeCount)} árboles`
+        : 'Sin registro';
 
       const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>Certificado Oficial de Trazabilidad - ${lot.code}</title>
+  <title>Constancia de Trazabilidad - ${lotCodeHtml}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 40px; color: #1C1B1F; background: #FFF; }
     .header { border-bottom: 3px solid #00522B; padding-bottom: 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-start; }
@@ -384,45 +447,49 @@ traceRouter.get('/:token/certificate', async (c) => {
   <button class="print-btn" onclick="window.print()">Imprimir o Guardar como PDF</button>
   <div class="header">
     <div>
-      <h1 class="logo-title">AGRONEX TRACE • CERTIFICADO OFICIAL</h1>
+      <h1 class="logo-title">AGRONEX TRACE • CONSTANCIA DE TRAZABILIDAD</h1>
       <div class="subtitle">Distrito de Andarapa, Andahuaylas, Apurímac • Perú</div>
-      <div style="font-size: 11px; color: #555; margin-top: 4px;">Protocolo de Certificación de Palto Hass para Exportación (RN-01 a RN-05)</div>
+      <div style="font-size: 11px; color: #555; margin-top: 4px;">Pasaporte operativo de Palto Hass basado en registros sincronizados</div>
     </div>
-    <div class="badge">SENASA BPA VIGENTE</div>
+    <div class="badge">TRAZABILIDAD VERIFICABLE</div>
   </div>
 
   <div class="meta-grid">
     <div class="meta-box">
       <div class="meta-label">Identificador de Lote Inmutable</div>
-      <div class="meta-val">${lot.code}</div>
+      <div class="meta-val">${lotCodeHtml}</div>
     </div>
     <div class="meta-box">
       <div class="meta-label">Variedad & Portainjerto</div>
-      <div class="meta-val">${lot.variety || 'HASS'} • ${lot.rootstock || 'Zutano / Criollo'}</div>
+      <div class="meta-val">${varietyText}</div>
     </div>
     <div class="meta-box">
       <div class="meta-label">Titular de Manejo Agronómico</div>
-      <div class="meta-val">${lot.producerName} (DNI ${lot.producerDni})</div>
+      <div class="meta-val">${htmlText(lot.producerName)}</div>
     </div>
     <div class="meta-box">
       <div class="meta-label">Ubicación & Microclima (RN-04)</div>
-      <div class="meta-val">${lot.parcelName} • ${lot.altitudeMsnm} m s.n.m. • Valle Huaycco</div>
+      <div class="meta-val">${locationText}</div>
     </div>
     <div class="meta-box">
-      <div class="meta-label">Materia Seca Certificada (RN-03)</div>
-      <div class="meta-val">>= 21.5% (Apto Exportación de Ultramar)</div>
+      <div class="meta-label">Materia Seca Registrada (RN-03)</div>
+      <div class="meta-val">${dryMatterText}</div>
+    </div>
+    <div class="meta-box">
+      <div class="meta-label">Producción Registrada</div>
+      <div class="meta-val">${harvestText}</div>
     </div>
     <div class="meta-box">
       <div class="meta-label">Superficie & Densidad</div>
-      <div class="meta-val">${(Number(lot.areaM2) / 10000).toFixed(1)} Ha • ${lot.treeCount} árboles</div>
+      <div class="meta-val">${areaText} • ${treeText}</div>
     </div>
   </div>
 
   <div class="seal-box">
-    <div class="seal-title">Sello Criptográfico Inmutable SHA-256 de Trazabilidad</div>
-    <div class="seal-hash">TOKEN UUID V4: ${token}</div>
+    <div class="seal-title">Identificador Público Permanente del Pasaporte QR</div>
+    <div class="seal-hash">UUID V4: ${escapeHtml(token)}</div>
     <div style="font-size: 11px; color: #444; margin-top: 6px;">
-      Emitido el ${new Date().toLocaleDateString('es-PE')} • Certificación Fitosanitaria y de Inocuidad Alimentaria
+      Emitido el ${new Date().toLocaleDateString('es-PE')} • Documento operativo de trazabilidad; no reemplaza certificaciones oficiales
     </div>
   </div>
 </body>

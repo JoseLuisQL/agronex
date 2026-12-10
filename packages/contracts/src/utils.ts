@@ -13,6 +13,9 @@ export function errorMessage(err: unknown): string {
 export interface CosechaDataLike {
   destiny?: unknown;
   dryMatterPercentage?: unknown;
+  totalKg?: unknown;
+  boxCount?: unknown;
+  cratesCount?: unknown;
 }
 
 export function asCosechaDataLike(value: unknown): CosechaDataLike | null {

@@ -21,10 +21,7 @@ import {
 } from '../ui';
 import { useApp } from '../../context/AppProvider';
 import { useToast } from '../../context/ToastContext';
-import {
-  CANONICAL_RESEARCH_PRODUCERS,
-  LIKERT_OPTIONS,
-} from '../../utils/researchData';
+import { LIKERT_OPTIONS } from '../../utils/researchData';
 import type { ClientAction, Producer } from '../../../../packages/contracts/src';
 
 export interface AssessmentModalProps {
@@ -138,19 +135,18 @@ export function AssessmentModal({
   onClose,
   defaultProducerId,
   defaultInstrument = 'VD_GESTION_AGRICOLA',
-  defaultPhase = 'POSTEST',
+  defaultPhase = 'PRETEST',
 }: AssessmentModalProps) {
   const { colors } = useTheme();
   const { snapshot, dispatch } = useApp();
   const toast = useToast();
 
   const producers: Producer[] = useMemo(() => {
-    const list = snapshot?.producers || [];
-    return list.length >= 14 ? list.slice(0, 14) : CANONICAL_RESEARCH_PRODUCERS;
+    return (snapshot?.producers || []).filter((producer) => producer.status === 'ACTIVO');
   }, [snapshot?.producers]);
 
   const [selectedProducerId, setSelectedProducerId] = useState<string>(
-    defaultProducerId || producers[0]?.id || CANONICAL_RESEARCH_PRODUCERS[0].id
+    defaultProducerId || producers[0]?.id || ''
   );
 
   const [instrumentType, setInstrumentType] = useState<
@@ -159,20 +155,14 @@ export function AssessmentModal({
 
   const [phase, setPhase] = useState<'PRETEST' | 'POSTEST'>(defaultPhase);
 
-  const [responses, setResponses] = useState<Record<string, number>>({
-    q1: 5,
-    q2: 5,
-    q3: 4,
-    q4: 5,
-    q5: 5,
-  });
+  const [responses, setResponses] = useState<Record<string, number>>({});
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (visible) {
       const targetProdId =
-        defaultProducerId || selectedProducerId || producers[0]?.id || CANONICAL_RESEARCH_PRODUCERS[0].id;
+        defaultProducerId || selectedProducerId || producers[0]?.id || '';
       setSelectedProducerId(targetProdId);
       setInstrumentType(defaultInstrument);
       setPhase(defaultPhase);
@@ -187,13 +177,7 @@ export function AssessmentModal({
       if (existing && existing.responses) {
         setResponses(existing.responses);
       } else {
-        setResponses({
-          q1: defaultPhase === 'PRETEST' ? 2 : 5,
-          q2: defaultPhase === 'PRETEST' ? 2 : 5,
-          q3: defaultPhase === 'PRETEST' ? 2 : 4,
-          q4: defaultPhase === 'PRETEST' ? 2 : 5,
-          q5: defaultPhase === 'PRETEST' ? 2 : 5,
-        });
+        setResponses({});
       }
     }
   }, [visible, defaultProducerId, defaultInstrument, defaultPhase]);
@@ -209,13 +193,7 @@ export function AssessmentModal({
     if (existing && existing.responses) {
       setResponses(existing.responses);
     } else {
-      setResponses({
-        q1: phase === 'PRETEST' ? 2 : 5,
-        q2: phase === 'PRETEST' ? 2 : 5,
-        q3: phase === 'PRETEST' ? 2 : 4,
-        q4: phase === 'PRETEST' ? 2 : 5,
-        q5: phase === 'PRETEST' ? 2 : 5,
-      });
+      setResponses({});
     }
   }, [selectedProducerId, instrumentType, phase]);
 
@@ -234,17 +212,23 @@ export function AssessmentModal({
     setResponses((prev) => ({ ...prev, [questionId]: score }));
   };
 
-  const rawSum = Object.values(responses).reduce((sum, val) => sum + val, 0);
+  const answeredCount = currentQuestions.filter((question) => {
+    const value = responses[question.id];
+    return typeof value === 'number' && value >= 1 && value <= 5;
+  }).length;
+  const isComplete = answeredCount === currentQuestions.length;
+  const rawSum = currentQuestions.reduce((sum, question) => sum + (responses[question.id] || 0), 0);
   const maxRawPossible = currentQuestions.length * 5;
 
   const totalScore = useMemo(() => {
+    if (!isComplete) return null;
     if (instrumentType === 'SUS_USABILIDAD') {
       return Number(((rawSum / maxRawPossible) * 100).toFixed(1));
     }
     return rawSum;
-  }, [instrumentType, rawSum, maxRawPossible]);
+  }, [instrumentType, rawSum, maxRawPossible, isComplete]);
 
-  const scorePercent = Math.round((rawSum / maxRawPossible) * 100);
+  const scorePercent = isComplete ? Math.round((rawSum / maxRawPossible) * 100) : 0;
 
   const producerSelectOptions = useMemo(
     () =>
@@ -258,6 +242,9 @@ export function AssessmentModal({
   );
 
   const getScoreVerdict = () => {
+    if (!isComplete || totalScore === null) {
+      return { label: `${answeredCount}/${currentQuestions.length} ítems`, variant: 'neutral' as const };
+    }
     if (instrumentType === 'SUS_USABILIDAD') {
       if (totalScore >= 80) return { label: 'Grado A', variant: 'success' as const };
       if (totalScore >= 68) return { label: 'Grado C', variant: 'neutral' as const };
@@ -270,6 +257,18 @@ export function AssessmentModal({
 
   const handleSaveAssessment = async () => {
     if (isSubmitting) return;
+    if (!selectedProducerId) {
+      toast.error('Productor requerido', 'No hay un productor activo seleccionado.');
+      return;
+    }
+    if (!isComplete || totalScore === null) {
+      toast.error('Instrumento incompleto', 'Responde los 5 ítems antes de guardar.');
+      return;
+    }
+    if (!snapshot?.me?.id) {
+      toast.error('Sesión inválida', 'No fue posible identificar al evaluador.');
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -283,7 +282,7 @@ export function AssessmentModal({
           phase,
           responses,
           totalScore,
-          evaluatedBy: snapshot?.me?.name || 'Ing. Administrador Agrícola',
+          evaluatedBy: snapshot.me.id,
         },
       };
 
@@ -315,7 +314,7 @@ export function AssessmentModal({
       visible={visible}
       onClose={onClose}
       title="Instrumento Científico"
-      subtitle="Muestra N=14 · Escala Likert (1 a 5)"
+      subtitle="Escala Likert (1 a 5) · Sin respuestas prellenadas"
       iconName="flask"
       size="md"
       loading={isSubmitting}
@@ -386,7 +385,7 @@ export function AssessmentModal({
 
             <View style={styles.liveScoreRight}>
               <Text style={[styles.liveScoreValue, { color: colors.primary }]}>
-                {totalScore}
+                {totalScore === null ? '--' : totalScore}
                 <Text style={[styles.liveScoreMax, { color: colors.textMuted }]}>
                   {instrumentType === 'SUS_USABILIDAD'
                     ? '/100'
@@ -403,8 +402,8 @@ export function AssessmentModal({
 
           {/* Filas de Preguntas */}
           {currentQuestions.map((q, qIndex) => {
-            const currentVal = responses[q.id] || 3;
-            const currentLabel = LIKERT_LABEL_MAP[currentVal] || 'Neutral';
+            const currentVal = responses[q.id] ?? null;
+            const currentLabel = currentVal === null ? 'Sin respuesta' : LIKERT_LABEL_MAP[currentVal] || 'Sin respuesta';
             const isLast = qIndex === currentQuestions.length - 1;
 
             return (

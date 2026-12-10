@@ -26,6 +26,7 @@ import {
   type BuyerContactUpdateChanges,
   getSpecificDataSchema,
   validateNonFutureDate,
+  getTodayLimaKey,
 } from './validation';
 import type { SystemMode } from './system';
 
@@ -653,7 +654,7 @@ export function applyOutbox(
               ? {
                   ...s,
                   status: 'CANCELADA' as const,
-                  cancelReason: 'Reprogramada por retraso',
+                  cancelReason: getScheduleReprogramCancelReason(s, getTodayLimaKey()),
                   updatedAt: new Date().toISOString(),
                 }
               : s
@@ -810,7 +811,7 @@ export function applyOutbox(
  * Retorna 0 si está al día o ejecutada/cancelada sin retraso pendiente.
  */
 export function computeScheduleDelayDays(
-  schedule: LaborSchedule,
+  schedule: Pick<LaborSchedule, 'status' | 'plannedDate' | 'executedDate'>,
   todayKey: string
 ): number {
   if (schedule.status === 'EJECUTADA') {
@@ -821,6 +822,16 @@ export function computeScheduleDelayDays(
   if (schedule.status !== 'PENDIENTE') return 0;
   const diff = Date.parse(todayKey) - Date.parse(schedule.plannedDate);
   return Math.max(0, Math.round(diff / 86400000));
+}
+
+/** Motivo factual de cancelación de una programación reemplazada por reprogramación. */
+export function getScheduleReprogramCancelReason(
+  schedule: Pick<LaborSchedule, 'status' | 'plannedDate' | 'executedDate'>,
+  todayKey: string
+): string {
+  return computeScheduleDelayDays(schedule, todayKey) > 0
+    ? 'Reprogramada por retraso'
+    : 'Reprogramada por ajuste de planificación';
 }
 
 /**

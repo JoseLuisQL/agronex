@@ -46,7 +46,6 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-
       meetsExportStandard: true,
       cratesCount: 28,
       totalKg: 560,
-      sanitarySafe: true,
       totalActivities: 3,
       totalEvidences: 2,
     },
@@ -206,18 +205,18 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-
       expect(result.destiny).toBe('Mercado Nacional');
     });
 
-    it('utiliza el benchmark agronómico de Andarapa (23.4%) cuando no hay labores de cosecha previas', () => {
+    it('no inventa materia seca cuando no hay labores de cosecha previas', () => {
       const deriveDryMatter = (maxDm: number | null | undefined, activities: any[]) => {
         if (maxDm && maxDm > 0) return maxDm;
         const harvestAct = activities.find((a) => a.type === 'COSECHA' && a.specificData?.dryMatterPercentage);
         if (harvestAct?.specificData?.dryMatterPercentage) {
           return Number(harvestAct.specificData.dryMatterPercentage);
         }
-        return 23.4;
+        return null;
       };
 
-      expect(deriveDryMatter(null, [])).toBe(23.4);
-      expect(deriveDryMatter(undefined, [])).toBe(23.4);
+      expect(deriveDryMatter(null, [])).toBeNull();
+      expect(deriveDryMatter(undefined, [])).toBeNull();
       expect(deriveDryMatter(24.2, [])).toBe(24.2);
     });
 
@@ -242,33 +241,12 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-
       expect(inspectableEvidences[0].uploadStatus).toBe('UPLOADED');
     });
 
-    it('provee fallback canónico con fotos de alta resolución si el lote tiene 0 evidencias en la API', () => {
-      const getDisplayEvidences = (apiEvidences: any[]) => {
-        if (apiEvidences && apiEvidences.length > 0) return apiEvidences;
-        return [
-          {
-            id: 'ev-canon-1',
-            caption: 'Cosecha manual de palto Hass y selección en campo',
-            remoteUrl: 'https://images.agronex.pe/sample-harvest.jpg',
-            capturedAt: '2026-09-17T07:45:00Z',
-            auditStatus: 'APROBADO',
-            uploadStatus: 'UPLOADED',
-          },
-          {
-            id: 'ev-canon-2',
-            caption: 'Inspección de líneas de riego tecnificado por goteo',
-            remoteUrl: 'https://images.agronex.pe/sample-drip.jpg',
-            capturedAt: '2026-08-25T08:30:00Z',
-            auditStatus: 'APROBADO',
-            uploadStatus: 'UPLOADED',
-          },
-        ];
-      };
+    it('no fabrica evidencias canónicas cuando el lote tiene 0 evidencias en la API', () => {
+      const getDisplayEvidences = (apiEvidences: any[]) => apiEvidences || [];
 
       const emptyEvidences = getDisplayEvidences([]);
-      expect(emptyEvidences.length).toBe(2);
-      expect(emptyEvidences[0].caption).toContain('Cosecha manual');
-      expect(emptyEvidences[1].caption).toContain('riego tecnificado');
+      expect(emptyEvidences.length).toBe(0);
+      expect(emptyEvidences.some((ev: any) => String(ev.remoteUrl || '').includes('sample-'))).toBe(false);
     });
   });
 
@@ -329,6 +307,14 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx - VAL-TRACE-
       expect(code).toContain('EvidenceInspectModal');
       expect(code).toContain('QRCode');
       expect(code).not.toContain('—');
+      expect(code).not.toContain('getCanonicalTraceData');
+      expect(code).not.toContain('SAMPLE_AVOCADO_IMG');
+      expect(code).not.toContain('DON_FORTUNATO_AVATAR');
+      expect(code).toContain('Aún no hay evidencias públicas aprobadas para este lote');
+      expect(code).toContain('Constancia de Trazabilidad');
+      expect(code).toContain('Sin cosecha registrada');
+      expect(code).not.toContain('Certificado Fitosanitario');
+      expect(code).not.toContain('Verificación oficial del lote');
 
       const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
       expect(emojiRegex.test(code)).toBe(false);
