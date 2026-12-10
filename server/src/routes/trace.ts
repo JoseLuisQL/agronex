@@ -3,7 +3,7 @@
 
 import { Hono } from 'hono';
 import { withTx } from '../db';
-import { errorMessage } from '../../../packages/contracts/src';
+import { errorMessage, buildPublicTraceActivity } from '../../../packages/contracts/src';
 
 export const traceRouter = new Hono();
 
@@ -61,39 +61,16 @@ traceRouter.get('/:token', async (c) => {
 
       const lotData = lotRes.rows[0];
 
-      // 2. Obtener la línea de tiempo de labores agrícolas verificadas (excluyendo eliminadas lógicamente)
-      // con datos de programación, responsables y control de correcciones/repeticiones
-      let actRes;
-      try {
-        actRes = await client.query(
-          `SELECT id, type, TO_CHAR(date, 'YYYY-MM-DD') as date, description,
-                  specific_data as "specificData", is_audited as "isAudited",
-                  created_at as "createdAt",
-                  TO_CHAR(scheduled_date, 'YYYY-MM-DD') as "scheduledDate",
-                  responsible_name as "responsibleName",
-                  repetition_of_activity_id as "repetitionOfActivityId",
-                  corrects_activity_id as "correctsActivityId",
-                  correction_reason as "correctionReason"
-           FROM activities
-           WHERE lot_id = $1 AND deleted_at IS NULL
-           ORDER BY date ASC, created_at ASC`,
-          [lotData.id]
-        );
-      } catch (err: any) {
-        if (err?.code === '42703' || String(err).includes('scheduled_date')) {
-          actRes = await client.query(
-            `SELECT id, type, TO_CHAR(date, 'YYYY-MM-DD') as date, description,
-                    specific_data as "specificData", is_audited as "isAudited",
-                    created_at as "createdAt"
-             FROM activities
-             WHERE lot_id = $1 AND deleted_at IS NULL
-             ORDER BY date ASC, created_at ASC`,
-            [lotData.id]
-          );
-        } else {
-          throw err;
-        }
-      }
+      // 2. Obtener únicamente los campos necesarios para construir el DTO público
+      // de labores vigentes; los metadatos internos no salen de la base de datos.
+      const actRes = await client.query(
+        `SELECT type, TO_CHAR(date, 'YYYY-MM-DD') as date,
+                specific_data as "specificData", created_at as "createdAt"
+         FROM activities
+         WHERE lot_id = $1 AND deleted_at IS NULL
+         ORDER BY date ASC, created_at ASC`,
+        [lotData.id]
+      );
 
       // 3. Obtener evidencias certificadas por el auditor tecnico (solo APROBADO),
       // subidas y con URL remota (excluyendo labores anuladas y uploads pendientes)
@@ -207,20 +184,9 @@ traceRouter.get('/:token', async (c) => {
         }
       }
 
-      // 6. Responsables de campo identificados en las labores
-      const responsibleSet = new Map<string, number>();
-      for (const act of actRes.rows) {
-        if (act.responsibleName) {
-          const key = String(act.responsibleName).trim();
-          if (key) {
-            responsibleSet.set(key, (responsibleSet.get(key) || 0) + 1);
-          }
-        }
-      }
-      const responsibles = Array.from(responsibleSet.entries()).map(([name, count]) => ({
-        name,
-        activityCount: count,
-      }));
+      // 6. DTO público explícito: no se serializan responsables, motivos de corrección,
+      // observaciones privadas ni el JSON técnico completo de las labores.
+      const publicActivities = actRes.rows.map((act) => buildPublicTraceActivity(act));
 
       // 7. Última actualización de la ficha (trazabilidad viva)
       let lastUpdate: string | null = null;
@@ -251,8 +217,8 @@ traceRouter.get('/:token', async (c) => {
         ok: true,
         traceData: {
           lot: {
-            id: lotData.id,
             code: lotData.code,
+            qrToken: token,
             variety: lotData.variety,
             rootstock: lotData.rootstock,
             treeCount: lotData.treeCount,
@@ -289,10 +255,9 @@ traceRouter.get('/:token', async (c) => {
             cratesCount,
           },
           inputs,
-          responsibles,
           certifications: publicCertifications,
           lastUpdate,
-          activities: actRes.rows,
+          activities: publicActivities,
           evidences: evRes.rows,
         },
       });
@@ -372,7 +337,7 @@ traceRouter.get('/:token/certificate', async (c) => {
       );
 
       if (!lotRes.rowCount || lotRes.rowCount === 0) {
-        return c.text('Certificado de trazabilidad no encontrado o inactivo', 404);
+        return c.text('Constancia de trazabilidad no encontrada o inactiva', 404);
       }
 
       const lot = lotRes.rows[0];

@@ -55,6 +55,11 @@ export function EvidenceInspectModal({
   const isFailed = evidence.uploadStatus === 'FAILED';
   const isApproved = evidence.auditStatus === 'APROBADO';
   const isRejected = evidence.auditStatus === 'RECHAZADO';
+  const evidenceOverlayLabel = isApproved
+    ? 'EVIDENCIA APROBADA'
+    : isRejected
+    ? 'EVIDENCIA RECHAZADA'
+    : 'EVIDENCIA PENDIENTE DE AUDITORÍA';
 
   const formattedDate = evidence.capturedAt
     ? new Date(evidence.capturedAt).toLocaleDateString('es-PE', {
@@ -124,7 +129,7 @@ export function EvidenceInspectModal({
               ]}
             />
             <Text style={[styles.tagText, { color: colors.onPrimary }]}>
-              EVIDENCIA VERIFICADA
+              {evidenceOverlayLabel}
             </Text>
           </View>
         </View>

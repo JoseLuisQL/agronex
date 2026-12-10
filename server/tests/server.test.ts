@@ -2784,6 +2784,15 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(json.traceData.metrics.totalKg).toBe(2500);
       expect(json.traceData.metrics.cratesCount).toBe(250);
       expect(json.traceData.parcel.valley).toContain('Andarapa');
+
+      const publicHarvest = json.traceData.activities.find((a: any) => a.type === 'COSECHA');
+      expect(publicHarvest.summary).toContain('Cosecha');
+      expect(publicHarvest.publicData.dryMatterPercentage).toBe(22.8);
+      expect(publicHarvest.publicData.destiny).toBeUndefined();
+      expect(publicHarvest.description).toBeUndefined();
+      expect(publicHarvest.specificData).toBeUndefined();
+      expect(json.traceData.lot.id).toBeUndefined();
+      expect(JSON.stringify(json.traceData)).not.toContain('EXPORTACION');
     });
 
     it('GET /api/trace/:token debe responder 404 para tokens inexistentes', async () => {
@@ -2875,9 +2884,10 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
     it('GET /api/trace/:token/certificate responde 404 para tokens inexistentes', async () => {
       const res = await app.request(`/api/trace/${crypto.randomUUID()}/certificate`);
       expect(res.status).toBe(404);
+      expect(await res.text()).toContain('Constancia de trazabilidad no encontrada o inactiva');
     });
 
-    describe('Pasaporte Público Ampliado: Insumos, Responsables, Certificaciones y Control', () => {
+    describe('Pasaporte Público Ampliado: Insumos, Certificaciones y DTO Permitido', () => {
       const seedControlledActivities = () => {
         mockDb.activities.push(
           {
@@ -2947,30 +2957,33 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(sanidad.waitingPeriodDays).toBe(7);
       });
 
-      it('publica los responsables de campo con su conteo de labores', async () => {
+      it('no publica responsables de campo porque son datos internos', async () => {
         seedControlledActivities();
         const res = await app.request(`/api/trace/${qrToken1}`);
         const json = await res.json();
 
-        const responsibles = json.traceData.responsibles;
-        expect(Array.isArray(responsibles)).toBe(true);
-        const fortunato = responsibles.find((r: any) => r.name === 'Fortunato Quispe');
-        expect(fortunato).toBeDefined();
-        expect(fortunato.activityCount).toBe(2);
-        const maria = responsibles.find((r: any) => r.name === 'María Quispe');
-        expect(maria).toBeDefined();
-        expect(maria.activityCount).toBe(1);
+        expect(json.traceData.responsibles).toBeUndefined();
+        const serializedActivities = JSON.stringify(json.traceData.activities);
+        expect(serializedActivities).not.toContain('Fortunato Quispe');
+        expect(serializedActivities).not.toContain('María Quispe');
+        expect(serializedActivities).not.toContain('responsibleName');
       });
 
-      it('la línea de tiempo pública expone los metadatos de corrección de labores', async () => {
+      it('la línea de tiempo pública usa un DTO técnico sin metadatos internos de corrección', async () => {
         seedControlledActivities();
         const res = await app.request(`/api/trace/${qrToken1}`);
         const json = await res.json();
 
-        const corrected = json.traceData.activities.find((a: any) => a.correctsActivityId === 'act-corrige-001');
+        const corrected = json.traceData.activities.find((a: any) => a.type === 'RIEGO');
         expect(corrected).toBeDefined();
-        expect(corrected.correctionReason).toBe('Se corrigió la duración real del riego');
-        expect(corrected.responsibleName).toBe('María Quispe');
+        expect(corrected.summary).toContain('Riego');
+        expect(corrected.publicData.durationHours).toBe(3);
+        expect(corrected.description).toBeUndefined();
+        expect(corrected.specificData).toBeUndefined();
+        expect(corrected.correctsActivityId).toBeUndefined();
+        expect(corrected.correctionReason).toBeUndefined();
+        expect(corrected.responsibleName).toBeUndefined();
+        expect(JSON.stringify(json.traceData.activities)).not.toContain('Se corrigió la duración real');
       });
 
       it('publica el avance de certificaciones del productor sin notas internas', async () => {

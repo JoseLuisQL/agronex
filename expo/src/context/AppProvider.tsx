@@ -649,7 +649,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
           if (result.rejected) {
             setRejectedActions(result.rejected);
           }
-          setLastSyncTime(new Date().toLocaleTimeString('es-PE'));
+          setLastSyncTime(new Date().toISOString());
           // Si nuevas acciones entraron a la outbox mientras este lote viajaba,
           // ejecutar un ciclo de drenaje posterior. No se reagendan acciones
           // RETRYABLE antiguas para evitar bucles calientes contra el servidor.
@@ -1075,7 +1075,7 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
       setOutbox([]);
       setRejectedActions([]);
       setCachedSnapshot(nextSnapshot);
-      setLastSyncTime(new Date().toLocaleTimeString('es-PE'));
+      setLastSyncTime(new Date().toISOString());
 
       // 8.2 Persistir el nuevo estado limpio en AsyncStorage
       await Promise.all([

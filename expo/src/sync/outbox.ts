@@ -260,6 +260,7 @@ export async function clearLocalData(dni: string): Promise<void> {
   await removeItem(getRejectedStorageKey(dni));
   await removeItem(getUploadQueueStorageKey(dni));
   await removeItem(getCertificationUploadQueueStorageKey(dni));
+  notifyUploadQueueChange(dni);
 }
 
 // -------------------------------------------------------------
@@ -281,6 +282,32 @@ export function getUploadQueueStorageKey(dni: string): string {
   return `agro_uploads_v1_${dni}`;
 }
 
+type UploadQueueChangeListener = (dni: string) => void;
+const uploadQueueChangeListeners = new Set<UploadQueueChangeListener>();
+
+/**
+ * Suscripción en memoria a cambios de las colas binarias. Permite que la bandeja
+ * de sincronización se actualice cuando el motor sube evidencias en segundo plano.
+ */
+export function subscribeUploadQueueChanges(
+  listener: UploadQueueChangeListener
+): () => void {
+  uploadQueueChangeListeners.add(listener);
+  return () => {
+    uploadQueueChangeListeners.delete(listener);
+  };
+}
+
+function notifyUploadQueueChange(dni: string): void {
+  uploadQueueChangeListeners.forEach((listener) => {
+    try {
+      listener(dni);
+    } catch {
+      // Un listener defectuoso no debe interrumpir la persistencia de la cola.
+    }
+  });
+}
+
 export async function loadUploadQueue(dni: string): Promise<PendingUpload[]> {
   const raw = await getItem(getUploadQueueStorageKey(dni));
   if (!raw) return [];
@@ -296,6 +323,7 @@ export async function saveUploadQueue(
   queue: PendingUpload[]
 ): Promise<void> {
   await setItem(getUploadQueueStorageKey(dni), JSON.stringify(queue));
+  notifyUploadQueueChange(dni);
 }
 
 export async function enqueueUploads(
@@ -362,6 +390,7 @@ export async function resetUploadAttempt(
 
 export async function clearUploadQueue(dni: string): Promise<void> {
   await removeItem(getUploadQueueStorageKey(dni));
+  notifyUploadQueueChange(dni);
 }
 
 // -------------------------------------------------------------
@@ -402,6 +431,7 @@ export async function saveCertificationUploadQueue(
   queue: PendingCertificationUpload[]
 ): Promise<void> {
   await setItem(getCertificationUploadQueueStorageKey(dni), JSON.stringify(queue));
+  notifyUploadQueueChange(dni);
 }
 
 export async function enqueueCertificationUploads(
@@ -483,4 +513,5 @@ export async function resetCertificationUploadAttempt(
 
 export async function clearCertificationUploadQueue(dni: string): Promise<void> {
   await removeItem(getCertificationUploadQueueStorageKey(dni));
+  notifyUploadQueueChange(dni);
 }

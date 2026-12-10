@@ -36,21 +36,10 @@ import type { ActivityType, Evidence } from '../../../packages/contracts/src';
 const MISSING_VALUE = 'Sin registro';
 
 interface TraceActivity {
-  id?: string;
   type?: string;
   date?: string;
-  time?: string;
-  title?: string;
-  description?: string;
-  auditor?: string;
-  metricsBadge?: string;
-  specificData?: Record<string, any>;
-  isAudited?: boolean;
-  scheduledDate?: string;
-  responsibleName?: string;
-  repetitionOfActivityId?: string;
-  correctsActivityId?: string;
-  correctionReason?: string;
+  summary?: string;
+  publicData?: Record<string, any>;
 }
 
 interface TraceEvidence {
@@ -104,7 +93,6 @@ interface TraceData {
     activeIngredient?: string;
     waitingPeriodDays?: number;
   }>;
-  responsibles?: Array<{ name: string; activityCount: number }>;
   certifications?: Array<{ certificationType: string; total: number; completed: number }>;
   lastUpdate?: string | null;
   metrics?: {
@@ -198,7 +186,7 @@ export default function PublicTraceScreen() {
     };
   }, [token]);
 
-  const { lot, parcel, producer, metrics, activities, evidences, inputs, responsibles, certifications, lastUpdate } = traceData || {};
+  const { lot, parcel, producer, metrics, activities, evidences, inputs, certifications, lastUpdate } = traceData || {};
 
   const dryMatter = useMemo<number | null>(() => {
     if (
@@ -208,10 +196,10 @@ export default function PublicTraceScreen() {
       return metrics.maxDryMatterPercentage;
     }
     const harvestWithDm = activities?.find(
-      (a) => a.type === 'COSECHA' && a.specificData?.dryMatterPercentage
+      (a) => a.type === 'COSECHA' && a.publicData?.dryMatterPercentage
     );
-    if (harvestWithDm?.specificData?.dryMatterPercentage) {
-      const parsed = Number(harvestWithDm.specificData.dryMatterPercentage);
+    if (harvestWithDm?.publicData?.dryMatterPercentage) {
+      const parsed = Number(harvestWithDm.publicData.dryMatterPercentage);
       return Number.isFinite(parsed) ? parsed : null;
     }
     return null;
@@ -928,7 +916,7 @@ export default function PublicTraceScreen() {
               )}
 
               {/* BLOQUE 3B: INSUMOS APLICADOS, RESPONSABLES Y ACTUALIZACION DEL PASAPORTE */}
-              {((inputs && inputs.length > 0) || (responsibles && responsibles.length > 0) || lastUpdate || (certifications && certifications.length > 0)) && (
+              {((inputs && inputs.length > 0) || lastUpdate || (certifications && certifications.length > 0)) && (
                 <View
                   style={[
                     styles.sheetCard,
@@ -960,33 +948,6 @@ export default function PublicTraceScreen() {
                           </Text>
                         </View>
                       ))}
-                    </View>
-                  ) : null}
-
-                  {responsibles && responsibles.length > 0 ? (
-                    <View style={[styles.traceExtraSection, { borderTopColor: colors.border }]}>
-                      <View style={styles.traceExtraHeaderRow}>
-                        <Icon name="users" size={14} color={colors.primary} />
-                        <Text style={[styles.traceExtraTitle, { color: colors.text }]}>
-                          Responsables de Campo
-                        </Text>
-                      </View>
-                      <View style={styles.traceExtraChipsRow}>
-                        {responsibles.map((r, idx) => (
-                          <View
-                            key={`resp-${idx}`}
-                            style={[
-                              styles.traceExtraChip,
-                              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-                            ]}
-                          >
-                            <Icon name="user" size={11} color={colors.textSecondary} />
-                            <Text style={[styles.traceExtraChipText, { color: colors.text }]}>
-                              {r.name} ({r.activityCount})
-                            </Text>
-                          </View>
-                        ))}
-                      </View>
                     </View>
                   ) : null}
 
@@ -1121,7 +1082,7 @@ export default function PublicTraceScreen() {
 
                     return (
                       <View
-                        key={act.id || idx}
+                        key={`${act.type || 'labor'}-${act.date || 'sin-fecha'}-${idx}`}
                         style={[
                           styles.cleanTimelineRow,
                           !isLast && {
@@ -1152,9 +1113,7 @@ export default function PublicTraceScreen() {
 
                         <View style={styles.cleanTimelineCenter}>
                           <Text style={[styles.cleanTimelineTitle, { color: colors.text }]}>
-                            {act.title || formatCleanText(act.type, 'Labor Agrícola')}
-                            {act.correctsActivityId ? ' (Corrección)' : ''}
-                            {act.repetitionOfActivityId ? ' (Repetición)' : ''}
+                            {formatCleanText(act.type, 'Labor Agrícola')}
                           </Text>
                           <Text
                             style={[
@@ -1162,19 +1121,8 @@ export default function PublicTraceScreen() {
                               { color: colors.textSecondary },
                             ]}
                           >
-                            {act.metricsBadge || act.description || 'Labor verificada en campo'}
-                            {act.responsibleName ? ` · Resp: ${act.responsibleName}` : ''}
+                            {act.summary || 'Labor registrada en campo'}
                           </Text>
-                          {act.scheduledDate && act.date && act.date > act.scheduledDate ? (
-                            <Text
-                              style={[
-                                styles.cleanTimelineSubtitle,
-                                { color: colors.warning },
-                              ]}
-                            >
-                              {`Ejecutada con retraso (programada: ${formatShortDate(act.scheduledDate)})`}
-                            </Text>
-                          ) : null}
                         </View>
 
                         <Text

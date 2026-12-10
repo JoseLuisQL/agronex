@@ -45,3 +45,196 @@ export function cosechaRn03Signal(
     Number(sd.dryMatterPercentage) < minDryMatter
   );
 }
+
+// DTOs públicos explícitos para /trace/:token. No exponen identificadores internos,
+// responsables, motivos de corrección, observaciones privadas ni destino comercial detallado.
+export interface PublicTraceLotDto {
+  code: string;
+  qrToken: string;
+  variety?: string;
+  rootstock?: string;
+  treeCount?: number;
+  yearPlanted?: number;
+  areaM2?: number;
+  status?: string;
+}
+
+export interface PublicTraceParcelDto {
+  name?: string;
+  latitude?: number;
+  longitude?: number;
+  altitudeMsnm?: number;
+  irrigationType?: string;
+  valley?: string;
+  region?: string;
+}
+
+export interface PublicTraceProducerDto {
+  name?: string;
+  community?: string;
+  sector?: string;
+  nameInitials?: string;
+}
+
+export interface PublicTraceActivityDto {
+  type: string;
+  date: string;
+  summary: string;
+  publicData: Record<string, unknown>;
+}
+
+const PUBLIC_ACTIVITY_DATA_KEYS: Record<string, string[]> = {
+  PREPARACION_TERRENO: ['workType', 'method', 'depthCm', 'areaWorkedM2'],
+  SIEMBRA: ['plantingMethod', 'variety', 'rootstock', 'plantsCount', 'holesCount', 'plantingDensity'],
+  RIEGO: ['method', 'durationHours', 'volumeM3'],
+  FERTILIZACION: ['fertilizerName', 'fertilizerType', 'doseKg', 'applicationMethod', 'nutrientComposition', 'phenologicalStage'],
+  SANIDAD: ['targetPest', 'productName', 'activeIngredient', 'dosePerCylinder', 'waitingPeriodDays', 'applicationMethod', 'incidenceLevel'],
+  PODA: ['pruningType', 'toolsDisinfected', 'wasteTreated', 'affectedTrees'],
+  DESHIERBO: ['method', 'herbicideName', 'dose', 'areaWorkedM2', 'weedSpecies'],
+  MANTENIMIENTO_CULTIVO: ['maintenanceType', 'materialsUsed', 'affectedTrees'],
+  COSECHA: ['totalKg', 'boxCount', 'dryMatterPercentage', 'predominantCaliber', 'harvestMethod', 'selectionInField'],
+  SELECCION: ['totalKg', 'selectedKg', 'rejectedKg', 'selectionCriteria'],
+  CLASIFICACION: ['totalKg', 'caliberDistribution', 'classificationMethod', 'packagingType'],
+  POSTCOSECHA: ['washDisinfection', 'temperatureCelsius', 'storageDays', 'processType', 'packagingType', 'selectionMethod'],
+  APLICACION_INSUMOS: ['productType', 'productName', 'doseTotal', 'purpose', 'applicationMethod'],
+};
+
+const PUBLIC_ACTIVITY_LABELS: Record<string, string> = {
+  PREPARACION_TERRENO: 'Preparación de terreno',
+  SIEMBRA: 'Siembra',
+  RIEGO: 'Riego',
+  FERTILIZACION: 'Fertilización',
+  SANIDAD: 'Sanidad vegetal',
+  PODA: 'Poda',
+  DESHIERBO: 'Deshierbo',
+  MANTENIMIENTO_CULTIVO: 'Mantenimiento del cultivo',
+  COSECHA: 'Cosecha',
+  SELECCION: 'Selección',
+  CLASIFICACION: 'Clasificación',
+  POSTCOSECHA: 'Postcosecha',
+  APLICACION_INSUMOS: 'Aplicación de insumos',
+};
+
+function enumText(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  return value.trim().toLowerCase().replace(/_/g, ' ');
+}
+
+function numberText(value: unknown, suffix: string): string | null {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return null;
+  return `${parsed}${suffix}`;
+}
+
+function joinSummary(parts: Array<string | null | undefined>): string {
+  return parts.filter((part): part is string => Boolean(part)).join(' · ');
+}
+
+export function pickPublicActivityData(type: string, specificData: unknown): Record<string, unknown> {
+  if (!specificData || typeof specificData !== 'object' || Array.isArray(specificData)) return {};
+  const source = specificData as Record<string, unknown>;
+  const allowedKeys = PUBLIC_ACTIVITY_DATA_KEYS[type] || [];
+  const result: Record<string, unknown> = {};
+  for (const key of allowedKeys) {
+    if (source[key] !== undefined) result[key] = source[key];
+  }
+  return result;
+}
+
+export function buildPublicActivitySummary(type: string, publicData: Record<string, unknown>): string {
+  const label = PUBLIC_ACTIVITY_LABELS[type] || 'Labor agrícola';
+  let detail = '';
+
+  switch (type) {
+    case 'RIEGO':
+      detail = joinSummary([
+        enumText(publicData.method),
+        numberText(publicData.durationHours, ' h'),
+        numberText(publicData.volumeM3, ' m³'),
+      ]);
+      break;
+    case 'FERTILIZACION':
+      detail = joinSummary([
+        enumText(publicData.fertilizerType),
+        numberText(publicData.doseKg, ' kg'),
+        enumText(publicData.applicationMethod),
+      ]);
+      break;
+    case 'SANIDAD':
+      detail = joinSummary([
+        typeof publicData.targetPest === 'string' ? `Objetivo: ${publicData.targetPest}` : null,
+        numberText(publicData.waitingPeriodDays, ' días de carencia'),
+      ]);
+      break;
+    case 'PODA':
+      detail = joinSummary([
+        enumText(publicData.pruningType),
+        numberText(publicData.affectedTrees, ' árboles'),
+      ]);
+      break;
+    case 'COSECHA':
+      detail = joinSummary([
+        numberText(publicData.totalKg, ' kg'),
+        numberText(publicData.boxCount, ' jabas'),
+        numberText(publicData.dryMatterPercentage, '% MS'),
+      ]);
+      break;
+    case 'SIEMBRA':
+      detail = joinSummary([
+        numberText(publicData.plantsCount, ' plantas'),
+        enumText(publicData.plantingMethod),
+      ]);
+      break;
+    case 'SELECCION':
+      detail = joinSummary([
+        numberText(publicData.selectedKg, ' kg seleccionados'),
+        numberText(publicData.totalKg, ' kg evaluados'),
+      ]);
+      break;
+    case 'CLASIFICACION':
+      detail = joinSummary([
+        numberText(publicData.totalKg, ' kg clasificados'),
+        enumText(publicData.classificationMethod),
+      ]);
+      break;
+    case 'POSTCOSECHA':
+      detail = joinSummary([
+        enumText(publicData.processType),
+        numberText(publicData.storageDays, ' días de almacenamiento'),
+      ]);
+      break;
+    case 'APLICACION_INSUMOS':
+      detail = joinSummary([
+        typeof publicData.productName === 'string' ? publicData.productName : null,
+        typeof publicData.doseTotal === 'string' ? publicData.doseTotal : null,
+      ]);
+      break;
+    case 'DESHIERBO':
+    case 'PREPARACION_TERRENO':
+    case 'MANTENIMIENTO_CULTIVO':
+      detail = joinSummary([
+        enumText(publicData.method),
+        enumText(publicData.workType),
+        enumText(publicData.maintenanceType),
+      ]);
+      break;
+    default:
+      detail = '';
+  }
+
+  return detail ? `${label} · ${detail}` : `${label} registrada`;
+}
+
+export function buildPublicTraceActivity(activity: {
+  type: string;
+  date: string;
+  specificData?: unknown;
+}): PublicTraceActivityDto {
+  const publicData = pickPublicActivityData(activity.type, activity.specificData);
+  return {
+    type: activity.type,
+    date: activity.date,
+    summary: buildPublicActivitySummary(activity.type, publicData),
+    publicData,
+  };
+}

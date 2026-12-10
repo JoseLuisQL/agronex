@@ -856,6 +856,13 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
       expect(trace.metrics.maxDryMatterPercentage).toBe(23.5);
       expect(trace.metrics.totalKg).toBe(2000);
       expect(trace.metrics.cratesCount).toBe(200);
+      const publicHarvest = trace.activities.find((activity) => activity.type === 'COSECHA');
+      expect(publicHarvest?.summary).toContain('Cosecha');
+      expect(publicHarvest?.publicData.dryMatterPercentage).toBe(23.5);
+      expect(publicHarvest?.publicData.destiny).toBeUndefined();
+      expect(JSON.stringify(trace.activities)).not.toContain('EXPORTACION');
+      expect((trace as any).responsibles).toBeUndefined();
+      expect((trace.lot as any).producerId).toBeUndefined();
     });
 
     it('retorna null para tokens QR inexistentes o inactivos', async () => {

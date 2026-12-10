@@ -43,6 +43,7 @@ import {
   loadCertificationUploadQueue,
   dequeueCertificationUpload,
   resetCertificationUploadAttempt,
+  subscribeUploadQueueChanges,
   type PendingUpload,
   type PendingCertificationUpload,
 } from '../../src/sync/outbox';
@@ -104,6 +105,15 @@ export default function OfflineQueueScreen() {
 
   useEffect(() => {
     fetchUploadQueue(user?.dni);
+  }, [user?.dni, fetchUploadQueue]);
+
+  useEffect(() => {
+    if (!user?.dni) return undefined;
+    return subscribeUploadQueueChanges((changedDni) => {
+      if (changedDni === user.dni) {
+        fetchUploadQueue(changedDni);
+      }
+    });
   }, [user?.dni, fetchUploadQueue]);
 
   // Estados para corrección modal de registros rechazados
@@ -420,6 +430,7 @@ export default function OfflineQueueScreen() {
     if (!lastSyncTime) return 'Al día';
     try {
       const d = new Date(lastSyncTime);
+      if (Number.isNaN(d.getTime())) return 'Al día';
       return d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
     } catch {
       return 'Al día';

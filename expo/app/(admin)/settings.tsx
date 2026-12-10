@@ -180,16 +180,16 @@ export default function AdminSettingsScreen() {
       setIsMaintenanceActive(globalMaintenanceMode);
       setMaintenanceMessage(globalMaintenanceMessage);
       await applyMaintenanceState(globalMaintenanceMode, globalMaintenanceMessage, {
-        broadcast: true,
+        broadcast: false,
       });
     };
 
     setIsMaintenanceActive(newValue);
     setIsSavingMaintenance(true);
     try {
-      // Propagación optimista local; se revierte si el backend no confirma el cambio global.
+      // Propagación optimista solo local; la difusión a otras sesiones espera confirmación del backend.
       await applyMaintenanceState(newValue, maintenanceMessage.trim(), {
-        broadcast: true,
+        broadcast: false,
       });
 
       const payload: MaintenanceModeRequest = {
@@ -205,6 +205,9 @@ export default function AdminSettingsScreen() {
       });
 
       if (res.ok) {
+        await applyMaintenanceState(newValue, maintenanceMessage.trim(), {
+          broadcast: true,
+        });
         toast.success(
           newValue ? 'Mantenimiento Activo' : 'Operación Normal',
           newValue
@@ -232,15 +235,15 @@ export default function AdminSettingsScreen() {
       setIsMaintenanceActive(globalMaintenanceMode);
       setMaintenanceMessage(globalMaintenanceMessage);
       await applyMaintenanceState(globalMaintenanceMode, globalMaintenanceMessage, {
-        broadcast: true,
+        broadcast: false,
       });
     };
 
     setIsSavingMaintenance(true);
     try {
-      // Propagación optimista local; se revierte si el backend no confirma el aviso global.
+      // Propagación optimista solo local; la difusión a otras sesiones espera confirmación del backend.
       await applyMaintenanceState(isMaintenanceActive, maintenanceMessage.trim(), {
-        broadcast: true,
+        broadcast: false,
       });
 
       const payload: MaintenanceModeRequest = {
@@ -256,6 +259,9 @@ export default function AdminSettingsScreen() {
       });
 
       if (res.ok) {
+        await applyMaintenanceState(isMaintenanceActive, maintenanceMessage.trim(), {
+          broadcast: true,
+        });
         toast.success('Aviso Guardado', 'Mensaje actualizado para los productores.');
         await fetchSystemData();
       } else {

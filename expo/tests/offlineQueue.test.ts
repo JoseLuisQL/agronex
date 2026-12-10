@@ -9,6 +9,8 @@
 
 import { describe, expect, it, mock } from 'bun:test';
 import React from 'react';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 
 // Mocks para el entorno headless de Bun
 mock.module('react-native', () => ({
@@ -414,6 +416,34 @@ describe('Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offl
       expect(Spacing.base).toBe(16);
       expect(Spacing.xl).toBe(24);
       expect(Spacing['2xl']).toBe(32);
+    });
+  });
+
+  describe('7. Veracidad operativa de sincronización y auditoría', () => {
+    it('guarda lastSyncTime como ISO parseable y nunca como hora localizada', () => {
+      const providerPath = resolve(__dirname, '../src/context/AppProvider.tsx');
+      const providerCode = readFileSync(providerPath, 'utf8');
+
+      expect(providerCode).toContain('setLastSyncTime(new Date().toISOString())');
+      expect(providerCode).not.toContain('setLastSyncTime(new Date().toLocaleTimeString');
+    });
+
+    it('la bandeja se suscribe a cambios de las colas binarias en segundo plano', () => {
+      const queuePath = resolve(__dirname, '../app/(productor)/offline-queue.tsx');
+      const queueCode = readFileSync(queuePath, 'utf8');
+
+      expect(queueCode).toContain('subscribeUploadQueueChanges');
+      expect(queueCode).toContain('fetchUploadQueue(changedDni)');
+      expect(queueCode).toContain('Number.isNaN(d.getTime())');
+    });
+
+    it('el inspector de evidencias no afirma verificación cuando la auditoría está pendiente', () => {
+      const modalPath = resolve(__dirname, '../src/components/modals/EvidenceInspectModal.tsx');
+      const modalCode = readFileSync(modalPath, 'utf8');
+
+      expect(modalCode).toContain('EVIDENCIA APROBADA');
+      expect(modalCode).toContain('EVIDENCIA PENDIENTE DE AUDITORÍA');
+      expect(modalCode).not.toContain('EVIDENCIA VERIFICADA');
     });
   });
 });

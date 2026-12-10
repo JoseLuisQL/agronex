@@ -18,6 +18,10 @@ import type {
   CertificationRequirement,
   CertificationEvidenceAttachment,
   BuyerContact,
+  PublicTraceActivityDto,
+  PublicTraceLotDto,
+  PublicTraceParcelDto,
+  PublicTraceProducerDto,
 } from '../../packages/contracts/src';
 import {
   getTodayLimaKey,
@@ -33,6 +37,7 @@ import {
   asCosechaDataLike,
   binaryMatchesEvidenceMimeType,
   getScheduleReprogramCancelReason,
+  buildPublicTraceActivity,
 } from '../../packages/contracts/src';
 
 export interface IDurableStorage {
@@ -166,14 +171,9 @@ export function clearEdgeRateLimits(): void {
 
 /** Ficha de trazabilidad publica servida por el Edge (paridad con el VPS). */
 export interface PublicTraceResponse {
-  lot: Lot;
-  parcel?: Parcel;
-  producer: {
-    name?: string;
-    community?: string;
-    sector?: string;
-    nameInitials: string;
-  };
+  lot: PublicTraceLotDto;
+  parcel?: PublicTraceParcelDto;
+  producer: PublicTraceProducerDto;
   metrics: {
     maxDryMatterPercentage: number | null;
     meetsExportStandard: boolean;
@@ -191,10 +191,9 @@ export interface PublicTraceResponse {
     activeIngredient?: string;
     waitingPeriodDays?: number;
   }>;
-  responsibles?: Array<{ name: string; activityCount: number }>;
   certifications?: Array<{ certificationType: string; total: number; completed: number }>;
   lastUpdate?: string | null;
-  activities: Activity[];
+  activities: PublicTraceActivityDto[];
   evidences: Evidence[];
 }
 
@@ -2131,20 +2130,8 @@ export class AgronexStore {
       }
     }
 
-    // Responsables de campo identificados en las labores
-    const responsibleSet = new Map<string, number>();
-    for (const act of activities) {
-      if (act.responsibleName) {
-        const key = String(act.responsibleName).trim();
-        if (key) {
-          responsibleSet.set(key, (responsibleSet.get(key) || 0) + 1);
-        }
-      }
-    }
-    const responsibles = Array.from(responsibleSet.entries()).map(([name, count]) => ({
-      name,
-      activityCount: count,
-    }));
+    // DTO público explícito: no se exponen responsables ni metadatos internos de corrección.
+    const publicActivities = activities.map((act) => buildPublicTraceActivity(act));
 
     // Última actualización de la ficha
     let lastUpdate: string | null = null;
@@ -2170,15 +2157,34 @@ export class AgronexStore {
     }
 
     return {
-      lot,
-      parcel,
+      lot: {
+        code: lot.code,
+        qrToken: lot.qrToken,
+        variety: lot.variety,
+        rootstock: lot.rootstock,
+        treeCount: lot.treeCount,
+        yearPlanted: lot.yearPlanted,
+        areaM2: lot.areaM2,
+        status: lot.status,
+      },
+      parcel: parcel
+        ? {
+            name: parcel.name,
+            latitude: parcel.latitude,
+            longitude: parcel.longitude,
+            altitudeMsnm: parcel.altitudeMsnm,
+            irrigationType: parcel.irrigationType,
+            valley: 'Valle de Andarapa, Andahuaylas',
+            region: 'Apurímac, Perú',
+          }
+        : undefined,
       producer: {
         name: producer?.fullName || 'Productor de Andarapa',
         community: producer?.community,
         sector: producer?.sector,
         nameInitials: producer?.fullName
           ? producer.fullName.split(' ').map((w) => w[0]).join('. ') + '.'
-          : 'Productor Certificado',
+          : 'PA',
       },
       metrics: {
         maxDryMatterPercentage: maxDryMatter,
@@ -2189,10 +2195,9 @@ export class AgronexStore {
         cratesCount,
       },
       inputs,
-      responsibles,
       certifications: Array.from(certAgg.values()),
       lastUpdate,
-      activities,
+      activities: publicActivities,
       evidences,
     };
   }
