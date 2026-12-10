@@ -236,7 +236,6 @@ traceRouter.get('/:token', async (c) => {
             region: 'Apurímac, Perú',
           },
           producer: {
-            name: lotData.producerName || 'Productor de Andarapa',
             community: lotData.community,
             sector: lotData.sector,
             nameInitials: lotData.producerName
@@ -341,6 +340,13 @@ traceRouter.get('/:token/certificate', async (c) => {
       }
 
       const lot = lotRes.rows[0];
+      const producerInitials = lot.producerName
+        ? lot.producerName
+            .split(' ')
+            .map((w: string) => w[0])
+            .join('. ') + '.'
+        : 'PA';
+      const producerPublicText = `Productor ${producerInitials}`;
       const actRes = await client.query(
         `SELECT type, specific_data as "specificData"
          FROM activities
@@ -416,7 +422,7 @@ traceRouter.get('/:token/certificate', async (c) => {
       <div class="subtitle">Distrito de Andarapa, Andahuaylas, Apurímac • Perú</div>
       <div style="font-size: 11px; color: #555; margin-top: 4px;">Pasaporte operativo de Palto Hass basado en registros sincronizados</div>
     </div>
-    <div class="badge">TRAZABILIDAD VERIFICABLE</div>
+    <div class="badge">TRAZABILIDAD REGISTRADA</div>
   </div>
 
   <div class="meta-grid">
@@ -430,7 +436,7 @@ traceRouter.get('/:token/certificate', async (c) => {
     </div>
     <div class="meta-box">
       <div class="meta-label">Titular de Manejo Agronómico</div>
-      <div class="meta-val">${htmlText(lot.producerName)}</div>
+      <div class="meta-val">${escapeHtml(producerPublicText)}</div>
     </div>
     <div class="meta-box">
       <div class="meta-label">Ubicación & Microclima (RN-04)</div>
@@ -463,6 +469,6 @@ traceRouter.get('/:token/certificate', async (c) => {
       return c.html(html);
     });
   } catch (err) {
-    return c.text('Error generando el certificado', 500);
+    return c.text('Error generando la constancia de trazabilidad', 500);
   }
 });

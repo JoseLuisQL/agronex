@@ -2792,6 +2792,9 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(publicHarvest.description).toBeUndefined();
       expect(publicHarvest.specificData).toBeUndefined();
       expect(json.traceData.lot.id).toBeUndefined();
+      expect(json.traceData.producer.name).toBeUndefined();
+      expect(json.traceData.producer.nameInitials).toBeDefined();
+      expect(JSON.stringify(json.traceData.producer)).not.toContain('Fortunato');
       expect(JSON.stringify(json.traceData)).not.toContain('EXPORTACION');
     });
 
@@ -2849,17 +2852,22 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(html).not.toContain('Zutano / Criollo');
       expect(html).not.toContain('SHA-256');
       expect(html).not.toContain('DNI');
+      expect(html).not.toContain('Don Fortunato Quispe');
+      expect(html).toContain('Productor D. F. Q.');
+      expect(html).toContain('TRAZABILIDAD REGISTRADA');
+      expect(html).not.toContain('TRAZABILIDAD VERIFICABLE');
     });
 
-    it('GET /api/trace/:token/certificate escapa HTML público y no expone el DNI del titular', async () => {
+    it('GET /api/trace/:token/certificate no expone nombre completo, HTML inyectado ni DNI del titular', async () => {
       const user = mockDb.users.find((u) => u.id === prodUserId);
-      user.name = '<script>alert("titular")</script>';
+      user.name = '<script>alert("titular")</script> Malicioso';
 
       const res = await app.request(`/api/trace/${qrToken1}/certificate`);
       expect(res.status).toBe(200);
       const html = await res.text();
-      expect(html).toContain('&lt;script&gt;alert(&quot;titular&quot;)&lt;/script&gt;');
-      expect(html).not.toContain('<script>alert("titular")</script>');
+      expect(html).toContain('Productor &lt;. M.');
+      expect(html).not.toContain('alert');
+      expect(html).not.toContain('titular');
       expect(html).not.toContain('20000002');
       expect(html).not.toContain('DNI');
     });

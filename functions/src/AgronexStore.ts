@@ -2179,7 +2179,6 @@ export class AgronexStore {
           }
         : undefined,
       producer: {
-        name: producer?.fullName || 'Productor de Andarapa',
         community: producer?.community,
         sector: producer?.sector,
         nameInitials: producer?.fullName

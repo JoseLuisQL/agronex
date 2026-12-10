@@ -34,7 +34,6 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx)', () => {
       region: 'Apurímac, Perú',
     },
     producer: {
-      name: 'Don Fortunato Quispe Condori',
       nameInitials: 'D. F. Q. C.',
       community: 'Huancas',
       sector: 'Chuspi',
@@ -139,9 +138,11 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx)', () => {
   });
 
   describe('Criterio VAL-TRACE-001: origen, lote, fecha de cosecha y constancia', () => {
-    it('muestra el nombre público autorizado del titular sin exponer documentos personales', () => {
+    it('muestra iniciales públicas del titular sin exponer nombre completo ni documentos personales', () => {
       const { producer } = mockTraceData;
-      expect(producer.name).toBe('Don Fortunato Quispe Condori');
+      expect(producer.nameInitials).toBe('D. F. Q. C.');
+      expect((producer as any).name).toBeUndefined();
+      expect((producer as any).fullName).toBeUndefined();
       expect(producer.community).toBe('Huancas');
       expect(producer.sector).toBe('Chuspi');
       expect((producer as any).dni).toBeUndefined();
@@ -282,7 +283,13 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx)', () => {
       expect(code).not.toContain('DON_FORTUNATO_AVATAR');
       expect(code).toContain('Aún no hay evidencias públicas aprobadas para este lote');
       expect(code).toContain('Constancia de Trazabilidad');
+      expect(code).toContain('Productor ${producer.nameInitials}');
       expect(code).toContain('Sin cosecha registrada');
+      expect(code).not.toContain('Constancia PDF');
+      expect(code).not.toContain('producer?.fullName');
+      expect(code).not.toContain('producer?.name ||');
+      expect(code).not.toContain('producer?.bpaCode');
+      expect(code).not.toContain('producer?.dni');
       expect(code).not.toContain('Certificado Fitosanitario');
       expect(code).not.toContain('Verificación oficial del lote');
       expect(code).not.toContain('responsibles');

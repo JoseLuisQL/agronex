@@ -70,7 +70,6 @@ export interface PublicTraceParcelDto {
 }
 
 export interface PublicTraceProducerDto {
-  name?: string;
   community?: string;
   sector?: string;
   nameInitials?: string;

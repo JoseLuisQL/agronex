@@ -56,7 +56,6 @@ interface TraceEvidence {
 
 interface TraceData {
   lot?: {
-    id?: string;
     code?: string;
     areaM2?: number;
     qrToken?: string;
@@ -76,13 +75,9 @@ interface TraceData {
     region?: string;
   };
   producer?: {
-    name?: string;
-    fullName?: string;
     nameInitials?: string;
-    bpaCode?: string;
     community?: string;
     sector?: string;
-    dni?: string;
   };
   inputs?: Array<{
     date: string;
@@ -226,7 +221,9 @@ export default function PublicTraceScreen() {
   const displayEvidences = useMemo<TraceEvidence[]>(() => evidences || [], [evidences]);
   const lotCode = lot?.code || MISSING_VALUE;
   const parcelName = parcel?.name || MISSING_VALUE;
-  const producerDisplayName = producer?.fullName || producer?.name || MISSING_VALUE;
+  const producerDisplayName = producer?.nameInitials
+    ? `Productor ${producer.nameInitials}`
+    : 'Productor no registrado';
   const totalHarvestKg = typeof metrics?.totalKg === 'number' ? metrics.totalKg : 0;
   const totalCrates = typeof metrics?.cratesCount === 'number' ? metrics.cratesCount : 0;
   const hasHarvestActivity = Boolean(activities?.some((activity) => activity.type === 'COSECHA'));
@@ -278,7 +275,7 @@ export default function PublicTraceScreen() {
     setInspectEvidence({
       id: ev.id || crypto.randomUUID(),
       activityId: ev.activityId || 'trace-act',
-      lotId: lot?.id || '1',
+      lotId: lot?.code || token || 'public-lot',
       remoteUrl: ev.remoteUrl || undefined,
       caption: ev.caption,
       capturedAt: ev.capturedAt || new Date().toISOString(),
@@ -488,7 +485,7 @@ export default function PublicTraceScreen() {
             >
               <Icon name="download" size={14} color={onPrimaryText} />
               <Text style={[styles.downloadPdfButtonText, { color: onPrimaryText }]}>
-                {isDesktop ? 'Constancia PDF' : 'PDF'}
+                Constancia
               </Text>
             </Pressable>
           </View>
@@ -627,7 +624,6 @@ export default function PublicTraceScreen() {
                       {[
                         producer?.sector ? `Sector ${producer.sector}` : null,
                         producer?.community || null,
-                        producer?.bpaCode || null,
                       ]
                         .filter(Boolean)
                         .join(' · ') || 'Ubicación no registrada'}

@@ -863,6 +863,9 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
       expect(JSON.stringify(trace.activities)).not.toContain('EXPORTACION');
       expect((trace as any).responsibles).toBeUndefined();
       expect((trace.lot as any).producerId).toBeUndefined();
+      expect((trace.producer as any).name).toBeUndefined();
+      expect(trace.producer.nameInitials).toBeDefined();
+      expect(JSON.stringify(trace.producer)).not.toContain('Fortunato');
     });
 
     it('retorna null para tokens QR inexistentes o inactivos', async () => {
