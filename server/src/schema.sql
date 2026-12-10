@@ -76,10 +76,14 @@ CREATE TABLE IF NOT EXISTS lots (
     year_planted INTEGER NOT NULL,
     area_m2 NUMERIC(12, 2) NOT NULL,
     qr_token UUID UNIQUE DEFAULT uuid_generate_v4(),
-    is_public_trace_active BOOLEAN DEFAULT TRUE,
+    is_public_trace_active BOOLEAN DEFAULT FALSE,
     status VARCHAR(16) DEFAULT 'ACTIVO',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Los pasaportes QR nacen privados: el administrador los publica solo tras
+-- confirmar que la autorización del titular quedó registrada.
+ALTER TABLE lots ALTER COLUMN is_public_trace_active SET DEFAULT FALSE;
 
 -- 7. Actividades del Cuaderno de Campo (7 Labores de Palto Hass)
 CREATE TABLE IF NOT EXISTS activities (

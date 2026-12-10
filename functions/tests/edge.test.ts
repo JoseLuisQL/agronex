@@ -649,7 +649,6 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
             treeCount: 150,
             yearPlanted: 2022,
             areaM2: 3000,
-            isPublicTraceActive: true,
             status: 'ACTIVO',
           },
         };
@@ -680,6 +679,7 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
         const createdLot = await storage.get(`lot_${lotAction.id}`);
         expect(createdLot).toBeDefined();
         expect(createdLot.code).toBe('LOTE-AND-002');
+        expect(createdLot.isPublicTraceActive).toBe(false);
       }
     });
   });
@@ -866,8 +866,15 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
     });
 
     it('retorna null para tokens QR inexistentes o inactivos', async () => {
-      const trace = await store.getTrace('qr-inexistente');
-      expect(trace).toBeNull();
+      const missingTrace = await store.getTrace('qr-inexistente');
+      expect(missingTrace).toBeNull();
+
+      await storage.put(`lot_${mockLotEntity.id}`, {
+        ...mockLotEntity,
+        isPublicTraceActive: false,
+      });
+      const privateTrace = await store.getTrace(mockLotEntity.qrToken);
+      expect(privateTrace).toBeNull();
     });
 
     it('GET /api/trace/:token devuelve 200 si el QR existe', async () => {

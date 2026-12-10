@@ -106,6 +106,36 @@ export default function LotsScreen() {
     });
   }, [lots, parcels, producers, searchQuery, varietyFilter, statusFilter]);
 
+  const handleTogglePublication = (lot: Lot) => {
+    const nextValue = !lot.isPublicTraceActive;
+    toast.confirm({
+      title: nextValue ? 'Confirmar Publicación del Pasaporte' : 'Confirmar Retiro de Publicación',
+      message: nextValue
+        ? `¿Publicar la ficha de ${lot.code}? Confirme que la autorización del titular quedó registrada. El código QR no cambia.`
+        : `¿Retirar la ficha pública de ${lot.code}? El enlace dejará de responder para compradores, pero el código QR no cambia.`,
+      variant: nextValue ? 'warning' : 'danger',
+      confirmText: nextValue ? 'Publicar Pasaporte' : 'Retirar Publicación',
+      iconName: nextValue ? 'cloud_done' : 'cloud_off',
+      onConfirm: async () => {
+        const action: ClientAction = {
+          id: crypto.randomUUID(),
+          type: 'LOT_UPDATE',
+          payload: {
+            id: lot.id,
+            changes: { isPublicTraceActive: nextValue },
+          },
+        };
+        await dispatch(action);
+        toast.success(
+          nextValue ? 'Publicación Registrada' : 'Retiro Registrado',
+          nextValue
+            ? `${lot.code} quedará público después de sincronizar. Verifique el portal antes de compartir el enlace.`
+            : `${lot.code} quedará privado después de sincronizar sin alterar su QR inmutable.`
+        );
+      },
+    });
+  };
+
   const handleLogicalDelete = (lotId: string, lotCode: string) => {
     toast.confirm({
       title: 'Confirmar Baja Lógica (RN-05)',
@@ -463,11 +493,16 @@ export default function LotsScreen() {
                             </Text>
                           </View>
 
-                          <View style={styles.colStatus}>
+                          <View style={[styles.colStatus, { gap: Spacing.xs }]}>
                             <Badge
                               size="sm"
                               variant={isDeleted ? 'danger' : 'success'}
                               label={isDeleted ? 'BAJA RN-05' : 'ACTIVO'}
+                            />
+                            <Badge
+                              size="sm"
+                              variant={lot.isPublicTraceActive ? 'success' : 'neutral'}
+                              label={lot.isPublicTraceActive ? 'PÚBLICO' : 'PRIVADO'}
                             />
                           </View>
 
@@ -484,6 +519,25 @@ export default function LotsScreen() {
                             >
                               <Icon name="qr-code" size={13} color={colors.primary} />
                             </Pressable>
+
+                            {!isDeleted && (
+                              <Pressable
+                                hitSlop={6}
+                                style={({ pressed }) => [
+                                  styles.iconBtn,
+                                  { backgroundColor: pressed ? colors.border : colors.primarySoft },
+                                ]}
+                                onPress={() => handleTogglePublication(lot)}
+                                accessibilityRole="button"
+                                accessibilityLabel={`${lot.isPublicTraceActive ? 'Retirar' : 'Publicar'} trazabilidad de ${lot.code}`}
+                              >
+                                <Icon
+                                  name={lot.isPublicTraceActive ? 'cloud_off' : 'cloud_done'}
+                                  size={13}
+                                  color={lot.isPublicTraceActive ? colors.warning : colors.primary}
+                                />
+                              </Pressable>
+                            )}
 
                             <Pressable
                               hitSlop={6}
@@ -568,7 +622,7 @@ export default function LotsScreen() {
                             style={[styles.cardSubMeta, { color: colors.textSecondary }]}
                             numberOfLines={1}
                           >
-                            {producer?.fullName || 'Productor'} · {parcel?.name || 'Parcela'} · {lot.treeCount} árb. · {areaHa} ha
+                            {producer?.fullName || 'Productor'} · {parcel?.name || 'Parcela'} · {lot.treeCount} árb. · {areaHa} ha · {lot.isPublicTraceActive ? 'Público' : 'Privado'}
                           </Text>
                         </View>
 
@@ -603,6 +657,25 @@ export default function LotsScreen() {
                         </View>
 
                         <View style={styles.actionsRightMobile}>
+                          {!isDeleted && (
+                            <Pressable
+                              hitSlop={6}
+                              style={({ pressed }) => [
+                                styles.iconBtn,
+                                { backgroundColor: pressed ? colors.border : colors.primarySoft },
+                              ]}
+                              onPress={() => handleTogglePublication(lot)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${lot.isPublicTraceActive ? 'Retirar' : 'Publicar'} trazabilidad de ${lot.code}`}
+                            >
+                              <Icon
+                                name={lot.isPublicTraceActive ? 'cloud_off' : 'cloud_done'}
+                                size={13}
+                                color={lot.isPublicTraceActive ? colors.warning : colors.primary}
+                              />
+                            </Pressable>
+                          )}
+
                           <Pressable
                             hitSlop={6}
                             style={({ pressed }) => [

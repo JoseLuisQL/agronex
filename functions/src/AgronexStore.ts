@@ -1256,7 +1256,7 @@ export class AgronexStore {
               id: act.id,
               producerId: parcel.producerId,
               qrToken: effectiveQrToken,
-              isPublicTraceActive: p.isPublicTraceActive ?? true,
+              isPublicTraceActive: p.isPublicTraceActive ?? false,
               status: p.status || 'ACTIVO',
               createdAt: new Date().toISOString(),
             };

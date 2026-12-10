@@ -1157,7 +1157,7 @@ export async function processClientAction(
             p.yearPlanted,
             p.areaM2,
             effectiveQrToken,
-            p.isPublicTraceActive ?? true,
+            p.isPublicTraceActive ?? false,
             p.status || 'ACTIVO',
           ]
         );

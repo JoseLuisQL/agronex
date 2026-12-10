@@ -2800,6 +2800,15 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(res.status).toBe(404);
     });
 
+    it('GET /api/trace/:token responde 404 equivalente para un lote privado sin revelar existencia', async () => {
+      mockDb.lots[0].is_public_trace_active = false;
+      const res = await app.request(`/api/trace/${qrToken1}`);
+      expect(res.status).toBe(404);
+      const json = await res.json();
+      expect(json.ok).toBe(false);
+      expect(JSON.stringify(json)).not.toContain('LOTE-AND-001');
+    });
+
     it('POST /api/trace/:token/feedback registra mensajes solo para pasaportes públicos activos', async () => {
       const res = await app.request(`/api/trace/${qrToken1}/feedback`, {
         method: 'POST',
@@ -6075,7 +6084,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(actResult.errorCode).toBe('DUPLICATE_QR');
       });
 
-      it('crea exitosamente el lote preservando el qrToken del cliente y asignando producer_id de la parcela', async () => {
+      it('crea exitosamente el lote como privado, preservando qrToken y asignando producer_id de la parcela', async () => {
         const actionId = crypto.randomUUID();
         const clientQr = crypto.randomUUID();
 
@@ -6099,7 +6108,6 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
                   yearPlanted: 2022,
                   areaM2: 8000,
                   qrToken: clientQr,
-                  isPublicTraceActive: true,
                   status: 'ACTIVO',
                 },
               },
@@ -6117,6 +6125,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(createdLot.code).toBe('LOTE-AND-110');
         expect(createdLot.qr_token).toBe(clientQr);
         expect(createdLot.producer_id).toBe(activeProducerId);
+        expect(createdLot.is_public_trace_active).toBe(false);
       });
     });
 

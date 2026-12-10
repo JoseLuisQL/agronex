@@ -121,7 +121,7 @@ export const LotSchema = z.object({
     .max(new Date().getFullYear(), 'El año de plantación no puede ser futuro'),
   areaM2: z.number().positive('El área del lote debe ser positiva'),
   qrToken: z.string().uuid('El token QR de trazabilidad debe ser un UUID v4 (RN-01)'),
-  isPublicTraceActive: z.boolean().default(true),
+  isPublicTraceActive: z.boolean().default(false),
   // RN-05: Eliminación lógica obligatoria
   status: z.enum(['ACTIVO', 'EN_DESCANSO', 'ELIMINADO_LOGICO']).default('ACTIVO'),
   createdAt: z.string().datetime(),

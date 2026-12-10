@@ -164,6 +164,7 @@ export default function LotDetailScreen() {
   }, [harvestActs]);
 
   const qrToken = lot?.qrToken || '00000000-0000-0000-0000-000000000000';
+  const isTracePublic = Boolean(lot?.isPublicTraceActive);
 
   const traceUrl = useMemo(() => {
     if (typeof window !== 'undefined' && window.location?.origin) {
@@ -341,8 +342,13 @@ export default function LotDetailScreen() {
                 Pasaporte Digital QR
               </Text>
               <Text style={[styles.passportSub, { color: colors.textSecondary }]}>
-                Escanea o comparte este código con compradores para mostrar el origen del lote.
+                {isTracePublic
+                  ? 'Escanea o comparte este código con compradores para mostrar el origen del lote.'
+                  : 'Pasaporte privado. El administrador lo publicará después de registrar la autorización del titular.'}
               </Text>
+              {!isTracePublic ? (
+                <Badge variant="warning" size="sm" iconName="lock" label="No compartir todavía" />
+              ) : null}
 
               {/* Acciones Simétricas 50% / 50% */}
               <View style={styles.qrActionRow}>
@@ -352,13 +358,15 @@ export default function LotDetailScreen() {
                     {
                       backgroundColor: copiedLink ? colors.primaryDark : colors.primary,
                       borderColor: colors.primary,
-                      opacity: pressed ? 0.88 : 1,
-                      ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+                      opacity: !isTracePublic ? 0.48 : pressed ? 0.88 : 1,
+                      ...(Platform.OS === 'web' ? ({ cursor: isTracePublic ? 'pointer' : 'not-allowed' } as any) : {}),
                     },
                   ]}
                   onPress={handleCopyOrShare}
+                  disabled={!isTracePublic}
                   accessibilityRole="button"
-                  accessibilityLabel="Compartir o copiar enlace del pasaporte QR"
+                  accessibilityLabel={isTracePublic ? 'Compartir o copiar enlace del pasaporte QR' : 'Pasaporte privado no disponible para compartir'}
+                  accessibilityState={{ disabled: !isTracePublic }}
                 >
                   <Icon
                     name={copiedLink ? 'check' : Platform.OS === 'web' ? 'copy' : 'share'}
@@ -366,7 +374,13 @@ export default function LotDetailScreen() {
                     color={colors.onPrimary}
                   />
                   <Text style={[styles.primaryActionBtnText, { color: colors.onPrimary }]}>
-                    {copiedLink ? 'Copiado' : Platform.OS === 'web' ? 'Copiar Enlace' : 'Compartir QR'}
+                    {copiedLink
+                      ? 'Copiado'
+                      : !isTracePublic
+                      ? 'No publicado'
+                      : Platform.OS === 'web'
+                      ? 'Copiar Enlace'
+                      : 'Compartir QR'}
                   </Text>
                 </Pressable>
 
@@ -376,17 +390,19 @@ export default function LotDetailScreen() {
                     {
                       backgroundColor: colors.surfaceSubtle,
                       borderColor: colors.border,
-                      opacity: pressed ? 0.8 : 1,
-                      ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+                      opacity: !isTracePublic ? 0.48 : pressed ? 0.8 : 1,
+                      ...(Platform.OS === 'web' ? ({ cursor: isTracePublic ? 'pointer' : 'not-allowed' } as any) : {}),
                     },
                   ]}
                   onPress={openPublicTrace}
+                  disabled={!isTracePublic}
                   accessibilityRole="button"
-                  accessibilityLabel="Ver vista pública de trazabilidad"
+                  accessibilityLabel={isTracePublic ? 'Ver vista pública de trazabilidad' : 'Vista pública no publicada'}
+                  accessibilityState={{ disabled: !isTracePublic }}
                 >
                   <Icon name="external_link" size={13} color={colors.primary} />
                   <Text style={[styles.secondaryActionBtnText, { color: colors.primary }]}>
-                    Vista Pública
+                    {isTracePublic ? 'Vista Pública' : 'Privado'}
                   </Text>
                 </Pressable>
               </View>

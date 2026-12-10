@@ -581,7 +581,7 @@ export function applyOutbox(
           id: act.id,
           producerId: resolvedProducerId,
           qrToken: act.payload.qrToken || ('temp-qr-' + act.id),
-          isPublicTraceActive: act.payload.isPublicTraceActive ?? true,
+          isPublicTraceActive: act.payload.isPublicTraceActive ?? false,
           status: act.payload.status || 'ACTIVO',
           createdAt: new Date().toISOString(),
         };
