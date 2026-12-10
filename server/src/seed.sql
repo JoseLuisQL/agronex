@@ -36,7 +36,7 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- 6. Evidencias fotográficas de muestra
-INSERT INTO evidences (id, activity_id, lot_id, remote_url, caption, captured_at)
+INSERT INTO evidences (id, activity_id, lot_id, remote_url, upload_status, caption, captured_at)
 VALUES 
-    ('10000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000002', 'e0000000-0000-4000-8000-000000000001', 'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?w=800', 'Frutos de palto Hass seleccionados con MS 23.4%', CURRENT_TIMESTAMP - INTERVAL '2 days')
+    ('10000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000002', 'e0000000-0000-4000-8000-000000000001', 'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?w=800', 'UPLOADED', 'Frutos de palto Hass seleccionados con MS 23.4%', CURRENT_TIMESTAMP - INTERVAL '2 days')
 ON CONFLICT (id) DO NOTHING;

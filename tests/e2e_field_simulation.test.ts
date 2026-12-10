@@ -612,14 +612,22 @@ describe('FASE 6: Simulación End-to-End de Campo (Andarapa)', () => {
     expect(mockDb.evidences[0].upload_status).toBe('UPLOADED');
     expect(mockDb.evidences[0].remote_url).toBe(`/uploads/${lotEntity.id}/${photoId}.jpg`);
 
-    // Al consultar nuevamente la trazabilidad pública por QR, ahora sí se expone la evidencia con remoteUrl limpio
+    // Al consultar nuevamente la trazabilidad pública por QR, la evidencia aprobada se expone
+    // solo con datos públicos; los identificadores y estados internos permanecen fuera del DTO.
     const traceResponseUploaded = await app.request(`/api/trace/${qrTokenField}`);
     expect(traceResponseUploaded.status).toBe(200);
     const traceJsonUploaded = await traceResponseUploaded.json();
     expect(traceJsonUploaded.ok).toBe(true);
     expect(traceJsonUploaded.traceData.evidences.length).toBe(1);
     expect(traceJsonUploaded.traceData.evidences[0].remoteUrl).toBe(`/uploads/${lotEntity.id}/${photoId}.jpg`);
-    expect(traceJsonUploaded.traceData.evidences[0].uploadStatus).toBe('UPLOADED');
+    expect(traceJsonUploaded.traceData.evidences[0].uploadStatus).toBeUndefined();
+    expect(traceJsonUploaded.traceData.evidences[0].auditStatus).toBeUndefined();
+    expect(traceJsonUploaded.traceData.evidences[0].id).toBeUndefined();
+    expect(Object.keys(traceJsonUploaded.traceData.evidences[0]).sort()).toEqual([
+      'caption',
+      'capturedAt',
+      'remoteUrl',
+    ]);
 
     // -------------------------------------------------------------
     // PASO 8: Idempotencia Ante Reintento de Sincronización

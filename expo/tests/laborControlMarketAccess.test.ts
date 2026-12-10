@@ -136,6 +136,23 @@ describe('Reducer Optimista applyOutbox: Programación y Control de Labores', ()
     expect(repro?.reprogrammedFromId).toBe('aaaa0000-0000-4000-8000-0000000000ac');
   });
 
+  it('SCHEDULE_CREATE con reprogramación al día registra ajuste de planificación y no retraso', () => {
+    const futureDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const snapshot = buildSnapshot();
+    const original: ClientAction = scheduleAction('aaaa0000-0000-4000-8000-0000000000ac', {
+      plannedDate: futureDate,
+    });
+    const reprogrammed: ClientAction = scheduleAction('aaaa0000-0000-4000-8000-0000000000ad', {
+      plannedDate: futureDate,
+      reprogrammedFromId: 'aaaa0000-0000-4000-8000-0000000000ac',
+    });
+    const view = applyOutbox(snapshot, [original, reprogrammed], mockUser);
+
+    const orig = view.schedules!.find((s) => s.id === 'aaaa0000-0000-4000-8000-0000000000ac');
+    expect(orig?.status).toBe('CANCELADA');
+    expect(orig?.cancelReason).toBe('Reprogramada por ajuste de planificación');
+  });
+
   it('SCHEDULE_UPDATE fusiona cambios y actualiza updatedAt', () => {
     const snapshot = buildSnapshot();
     const create = scheduleAction('aaaa0000-0000-4000-8000-0000000000ae');

@@ -1,5 +1,5 @@
 // expo/app/(admin)/research.tsx
-// Módulo Aislado de Investigación Científica (Tesis Andarapa: Pretest/Posttest N=14 y SPSS)
+// Módulo Aislado de Investigación Científica (Tesis Andarapa: Pretest/Posttest y SPSS)
 // Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Lucide Icons
 
 import React, { useState, useMemo } from 'react';
@@ -34,8 +34,23 @@ import {
   getSusRating,
 } from '../../src/utils/researchData';
 import { useDebounce } from '../../src/hooks/useDebounce';
+import { criticalTFor } from '../../src/utils/statistics';
 
 const COMMUNITIES_FILTER = ['TODAS', 'Huancas', 'Chuspi', 'Andarapa Centro', 'Tullpay', 'Illanya'] as const;
+
+function formatScore(value: number | null): string {
+  return value === null ? 'Sin datos' : String(value);
+}
+
+function formatDelta(value: number | null): string {
+  if (value === null) return 'Sin datos';
+  return `${value >= 0 ? '+' : ''}${value}`;
+}
+
+function formatAveragePair(pre: number | null, post: number | null): string {
+  if (pre === null && post === null) return 'Sin datos';
+  return `${pre === null ? 'S/D' : pre} → ${post === null ? 'S/D' : post}`;
+}
 
 export default function ResearchScreen() {
   const { token, snapshot } = useApp();
@@ -97,7 +112,7 @@ export default function ResearchScreen() {
     triggerDownload(url, 'agronex_analisis_spss.sps');
     const msg = 'Descarga iniciada: agronex_analisis_spss.sps';
     setDownloadMsg(msg);
-    toast.success('Descarga Iniciada', 'Sintaxis oficial IBM SPSS generada.');
+    toast.success('Descarga Iniciada', 'Sintaxis SPSS generada.');
   };
 
   const handleDownloadData = () => {
@@ -122,12 +137,25 @@ export default function ResearchScreen() {
   const activeCohenD = selectedVariable === 'VD' ? stats.cohenDVd : stats.cohenDVi;
 
   const susInfo = getSusRating(stats.avgSus);
+  const activeCriticalT = activeTest ? criticalTFor(activeTest.gl) : null;
+  const activeDecisionText =
+    activeVerdict === 'SIGNIFICANT'
+      ? 'Significativa'
+      : activeVerdict === 'NOT_SIGNIFICANT'
+        ? 'No significativa'
+        : 'Sin datos';
+  const activeVerdictLabel =
+    activeVerdict === 'SIGNIFICANT'
+      ? 'Diferencia significativa'
+      : activeVerdict === 'NOT_SIGNIFICANT'
+        ? 'Sin diferencia significativa'
+        : 'Datos insuficientes';
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header
         title="Investigación"
-        subtitle="Matriz SPSS (N=14) · Andarapa"
+        subtitle="Matriz SPSS · Andarapa"
         showBack
         rightAction={
           <Button
@@ -175,11 +203,11 @@ export default function ResearchScreen() {
           <View style={isDesktop ? styles.statsGridDesktop : styles.statsGrid}>
             <StatCard
               label="VD Gestión Agrícola"
-              value={`${stats.avgVdPre} → ${stats.avgVdPost}`}
+              value={formatAveragePair(stats.avgVdPre, stats.avgVdPost)}
               subtext={
                 stats.vdTest
-                  ? `Delta +${stats.vdTest.meanDiff.toFixed(1)} pts`
-                  : 'Gestión agrícola'
+                  ? `Delta ${stats.vdTest.meanDiff >= 0 ? '+' : ''}${stats.vdTest.meanDiff.toFixed(1)} pts · ${stats.vdPairCount} pares`
+                  : `${stats.vdPairCount} pares completos`
               }
               icon={<Icon name="sprout" size={16} color={colors.primary} />}
               style={isDesktop ? styles.statCardDesktop : styles.statCardMobile}
@@ -187,11 +215,11 @@ export default function ResearchScreen() {
 
             <StatCard
               label="VI Sistema QR"
-              value={`${stats.avgViPre} → ${stats.avgViPost}`}
+              value={formatAveragePair(stats.avgViPre, stats.avgViPost)}
               subtext={
                 stats.viTest
-                  ? `Delta +${stats.viTest.meanDiff.toFixed(1)} pts`
-                  : 'Trazabilidad QR'
+                  ? `Delta ${stats.viTest.meanDiff >= 0 ? '+' : ''}${stats.viTest.meanDiff.toFixed(1)} pts · ${stats.viPairCount} pares`
+                  : `${stats.viPairCount} pares completos`
               }
               icon={<Icon name="qr-code" size={16} color={colors.primary} />}
               style={isDesktop ? styles.statCardDesktop : styles.statCardMobile}
@@ -199,16 +227,16 @@ export default function ResearchScreen() {
 
             <StatCard
               label="Escala SUS"
-              value={`${stats.avgSus} / 100`}
+              value={stats.avgSus === null ? 'S/D' : `${stats.avgSus} / 100`}
               subtext={`Grado ${susInfo.grade} · ${susInfo.adjective}`}
               icon={<Icon name="verified" size={16} color={colors.harvest} />}
               style={isDesktop ? styles.statCardDesktop : styles.statCardMobile}
             />
 
             <StatCard
-              label="Muestra Censo"
-              value="N = 14"
-              subtext="100% Andarapa"
+              label="Productores Registrados"
+              value={`N = ${stats.n}`}
+              subtext="Cobertura según snapshot actual"
               icon={<Icon name="users" size={16} color={colors.primary} />}
               style={isDesktop ? styles.statCardDesktop : styles.statCardMobile}
             />
@@ -232,7 +260,7 @@ export default function ResearchScreen() {
                     <View style={styles.cardHeaderLeft}>
                       <Icon name="science" size={16} color={colors.primary} />
                       <Text style={[styles.cardHeaderTitle, { color: colors.text }]}>
-                        Prueba t Pareada (N=14)
+                        Prueba t Pareada
                       </Text>
                     </View>
 
@@ -288,16 +316,12 @@ export default function ResearchScreen() {
                   <View style={styles.verdictTopRow}>
                     <Badge
                       size="sm"
-                      variant={activeVerdict === 'SIGNIFICANT' ? 'success' : 'warning'}
+                      variant={activeVerdict === 'SIGNIFICANT' ? 'success' : activeVerdict === 'INSUFFICIENT' ? 'neutral' : 'warning'}
                       iconName={activeVerdict === 'SIGNIFICANT' ? 'verified' : 'hourglass-empty'}
-                      label={
-                        activeVerdict === 'SIGNIFICANT'
-                          ? 'H1 Confirmada (p < 0.001)'
-                          : 'Sin Rechazo de H0'
-                      }
+                      label={activeVerdictLabel}
                     />
                     <Text style={[styles.confidencePillText, { color: colors.textMuted }]}>
-                      H1: Post &gt; Pre · IC 95% (α = 0.05)
+                      Contraste bilateral · α = 0.05
                     </Text>
                   </View>
 
@@ -317,20 +341,22 @@ export default function ResearchScreen() {
 
                     <View style={[styles.metricItem, { borderRightColor: colors.border }]}>
                       <Text style={[styles.metricLabel, { color: colors.textMuted }]}>t crít.</Text>
-                      <Text style={[styles.metricValue, { color: colors.text }]}>2.160</Text>
+                      <Text style={[styles.metricValue, { color: colors.text }]}>
+                        {activeCriticalT ? activeCriticalT.toFixed(3) : '-'}
+                      </Text>
                     </View>
 
                     <View style={[styles.metricItem, { borderRightColor: colors.border }]}>
-                      <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Valor p</Text>
+                      <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Decisión</Text>
                       <Text style={[styles.metricValue, { color: colors.primary }]}>
-                        {activeVerdict === 'SIGNIFICANT' ? '< 0.001' : '>= 0.05'}
+                        {activeDecisionText}
                       </Text>
                     </View>
 
                     <View style={[styles.metricItem, styles.metricItemLast]}>
                       <Text style={[styles.metricLabel, { color: colors.textMuted }]}>d Cohen</Text>
                       <Text style={[styles.metricValue, { color: colors.harvest }]}>
-                        {activeCohenD > 0 ? activeCohenD.toFixed(2) : '-'}
+                        {activeTest ? activeCohenD.toFixed(2) : '-'}
                       </Text>
                     </View>
                   </View>
@@ -426,7 +452,7 @@ export default function ResearchScreen() {
                       style={{ flex: 1 }}
                     />
                     <Button
-                      title="Matriz .CSV (N=14)"
+                      title="Matriz .CSV"
                       variant="outline"
                       size="sm"
                       icon={<Icon name="spss" size={14} color={colors.primary} />}
@@ -439,7 +465,7 @@ export default function ResearchScreen() {
             </View>
           </View>
 
-          {/* Barra de Filtros y Búsqueda de la Matriz N=14 */}
+          {/* Barra de Filtros y Búsqueda de la Matriz */}
           <View
             style={[
               styles.filterBar,
@@ -451,12 +477,12 @@ export default function ResearchScreen() {
           >
             <View style={styles.matrixHeaderInline}>
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Matriz Experimental
+                Matriz de Evaluaciones
               </Text>
               <Badge
                 size="sm"
                 variant="success"
-                label={`${filteredRows.length}/14 sujetos`}
+                label={`${filteredRows.length}/${fullMatrix.length} productores`}
               />
             </View>
 
@@ -521,7 +547,7 @@ export default function ResearchScreen() {
             </ScrollView>
           </View>
 
-          {/* Tabla de Datos N=14 */}
+          {/* Tabla de Datos de Evaluación */}
           <Card
             style={[
               styles.tableCard,
@@ -615,7 +641,7 @@ export default function ResearchScreen() {
 
                     <View style={styles.colScore}>
                       <Text style={[styles.tdMono, { textAlign: 'center', color: colors.textSecondary }]}>
-                        {row.vdPre}
+                        {formatScore(row.vdPre)}
                       </Text>
                     </View>
 
@@ -630,21 +656,21 @@ export default function ResearchScreen() {
                           },
                         ]}
                       >
-                        {row.vdPost}
+                        {formatScore(row.vdPost)}
                       </Text>
                     </View>
 
                     <View style={styles.colDelta}>
                       <View style={[styles.deltaBadge, { backgroundColor: colors.primarySoft }]}>
                         <Text style={[styles.tdDelta, { color: colors.primary }]}>
-                          +{row.deltaVd}
+                          {formatDelta(row.deltaVd)}
                         </Text>
                       </View>
                     </View>
 
                     <View style={styles.colScore}>
                       <Text style={[styles.tdMono, { textAlign: 'center', color: colors.textSecondary }]}>
-                        {row.viPre}
+                        {formatScore(row.viPre)}
                       </Text>
                     </View>
 
@@ -659,14 +685,14 @@ export default function ResearchScreen() {
                           },
                         ]}
                       >
-                        {row.viPost}
+                        {formatScore(row.viPost)}
                       </Text>
                     </View>
 
                     <View style={styles.colDelta}>
                       <View style={[styles.deltaBadge, { backgroundColor: colors.primarySoft }]}>
                         <Text style={[styles.tdDelta, { color: colors.primary }]}>
-                          +{row.deltaVi}
+                          {formatDelta(row.deltaVi)}
                         </Text>
                       </View>
                     </View>
@@ -674,7 +700,7 @@ export default function ResearchScreen() {
                     <View style={styles.colSus}>
                       <View style={[styles.susBadge, { backgroundColor: colors.harvestSoft }]}>
                         <Text style={[styles.tdSusValue, { color: colors.harvest }]}>
-                          {row.sus}
+                          {formatScore(row.sus)}
                         </Text>
                       </View>
                     </View>
@@ -705,7 +731,7 @@ export default function ResearchScreen() {
                 {filteredRows.length === 0 && (
                   <View style={styles.emptyTableBox}>
                     <Text style={[styles.emptyTableText, { color: colors.textMuted }]}>
-                      Sin sujetos coincidentes.
+                      Sin productores coincidentes.
                     </Text>
                   </View>
                 )}
@@ -722,7 +748,7 @@ export default function ResearchScreen() {
               ]}
             >
               <Text style={[styles.tableFooterText, { color: colors.textMuted }]}>
-                Likert (VD/VI): 1 a 5 · Escala SUS: &gt;= 80.3 Excelente · &gt;= 68 Aceptable
+                Likert (VD/VI): 1 a 5 · S/D: sin datos · Las celdas vacías no se imputan
               </Text>
             </View>
           </Card>

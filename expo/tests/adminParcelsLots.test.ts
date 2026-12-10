@@ -9,6 +9,8 @@
 // 6. Prohibición estricta de emojis y em-dashes
 
 import { describe, expect, it } from 'bun:test';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import { lightColors, darkColors } from '../src/theme/colors';
 import { Spacing, Radius } from '../src/theme/tokens';
 import { isValidAltitude, isValidLotCode, generateSuggestedLotCode } from '../src/utils/formValidation';
@@ -247,7 +249,7 @@ describe('Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.ts
           yearPlanted: 2022,
           areaM2: 5000,
           qrToken: '44444444-4444-4444-8444-444444444444',
-          isPublicTraceActive: true,
+          isPublicTraceActive: false,
           status: 'ACTIVO',
         },
       };
@@ -256,6 +258,20 @@ describe('Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.ts
       expect(action.payload.code).toBe('LOTE-AND-004');
       expect(isValidLotCode(action.payload.code)).toBe(true);
       expect(action.payload.qrToken).toBeDefined();
+      expect(action.payload.isPublicTraceActive).toBe(false);
+    });
+
+    it('el código fuente exige confirmación administrativa para publicar o retirar trazabilidad', () => {
+      const lotsCode = readFileSync(resolve(__dirname, '../app/(admin)/lots.tsx'), 'utf8');
+      const modalCode = readFileSync(resolve(__dirname, '../src/components/modals/ParcelLotModal.tsx'), 'utf8');
+
+      expect(modalCode).toContain('isPublicTraceActive: false');
+      expect(modalCode).toContain('emitido como privado');
+      expect(lotsCode).toContain('Confirmar Publicación del Pasaporte');
+      expect(lotsCode).toContain('autorización del titular quedó registrada');
+      expect(lotsCode).toContain('isPublicTraceActive: nextValue');
+      expect(lotsCode).toContain('PÚBLICO');
+      expect(lotsCode).toContain('PRIVADO');
     });
   });
 

@@ -20,6 +20,28 @@ import { getTodayLimaKey, applyOutbox } from '../../packages/contracts/src';
 const DEFAULT_PASSWORD = 'PasswordSeguro2026';
 const DEFAULT_PASSWORD_HASH = bcrypt.hashSync(DEFAULT_PASSWORD, 10);
 
+function extractStoredZipTextEntries(bytes: Uint8Array): Record<string, string> {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const decoder = new TextDecoder('utf-8');
+  const entries: Record<string, string> = {};
+  let offset = 0;
+
+  while (offset + 30 <= bytes.length && view.getUint32(offset, true) === 0x04034b50) {
+    const compressedSize = view.getUint32(offset + 18, true);
+    const nameLength = view.getUint16(offset + 26, true);
+    const extraLength = view.getUint16(offset + 28, true);
+    const nameStart = offset + 30;
+    const nameEnd = nameStart + nameLength;
+    const dataStart = nameEnd + extraLength;
+    const dataEnd = dataStart + compressedSize;
+    const name = decoder.decode(bytes.slice(nameStart, nameEnd));
+    entries[name] = decoder.decode(bytes.slice(dataStart, dataEnd));
+    offset = dataEnd;
+  }
+
+  return entries;
+}
+
 // ====================================================================
 // Mock In-Memory Database Client Emulating PostgreSQL 17 Tables
 // ====================================================================
@@ -36,6 +58,7 @@ class MockPgDatabase implements IDbClient {
   laborSchedules: any[] = [];
   certificationRequirements: any[] = [];
   buyerContacts: any[] = [];
+  consumerFeedback: any[] = [];
   systemSettings: {
     id: string;
     maintenance_mode: boolean;
@@ -66,6 +89,7 @@ class MockPgDatabase implements IDbClient {
       laborSchedules: JSON.parse(JSON.stringify(this.laborSchedules)),
       certificationRequirements: JSON.parse(JSON.stringify(this.certificationRequirements)),
       buyerContacts: JSON.parse(JSON.stringify(this.buyerContacts)),
+      consumerFeedback: JSON.parse(JSON.stringify(this.consumerFeedback)),
       systemSettings: { ...this.systemSettings },
       systemAuditLogs: JSON.parse(JSON.stringify(this.systemAuditLogs)),
     };
@@ -86,6 +110,7 @@ class MockPgDatabase implements IDbClient {
       ? JSON.parse(JSON.stringify(snap.certificationRequirements))
       : [];
     this.buyerContacts = snap.buyerContacts ? JSON.parse(JSON.stringify(snap.buyerContacts)) : [];
+    this.consumerFeedback = snap.consumerFeedback ? JSON.parse(JSON.stringify(snap.consumerFeedback)) : [];
     if (snap.systemSettings) {
       this.systemSettings = { ...snap.systemSettings };
     }
@@ -413,6 +438,40 @@ class MockPgDatabase implements IDbClient {
         ],
       };
     }
+    if (q.includes('FROM PRODUCERS P') && q.includes('LEFT JOIN RESEARCH_ASSESSMENTS RA')) {
+      const includeUserColumns = q.includes('U.DNI') && q.includes('U.NAME');
+      const rows = this.producers.flatMap((prod) => {
+        const u = this.users.find((user) => user.id === prod.user_id);
+        const assessments = this.researchAssessments
+          .filter((assessment) => assessment.producer_id === prod.id)
+          .sort((a, b) => Date.parse(a.evaluated_at) - Date.parse(b.evaluated_at));
+
+        if (assessments.length === 0) {
+          return [
+            {
+              producer_id: prod.id,
+              dni: includeUserColumns ? u?.dni : undefined,
+              name: includeUserColumns ? u?.name : undefined,
+              instrument_type: null,
+              phase: null,
+              total_score: null,
+              evaluated_at: null,
+            },
+          ];
+        }
+
+        return assessments.map((assessment) => ({
+          producer_id: prod.id,
+          dni: includeUserColumns ? u?.dni : undefined,
+          name: includeUserColumns ? u?.name : undefined,
+          instrument_type: assessment.instrument_type,
+          phase: assessment.phase,
+          total_score: assessment.total_score,
+          evaluated_at: assessment.evaluated_at,
+        }));
+      });
+      return { rowCount: rows.length, rows };
+    }
     if (q.includes('FROM PRODUCERS P') && q.includes('JOIN USERS U')) {
       const rows = this.producers.map((prod) => {
         const u = this.users.find((user) => user.id === prod.user_id);
@@ -507,6 +566,21 @@ class MockPgDatabase implements IDbClient {
         }));
       return { rowCount: rows.length, rows };
     }
+    if (
+      q.includes('SELECT ID, PRODUCER_ID, NAME, ALTITUDE_MSNM, TOTAL_AREA_M2::FLOAT AS TOTAL_AREA_M2') &&
+      q.includes('FROM PARCELS')
+    ) {
+      const rows = this.parcels.map((p) => ({
+        id: p.id,
+        producer_id: p.producer_id,
+        name: p.name,
+        altitude_msnm: p.altitude_msnm,
+        total_area_m2: p.total_area_m2,
+        irrigation_type: p.irrigation_type,
+        status: p.status,
+      }));
+      return { rowCount: rows.length, rows };
+    }
     if (q.includes('FROM PARCELS')) {
       const rows = this.parcels.map((p) => ({
         id: p.id,
@@ -554,6 +628,10 @@ class MockPgDatabase implements IDbClient {
       const qr = values[0];
       const exists = this.lots.some((l) => l.qr_token === qr);
       return { rowCount: exists ? 1 : 0, rows: exists ? [{ '?column?': 1 }] : [] };
+    }
+    if (q.includes('SELECT ID FROM LOTS WHERE QR_TOKEN = $1')) {
+      const lot = this.lots.find((l) => l.qr_token === values[0] && l.is_public_trace_active);
+      return { rowCount: lot ? 1 : 0, rows: lot ? [{ id: lot.id }] : [] };
     }
     if (q.includes('INSERT INTO LOTS')) {
       this.lots.push({
@@ -627,9 +705,29 @@ class MockPgDatabase implements IDbClient {
             community: prod?.community,
             sector: prod?.sector,
             producerName: u?.name,
+            producerDni: u?.dni,
           },
         ],
       };
+    }
+    if (
+      q.includes('SELECT ID, PARCEL_ID, PRODUCER_ID, CODE, VARIETY, ROOTSTOCK') &&
+      q.includes('FROM LOTS')
+    ) {
+      const rows = this.lots.map((l) => ({
+        id: l.id,
+        parcel_id: l.parcel_id,
+        producer_id: l.producer_id,
+        code: l.code,
+        variety: l.variety,
+        rootstock: l.rootstock,
+        tree_count: l.tree_count,
+        year_planted: l.year_planted,
+        area_m2: l.area_m2,
+        status: l.status,
+        is_public_trace_active: l.is_public_trace_active,
+      }));
+      return { rowCount: rows.length, rows };
     }
     if (q.includes('FROM LOTS')) {
       const rows = this.lots.map((l) => ({
@@ -928,7 +1026,10 @@ class MockPgDatabase implements IDbClient {
           const matchUploaded = q.includes('UPLOAD_STATUS = \'UPLOADED\'')
             ? (e.upload_status === 'UPLOADED' && Boolean(e.remote_url))
             : true;
-          return actActive && matchLot && matchProd && matchUploaded;
+          const matchApproved = q.includes('E.AUDIT_STATUS = \'APROBADO\'')
+            ? e.audit_status === 'APROBADO'
+            : true;
+          return actActive && matchLot && matchProd && matchUploaded && matchApproved;
         })
         .map((e) => ({
           id: e.id,
@@ -1069,14 +1170,31 @@ class MockPgDatabase implements IDbClient {
       return { rowCount: 1, rows: [] };
     }
     if (
+      q.includes('SELECT STATUS, TO_CHAR(PLANNED_DATE') &&
+      q.includes('FROM LABOR_SCHEDULES WHERE ID = $1')
+    ) {
+      const sch = this.laborSchedules.find((x) => x.id === values[0]);
+      if (!sch) return { rowCount: 0, rows: [] };
+      return {
+        rowCount: 1,
+        rows: [
+          {
+            status: sch.status,
+            plannedDate: sch.planned_date,
+            executedDate: sch.executed_date,
+          },
+        ],
+      };
+    }
+    if (
       q.includes('UPDATE LABOR_SCHEDULES') &&
       q.includes("STATUS = 'CANCELADA'") &&
-      q.includes("CANCEL_REASON = 'REPROGRAMADA POR RETRASO'")
+      q.includes('CANCEL_REASON = $2')
     ) {
       const target = this.laborSchedules.find((sch) => sch.id === values[0] && sch.status === 'PENDIENTE');
       if (target) {
         target.status = 'CANCELADA';
-        target.cancel_reason = 'Reprogramada por retraso';
+        target.cancel_reason = values[1];
         target.updated_at = new Date().toISOString();
       }
       return { rowCount: target ? 1 : 0, rows: [] };
@@ -1126,7 +1244,20 @@ class MockPgDatabase implements IDbClient {
       return { rowCount: rows.length, rows };
     }
 
-    // 16. CERTIFICATION_REQUIREMENTS: Acceso a Mercados
+    // 16. CERTIFICATION_REQUIREMENTS: exportación integral y acceso a mercados
+    if (
+      q.includes('SELECT PRODUCER_ID, CERTIFICATION_TYPE, REQUIREMENT, STATUS') &&
+      q.includes('FROM CERTIFICATION_REQUIREMENTS')
+    ) {
+      const rows = this.certificationRequirements.map((r) => ({
+        producer_id: r.producer_id,
+        certification_type: r.certification_type,
+        requirement: r.requirement,
+        status: r.status,
+        due_date: r.due_date,
+      }));
+      return { rowCount: rows.length, rows };
+    }
     if (
       q.includes('SELECT PRODUCER_ID FROM CERTIFICATION_REQUIREMENTS') &&
       q.includes('WHERE ID::TEXT = $1')
@@ -1211,7 +1342,26 @@ class MockPgDatabase implements IDbClient {
       return { rowCount: prevLen - this.certificationRequirements.length, rows: [] };
     }
 
-    // 17. BUYER_CONTACTS: Compradores y Atribucion QR
+    // 17. BUYER_CONTACTS: exportación integral, compradores y atribucion QR
+    if (
+      q.includes('SELECT PRODUCER_ID, COMPANY_NAME, CONTACT_NAME, PHONE, EMAIL, COUNTRY, CHANNEL') &&
+      q.includes('FROM BUYER_CONTACTS')
+    ) {
+      const rows = this.buyerContacts.map((b) => ({
+        producer_id: b.producer_id,
+        company_name: b.company_name,
+        contact_name: b.contact_name,
+        phone: b.phone,
+        email: b.email,
+        country: b.country,
+        channel: b.channel,
+        origin: b.origin,
+        status: b.status,
+        contact_date: b.contact_date,
+        notes: b.notes,
+      }));
+      return { rowCount: rows.length, rows };
+    }
     if (q.includes('INSERT INTO BUYER_CONTACTS')) {
       this.buyerContacts.push({
         id: values[0],
@@ -1266,6 +1416,16 @@ class MockPgDatabase implements IDbClient {
       const prevLen = this.buyerContacts.length;
       this.buyerContacts = this.buyerContacts.filter((b) => b.id !== values[0]);
       return { rowCount: prevLen - this.buyerContacts.length, rows: [] };
+    }
+
+    if (q.includes('INSERT INTO CONSUMER_FEEDBACK')) {
+      this.consumerFeedback.push({
+        lot_id: values[0],
+        qr_token: values[1],
+        message: values[2],
+        created_at: new Date().toISOString(),
+      });
+      return { rowCount: 1, rows: [] };
     }
 
     return { rowCount: 0, rows: [] };
@@ -1940,6 +2100,25 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(repro.reprogrammed_from_id).toBe('aaaa0000-0000-4000-8000-000000000006');
     });
 
+    it('la reprogramación de una programación al día usa motivo de ajuste y no retraso', async () => {
+      const futureDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+      const original = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000016', {
+        plannedDate: futureDate,
+      });
+      await processClientAction(mockDb, original, adminUser);
+
+      const reprogrammed = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000017', {
+        plannedDate: futureDate,
+        reprogrammedFromId: 'aaaa0000-0000-4000-8000-000000000016',
+      });
+      const res = await processClientAction(mockDb, reprogrammed, adminUser);
+      expect(res.ok).toBe(true);
+
+      const orig = mockDb.laborSchedules.find((x) => x.id === 'aaaa0000-0000-4000-8000-000000000016');
+      expect(orig.status).toBe('CANCELADA');
+      expect(orig.cancel_reason).toBe('Reprogramada por ajuste de planificación');
+    });
+
     it('preserva repetitionOfScheduleId para el control de repeticiones', async () => {
       const action = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000008', {
         repetitionOfScheduleId: 'aaaa0000-0000-4000-8000-000000000006',
@@ -2435,6 +2614,8 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       const json = await res.json();
       expect(json.status).toBe('online');
       expect(json.system).toContain('AGRONEX');
+      expect(json.databaseStatus).toBe('online');
+      expect(json.databaseVersion).toBeTruthy();
     });
 
     describe('Seguridad y Autenticación en POST /api/auth/login', () => {
@@ -2579,8 +2760,9 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
 
     it('GET /api/trace/:token debe ser público y devolver trazabilidad completa con métricas', async () => {
       // Agregar labor de cosecha con materia seca = 22.8%
+      const traceActivityId = crypto.randomUUID();
       mockDb.activities.push({
-        id: crypto.randomUUID(),
+        id: traceActivityId,
         lot_id: lot1Id,
         producer_id: producer1Id,
         type: 'COSECHA',
@@ -2595,6 +2777,17 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         is_audited: true,
         created_at: new Date().toISOString(),
       });
+      mockDb.evidences.push({
+        id: '43b9521f-0000-4000-8000-000000000001',
+        activity_id: traceActivityId,
+        lot_id: lot1Id,
+        remote_url: 'https://agronex.pe/evidences/cosecha-publica.jpg',
+        upload_status: 'UPLOADED',
+        audit_status: 'APROBADO',
+        caption: 'Cosecha aprobada para trazabilidad pública',
+        captured_at: new Date().toISOString(),
+        uploaded_at: new Date().toISOString(),
+      });
 
       const res = await app.request(`/api/trace/${qrToken1}`);
       expect(res.status).toBe(200);
@@ -2603,7 +2796,31 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(json.traceData.lot.code).toBe('LOTE-AND-001');
       expect(json.traceData.metrics.meetsExportStandard).toBe(true);
       expect(json.traceData.metrics.maxDryMatterPercentage).toBe(22.8);
+      expect(json.traceData.metrics.totalKg).toBe(2500);
+      expect(json.traceData.metrics.cratesCount).toBe(250);
       expect(json.traceData.parcel.valley).toContain('Andarapa');
+
+      const publicHarvest = json.traceData.activities.find((a: any) => a.type === 'COSECHA');
+      expect(publicHarvest.summary).toContain('Cosecha');
+      expect(publicHarvest.publicData.dryMatterPercentage).toBe(22.8);
+      expect(publicHarvest.publicData.destiny).toBeUndefined();
+      expect(publicHarvest.description).toBeUndefined();
+      expect(publicHarvest.specificData).toBeUndefined();
+      expect(json.traceData.lot.id).toBeUndefined();
+      expect(json.traceData.producer.name).toBeUndefined();
+      expect(json.traceData.producer.nameInitials).toBeDefined();
+      expect(JSON.stringify(json.traceData.producer)).not.toContain('Fortunato');
+      expect(json.traceData.evidences.length).toBe(1);
+      const publicEvidence = json.traceData.evidences[0];
+      expect(publicEvidence.remoteUrl).toBe('https://agronex.pe/evidences/cosecha-publica.jpg');
+      expect(publicEvidence.caption).toContain('Cosecha aprobada');
+      expect(publicEvidence.id).toBeUndefined();
+      expect(publicEvidence.activityId).toBeUndefined();
+      expect(publicEvidence.lotId).toBeUndefined();
+      expect(publicEvidence.auditStatus).toBeUndefined();
+      expect(publicEvidence.uploadStatus).toBeUndefined();
+      expect(JSON.stringify(json.traceData.evidences)).not.toContain('43b9521f');
+      expect(JSON.stringify(json.traceData)).not.toContain('EXPORTACION');
     });
 
     it('GET /api/trace/:token debe responder 404 para tokens inexistentes', async () => {
@@ -2611,7 +2828,108 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(res.status).toBe(404);
     });
 
-    describe('Pasaporte Público Ampliado: Insumos, Responsables, Certificaciones y Control', () => {
+    it('GET /api/trace/:token responde 404 equivalente para un lote privado sin revelar existencia', async () => {
+      mockDb.lots[0].is_public_trace_active = false;
+      const res = await app.request(`/api/trace/${qrToken1}`);
+      expect(res.status).toBe(404);
+      const json = await res.json();
+      expect(json.ok).toBe(false);
+      expect(JSON.stringify(json)).not.toContain('LOTE-AND-001');
+    });
+
+    it('POST /api/trace/:token/feedback registra mensajes solo para pasaportes públicos activos', async () => {
+      const res = await app.request(`/api/trace/${qrToken1}/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: 'Interesado en comprar cosecha Hass' }),
+      });
+      expect(res.status).toBe(200);
+      expect(mockDb.consumerFeedback.length).toBe(1);
+      expect(mockDb.consumerFeedback[0].lot_id).toBe(lot1Id);
+    });
+
+    it('POST /api/trace/:token/feedback rechaza tokens inexistentes o pasaportes inactivos', async () => {
+      const missingRes = await app.request(`/api/trace/${crypto.randomUUID()}/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: 'Mensaje' }),
+      });
+      expect(missingRes.status).toBe(404);
+
+      mockDb.lots[0].is_public_trace_active = false;
+      const inactiveRes = await app.request(`/api/trace/${qrToken1}/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: 'Mensaje' }),
+      });
+      expect(inactiveRes.status).toBe(404);
+      expect(mockDb.consumerFeedback.length).toBe(0);
+    });
+
+    it('GET /api/trace/:token/certificate no inventa materia seca ni producción cuando no hay cosecha', async () => {
+      const res = await app.request(`/api/trace/${qrToken1}/certificate`);
+      expect(res.status).toBe(200);
+      const html = await res.text();
+      expect(html).toContain('Sin cosecha registrada');
+      expect(html).toContain('Sin producción registrada');
+      expect(html).not.toContain('>= 21.5% (Apto Exportación');
+      expect(html).not.toContain('SENASA BPA VIGENTE');
+      expect(html).not.toContain('Zutano / Criollo');
+      expect(html).not.toContain('SHA-256');
+      expect(html).not.toContain('DNI');
+      expect(html).not.toContain('Don Fortunato Quispe');
+      expect(html).toContain('Productor D. F. Q.');
+      expect(html).toContain('TRAZABILIDAD REGISTRADA');
+      expect(html).not.toContain('TRAZABILIDAD VERIFICABLE');
+    });
+
+    it('GET /api/trace/:token/certificate no expone nombre completo, HTML inyectado ni DNI del titular', async () => {
+      const user = mockDb.users.find((u) => u.id === prodUserId);
+      user.name = '<script>alert("titular")</script> Malicioso';
+
+      const res = await app.request(`/api/trace/${qrToken1}/certificate`);
+      expect(res.status).toBe(200);
+      const html = await res.text();
+      expect(html).toContain('Productor &lt;. M.');
+      expect(html).not.toContain('alert');
+      expect(html).not.toContain('titular');
+      expect(html).not.toContain('20000002');
+      expect(html).not.toContain('DNI');
+    });
+
+    it('GET /api/trace/:token/certificate publica las métricas reales de cosecha registradas', async () => {
+      mockDb.activities.push({
+        id: crypto.randomUUID(),
+        lot_id: lot1Id,
+        producer_id: producer1Id,
+        type: 'COSECHA',
+        date: getTodayLimaKey(),
+        description: 'Cosecha medida',
+        specific_data: {
+          totalKg: 2500,
+          boxCount: 250,
+          dryMatterPercentage: 22.8,
+          destiny: 'EXPORTACION',
+        },
+        is_audited: true,
+        created_at: new Date().toISOString(),
+        deleted_at: null,
+      });
+
+      const res = await app.request(`/api/trace/${qrToken1}/certificate`);
+      expect(res.status).toBe(200);
+      const html = await res.text();
+      expect(html).toContain('22.8% (Apto exportación)');
+      expect(html).toContain('2500 kg • 250 jabas');
+    });
+
+    it('GET /api/trace/:token/certificate responde 404 para tokens inexistentes', async () => {
+      const res = await app.request(`/api/trace/${crypto.randomUUID()}/certificate`);
+      expect(res.status).toBe(404);
+      expect(await res.text()).toContain('Constancia de trazabilidad no encontrada o inactiva');
+    });
+
+    describe('Pasaporte Público Ampliado: Insumos, Certificaciones y DTO Permitido', () => {
       const seedControlledActivities = () => {
         mockDb.activities.push(
           {
@@ -2681,30 +2999,33 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(sanidad.waitingPeriodDays).toBe(7);
       });
 
-      it('publica los responsables de campo con su conteo de labores', async () => {
+      it('no publica responsables de campo porque son datos internos', async () => {
         seedControlledActivities();
         const res = await app.request(`/api/trace/${qrToken1}`);
         const json = await res.json();
 
-        const responsibles = json.traceData.responsibles;
-        expect(Array.isArray(responsibles)).toBe(true);
-        const fortunato = responsibles.find((r: any) => r.name === 'Fortunato Quispe');
-        expect(fortunato).toBeDefined();
-        expect(fortunato.activityCount).toBe(2);
-        const maria = responsibles.find((r: any) => r.name === 'María Quispe');
-        expect(maria).toBeDefined();
-        expect(maria.activityCount).toBe(1);
+        expect(json.traceData.responsibles).toBeUndefined();
+        const serializedActivities = JSON.stringify(json.traceData.activities);
+        expect(serializedActivities).not.toContain('Fortunato Quispe');
+        expect(serializedActivities).not.toContain('María Quispe');
+        expect(serializedActivities).not.toContain('responsibleName');
       });
 
-      it('la línea de tiempo pública expone los metadatos de corrección de labores', async () => {
+      it('la línea de tiempo pública usa un DTO técnico sin metadatos internos de corrección', async () => {
         seedControlledActivities();
         const res = await app.request(`/api/trace/${qrToken1}`);
         const json = await res.json();
 
-        const corrected = json.traceData.activities.find((a: any) => a.correctsActivityId === 'act-corrige-001');
+        const corrected = json.traceData.activities.find((a: any) => a.type === 'RIEGO');
         expect(corrected).toBeDefined();
-        expect(corrected.correctionReason).toBe('Se corrigió la duración real del riego');
-        expect(corrected.responsibleName).toBe('María Quispe');
+        expect(corrected.summary).toContain('Riego');
+        expect(corrected.publicData.durationHours).toBe(3);
+        expect(corrected.description).toBeUndefined();
+        expect(corrected.specificData).toBeUndefined();
+        expect(corrected.correctsActivityId).toBeUndefined();
+        expect(corrected.correctionReason).toBeUndefined();
+        expect(corrected.responsibleName).toBeUndefined();
+        expect(JSON.stringify(json.traceData.activities)).not.toContain('Se corrigió la duración real');
       });
 
       it('publica el avance de certificaciones del productor sin notas internas', async () => {
@@ -2755,6 +3076,73 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(text).toContain('VARIABLE LABELS');
       expect(text).toContain('T-TEST PAIRS=VI_PRE VD_PRE WITH VI_POST VD_POST');
       expect(text).toContain('Shapiro-Wilk');
+    });
+
+    describe('GET /api/export/spss/data: Matriz CSV de investigación (RN-14)', () => {
+      const makeSession = (userId: string) => {
+        const token = crypto.randomUUID();
+        mockDb.sessions.push({
+          token,
+          user_id: userId,
+          expires_at: new Date(Date.now() + 100000).toISOString(),
+        });
+        return token;
+      };
+
+      it('exporta celdas vacías para instrumentos no aplicados en lugar de baselines ficticios', async () => {
+        const token = makeSession(adminUserId);
+        const res = await app.request('/api/export/spss/data', {
+          headers: { 'X-AGRO-Token': token },
+        });
+        expect(res.status).toBe(200);
+        const text = await res.text();
+        const row = text.trim().split('\n').find((line) => line.includes('Don Fortunato'));
+        expect(row).toBeDefined();
+
+        const columns = row!.split(',');
+        expect(columns.length).toBe(8);
+        expect(columns.slice(3)).toEqual(['', '', '', '', '']);
+        expect(text).not.toContain(',18.5,44,19,46.5,82.5');
+      });
+
+      it('neutraliza fórmulas de hoja de cálculo en nombres exportados al CSV', async () => {
+        const token = makeSession(adminUserId);
+        const user = mockDb.users.find((u) => u.id === prodUserId);
+        user.name = '=HYPERLINK("https://evil.example","x")';
+
+        const res = await app.request('/api/export/spss/data', {
+          headers: { 'X-AGRO-Token': token },
+        });
+        expect(res.status).toBe(200);
+        const text = await res.text();
+        expect(text).toContain('"\'=HYPERLINK(""https://evil.example"",""x"")"');
+        expect(text).not.toContain(',"=HYPERLINK');
+      });
+
+      it('exporta únicamente los puntajes persistidos y escapa correctamente texto CSV', async () => {
+        mockDb.researchAssessments.push({
+          id: crypto.randomUUID(),
+          producer_id: producer1Id,
+          instrument_type: 'VI_SISTEMA_QR',
+          phase: 'PRETEST',
+          responses: { q1: 4, q2: 4, q3: 4, q4: 4, q5: 4 },
+          total_score: 20,
+          evaluated_at: '2026-10-01T10:00:00.000Z',
+          evaluated_by: adminUserId,
+        });
+
+        const token = makeSession(adminUserId);
+        const res = await app.request('/api/export/spss/data', {
+          headers: { 'X-AGRO-Token': token },
+        });
+        expect(res.status).toBe(200);
+        const text = await res.text();
+        const row = text.trim().split('\n').find((line) => line.includes('Don Fortunato'));
+        expect(row).toBeDefined();
+        const columns = row!.split(',');
+        expect(columns[3]).toBe('20');
+        expect(columns.slice(4)).toEqual(['', '', '', '']);
+      });
     });
 
     describe('GET /api/export/excel/report: Reporte Excel Integral Multi-Hoja (RBAC admin)', () => {
@@ -2810,7 +3198,31 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(text).toContain('xl/worksheets/sheet8.xml');
       });
 
-      it('acepta filtros jerárquicos producerId/parcelId/lotId sin romper la generación', async () => {
+      it('acepta filtros jerárquicos y conserva las filas padre del alcance seleccionado', async () => {
+        mockDb.certificationRequirements.push({
+          id: crypto.randomUUID(),
+          producer_id: producer1Id,
+          certification_type: 'SENASA_BPA',
+          requirement: 'Registro de aplicaciones',
+          status: 'CUMPLIDO',
+          due_date: null,
+        });
+        mockDb.buyerContacts.push({
+          id: crypto.randomUUID(),
+          producer_id: producer1Id,
+          lot_id: lot1Id,
+          company_name: 'Exportadora Andes',
+          contact_name: 'Comprador Demo',
+          phone: '999000111',
+          email: 'compras@example.com',
+          country: 'Perú',
+          channel: 'EMAIL',
+          origin: 'QR_PUBLICO',
+          status: 'OPORTUNIDAD',
+          contact_date: getTodayLimaKey(),
+          notes: 'Contacto de prueba',
+        });
+
         const token = makeSession(adminUserId);
         const res = await app.request(
           `/api/export/excel/report?producerId=${producer1Id}&parcelId=${parcel1Id}&lotId=${lot1Id}`,
@@ -2820,6 +3232,14 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         const bytes = new Uint8Array(await res.arrayBuffer());
         expect(bytes[0]).toBe(0x50);
         expect(bytes[1]).toBe(0x4b);
+
+        const entries = extractStoredZipTextEntries(bytes);
+        expect(entries['xl/worksheets/sheet1.xml']).toContain('Don Fortunato');
+        expect(entries['xl/worksheets/sheet2.xml']).toContain('Parcela Los Paltos');
+        expect(entries['xl/worksheets/sheet3.xml']).toContain('LOTE-AND-001');
+        expect(entries['xl/worksheets/sheet6.xml']).toContain('Registro de aplicaciones');
+        expect(entries['xl/worksheets/sheet7.xml']).toContain('Exportadora Andes');
+        expect(entries['xl/worksheets/sheet8.xml']).toContain('Don Fortunato');
       });
 
       it('el reporte con datos sembrados incluye al productor en la hoja Productores', async () => {
@@ -5697,7 +6117,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(actResult.errorCode).toBe('DUPLICATE_QR');
       });
 
-      it('crea exitosamente el lote preservando el qrToken del cliente y asignando producer_id de la parcela', async () => {
+      it('crea exitosamente el lote como privado, preservando qrToken y asignando producer_id de la parcela', async () => {
         const actionId = crypto.randomUUID();
         const clientQr = crypto.randomUUID();
 
@@ -5721,7 +6141,6 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
                   yearPlanted: 2022,
                   areaM2: 8000,
                   qrToken: clientQr,
-                  isPublicTraceActive: true,
                   status: 'ACTIVO',
                 },
               },
@@ -5739,6 +6158,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(createdLot.code).toBe('LOTE-AND-110');
         expect(createdLot.qr_token).toBe(clientQr);
         expect(createdLot.producer_id).toBe(activeProducerId);
+        expect(createdLot.is_public_trace_active).toBe(false);
       });
     });
 

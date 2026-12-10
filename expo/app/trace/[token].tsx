@@ -33,48 +33,23 @@ import { CalligraphRNText as Text } from '../../src/components/ui';
 import { useToast } from '../../src/context/ToastContext';
 import type { ActivityType, Evidence } from '../../../packages/contracts/src';
 
-const DON_FORTUNATO_AVATAR =
-  'https://lh3.googleusercontent.com/aida/AEtjO1WxLk_6jBkzbPkAqjaqo6revmqbLzTMyNwewpWw6BsDRobMr-LDcX0Agd_RZ-ltaAsVYv1wbKH6yWhjW2rbz1jYrQdVgPki_GC_Yu9K__Lkni24VOxwyvNH-o6AiBINXhY3BqX85LfeJgv0CPFZuEdQw2pq6ux1eBYY5ED0xgg4SvcuKwEKWwmKMt3T76kDO0MPTNu50VuVSWtmZnMW9369Sf754YMUuOC1cOWbYycqPQkQI-xcfElxLLo';
-
-const SAMPLE_AVOCADO_IMG =
-  'https://lh3.googleusercontent.com/aida/AEtjO1WZ1H0wNyvGoI8K3ZOkAc4r583aM-dXgrIOla-ZS3PM0yaZxzL7KMfdgkgdHEFSBlx-OqPkWborkMses-6kJYf48DCWQEMFfdRF3MAI8zLgo1zlpuvfDswlqaqrci3KnBBvgqV51ZljmnlteVnAmhSjeR8irIo2ctktNoWFCOsixIj1hTNJe-kav256i1CdIFZAUjcMs6WmCIQR-G3R04GOFQgXNHb6wj2b3UKAd3435chmQ7bifFPo02g';
-
-const SAMPLE_DRIP_IMG =
-  'https://lh3.googleusercontent.com/aida/AEtjO1X68bNUqe2PFO-Wf0ZPTDdaXuVJ5-JYKjPkjWldEUj9qGNODNvSkscilO11a6PTPa8bkdFHfmDkMDqpT3zbJ6MAvtVqG-qwTjMUiwOBdk8h2Cxomsa-ndQ7DapQomkhNaBl9hTM2PTq956G0TflsLZDGocwi_dRurq1ikSsiJWPxSghpjRoFDQ0EYzJhfuSP8Bll4AZwJ8_YepFGv54r5BztDJgLbW2VvOIvveLMj-N4g-qAICFY2YdWG4';
+const MISSING_VALUE = 'Sin registro';
 
 interface TraceActivity {
-  id?: string;
   type?: string;
   date?: string;
-  time?: string;
-  title?: string;
-  description?: string;
-  auditor?: string;
-  metricsBadge?: string;
-  specificData?: Record<string, any>;
-  isAudited?: boolean;
-  scheduledDate?: string;
-  responsibleName?: string;
-  repetitionOfActivityId?: string;
-  correctsActivityId?: string;
-  correctionReason?: string;
+  summary?: string;
+  publicData?: Record<string, any>;
 }
 
 interface TraceEvidence {
-  id?: string;
-  activityId?: string;
-  type?: string;
   remoteUrl?: string | null;
   caption?: string;
   capturedAt?: string;
-  gps?: { lat?: number; lng?: number } | string;
-  auditStatus?: 'APROBADO' | 'RECHAZADO' | 'PENDING';
-  uploadStatus?: 'UPLOADED' | 'FAILED' | 'PENDING';
 }
 
 interface TraceData {
   lot?: {
-    id?: string;
     code?: string;
     areaM2?: number;
     qrToken?: string;
@@ -94,13 +69,9 @@ interface TraceData {
     region?: string;
   };
   producer?: {
-    name?: string;
-    fullName?: string;
     nameInitials?: string;
-    bpaCode?: string;
     community?: string;
     sector?: string;
-    dni?: string;
   };
   inputs?: Array<{
     date: string;
@@ -111,7 +82,6 @@ interface TraceData {
     activeIngredient?: string;
     waitingPeriodDays?: number;
   }>;
-  responsibles?: Array<{ name: string; activityCount: number }>;
   certifications?: Array<{ certificationType: string; total: number; completed: number }>;
   lastUpdate?: string | null;
   metrics?: {
@@ -121,7 +91,6 @@ interface TraceData {
     totalEvidences?: number;
     cratesCount?: number;
     totalKg?: number;
-    sanitarySafe?: boolean;
   };
   activities?: TraceActivity[];
   evidences?: TraceEvidence[];
@@ -132,7 +101,7 @@ function getLaborIconName(type?: string): SemanticIconName {
 }
 
 function formatShortDate(dateStr?: string): string {
-  if (!dateStr) return '17 sep 2026';
+  if (!dateStr) return 'Sin fecha';
   const clean = dateStr.includes('T') ? dateStr : `${dateStr}T12:00:00Z`;
   const parsed = new Date(clean);
   if (isNaN(parsed.getTime())) return dateStr;
@@ -145,9 +114,9 @@ function formatShortDate(dateStr?: string): string {
     .replace('.', '');
 }
 
-function formatCleanText(raw?: string, fallback = 'Goteo'): string {
-  const val = (raw || fallback).trim();
-  if (!val) return fallback;
+function formatCleanText(raw?: string, fallback = MISSING_VALUE): string {
+  if (!raw || !raw.trim()) return fallback;
+  const val = raw.trim();
   return val
     .toLowerCase()
     .split(/[_\s]+/)
@@ -163,6 +132,7 @@ export default function PublicTraceScreen() {
 
   const [loading, setLoading] = useState(true);
   const [traceData, setTraceData] = useState<TraceData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [inspectModalVisible, setInspectModalVisible] = useState(false);
   const [inspectEvidence, setInspectEvidence] = useState<Evidence | null>(null);
 
@@ -185,14 +155,17 @@ export default function PublicTraceScreen() {
           setLoading(false);
           if (res.ok && res.data?.traceData) {
             setTraceData(res.data.traceData);
+            setLoadError(null);
           } else {
-            setTraceData(getCanonicalTraceData(String(token)));
+            setTraceData(null);
+            setLoadError(res.error || 'Ficha de trazabilidad no encontrada o inactiva');
           }
         }
       } catch {
         if (isMounted) {
           setLoading(false);
-          setTraceData(getCanonicalTraceData(String(token)));
+          setTraceData(null);
+          setLoadError('No se pudo consultar la trazabilidad del lote');
         }
       }
     })();
@@ -202,120 +175,31 @@ export default function PublicTraceScreen() {
     };
   }, [token]);
 
-  function getCanonicalTraceData(qrToken: string): TraceData {
-    return {
-      lot: {
-        id: 'e0000000-0000-4000-8000-000000000001',
-        code: 'LOTE-AND-001',
-        qrToken,
-        variety: 'HASS',
-        rootstock: 'Zutano',
-        treeCount: 320,
-        yearPlanted: 2021,
-        areaM2: 5000,
-        status: 'ACTIVO',
-      },
-      parcel: {
-        name: 'Parcela Chuspi Alta',
-        latitude: -13.5823,
-        longitude: -73.3541,
-        altitudeMsnm: 2850,
-        irrigationType: 'Goteo tecnificado',
-        valley: 'Valle de Andarapa, Andahuaylas',
-        region: 'Apurímac, Perú',
-      },
-      producer: {
-        fullName: 'Don Fortunato Quispe Condori',
-        nameInitials: 'D. F. Q. C.',
-        dni: '20000002',
-        bpaCode: 'BPA-AND-2026-004',
-        community: 'Huancas',
-        sector: 'Chuspi',
-      },
-      metrics: {
-        maxDryMatterPercentage: 23.4,
-        meetsExportStandard: true,
-        cratesCount: 28,
-        totalKg: 560,
-        sanitarySafe: true,
-        totalActivities: 3,
-        totalEvidences: 2,
-      },
-      activities: [
-        {
-          id: 'act-1',
-          type: 'COSECHA',
-          date: '2026-09-17',
-          title: 'Cosecha de Lote Hass',
-          description: 'Selección manual calibrada en campo.',
-          auditor: 'Don Fortunato Quispe Condori',
-          metricsBadge: '23.4% MS · 28 jabas',
-          isAudited: true,
-        },
-        {
-          id: 'act-2',
-          type: 'PODA',
-          date: '2026-09-04',
-          title: 'Poda de Mantenimiento',
-          description: 'Apertura de copa para aireación solar.',
-          auditor: 'Don Fortunato Quispe Condori',
-          metricsBadge: 'Poda sanitaria',
-          isAudited: true,
-        },
-        {
-          id: 'act-3',
-          type: 'RIEGO',
-          date: '2026-08-25',
-          title: 'Riego Tecnificado por Goteo',
-          description: 'Aplicación de lámina controlada de manantial.',
-          auditor: 'Don Fortunato Quispe Condori',
-          metricsBadge: '2.5 h de riego',
-          isAudited: true,
-        },
-      ],
-      evidences: [
-        {
-          id: 'ev-1',
-          caption: 'Cosecha manual y selección de palto Hass',
-          remoteUrl: SAMPLE_AVOCADO_IMG,
-          capturedAt: '2026-09-17T07:45:00Z',
-          auditStatus: 'APROBADO',
-          uploadStatus: 'UPLOADED',
-        },
-        {
-          id: 'ev-2',
-          caption: 'Líneas de riego por goteo en parcela',
-          remoteUrl: SAMPLE_DRIP_IMG,
-          capturedAt: '2026-08-25T08:30:00Z',
-          auditStatus: 'APROBADO',
-          uploadStatus: 'UPLOADED',
-        },
-      ],
-    };
-  }
+  const { lot, parcel, producer, metrics, activities, evidences, inputs, certifications, lastUpdate } = traceData || {};
 
-  const { lot, parcel, producer, metrics, activities, evidences, inputs, responsibles, certifications, lastUpdate } = traceData || {};
-
-  const dryMatter = useMemo(() => {
-    if (metrics?.maxDryMatterPercentage && metrics.maxDryMatterPercentage > 0) {
+  const dryMatter = useMemo<number | null>(() => {
+    if (
+      typeof metrics?.maxDryMatterPercentage === 'number' &&
+      metrics.maxDryMatterPercentage > 0
+    ) {
       return metrics.maxDryMatterPercentage;
     }
     const harvestWithDm = activities?.find(
-      (a) =>
-        a.type === 'COSECHA' &&
-        (a.specificData?.dryMatterPercentage || a.metricsBadge?.includes('%'))
+      (a) => a.type === 'COSECHA' && a.publicData?.dryMatterPercentage
     );
-    if (harvestWithDm?.specificData?.dryMatterPercentage) {
-      return Number(harvestWithDm.specificData.dryMatterPercentage);
+    if (harvestWithDm?.publicData?.dryMatterPercentage) {
+      const parsed = Number(harvestWithDm.publicData.dryMatterPercentage);
+      return Number.isFinite(parsed) ? parsed : null;
     }
-    return 23.4;
+    return null;
   }, [metrics?.maxDryMatterPercentage, activities]);
 
-  const isExportReady = dryMatter >= 21.5;
-  const areaHa = ((lot?.areaM2 || 5000) / 10000).toFixed(2);
+  const hasDryMatter = dryMatter !== null;
+  const isExportReady = hasDryMatter && dryMatter >= 21.5;
+  const areaHa = typeof lot?.areaM2 === 'number' ? (lot.areaM2 / 10000).toFixed(2) : null;
   const onPrimaryText = colors.onPrimary || colors.textInverse;
 
-  const qrTokenResolved = lot?.qrToken || String(token || '55555555-5555-4555-8555-555555555555');
+  const qrTokenResolved = lot?.qrToken || String(token || '');
   const traceUrl = useMemo(() => {
     if (typeof window !== 'undefined' && window.location?.origin) {
       return `${window.location.origin}/trace/${qrTokenResolved}`;
@@ -324,51 +208,41 @@ export default function PublicTraceScreen() {
   }, [qrTokenResolved]);
 
   const harvestDate = useMemo(() => {
-    const harvestAct = activities?.find((a) => a.type === 'COSECHA');
-    return formatShortDate(harvestAct?.date || '2026-09-17');
+    const harvestAct = [...(activities || [])].reverse().find((a) => a.type === 'COSECHA');
+    return harvestAct?.date ? formatShortDate(harvestAct.date) : 'Sin cosecha registrada';
   }, [activities]);
 
-  const displayEvidences = useMemo<TraceEvidence[]>(() => {
-    if (evidences && evidences.length > 0) {
-      return evidences;
-    }
-    return [
-      {
-        id: 'ev-canon-1',
-        caption: 'Cosecha manual y selección de palto Hass',
-        remoteUrl: SAMPLE_AVOCADO_IMG,
-        capturedAt: '2026-09-17T07:45:00Z',
-        auditStatus: 'APROBADO' as const,
-        uploadStatus: 'UPLOADED' as const,
-      },
-      {
-        id: 'ev-canon-2',
-        caption: 'Líneas de riego por goteo en parcela',
-        remoteUrl: SAMPLE_DRIP_IMG,
-        capturedAt: '2026-08-25T08:30:00Z',
-        auditStatus: 'APROBADO' as const,
-        uploadStatus: 'UPLOADED' as const,
-      },
-    ];
-  }, [evidences]);
+  const displayEvidences = useMemo<TraceEvidence[]>(() => evidences || [], [evidences]);
+  const lotCode = lot?.code || MISSING_VALUE;
+  const parcelName = parcel?.name || MISSING_VALUE;
+  const producerDisplayName = producer?.nameInitials
+    ? `Productor ${producer.nameInitials}`
+    : 'Productor no registrado';
+  const totalHarvestKg = typeof metrics?.totalKg === 'number' ? metrics.totalKg : 0;
+  const totalCrates = typeof metrics?.cratesCount === 'number' ? metrics.cratesCount : 0;
+  const hasHarvestActivity = Boolean(activities?.some((activity) => activity.type === 'COSECHA'));
+  const hasPublicCoordinates =
+    typeof parcel?.latitude === 'number' && typeof parcel?.longitude === 'number';
 
   const handleDownloadCertificate = () => {
     const certUrl = `${getBaseApiUrl()}/api/trace/${token}/certificate`;
     if (typeof window !== 'undefined') {
       window.open(certUrl, '_blank');
       toast.success(
-        'Certificado Fitosanitario',
-        'Abriendo certificado oficial del lote emitido por AGRONEX.'
+        'Constancia de Trazabilidad',
+        'Abriendo constancia operativa del lote emitida por AGRONEX.'
       );
     } else {
-      toast.info('Certificado Fitosanitario', certUrl);
+      toast.info('Constancia de Trazabilidad', certUrl);
     }
   };
 
   const handleOpenGoogleMaps = () => {
-    const lat = parcel?.latitude ?? -13.5823;
-    const lng = parcel?.longitude ?? -73.3541;
-    const mapUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+    if (typeof parcel?.latitude !== 'number' || typeof parcel?.longitude !== 'number') {
+      toast.info('Ubicación no registrada', 'Este lote aún no tiene coordenadas GPS públicas.');
+      return;
+    }
+    const mapUrl = `https://www.google.com/maps/search/?api=1&query=${parcel.latitude},${parcel.longitude}`;
     if (typeof window !== 'undefined') {
       window.open(mapUrl, '_blank');
     }
@@ -393,17 +267,14 @@ export default function PublicTraceScreen() {
 
   const handleOpenEvidence = (ev: TraceEvidence) => {
     setInspectEvidence({
-      id: ev.id || crypto.randomUUID(),
-      activityId: ev.activityId || 'trace-act',
-      lotId: lot?.id || '1',
+      id: 'public-evidence',
+      activityId: 'public-activity',
+      lotId: lot?.code || token || 'public-lot',
       remoteUrl: ev.remoteUrl || undefined,
       caption: ev.caption,
-      capturedAt: ev.capturedAt || new Date().toISOString(),
-      auditStatus:
-        ev.auditStatus === 'APROBADO' || ev.auditStatus === 'RECHAZADO'
-          ? ev.auditStatus
-          : undefined,
-      uploadStatus: ev.uploadStatus || 'UPLOADED',
+      capturedAt: ev.capturedAt || '',
+      auditStatus: 'APROBADO',
+      uploadStatus: 'UPLOADED',
     });
     setInspectModalVisible(true);
   };
@@ -475,6 +346,45 @@ export default function PublicTraceScreen() {
     );
   }
 
+  if (!traceData) {
+    return (
+      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        <View
+          style={[
+            styles.mainHeader,
+            { backgroundColor: colors.surface, borderBottomColor: colors.border },
+          ]}
+        >
+          <View style={styles.mainHeaderInner}>
+            <AgronexLogo
+              variant="horizontal"
+              theme={isDark ? 'dark' : 'light'}
+              height={24}
+              showTagline={false}
+            />
+          </View>
+        </View>
+        <View style={styles.errorPageCenter}>
+          <View
+            style={[
+              styles.sheetCard,
+              styles.errorCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <Icon name="shield" size={30} color={colors.warning} />
+            <Text style={[styles.errorTitle, { color: colors.text }]}>
+              Ficha de trazabilidad no disponible
+            </Text>
+            <Text style={[styles.errorMessage, { color: colors.textSecondary }]}>
+              {loadError || 'El código QR no corresponde a un lote público activo.'}
+            </Text>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {/* CABECERA COMPACTA DE 1 SOLA LÍNEA SIN TEXTOS CORTADOS */}
@@ -501,7 +411,7 @@ export default function PublicTraceScreen() {
                 {isDesktop ? 'Pasaporte de Trazabilidad' : 'Trazabilidad'}
               </Text>
               <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>
-                {lot?.code || 'LOTE-AND-001'}
+                {lotCode}
               </Text>
             </View>
           </View>
@@ -561,12 +471,12 @@ export default function PublicTraceScreen() {
                 Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
               ]}
               accessibilityRole="button"
-              accessibilityLabel="Descargar Certificado Fitosanitario en PDF"
+              accessibilityLabel="Abrir constancia de trazabilidad imprimible"
               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             >
               <Icon name="download" size={14} color={onPrimaryText} />
               <Text style={[styles.downloadPdfButtonText, { color: onPrimaryText }]}>
-                {isDesktop ? 'Certificado PDF' : 'PDF'}
+                Constancia
               </Text>
             </Pressable>
           </View>
@@ -595,15 +505,21 @@ export default function PublicTraceScreen() {
                     </Text>
 
                     <Badge
-                      variant={isExportReady ? 'success' : 'warning'}
+                      variant={!hasDryMatter ? 'neutral' : isExportReady ? 'success' : 'warning'}
                       size="sm"
-                      iconName={isExportReady ? 'check_circle' : 'clock'}
-                      label={isExportReady ? 'Apto Exportación' : 'Mercado Nacional'}
+                      iconName={!hasDryMatter ? 'clock' : isExportReady ? 'check_circle' : 'clock'}
+                      label={
+                        !hasDryMatter
+                          ? 'Sin cosecha registrada'
+                          : isExportReady
+                          ? 'Apto Exportación'
+                          : 'Mercado Nacional'
+                      }
                     />
                   </View>
 
                   <Text style={[styles.sheetMainTitle, { color: colors.text }]}>
-                    {lot?.code || 'LOTE-AND-001'} · {parcel?.name || 'Parcela Chuspi Alta'}
+                    {lotCode} · {parcelName}
                   </Text>
                 </View>
 
@@ -630,10 +546,16 @@ export default function PublicTraceScreen() {
                     <Text
                       style={[
                         styles.kpiNumber,
-                        { color: isExportReady ? colors.primary : colors.warning },
+                        {
+                          color: !hasDryMatter
+                            ? colors.textSecondary
+                            : isExportReady
+                            ? colors.primary
+                            : colors.warning,
+                        },
                       ]}
                     >
-                      {dryMatter}%
+                      {hasDryMatter ? `${dryMatter}%` : 'Sin datos'}
                     </Text>
                     <Text style={[styles.kpiMicroSub, { color: colors.textSecondary }]}>
                       Norma RN-03
@@ -651,22 +573,22 @@ export default function PublicTraceScreen() {
                       Cosecha
                     </Text>
                     <Text style={[styles.kpiNumber, { color: colors.text }]}>
-                      {metrics?.totalKg || 560} kg
+                      {hasHarvestActivity ? `${totalHarvestKg} kg` : 'Sin datos'}
                     </Text>
                     <Text style={[styles.kpiMicroSub, { color: colors.textSecondary }]}>
-                      {metrics?.cratesCount || 28} jabas
+                      {hasHarvestActivity ? `${totalCrates} jabas` : 'Sin cosecha'}
                     </Text>
                   </View>
 
                   <View style={styles.kpiCell}>
                     <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>
-                      Sanidad
+                      Registros
                     </Text>
                     <Text style={[styles.kpiNumber, { color: colors.primary }]}>
-                      SENASA
+                      {metrics?.totalActivities ?? (activities || []).length}
                     </Text>
                     <Text style={[styles.kpiMicroSub, { color: colors.textSecondary }]}>
-                      BPA Aprobado
+                      {metrics?.totalEvidences ?? displayEvidences.length} evidencias
                     </Text>
                   </View>
                 </View>
@@ -679,20 +601,23 @@ export default function PublicTraceScreen() {
                   ]}
                 >
                   <UserAvatar
-                    uri={DON_FORTUNATO_AVATAR}
                     size={40}
                     borderRadius={Radius.sm}
                     role="productor"
-                    name={producer?.fullName || 'Don Fortunato Quispe'}
+                    name={producerDisplayName}
                     showOnlinePip={false}
                   />
                   <View style={styles.producerTextCol}>
                     <Text style={[styles.producerName, { color: colors.text }]}>
-                      {producer?.fullName || 'Don Fortunato Quispe Condori'}
+                      {producerDisplayName}
                     </Text>
                     <Text style={[styles.producerMeta, { color: colors.textSecondary }]}>
-                      Sector {producer?.sector || 'Chuspi'}, {producer?.community || 'Huancas'} ·{' '}
-                      {producer?.bpaCode || 'BPA-AND-2026-004'}
+                      {[
+                        producer?.sector ? `Sector ${producer.sector}` : null,
+                        producer?.community || null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || 'Ubicación no registrada'}
                     </Text>
                   </View>
                 </View>
@@ -719,7 +644,7 @@ export default function PublicTraceScreen() {
                         Portainjerto
                       </Text>
                       <Text style={[styles.specValue, { color: colors.text }]}>
-                        {formatCleanText(lot?.rootstock, 'Zutano')}
+                        {formatCleanText(lot?.rootstock)}
                       </Text>
                     </View>
                     <View
@@ -733,7 +658,7 @@ export default function PublicTraceScreen() {
                         Superficie
                       </Text>
                       <Text style={[styles.specValue, { color: colors.text }]}>
-                        {areaHa} ha
+                        {areaHa ? `${areaHa} ha` : MISSING_VALUE}
                       </Text>
                     </View>
                     <View style={styles.specCell}>
@@ -741,7 +666,7 @@ export default function PublicTraceScreen() {
                         Altitud RN-04
                       </Text>
                       <Text style={[styles.specValue, { color: colors.primary }]}>
-                        {parcel?.altitudeMsnm || 2850} msnm
+                        {typeof parcel?.altitudeMsnm === 'number' ? `${parcel.altitudeMsnm} msnm` : MISSING_VALUE}
                       </Text>
                     </View>
                   </View>
@@ -758,7 +683,7 @@ export default function PublicTraceScreen() {
                         Plantación
                       </Text>
                       <Text style={[styles.specValue, { color: colors.text }]}>
-                        {lot?.treeCount || 320} plantas
+                        {typeof lot?.treeCount === 'number' ? `${lot.treeCount} plantas` : MISSING_VALUE}
                       </Text>
                     </View>
                     <View
@@ -780,7 +705,7 @@ export default function PublicTraceScreen() {
                         Riego
                       </Text>
                       <Text style={[styles.specValue, { color: colors.text }]}>
-                        {formatCleanText(parcel?.irrigationType, 'Goteo')}
+                        {formatCleanText(parcel?.irrigationType)}
                       </Text>
                     </View>
                   </View>
@@ -790,7 +715,7 @@ export default function PublicTraceScreen() {
                 <View style={styles.sanitaryFooterLine}>
                   <Icon name="shield_check" size={14} color={colors.primary} />
                   <Text style={[styles.sanitaryFooterText, { color: colors.textSecondary }]}>
-                    Inocuidad verificada · Libre de plagas cuarentenarias
+                    Información limitada a labores sincronizadas y evidencias aprobadas
                   </Text>
                 </View>
               </View>
@@ -827,7 +752,7 @@ export default function PublicTraceScreen() {
                       Pasaporte QR (RN-01)
                     </Text>
                     <Text style={[styles.qrMetaSub, { color: colors.textSecondary }]}>
-                      Verificación oficial del lote.
+                      Enlace público permanente del lote.
                     </Text>
 
                     <View style={styles.qrButtonsRow}>
@@ -948,22 +873,37 @@ export default function PublicTraceScreen() {
                ============================================================== */}
             <View style={[styles.column, isDesktop && styles.columnDesktop]}>
               {/* BLOQUE 3: MAPA GPS INTERACTIVO DEL LOTE (SATELITAL + CATASTRO) */}
-              <LotGpsMapCard
-                lotCode={lot?.code || 'LOTE-AND-001'}
-                parcelName={parcel?.name || 'Parcela Chuspi Alta'}
-                sectorName={producer?.sector || 'Chuspi'}
-                latitude={parcel?.latitude ?? -13.5823}
-                longitude={parcel?.longitude ?? -73.3541}
-                altitudeMsnm={parcel?.altitudeMsnm ?? 2850}
-                areaM2={lot?.areaM2 ?? 5000}
-                treeCount={lot?.treeCount ?? 320}
-                variety={lot?.variety ?? 'HASS'}
-                isOnline={true}
-                testID="public-trace-lot-gps-map-card"
-              />
+              {hasPublicCoordinates ? (
+                <LotGpsMapCard
+                  lotCode={lotCode}
+                  parcelName={parcelName}
+                  sectorName={producer?.sector || MISSING_VALUE}
+                  latitude={parcel?.latitude}
+                  longitude={parcel?.longitude}
+                  altitudeMsnm={parcel?.altitudeMsnm}
+                  areaM2={lot?.areaM2}
+                  treeCount={lot?.treeCount}
+                  variety={lot?.variety || MISSING_VALUE}
+                  isOnline={true}
+                  testID="public-trace-lot-gps-map-card"
+                />
+              ) : (
+                <View
+                  style={[
+                    styles.sheetCard,
+                    styles.emptyStateCard,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  <Icon name="map-pin" size={22} color={colors.textMuted} />
+                  <Text style={[styles.emptyStateText, { color: colors.textSecondary }]}>
+                    Este lote aún no publica coordenadas GPS verificables.
+                  </Text>
+                </View>
+              )}
 
               {/* BLOQUE 3B: INSUMOS APLICADOS, RESPONSABLES Y ACTUALIZACION DEL PASAPORTE */}
-              {((inputs && inputs.length > 0) || (responsibles && responsibles.length > 0) || lastUpdate || (certifications && certifications.length > 0)) && (
+              {((inputs && inputs.length > 0) || lastUpdate || (certifications && certifications.length > 0)) && (
                 <View
                   style={[
                     styles.sheetCard,
@@ -995,33 +935,6 @@ export default function PublicTraceScreen() {
                           </Text>
                         </View>
                       ))}
-                    </View>
-                  ) : null}
-
-                  {responsibles && responsibles.length > 0 ? (
-                    <View style={[styles.traceExtraSection, { borderTopColor: colors.border }]}>
-                      <View style={styles.traceExtraHeaderRow}>
-                        <Icon name="users" size={14} color={colors.primary} />
-                        <Text style={[styles.traceExtraTitle, { color: colors.text }]}>
-                          Responsables de Campo
-                        </Text>
-                      </View>
-                      <View style={styles.traceExtraChipsRow}>
-                        {responsibles.map((r, idx) => (
-                          <View
-                            key={`resp-${idx}`}
-                            style={[
-                              styles.traceExtraChip,
-                              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-                            ]}
-                          >
-                            <Icon name="user" size={11} color={colors.textSecondary} />
-                            <Text style={[styles.traceExtraChipText, { color: colors.text }]}>
-                              {r.name} ({r.activityCount})
-                            </Text>
-                          </View>
-                        ))}
-                      </View>
                     </View>
                   ) : null}
 
@@ -1084,10 +997,11 @@ export default function PublicTraceScreen() {
                 </View>
 
                 {/* Grilla Simétrica de 2 Fotos Compactas */}
+                {displayEvidences.length > 0 ? (
                 <View style={styles.evidenceRowGrid}>
                   {displayEvidences.map((ev: TraceEvidence, idx: number) => (
                     <Pressable
-                      key={ev.id || idx}
+                      key={idx}
                       style={({ pressed, hovered }: any) => [
                         styles.evidenceCompactTile,
                         {
@@ -1136,8 +1050,17 @@ export default function PublicTraceScreen() {
                     </Pressable>
                   ))}
                 </View>
+                ) : (
+                  <View style={styles.emptyStateCard}>
+                    <Icon name="image" size={22} color={colors.textMuted} />
+                    <Text style={[styles.emptyStateText, { color: colors.textSecondary }]}>
+                      Aún no hay evidencias públicas aprobadas para este lote.
+                    </Text>
+                  </View>
+                )}
 
                 {/* Lista Limpia de Labores con Divisores Finos (Sin Cajas Anidadas ni Cortes) */}
+                {(activities || []).length > 0 ? (
                 <View style={[styles.cleanTimelineList, { borderTopColor: colors.border }]}>
                   {(activities || []).map((act: TraceActivity, idx: number) => {
                     const isHarvest = act.type === 'COSECHA';
@@ -1146,7 +1069,7 @@ export default function PublicTraceScreen() {
 
                     return (
                       <View
-                        key={act.id || idx}
+                        key={`${act.type || 'labor'}-${act.date || 'sin-fecha'}-${idx}`}
                         style={[
                           styles.cleanTimelineRow,
                           !isLast && {
@@ -1177,9 +1100,7 @@ export default function PublicTraceScreen() {
 
                         <View style={styles.cleanTimelineCenter}>
                           <Text style={[styles.cleanTimelineTitle, { color: colors.text }]}>
-                            {act.title || formatCleanText(act.type, 'Labor Agrícola')}
-                            {act.correctsActivityId ? ' (Corrección)' : ''}
-                            {act.repetitionOfActivityId ? ' (Repetición)' : ''}
+                            {formatCleanText(act.type, 'Labor Agrícola')}
                           </Text>
                           <Text
                             style={[
@@ -1187,19 +1108,8 @@ export default function PublicTraceScreen() {
                               { color: colors.textSecondary },
                             ]}
                           >
-                            {act.metricsBadge || act.description || 'Labor verificada en campo'}
-                            {act.responsibleName ? ` · Resp: ${act.responsibleName}` : ''}
+                            {act.summary || 'Labor registrada en campo'}
                           </Text>
-                          {act.scheduledDate && act.date && act.date > act.scheduledDate ? (
-                            <Text
-                              style={[
-                                styles.cleanTimelineSubtitle,
-                                { color: colors.warning },
-                              ]}
-                            >
-                              {`Ejecutada con retraso (programada: ${formatShortDate(act.scheduledDate)})`}
-                            </Text>
-                          ) : null}
                         </View>
 
                         <Text
@@ -1214,6 +1124,14 @@ export default function PublicTraceScreen() {
                     );
                   })}
                 </View>
+                ) : (
+                  <View style={[styles.emptyStateCard, { borderTopColor: colors.border }]}>
+                    <Icon name="activity" size={22} color={colors.textMuted} />
+                    <Text style={[styles.emptyStateText, { color: colors.textSecondary }]}>
+                      Aún no hay labores sincronizadas para publicación.
+                    </Text>
+                  </View>
+                )}
               </View>
             </View>
           </View>
@@ -1224,7 +1142,8 @@ export default function PublicTraceScreen() {
       <EvidenceInspectModal
         visible={inspectModalVisible}
         evidence={inspectEvidence}
-        lotCode={lot?.code || 'LOTE-AND-001'}
+        lotCode={lotCode}
+        publicMode
         onClose={() => setInspectModalVisible(false)}
       />
     </View>
@@ -1232,6 +1151,44 @@ export default function PublicTraceScreen() {
 }
 
 const styles = StyleSheet.create({
+  errorPageCenter: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.md,
+  },
+  errorCard: {
+    width: '100%',
+    maxWidth: 460,
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 28,
+  },
+  errorTitle: {
+    fontFamily: Fonts.heading,
+    fontSize: 18,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  errorMessage: {
+    fontFamily: Fonts.body,
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+  },
+  emptyStateCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 24,
+    paddingHorizontal: 16,
+  },
+  emptyStateText: {
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
   traceExtraSection: {
     paddingVertical: 10,
     paddingHorizontal: 14,

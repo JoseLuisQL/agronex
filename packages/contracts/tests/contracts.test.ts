@@ -81,6 +81,28 @@ describe('FASE 1: Contratos y Reglas de Negocio Agronómico (Andarapa)', () => {
       expect(res.success).toBe(true);
     });
 
+    it('debe crear lotes como privados por defecto hasta confirmar autorización de publicación', () => {
+      const validLot = {
+        id: dummyLotId,
+        parcelId: dummyParcelId,
+        producerId: dummyProducerId,
+        code: 'LOTE-AND-001',
+        variety: 'HASS',
+        rootstock: 'Topa Topa',
+        treeCount: 150,
+        yearPlanted: 2020,
+        areaM2: 5000,
+        qrToken: dummyQrToken,
+        status: 'ACTIVO',
+        createdAt: new Date().toISOString(),
+      };
+      const res = LotSchema.safeParse(validLot);
+      expect(res.success).toBe(true);
+      if (res.success) {
+        expect(res.data.isPublicTraceActive).toBe(false);
+      }
+    });
+
     it('debe rechazar códigos de lote con formatos inválidos', () => {
       const invalidLot = {
         id: dummyLotId,
@@ -228,6 +250,7 @@ describe('FASE 1: Contratos y Reglas de Negocio Agronómico (Andarapa)', () => {
       const snap1 = applyOutbox(initialSnapshot, [actionWithQr], mockUser);
       expect(snap1.lots.length).toBe(1);
       expect(snap1.lots[0].qrToken).toBe(clientQr);
+      expect(snap1.lots[0].isPublicTraceActive).toBe(false);
 
       const actionWithoutQr: ClientAction = {
         id: '23232323-4545-4646-8787-898989898989',
@@ -248,6 +271,7 @@ describe('FASE 1: Contratos y Reglas de Negocio Agronómico (Andarapa)', () => {
       const snap2 = applyOutbox(initialSnapshot, [actionWithoutQr], mockUser);
       expect(snap2.lots.length).toBe(1);
       expect(snap2.lots[0].qrToken).toBe('temp-qr-23232323-4545-4646-8787-898989898989');
+      expect(snap2.lots[0].isPublicTraceActive).toBe(false);
     });
   });
 

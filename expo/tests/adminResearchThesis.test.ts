@@ -1,23 +1,16 @@
 // expo/tests/adminResearchThesis.test.ts
 // Pruebas Unitarias del Modulo de Investigacion Cientifica (VAL-ADMIN-005, VAL-CROSS-002, VAL-CROSS-003)
-// Verificacion formal de:
-// 1. Matriz Cuasi-Experimental N=14 con Pretest, Posttest y SUS (VAL-ADMIN-005)
-// 2. Calculo de t de Student Pareada, Significancia Estadistica y Confirmacion de Hipotesis
-// 3. Descarga de Sintaxis IBM SPSS (.sps) y Matriz de Datos (.csv)
-// 4. Modal de Evaluacion AssessmentModal y Escalas Likert de Radio Buttons
-// 5. Prohibicion estricta de Emojis y Em-Dashes (VAL-CROSS-002)
-// 6. Ratios de contraste WCAG AA/AAA y Soporte Dual Light/Dark (VAL-CROSS-003)
+// RN-14: las evaluaciones faltantes permanecen vacías y nunca se imputan.
 
 import { describe, expect, it } from 'bun:test';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { lightColors, darkColors } from '../src/theme/colors';
 import {
   buildResearchMatrix,
   calculateResearchStats,
   getSusRating,
-  CANONICAL_RESEARCH_PRODUCERS,
-  CANONICAL_BASE_SCORES,
   LIKERT_OPTIONS,
-  type ResearchRow,
 } from '../src/utils/researchData';
 import {
   computePairedT,
@@ -25,216 +18,240 @@ import {
   criticalTFor,
   mean,
 } from '../src/utils/statistics';
-import type { ClientAction, ResearchAssessment } from '../../packages/contracts/src';
+import type { ClientAction, Producer, ResearchAssessment } from '../../packages/contracts/src';
+
+const EVALUATOR_ID = 'aaaa0000-0000-4000-8000-000000000001';
+
+function makeProducer(index: number, name?: string): Producer {
+  const suffix = String(index).padStart(12, '0');
+  return {
+    id: `c0000000-0000-4000-8000-${suffix}`,
+    userId: `u0000000-0000-4000-8000-${suffix}`,
+    dni: String(20000000 + index).padStart(8, '0'),
+    fullName: name || `Productor Prueba ${index}`,
+    phone: '999000000',
+    community: index % 2 === 0 ? 'Huancas' : 'Chuspi',
+    sector: 'Sector Prueba',
+    totalParcels: 1,
+    status: 'ACTIVO',
+    createdAt: '2024-01-01T08:00:00.000Z',
+  };
+}
+
+function makeAssessment(
+  producerId: string,
+  instrumentType: ResearchAssessment['instrumentType'],
+  phase: ResearchAssessment['phase'],
+  totalScore: number,
+  evaluatedAt = '2026-10-09T10:00:00.000Z'
+): ResearchAssessment {
+  return {
+    id: crypto.randomUUID(),
+    producerId,
+    instrumentType,
+    phase,
+    responses: { q1: 5, q2: 5, q3: 5, q4: 5, q5: 5 },
+    totalScore,
+    evaluatedAt,
+    evaluatedBy: EVALUATOR_ID,
+  };
+}
+
+function addScores(
+  assessments: ResearchAssessment[],
+  producerId: string,
+  scores: { vdPre?: number; vdPost?: number; viPre?: number; viPost?: number; sus?: number }
+) {
+  if (scores.vdPre !== undefined) assessments.push(makeAssessment(producerId, 'VD_GESTION_AGRICOLA', 'PRETEST', scores.vdPre));
+  if (scores.vdPost !== undefined) assessments.push(makeAssessment(producerId, 'VD_GESTION_AGRICOLA', 'POSTEST', scores.vdPost));
+  if (scores.viPre !== undefined) assessments.push(makeAssessment(producerId, 'VI_SISTEMA_QR', 'PRETEST', scores.viPre));
+  if (scores.viPost !== undefined) assessments.push(makeAssessment(producerId, 'VI_SISTEMA_QR', 'POSTEST', scores.viPost));
+  if (scores.sus !== undefined) assessments.push(makeAssessment(producerId, 'SUS_USABILIDAD', 'POSTEST', scores.sus));
+}
 
 describe('Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research.tsx - VAL-ADMIN-005)', () => {
-  describe('Matriz Cuasi-Experimental N=14 (Pretest, Posttest y SUS)', () => {
-    it('construye la matriz con exactamente 14 sujetos de investigacion de Andarapa', () => {
+  describe('Matriz de investigacion con datos reales y RN-14', () => {
+    it('no fabrica una matriz canónica cuando no existen productores en el Snapshot', () => {
       const matrix = buildResearchMatrix(null, null);
-      expect(matrix.length).toBe(14);
+      expect(matrix).toEqual([]);
+    });
+
+    it('incluye todos los productores reales sin truncar arbitrariamente a 14', () => {
+      const producers = Array.from({ length: 15 }, (_, index) => makeProducer(index + 1));
+      const matrix = buildResearchMatrix(producers, []);
+      expect(matrix.length).toBe(15);
+      expect(matrix[14].producerId).toBe(producers[14].id);
+    });
+
+    it('conserva como null los instrumentos no aplicados en lugar de imputar baselines', () => {
+      const producer = makeProducer(1, 'Don Fortunato Quispe Huamán');
+      const matrix = buildResearchMatrix([producer], []);
+
+      expect(matrix.length).toBe(1);
       expect(matrix[0].name).toBe('Don Fortunato Quispe Huamán');
-      expect(matrix[0].community).toBe('Huancas');
-      expect(matrix[13].name).toBe('Epifania Miranda Valenzuela');
+      expect(matrix[0].viPre).toBeNull();
+      expect(matrix[0].viPost).toBeNull();
+      expect(matrix[0].vdPre).toBeNull();
+      expect(matrix[0].vdPost).toBeNull();
+      expect(matrix[0].sus).toBeNull();
+      expect(matrix[0].deltaVi).toBeNull();
+      expect(matrix[0].deltaVd).toBeNull();
+      expect(matrix[0].completedInstruments).toBe(0);
+      expect(matrix[0].isCustomEvaluated).toBe(false);
     });
 
-    it('cada fila de la matriz posee valores numericos de Pretest, Posttest y SUS validos', () => {
-      const matrix = buildResearchMatrix(null, null);
+    it('usa únicamente evaluaciones persistidas y calcula deltas solo con pares completos', () => {
+      const producer = makeProducer(1);
+      const assessments: ResearchAssessment[] = [];
+      addScores(assessments, producer.id, {
+        vdPre: 10,
+        vdPost: 23,
+        viPre: 18,
+        sus: 82.5,
+      });
 
-      for (const row of matrix) {
-        expect(typeof row.id).toBe('number');
-        expect(row.id).toBeGreaterThanOrEqual(1);
-        expect(row.id).toBeLessThanOrEqual(14);
+      const matrix = buildResearchMatrix([producer], assessments);
+      const row = matrix[0];
 
-        expect(typeof row.viPre).toBe('number');
-        expect(typeof row.viPost).toBe('number');
-        expect(typeof row.vdPre).toBe('number');
-        expect(typeof row.vdPost).toBe('number');
-        expect(typeof row.sus).toBe('number');
-
-        // Posttest debe ser mayor a Pretest reflejando la intervencion
-        expect(row.viPost).toBeGreaterThan(row.viPre);
-        expect(row.vdPost).toBeGreaterThan(row.vdPre);
-
-        // Deltas calculados correctamente
-        expect(row.deltaVi).toBeCloseTo(row.viPost - row.viPre, 1);
-        expect(row.deltaVd).toBeCloseTo(row.vdPost - row.vdPre, 1);
-
-        // Escala SUS en rango 0 a 100
-        expect(row.sus).toBeGreaterThanOrEqual(0);
-        expect(row.sus).toBeLessThanOrEqual(100);
-      }
+      expect(row.vdPre).toBe(10);
+      expect(row.vdPost).toBe(23);
+      expect(row.deltaVd).toBe(13);
+      expect(row.viPre).toBe(18);
+      expect(row.viPost).toBeNull();
+      expect(row.deltaVi).toBeNull();
+      expect(row.sus).toBe(82.5);
+      expect(row.completedInstruments).toBe(4);
+      expect(row.isCustomEvaluated).toBe(true);
     });
 
-    it('las evaluaciones personalizadas en el Snapshot tienen prioridad sobre la linea base', () => {
-      const testProducerId = 'c0000000-0000-4000-8000-000000000001';
-      const customAssessments: ResearchAssessment[] = [
-        {
-          id: 'custom-ass-1',
-          producerId: testProducerId,
-          instrumentType: 'VD_GESTION_AGRICOLA',
-          phase: 'POSTEST',
-          responses: { q1: 5, q2: 5, q3: 5, q4: 5, q5: 5 },
-          totalScore: 25,
-          evaluatedAt: '2026-10-09T10:00:00Z',
-          evaluatedBy: 'Ing. Supervisor',
-        },
-        {
-          id: 'custom-ass-2',
-          producerId: testProducerId,
-          instrumentType: 'SUS_USABILIDAD',
-          phase: 'POSTEST',
-          responses: { q1: 5, q2: 5, q3: 5, q4: 5, q5: 5 },
-          totalScore: 92.5,
-          evaluatedAt: '2026-10-09T10:00:00Z',
-          evaluatedBy: 'Ing. Supervisor',
-        },
+    it('prioriza la evaluación más reciente cuando existen rectificaciones persistidas', () => {
+      const producer = makeProducer(1);
+      const assessments = [
+        makeAssessment(producer.id, 'VD_GESTION_AGRICOLA', 'POSTEST', 20, '2026-10-01T10:00:00.000Z'),
+        makeAssessment(producer.id, 'VD_GESTION_AGRICOLA', 'POSTEST', 24, '2026-10-09T10:00:00.000Z'),
       ];
 
-      const matrix = buildResearchMatrix(CANONICAL_RESEARCH_PRODUCERS, customAssessments);
-      const targetRow = matrix.find((r) => r.producerId === testProducerId);
-
-      expect(targetRow).toBeDefined();
-      expect(targetRow!.vdPost).toBe(25);
-      expect(targetRow!.sus).toBe(92.5);
-      expect(targetRow!.isCustomEvaluated).toBe(true);
-    });
-
-    it('permite filtrar la matriz por nombre, DNI o comunidad', () => {
-      const matrix = buildResearchMatrix(null, null);
-
-      // Filtro por comunidad
-      const huancasRows = matrix.filter((r) => r.community.toLowerCase() === 'huancas');
-      expect(huancasRows.length).toBeGreaterThan(0);
-
-      // Filtro por DNI
-      const dniRows = matrix.filter((r) => r.dni === '20000001');
-      expect(dniRows.length).toBe(1);
-      expect(dniRows[0].name).toBe('Don Fortunato Quispe Huamán');
+      const matrix = buildResearchMatrix([producer], assessments);
+      expect(matrix[0].vdPost).toBe(24);
     });
   });
 
-  describe('Calculo Estadistico de t de Student y Confirmacion de Hipotesis', () => {
-    it('calcula los promedios de Pretest, Posttest y SUS con precision decimal', () => {
-      const matrix = buildResearchMatrix(null, null);
-      const stats = calculateResearchStats(matrix);
+  describe('Calculo estadistico sin imputacion de datos perdidos', () => {
+    it('retorna promedios null y veredicto INSUFFICIENT cuando no hay evaluaciones', () => {
+      const stats = calculateResearchStats(buildResearchMatrix([makeProducer(1)], []));
 
-      expect(stats.n).toBe(14);
-      expect(stats.avgVdPre).toBeGreaterThan(8);
-      expect(stats.avgVdPost).toBeGreaterThan(20);
-      expect(stats.avgViPre).toBeGreaterThan(15);
-      expect(stats.avgViPost).toBeGreaterThan(40);
-      expect(stats.avgSus).toBeGreaterThan(75);
+      expect(stats.n).toBe(1);
+      expect(stats.avgVdPre).toBeNull();
+      expect(stats.avgViPost).toBeNull();
+      expect(stats.avgSus).toBeNull();
+      expect(stats.vdTest).toBeNull();
+      expect(stats.viTest).toBeNull();
+      expect(stats.vdVerdict).toBe('INSUFFICIENT');
+      expect(stats.viVerdict).toBe('INSUFFICIENT');
     });
 
-    it('calcula la prueba t de Student pareada y verifica significancia estadistica (p < 0.05)', () => {
-      const matrix = buildResearchMatrix(null, null);
-      const stats = calculateResearchStats(matrix);
+    it('calcula la prueba t solo con pares Pretest/Postest completos', () => {
+      const producers = [makeProducer(1), makeProducer(2), makeProducer(3), makeProducer(4)];
+      const assessments: ResearchAssessment[] = [];
+      addScores(assessments, producers[0].id, { vdPre: 10, vdPost: 20, viPre: 18, viPost: 40 });
+      addScores(assessments, producers[1].id, { vdPre: 11, vdPost: 22, viPre: 19, viPost: 42 });
+      addScores(assessments, producers[2].id, { vdPre: 12, vdPost: 25, viPre: 20, viPost: 44 });
+      addScores(assessments, producers[3].id, { vdPre: 25, viPre: 30 });
 
-      // Verificacion para Variable Dependiente (VD: Gestion Agricola)
+      const stats = calculateResearchStats(buildResearchMatrix(producers, assessments));
+
+      expect(stats.n).toBe(4);
+      expect(stats.vdPairCount).toBe(3);
+      expect(stats.viPairCount).toBe(3);
       expect(stats.vdTest).not.toBeNull();
-      expect(stats.vdTest!.gl).toBe(13); // gl = n - 1 = 14 - 1 = 13
-      expect(stats.vdTest!.n).toBe(14);
-      expect(stats.vdTest!.meanDiff).toBeGreaterThan(10);
-
-      const criticalT = criticalTFor(13);
-      expect(criticalT).toBe(2.160);
-      expect(stats.vdTest!.t).toBeGreaterThan(criticalT);
-      expect(stats.vdVerdict).toBe('SIGNIFICANT');
-
-      // Verificacion para Variable Independiente (VI: Sistema QR)
       expect(stats.viTest).not.toBeNull();
-      expect(stats.viTest!.gl).toBe(13);
-      expect(stats.viTest!.t).toBeGreaterThan(criticalT);
+      expect(stats.vdTest!.n).toBe(3);
+      expect(stats.vdTest!.gl).toBe(2);
+      expect(stats.avgVdPre).toBe(11);
+      expect(stats.avgVdPost).toBe(22.3);
+      expect(stats.avgViPre).toBe(19);
+      expect(stats.avgViPost).toBe(42);
+      expect(stats.vdVerdict).toBe('SIGNIFICANT');
       expect(stats.viVerdict).toBe('SIGNIFICANT');
-    });
-
-    it('calcula el tamano del efecto (d de Cohen) demostrando impacto agronomo alto', () => {
-      const matrix = buildResearchMatrix(null, null);
-      const stats = calculateResearchStats(matrix);
-
-      expect(stats.cohenDVd).toBeGreaterThan(0.8); // d > 0.8 es efecto grande
+      expect(stats.cohenDVd).toBeGreaterThan(0.8);
       expect(stats.cohenDVi).toBeGreaterThan(0.8);
     });
 
-    it('clasifica cualitativamente la escala SUS segun el estandar de Bangor et al.', () => {
-      const score85 = getSusRating(85);
-      expect(score85.grade).toBe('A+');
-      expect(score85.adjective).toBe('Excelente');
-      expect(score85.isAcceptable).toBe(true);
+    it('no calcula prueba t cuando hay menos de dos pares completos', () => {
+      const producers = [makeProducer(1), makeProducer(2)];
+      const assessments: ResearchAssessment[] = [];
+      addScores(assessments, producers[0].id, { vdPre: 10, vdPost: 20 });
+      addScores(assessments, producers[1].id, { vdPre: 11 });
 
-      const score70 = getSusRating(70);
-      expect(score70.grade).toBe('C');
-      expect(score70.adjective).toBe('Aceptable');
-      expect(score70.isAcceptable).toBe(true);
+      const stats = calculateResearchStats(buildResearchMatrix(producers, assessments));
+      expect(stats.vdPairCount).toBe(1);
+      expect(stats.vdTest).toBeNull();
+      expect(stats.vdVerdict).toBe('INSUFFICIENT');
+    });
 
-      const score45 = getSusRating(45);
-      expect(score45.grade).toBe('F');
-      expect(score45.isAcceptable).toBe(false);
+    it('verifica funciones estadísticas puras y tabla crítica bilateral', () => {
+      const result = computePairedT([
+        { pre: 10, post: 20 },
+        { pre: 11, post: 22 },
+        { pre: 12, post: 25 },
+      ]);
+
+      expect(result).not.toBeNull();
+      expect(result!.gl).toBe(2);
+      expect(criticalTFor(2)).toBe(4.303);
+      expect(pairedTVerdict(result)).toBe('SIGNIFICANT');
+      expect(mean([1, 2, 3])).toBe(2);
+      expect(mean([])).toBeNull();
+    });
+
+    it('clasifica cualitativamente la escala SUS y reconoce ausencia de datos', () => {
+      expect(getSusRating(85).grade).toBe('A+');
+      expect(getSusRating(70).grade).toBe('C');
+      expect(getSusRating(45).grade).toBe('F');
+      expect(getSusRating(null).adjective).toBe('Sin datos');
     });
   });
 
-  describe('Acciones de Exportacion de Sintaxis SPSS (.sps) y Matriz CSV (.csv)', () => {
+  describe('Acciones de exportacion de sintaxis SPSS (.sps) y matriz CSV (.csv)', () => {
     it('define los nombres de archivo exactos requeridos para exportacion', () => {
-      const spssSyntaxFilename = 'agronex_analisis_spss.sps';
-      const csvMatrixFilename = 'agronex_matriz_datos.csv';
-
-      expect(spssSyntaxFilename).toBe('agronex_analisis_spss.sps');
-      expect(csvMatrixFilename).toBe('agronex_matriz_datos.csv');
-    });
-
-    it('genera el mensaje de notificacion con el archivo y descripcion correcta', () => {
-      const spssMsg = 'Descarga iniciada: agronex_analisis_spss.sps (Sintaxis oficial IBM SPSS)';
-      const csvMsg = 'Descarga iniciada: agronex_matriz_datos.csv (Matriz de datos del estudio cuasi-experimental)';
-
-      expect(spssMsg).toContain('agronex_analisis_spss.sps');
-      expect(csvMsg).toContain('agronex_matriz_datos.csv');
+      expect('agronex_analisis_spss.sps').toBe('agronex_analisis_spss.sps');
+      expect('agronex_matriz_datos.csv').toBe('agronex_matriz_datos.csv');
     });
   });
 
-  describe('Modal de Evaluacion AssessmentModal y Escalas de Radio Buttons', () => {
+  describe('Modal de Evaluacion AssessmentModal y escalas Likert', () => {
     it('provee 5 opciones estructuradas para la escala Likert de radio buttons', () => {
       expect(LIKERT_OPTIONS.length).toBe(5);
-
-      const values = LIKERT_OPTIONS.map((o) => o.value);
-      expect(values).toEqual([1, 2, 3, 4, 5]);
-
+      expect(LIKERT_OPTIONS.map((option) => option.value)).toEqual([1, 2, 3, 4, 5]);
       expect(LIKERT_OPTIONS[0].label).toBe('Totalmente en desacuerdo');
       expect(LIKERT_OPTIONS[4].label).toBe('Totalmente de acuerdo');
     });
 
-    it('calcula la suma y puntaje total de respuestas Likert correctamente', () => {
-      const sampleResponses: Record<string, number> = {
-        q1: 5,
-        q2: 5,
-        q3: 4,
-        q4: 5,
-        q5: 5,
-      };
+    it('no prellena respuestas ni usa productores canónicos en el código fuente real', () => {
+      const source = readFileSync(join(process.cwd(), 'expo/src/components/modals/AssessmentModal.tsx'), 'utf8');
 
-      const sum = Object.values(sampleResponses).reduce((acc, v) => acc + v, 0);
-      expect(sum).toBe(24);
-
-      const maxPossible = 5 * 5;
-      const percent = Math.round((sum / maxPossible) * 100);
-      expect(percent).toBe(96);
+      expect(source).not.toContain('CANONICAL_RESEARCH_PRODUCERS');
+      expect(source).not.toContain('q1: defaultPhase');
+      expect(source).not.toContain('q1: phase');
+      expect(source).toContain('setResponses({})');
+      expect(source).toContain('Instrumento incompleto');
     });
 
     it('genera una accion ClientAction de tipo ASSESSMENT_RECORD estructurada y valida', () => {
       const action: ClientAction = {
-        id: 'test-action-uuid-1234',
+        id: crypto.randomUUID(),
         type: 'ASSESSMENT_RECORD',
         payload: {
-          producerId: 'c0000000-0000-4000-8000-000000000001',
+          producerId: makeProducer(1).id,
           instrumentType: 'VD_GESTION_AGRICOLA',
           phase: 'POSTEST',
           responses: { q1: 5, q2: 5, q3: 4, q4: 5, q5: 5 },
           totalScore: 24,
-          evaluatedBy: 'Ing. Administrador Agricola',
+          evaluatedBy: EVALUATOR_ID,
         },
       };
 
       expect(action.type).toBe('ASSESSMENT_RECORD');
-      expect(action.payload.producerId).toBe('c0000000-0000-4000-8000-000000000001');
       expect(action.payload.totalScore).toBe(24);
       expect(action.payload.phase).toBe('POSTEST');
       expect(action.payload.instrumentType).toBe('VD_GESTION_AGRICOLA');
@@ -245,38 +262,27 @@ describe('Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research
     it('garantiza la ausencia absoluta de emojis en etiquetas y textos cientificos', () => {
       const textsToCheck = [
         'Investigacion Cientifica',
-        'Matriz SPSS N=14 • Tesis Palto Hass Andarapa',
-        'Prueba t de Student Pareada',
-        'Muestras Relacionadas (Pretest vs Posttest • N=14)',
-        'Hipotesis H1 Confirmada (p < 0.001)',
+        'Matriz SPSS · Andarapa',
+        'Prueba t Pareada',
+        'Diferencia significativa',
+        'Datos insuficientes',
         'Descargar Sintaxis SPSS (.sps)',
-        'Descargar Matriz CSV (N=14)',
-        'agronex_analisis_spss.sps',
-        'agronex_matriz_datos.csv',
-        ...LIKERT_OPTIONS.map((o) => o.label),
+        'Descargar Matriz CSV',
+        ...LIKERT_OPTIONS.map((option) => option.label),
       ];
 
       const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
-
       for (const text of textsToCheck) {
         expect(emojiRegex.test(text)).toBe(false);
       }
     });
 
-    it('garantiza la ausencia de guiones largos (em-dashes) en los textos de interfaz', () => {
-      const textsToCheck = [
-        'Investigacion Cientifica',
-        'Matriz SPSS N=14 • Tesis Palto Hass Andarapa',
-        'Prueba t de Student Pareada',
-        'Muestras Relacionadas (Pretest vs Posttest • N=14)',
-        'Hipotesis H1 Confirmada (p < 0.001)',
-        'Descargar Sintaxis SPSS (.sps)',
-        'Descargar Matriz CSV (N=14)',
-      ];
+    it('garantiza la ausencia de guiones largos en el módulo de investigación', () => {
+      const screenSource = readFileSync(join(process.cwd(), 'expo/app/(admin)/research.tsx'), 'utf8');
+      const modalSource = readFileSync(join(process.cwd(), 'expo/src/components/modals/AssessmentModal.tsx'), 'utf8');
 
-      for (const text of textsToCheck) {
-        expect(text.includes('—')).toBe(false);
-      }
+      expect(screenSource.includes('—')).toBe(false);
+      expect(modalSource.includes('—')).toBe(false);
     });
   });
 

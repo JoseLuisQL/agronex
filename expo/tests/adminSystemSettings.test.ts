@@ -268,6 +268,11 @@ describe('VAL-ADMIN-SETTINGS-001 & 003: Sistema de Configuración y Navegación 
     expect(settingsCode).toContain('Cambiar a Producción Limpia');
     expect(settingsCode).toContain('Restablecer Datos Iniciales');
     expect(settingsCode).toContain('RESET_CONFIRM');
+    expect(settingsCode).toContain('PRODUCCION_CONFIRM');
+    expect(settingsCode).toContain('El modo de entorno es global y no se cambia localmente');
+    expect(settingsCode).toContain('El restablecimiento de datos es global y no se ejecuta localmente');
+    expect(settingsCode).not.toContain('Entorno Local Actualizado');
+    expect(settingsCode).not.toContain('Datos Locales Restablecidos');
     expect(settingsCode).toContain('/api/system/mode');
     expect(settingsCode).toContain('/api/system/reset');
 
@@ -278,6 +283,9 @@ describe('VAL-ADMIN-SETTINGS-001 & 003: Sistema de Configuración y Navegación 
     expect(settingsCode).toContain('Impacto en Productores y Campo');
     expect(settingsCode).toContain('Mensaje para Productores');
     expect(settingsCode).toContain('/api/system/maintenance');
+    expect(settingsCode).toContain('rollbackMaintenanceState');
+    expect(settingsCode).toContain('El modo de mantenimiento global no fue actualizado');
+    expect(settingsCode).toContain('El aviso global de mantenimiento no fue actualizado');
 
     // Tarjeta 3: Selector de Preferencia de Tema
     expect(settingsCode).toContain('Preferencia de Tema');

@@ -124,6 +124,16 @@ systemRouter.post('/mode', async (c) => {
     );
   }
 
+  if (targetMode === 'PRODUCCION' && body?.confirmToken !== 'PRODUCCION_CONFIRM') {
+    return c.json(
+      {
+        ok: false,
+        error: 'Debe enviar confirmToken: "PRODUCCION_CONFIRM" para activar Producción Limpia.',
+      },
+      400
+    );
+  }
+
   return withTx(async (client) => {
     await ensureAuditLogsTable(client);
 

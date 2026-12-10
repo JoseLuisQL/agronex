@@ -390,6 +390,10 @@ describe('Cero Emojis y Cero Em-Dashes (VAL-CROSS-002)', () => {
     expect(source).toContain('renderIdentityAndPassportCard');
     expect(source).toContain('passportMainRow');
     expect(source).toContain('inlineAddBtn');
+    expect(source).toContain('isTracePublic');
+    expect(source).toContain('Pasaporte privado');
+    expect(source).toContain('No compartir todavía');
+    expect(source).toContain('disabled={!isTracePublic}');
     expect(source).not.toContain('progressBarTrack');
     expect(source).not.toContain('progressBarFill');
     expect(source).not.toContain('renderHeroAddButton');

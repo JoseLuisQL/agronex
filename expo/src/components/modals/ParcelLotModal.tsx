@@ -287,13 +287,16 @@ export function ParcelLotModal({
           yearPlanted: Number(yearPlanted) || 2022,
           areaM2: Number(lotAreaM2) || 4500,
           qrToken,
-          isPublicTraceActive: true,
+          isPublicTraceActive: false,
           status: 'ACTIVO',
         },
       };
 
       await dispatch(action);
-      toast.success('Pasaporte QR Emitido', `Lote ${cleanLotCode} emitido con token inmutable.`);
+      toast.success(
+        'Pasaporte QR Emitido',
+        `Lote ${cleanLotCode} emitido como privado. El administrador lo publicará tras registrar autorización.`
+      );
       onClose();
     } finally {
       setIsSubmitting(false);

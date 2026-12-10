@@ -20,6 +20,7 @@ import {
   BuyerContactUpdateChangesSchema,
   getSpecificDataSchema,
   cosechaRn03Signal,
+  getScheduleReprogramCancelReason,
 } from '../../../packages/contracts/src';
 import { hashPassword, generateTemporaryPassword } from '../security/password';
 
@@ -1156,7 +1157,7 @@ export async function processClientAction(
             p.yearPlanted,
             p.areaM2,
             effectiveQrToken,
-            p.isPublicTraceActive ?? true,
+            p.isPublicTraceActive ?? false,
             p.status || 'ACTIVO',
           ]
         );
@@ -1377,13 +1378,24 @@ export async function processClientAction(
           }
         }
 
-        // Si reprograma a una programación anterior retrasada, cancelarla en la misma transacción
+        // Si reprograma una programación anterior, cancelarla con un motivo factual
         if (p.reprogrammedFromId) {
+          const originalRes = await client.query(
+            `SELECT status, TO_CHAR(planned_date, 'YYYY-MM-DD') as "plannedDate",
+                    TO_CHAR(executed_date, 'YYYY-MM-DD') as "executedDate"
+             FROM labor_schedules
+             WHERE id = $1`,
+            [p.reprogrammedFromId]
+          );
+          const cancelReason = originalRes.rowCount
+            ? getScheduleReprogramCancelReason(originalRes.rows[0], getTodayLimaKey())
+            : 'Reprogramada por ajuste de planificación';
+
           await client.query(
             `UPDATE labor_schedules
-             SET status = 'CANCELADA', cancel_reason = 'Reprogramada por retraso', updated_at = NOW()
+             SET status = 'CANCELADA', cancel_reason = $2, updated_at = NOW()
              WHERE id = $1 AND status = 'PENDIENTE'`,
-            [p.reprogrammedFromId]
+            [p.reprogrammedFromId, cancelReason]
           );
         }
 

@@ -292,6 +292,25 @@ describe('Paridad Edge: Control de Labores y Acceso a Mercados (AgronexStore Dur
       expect(repro!.reprogrammedFromId).toBe('aaaa0000-0000-4000-8000-000000000006');
     });
 
+    it('la reprogramación de una programación al día usa motivo de ajuste y no retraso', async () => {
+      const futureDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+      const original = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000016', {
+        plannedDate: futureDate,
+      });
+      await store.sync([original], mockAdmin);
+
+      const reprogrammed = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000017', {
+        plannedDate: futureDate,
+        reprogrammedFromId: 'aaaa0000-0000-4000-8000-000000000016',
+      });
+      const res = await store.sync([reprogrammed], mockAdmin);
+      expect(res.results[0].ok).toBe(true);
+
+      const orig = await storage.get<LaborSchedule>('schedule_aaaa0000-0000-4000-8000-000000000016');
+      expect(orig!.status).toBe('CANCELADA');
+      expect(orig!.cancelReason).toBe('Reprogramada por ajuste de planificación');
+    });
+
     it('preserva repetitionOfScheduleId para control de repeticiones', async () => {
       const action = scheduleCreateAction('aaaa0000-0000-4000-8000-000000000008', {
         repetitionOfScheduleId: 'aaaa0000-0000-4000-8000-000000000006',

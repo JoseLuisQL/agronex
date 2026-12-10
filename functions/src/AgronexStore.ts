@@ -18,6 +18,11 @@ import type {
   CertificationRequirement,
   CertificationEvidenceAttachment,
   BuyerContact,
+  PublicTraceActivityDto,
+  PublicTraceEvidenceDto,
+  PublicTraceLotDto,
+  PublicTraceParcelDto,
+  PublicTraceProducerDto,
 } from '../../packages/contracts/src';
 import {
   getTodayLimaKey,
@@ -32,6 +37,9 @@ import {
   cosechaRn03Signal,
   asCosechaDataLike,
   binaryMatchesEvidenceMimeType,
+  getScheduleReprogramCancelReason,
+  buildPublicTraceActivity,
+  buildPublicTraceEvidence,
 } from '../../packages/contracts/src';
 
 export interface IDurableStorage {
@@ -165,20 +173,16 @@ export function clearEdgeRateLimits(): void {
 
 /** Ficha de trazabilidad publica servida por el Edge (paridad con el VPS). */
 export interface PublicTraceResponse {
-  lot: Lot;
-  parcel?: Parcel;
-  producer: {
-    name?: string;
-    community?: string;
-    sector?: string;
-    nameInitials: string;
-  };
+  lot: PublicTraceLotDto;
+  parcel?: PublicTraceParcelDto;
+  producer: PublicTraceProducerDto;
   metrics: {
     maxDryMatterPercentage: number | null;
     meetsExportStandard: boolean;
-    sanitarySafe: boolean;
     totalActivities: number;
     totalEvidences: number;
+    totalKg: number;
+    cratesCount: number;
   };
   inputs?: Array<{
     date: string;
@@ -189,11 +193,10 @@ export interface PublicTraceResponse {
     activeIngredient?: string;
     waitingPeriodDays?: number;
   }>;
-  responsibles?: Array<{ name: string; activityCount: number }>;
   certifications?: Array<{ certificationType: string; total: number; completed: number }>;
   lastUpdate?: string | null;
-  activities: Activity[];
-  evidences: Evidence[];
+  activities: PublicTraceActivityDto[];
+  evidences: PublicTraceEvidenceDto[];
 }
 
 /** Interfaz mínima de Cloudflare R2 usada por el actor sin acoplar pruebas al runtime. */
@@ -1255,7 +1258,7 @@ export class AgronexStore {
               id: act.id,
               producerId: parcel.producerId,
               qrToken: effectiveQrToken,
-              isPublicTraceActive: p.isPublicTraceActive ?? true,
+              isPublicTraceActive: p.isPublicTraceActive ?? false,
               status: p.status || 'ACTIVO',
               createdAt: new Date().toISOString(),
             };
@@ -1436,7 +1439,7 @@ export class AgronexStore {
                 await this.storage.put(`schedule_${original.id}`, {
                   ...original,
                   status: 'CANCELADA',
-                  cancelReason: 'Reprogramada por retraso',
+                  cancelReason: getScheduleReprogramCancelReason(original, getTodayLimaKey()),
                   updatedAt: new Date().toISOString(),
                 });
               }
@@ -2056,15 +2059,23 @@ export class AgronexStore {
 
     let maxDryMatter: number | null = null;
     let meetsExportStandard = false;
+    let totalKg = 0;
+    let cratesCount = 0;
 
     for (const a of activities) {
       const cosechaSd = a.type === 'COSECHA'
         ? asCosechaDataLike(a.specificData)
         : null;
-      if (cosechaSd && cosechaSd.dryMatterPercentage !== undefined) {
-        const dm = Number(cosechaSd.dryMatterPercentage);
-        if (maxDryMatter === null || dm > maxDryMatter) maxDryMatter = dm;
-        if (dm >= 21.5) meetsExportStandard = true;
+      if (cosechaSd) {
+        const kg = Number(cosechaSd.totalKg);
+        if (Number.isFinite(kg) && kg > 0) totalKg += kg;
+        const boxes = Number(cosechaSd.boxCount ?? cosechaSd.cratesCount);
+        if (Number.isFinite(boxes) && boxes > 0) cratesCount += boxes;
+        if (cosechaSd.dryMatterPercentage !== undefined) {
+          const dm = Number(cosechaSd.dryMatterPercentage);
+          if (maxDryMatter === null || dm > maxDryMatter) maxDryMatter = dm;
+          if (dm >= 21.5) meetsExportStandard = true;
+        }
       }
     }
 
@@ -2121,20 +2132,8 @@ export class AgronexStore {
       }
     }
 
-    // Responsables de campo identificados en las labores
-    const responsibleSet = new Map<string, number>();
-    for (const act of activities) {
-      if (act.responsibleName) {
-        const key = String(act.responsibleName).trim();
-        if (key) {
-          responsibleSet.set(key, (responsibleSet.get(key) || 0) + 1);
-        }
-      }
-    }
-    const responsibles = Array.from(responsibleSet.entries()).map(([name, count]) => ({
-      name,
-      activityCount: count,
-    }));
+    // DTO público explícito: no se exponen responsables ni metadatos internos de corrección.
+    const publicActivities = activities.map((act) => buildPublicTraceActivity(act));
 
     // Última actualización de la ficha
     let lastUpdate: string | null = null;
@@ -2160,29 +2159,49 @@ export class AgronexStore {
     }
 
     return {
-      lot,
-      parcel,
+      lot: {
+        code: lot.code,
+        qrToken: lot.qrToken,
+        variety: lot.variety,
+        rootstock: lot.rootstock,
+        treeCount: lot.treeCount,
+        yearPlanted: lot.yearPlanted,
+        areaM2: lot.areaM2,
+        status: lot.status,
+      },
+      parcel: parcel
+        ? {
+            name: parcel.name,
+            latitude: parcel.latitude,
+            longitude: parcel.longitude,
+            altitudeMsnm: parcel.altitudeMsnm,
+            irrigationType: parcel.irrigationType,
+            valley: 'Valle de Andarapa, Andahuaylas',
+            region: 'Apurímac, Perú',
+          }
+        : undefined,
       producer: {
-        name: producer?.fullName || 'Productor de Andarapa',
         community: producer?.community,
         sector: producer?.sector,
         nameInitials: producer?.fullName
           ? producer.fullName.split(' ').map((w) => w[0]).join('. ') + '.'
-          : 'Productor Certificado',
+          : 'PA',
       },
       metrics: {
         maxDryMatterPercentage: maxDryMatter,
         meetsExportStandard,
-        sanitarySafe: true,
         totalActivities: activities.length,
         totalEvidences: evidences.length,
+        totalKg: Math.round(totalKg * 100) / 100,
+        cratesCount,
       },
       inputs,
-      responsibles,
       certifications: Array.from(certAgg.values()),
       lastUpdate,
-      activities,
-      evidences,
+      activities: publicActivities,
+      evidences: evidences
+        .map((evidence) => buildPublicTraceEvidence(evidence))
+        .filter((evidence): evidence is PublicTraceEvidenceDto => evidence !== null),
     };
   }
 

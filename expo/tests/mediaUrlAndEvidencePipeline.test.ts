@@ -19,8 +19,10 @@ import {
   loadCertificationUploadQueue,
   resetCertificationUploadAttempt,
   dequeueCertificationUpload,
+  dequeueUpload,
   reassignCertificationUploadRequirement,
   setCustomStorage,
+  subscribeUploadQueueChanges,
   type PendingCertificationUpload,
   type PendingUpload,
 } from '../src/sync/outbox';
@@ -175,6 +177,41 @@ describe('Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VA
       } finally {
         globalThis.fetch = originalFetch;
       }
+    });
+
+    it('notifica cambios de la cola binaria para refrescar la bandeja sin reabrirla', async () => {
+      const events: string[] = [];
+      const unsubscribe = subscribeUploadQueueChanges((dni) => {
+        events.push(dni);
+      });
+
+      try {
+        await enqueueUploads(testUser.dni, [
+          {
+            evidenceId: 'ev-test-listener-1',
+            localUri: 'data:image/jpeg;base64,fakeimg',
+            lotId: 'lot-001',
+            mimeType: 'image/jpeg',
+            attemptCount: 0,
+          },
+        ]);
+        await dequeueUpload(testUser.dni, 'ev-test-listener-1');
+      } finally {
+        unsubscribe();
+      }
+
+      expect(events).toEqual([testUser.dni, testUser.dni]);
+
+      await enqueueUploads(testUser.dni, [
+        {
+          evidenceId: 'ev-test-listener-2',
+          localUri: 'data:image/jpeg;base64,fakeimg',
+          lotId: 'lot-001',
+          mimeType: 'image/jpeg',
+          attemptCount: 0,
+        },
+      ]);
+      expect(events.length).toBe(2);
     });
   });
 

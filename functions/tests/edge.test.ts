@@ -649,7 +649,6 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
             treeCount: 150,
             yearPlanted: 2022,
             areaM2: 3000,
-            isPublicTraceActive: true,
             status: 'ACTIVO',
           },
         };
@@ -680,6 +679,7 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
         const createdLot = await storage.get(`lot_${lotAction.id}`);
         expect(createdLot).toBeDefined();
         expect(createdLot.code).toBe('LOTE-AND-002');
+        expect(createdLot.isPublicTraceActive).toBe(false);
       }
     });
   });
@@ -854,11 +854,74 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
       expect(trace.lot.code).toBe('LOTE-AND-001');
       expect(trace.metrics.meetsExportStandard).toBe(true);
       expect(trace.metrics.maxDryMatterPercentage).toBe(23.5);
+      expect(trace.metrics.totalKg).toBe(2000);
+      expect(trace.metrics.cratesCount).toBe(200);
+      const publicHarvest = trace.activities.find((activity) => activity.type === 'COSECHA');
+      expect(publicHarvest?.summary).toContain('Cosecha');
+      expect(publicHarvest?.publicData.dryMatterPercentage).toBe(23.5);
+      expect(publicHarvest?.publicData.destiny).toBeUndefined();
+      expect(JSON.stringify(trace.activities)).not.toContain('EXPORTACION');
+      expect((trace as any).responsibles).toBeUndefined();
+      expect((trace.lot as any).producerId).toBeUndefined();
+      expect((trace.producer as any).name).toBeUndefined();
+      expect(trace.producer.nameInitials).toBeDefined();
+      expect(JSON.stringify(trace.producer)).not.toContain('Fortunato');
+    });
+
+    it('el DTO público de evidencias elimina IDs y estados internos en Edge', async () => {
+      const activityAction: ClientAction = {
+        id: 'act-edge-public-evidence',
+        type: 'ACTIVITY_CREATE',
+        payload: {
+          lotId: mockLotEntity.id,
+          producerId: mockProducerEntity.id,
+          type: 'COSECHA',
+          date: getTodayLimaKey(),
+          description: 'Cosecha con evidencia pública',
+          specificData: {
+            totalKg: 800,
+            boxCount: 40,
+            dryMatterPercentage: 22.4,
+            destiny: 'NACIONAL',
+          },
+        },
+      };
+      await store.sync([activityAction], mockProductor);
+      await storage.put('evidence_43b9521f-secret', {
+        id: '43b9521f-0000-4000-8000-000000000001',
+        activityId: activityAction.id,
+        lotId: mockLotEntity.id,
+        remoteUrl: 'https://agronex.pe/evidences/edge-publica.jpg',
+        uploadStatus: 'UPLOADED',
+        auditStatus: 'APROBADO',
+        caption: 'Evidencia aprobada de cosecha',
+        capturedAt: new Date().toISOString(),
+      });
+
+      const trace = await store.getTrace(mockLotEntity.qrToken);
+      expect(trace).not.toBeNull();
+      if (!trace) return;
+      expect(trace.evidences.length).toBe(1);
+      const evidence = trace.evidences[0];
+      expect(evidence.remoteUrl).toBe('https://agronex.pe/evidences/edge-publica.jpg');
+      expect('id' in evidence).toBe(false);
+      expect('activityId' in evidence).toBe(false);
+      expect('lotId' in evidence).toBe(false);
+      expect('auditStatus' in evidence).toBe(false);
+      expect('uploadStatus' in evidence).toBe(false);
+      expect(JSON.stringify(trace.evidences)).not.toContain('43b9521f');
     });
 
     it('retorna null para tokens QR inexistentes o inactivos', async () => {
-      const trace = await store.getTrace('qr-inexistente');
-      expect(trace).toBeNull();
+      const missingTrace = await store.getTrace('qr-inexistente');
+      expect(missingTrace).toBeNull();
+
+      await storage.put(`lot_${mockLotEntity.id}`, {
+        ...mockLotEntity,
+        isPublicTraceActive: false,
+      });
+      const privateTrace = await store.getTrace(mockLotEntity.qrToken);
+      expect(privateTrace).toBeNull();
     });
 
     it('GET /api/trace/:token devuelve 200 si el QR existe', async () => {
