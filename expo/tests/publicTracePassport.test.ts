@@ -8,6 +8,7 @@ import { resolve } from 'path';
 import { lightColors, darkColors } from '../src/theme/colors';
 import {
   buildPublicTraceActivity,
+  buildPublicTraceEvidence,
   pickPublicActivityData,
   type Evidence,
 } from '../../packages/contracts/src';
@@ -68,20 +69,14 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx)', () => {
     ],
     evidences: [
       {
-        id: 'ev-1',
         caption: 'Cosecha manual y selección de palto Hass en lote',
         remoteUrl: 'https://images.agronex.pe/harvest-001.jpg',
         capturedAt: '2026-09-17T07:45:00Z',
-        auditStatus: 'APROBADO' as const,
-        uploadStatus: 'UPLOADED' as const,
       },
       {
-        id: 'ev-2',
         caption: 'Inspección de líneas de goteo en terrazas de cultivo',
         remoteUrl: 'https://images.agronex.pe/drip-001.jpg',
         capturedAt: '2026-08-25T08:30:00Z',
-        auditStatus: 'APROBADO' as const,
-        uploadStatus: 'UPLOADED' as const,
       },
     ],
   };
@@ -134,6 +129,32 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx)', () => {
       expect((mockTraceData.lot as any).id).toBeUndefined();
       expect((mockTraceData.lot as any).producerId).toBeUndefined();
       expect((mockTraceData.lot as any).parcelId).toBeUndefined();
+      expect((mockTraceData.evidences[0] as any).id).toBeUndefined();
+      expect((mockTraceData.evidences[0] as any).activityId).toBeUndefined();
+    });
+
+    it('el DTO público de evidencia conserva imagen y fecha pero elimina IDs y estados internos', () => {
+      const internalEvidence = {
+        id: '43b9521f-0000-4000-8000-000000000001',
+        activityId: 'act-internal-001',
+        lotId: 'lot-internal-001',
+        remoteUrl: 'https://images.agronex.pe/harvest-001.jpg',
+        caption: 'Cosecha manual seleccionada',
+        capturedAt: '2026-09-17T07:45:00Z',
+        auditStatus: 'APROBADO',
+        uploadStatus: 'UPLOADED',
+      };
+
+      const dto = buildPublicTraceEvidence(internalEvidence);
+      expect(dto).not.toBeNull();
+      expect(dto?.remoteUrl).toBe(internalEvidence.remoteUrl);
+      expect(dto?.caption).toBe(internalEvidence.caption);
+      expect((dto as any).id).toBeUndefined();
+      expect((dto as any).activityId).toBeUndefined();
+      expect((dto as any).lotId).toBeUndefined();
+      expect((dto as any).auditStatus).toBeUndefined();
+      expect((dto as any).uploadStatus).toBeUndefined();
+      expect(JSON.stringify(dto)).not.toContain('43b9521f');
     });
   });
 
@@ -209,19 +230,20 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx)', () => {
       expect(deriveDryMatter(null, mockTraceData.activities)).toBe(23.4);
     });
 
-    it('prepara evidencias aprobadas para EvidenceInspectModal sin fabricar fotos', () => {
+    it('prepara evidencias públicas para EvidenceInspectModal sin reintroducir IDs internos', () => {
       const inspectableEvidences: Evidence[] = mockTraceData.evidences.map((ev) => ({
-        id: ev.id,
+        id: 'public-evidence',
         activityId: 'public-activity',
-        lotId: 'public-lot',
+        lotId: mockTraceData.lot.code,
         remoteUrl: ev.remoteUrl,
         caption: ev.caption,
         capturedAt: ev.capturedAt,
-        auditStatus: ev.auditStatus,
-        uploadStatus: ev.uploadStatus,
+        auditStatus: 'APROBADO',
+        uploadStatus: 'UPLOADED',
       }));
 
       expect(inspectableEvidences.length).toBe(2);
+      expect(inspectableEvidences[0].id).toBe('public-evidence');
       expect(inspectableEvidences[0].auditStatus).toBe('APROBADO');
       expect(inspectableEvidences[0].uploadStatus).toBe('UPLOADED');
       expect(inspectableEvidences[0].remoteUrl).toContain('harvest-001.jpg');
@@ -276,6 +298,9 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx)', () => {
       expect(code).toContain('LotGpsMapCard');
       expect(code).toContain('public-trace-lot-gps-map-card');
       expect(code).toContain('EvidenceInspectModal');
+      expect(code).toContain('publicMode');
+      expect(code).toContain("id: 'public-evidence'");
+      expect(code).not.toContain('ev.id ||');
       expect(code).toContain('QRCode');
       expect(code).not.toContain('—');
       expect(code).not.toContain('getCanonicalTraceData');

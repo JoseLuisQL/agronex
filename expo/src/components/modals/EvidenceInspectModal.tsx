@@ -28,16 +28,18 @@ export interface EvidenceInspectModalProps {
   onAuditApprove?: (evidenceId: string) => void;
   onAuditReject?: (evidenceId: string) => void;
   canAudit?: boolean;
+  publicMode?: boolean;
 }
 
 export function EvidenceInspectModal({
   visible,
   onClose,
   evidence,
-  lotCode = 'LOTE-AND-001',
+  lotCode = 'Lote no identificado',
   onAuditApprove,
   onAuditReject,
   canAudit = false,
+  publicMode = false,
 }: EvidenceInspectModalProps) {
   const { colors } = useTheme();
   const rawUrl = evidence?.remoteUrl || evidence?.localUri || '';
@@ -55,11 +57,14 @@ export function EvidenceInspectModal({
   const isFailed = evidence.uploadStatus === 'FAILED';
   const isApproved = evidence.auditStatus === 'APROBADO';
   const isRejected = evidence.auditStatus === 'RECHAZADO';
-  const evidenceOverlayLabel = isApproved
+  const evidenceOverlayLabel = publicMode
+    ? 'EVIDENCIA PUBLICADA'
+    : isApproved
     ? 'EVIDENCIA APROBADA'
     : isRejected
     ? 'EVIDENCIA RECHAZADA'
     : 'EVIDENCIA PENDIENTE DE AUDITORÍA';
+  const allowAudit = canAudit && !publicMode;
 
   const formattedDate = evidence.capturedAt
     ? new Date(evidence.capturedAt).toLocaleDateString('es-PE', {
@@ -74,8 +79,8 @@ export function EvidenceInspectModal({
   return (
     <Modal visible={visible} onClose={onClose} size="sm">
       <ModalHeader
-        title="Inspección de Evidencia"
-        subtitle={`${lotCode} • Andarapa`}
+        title={publicMode ? 'Evidencia de Trazabilidad' : 'Inspección de Evidencia'}
+        subtitle={publicMode ? `${lotCode} • Registro público` : `${lotCode} • Andarapa`}
         iconName="image"
         onClose={onClose}
       />
@@ -173,90 +178,96 @@ export function EvidenceInspectModal({
               </Text>
             </View>
 
+            {!publicMode ? (
+              <View
+                style={[
+                  styles.telemetryItem,
+                  {
+                    backgroundColor: colors.surfaceSubtle,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
+                  SINCRONIZACIÓN
+                </Text>
+                <Text
+                  style={[
+                    styles.itemValue,
+                    {
+                      color: isUploaded
+                        ? colors.success
+                        : isFailed
+                        ? colors.danger
+                        : colors.warning,
+                    },
+                  ]}
+                >
+                  {isUploaded
+                    ? 'En la nube'
+                    : isFailed
+                    ? 'Error sync'
+                    : 'En Outbox'}
+                </Text>
+              </View>
+            ) : null}
+
+            {!publicMode ? (
+              <View
+                style={[
+                  styles.telemetryItem,
+                  {
+                    backgroundColor: colors.surfaceSubtle,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
+                  AUDITORÍA
+                </Text>
+                <Text
+                  style={[
+                    styles.itemValue,
+                    {
+                      color: isApproved
+                        ? colors.success
+                        : isRejected
+                        ? colors.danger
+                        : colors.textSecondary,
+                    },
+                  ]}
+                >
+                  {isApproved
+                    ? 'Aprobada'
+                    : isRejected
+                    ? 'Rechazada'
+                    : 'Pendiente'}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          {!publicMode ? (
             <View
               style={[
-                styles.telemetryItem,
+                styles.cryptoBox,
                 {
                   backgroundColor: colors.surfaceSubtle,
                   borderColor: colors.border,
                 },
               ]}
             >
-              <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
-                SINCRONIZACIÓN
+              <Text style={[styles.cryptoTitle, { color: colors.textSecondary }]}>
+                ID:
               </Text>
               <Text
-                style={[
-                  styles.itemValue,
-                  {
-                    color: isUploaded
-                      ? colors.success
-                      : isFailed
-                      ? colors.danger
-                      : colors.warning,
-                  },
-                ]}
+                style={[styles.cryptoHash, { color: colors.textMuted }]}
+                numberOfLines={1}
               >
-                {isUploaded
-                  ? 'En la nube'
-                  : isFailed
-                  ? 'Error sync'
-                  : 'En Outbox'}
+                {evidence.id}
               </Text>
             </View>
-
-            <View
-              style={[
-                styles.telemetryItem,
-                {
-                  backgroundColor: colors.surfaceSubtle,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
-                AUDITORÍA
-              </Text>
-              <Text
-                style={[
-                  styles.itemValue,
-                  {
-                    color: isApproved
-                      ? colors.success
-                      : isRejected
-                      ? colors.danger
-                      : colors.textSecondary,
-                  },
-                ]}
-              >
-                {isApproved
-                  ? 'Aprobada'
-                  : isRejected
-                  ? 'Rechazada'
-                  : 'Pendiente'}
-              </Text>
-            </View>
-          </View>
-
-          <View
-            style={[
-              styles.cryptoBox,
-              {
-                backgroundColor: colors.surfaceSubtle,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <Text style={[styles.cryptoTitle, { color: colors.textSecondary }]}>
-              ID:
-            </Text>
-            <Text
-              style={[styles.cryptoHash, { color: colors.textMuted }]}
-              numberOfLines={1}
-            >
-              {evidence.id}
-            </Text>
-          </View>
+          ) : null}
         </View>
       </ModalBody>
 
@@ -270,7 +281,7 @@ export function EvidenceInspectModal({
           accessibilityLabel="Cerrar modal"
         />
 
-        {canAudit && onAuditReject && (
+        {allowAudit && onAuditReject && (
           <Button
             variant="danger"
             size="sm"
@@ -284,7 +295,7 @@ export function EvidenceInspectModal({
           />
         )}
 
-        {canAudit && onAuditApprove && (
+        {allowAudit && onAuditApprove && (
           <Button
             variant="primary"
             size="sm"

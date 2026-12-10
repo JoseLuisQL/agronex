@@ -1063,6 +1063,9 @@ export default function AdminDashboard() {
         visible={inspectModalVisible}
         onClose={() => setInspectModalVisible(false)}
         evidence={inspectEvidence}
+        lotCode={
+          lots.find((lot) => lot.id === inspectEvidence?.lotId)?.code || 'Lote no identificado'
+        }
         canAudit={
           Boolean(inspectEvidence) &&
           evidences.some((e) => e.id === inspectEvidence?.id)

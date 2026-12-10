@@ -1026,7 +1026,10 @@ class MockPgDatabase implements IDbClient {
           const matchUploaded = q.includes('UPLOAD_STATUS = \'UPLOADED\'')
             ? (e.upload_status === 'UPLOADED' && Boolean(e.remote_url))
             : true;
-          return actActive && matchLot && matchProd && matchUploaded;
+          const matchApproved = q.includes('E.AUDIT_STATUS = \'APROBADO\'')
+            ? e.audit_status === 'APROBADO'
+            : true;
+          return actActive && matchLot && matchProd && matchUploaded && matchApproved;
         })
         .map((e) => ({
           id: e.id,
@@ -2757,8 +2760,9 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
 
     it('GET /api/trace/:token debe ser público y devolver trazabilidad completa con métricas', async () => {
       // Agregar labor de cosecha con materia seca = 22.8%
+      const traceActivityId = crypto.randomUUID();
       mockDb.activities.push({
-        id: crypto.randomUUID(),
+        id: traceActivityId,
         lot_id: lot1Id,
         producer_id: producer1Id,
         type: 'COSECHA',
@@ -2772,6 +2776,17 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         },
         is_audited: true,
         created_at: new Date().toISOString(),
+      });
+      mockDb.evidences.push({
+        id: '43b9521f-0000-4000-8000-000000000001',
+        activity_id: traceActivityId,
+        lot_id: lot1Id,
+        remote_url: 'https://agronex.pe/evidences/cosecha-publica.jpg',
+        upload_status: 'UPLOADED',
+        audit_status: 'APROBADO',
+        caption: 'Cosecha aprobada para trazabilidad pública',
+        captured_at: new Date().toISOString(),
+        uploaded_at: new Date().toISOString(),
       });
 
       const res = await app.request(`/api/trace/${qrToken1}`);
@@ -2795,6 +2810,16 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(json.traceData.producer.name).toBeUndefined();
       expect(json.traceData.producer.nameInitials).toBeDefined();
       expect(JSON.stringify(json.traceData.producer)).not.toContain('Fortunato');
+      expect(json.traceData.evidences.length).toBe(1);
+      const publicEvidence = json.traceData.evidences[0];
+      expect(publicEvidence.remoteUrl).toBe('https://agronex.pe/evidences/cosecha-publica.jpg');
+      expect(publicEvidence.caption).toContain('Cosecha aprobada');
+      expect(publicEvidence.id).toBeUndefined();
+      expect(publicEvidence.activityId).toBeUndefined();
+      expect(publicEvidence.lotId).toBeUndefined();
+      expect(publicEvidence.auditStatus).toBeUndefined();
+      expect(publicEvidence.uploadStatus).toBeUndefined();
+      expect(JSON.stringify(json.traceData.evidences)).not.toContain('43b9521f');
       expect(JSON.stringify(json.traceData)).not.toContain('EXPORTACION');
     });
 

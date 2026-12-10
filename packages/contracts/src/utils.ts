@@ -82,6 +82,12 @@ export interface PublicTraceActivityDto {
   publicData: Record<string, unknown>;
 }
 
+export interface PublicTraceEvidenceDto {
+  remoteUrl: string;
+  caption?: string;
+  capturedAt?: string;
+}
+
 const PUBLIC_ACTIVITY_DATA_KEYS: Record<string, string[]> = {
   PREPARACION_TERRENO: ['workType', 'method', 'depthCm', 'areaWorkedM2'],
   SIEMBRA: ['plantingMethod', 'variety', 'rootstock', 'plantsCount', 'holesCount', 'plantingDensity'],
@@ -235,5 +241,18 @@ export function buildPublicTraceActivity(activity: {
     date: activity.date,
     summary: buildPublicActivitySummary(activity.type, publicData),
     publicData,
+  };
+}
+
+export function buildPublicTraceEvidence(evidence: {
+  remoteUrl?: string | null;
+  caption?: string;
+  capturedAt?: string;
+}): PublicTraceEvidenceDto | null {
+  if (!evidence.remoteUrl) return null;
+  return {
+    remoteUrl: evidence.remoteUrl,
+    caption: evidence.caption,
+    capturedAt: evidence.capturedAt,
   };
 }

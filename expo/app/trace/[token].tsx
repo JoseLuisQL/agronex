@@ -43,15 +43,9 @@ interface TraceActivity {
 }
 
 interface TraceEvidence {
-  id?: string;
-  activityId?: string;
-  type?: string;
   remoteUrl?: string | null;
   caption?: string;
   capturedAt?: string;
-  gps?: { lat?: number; lng?: number } | string;
-  auditStatus?: 'APROBADO' | 'RECHAZADO' | 'PENDING';
-  uploadStatus?: 'UPLOADED' | 'FAILED' | 'PENDING';
 }
 
 interface TraceData {
@@ -273,17 +267,14 @@ export default function PublicTraceScreen() {
 
   const handleOpenEvidence = (ev: TraceEvidence) => {
     setInspectEvidence({
-      id: ev.id || crypto.randomUUID(),
-      activityId: ev.activityId || 'trace-act',
+      id: 'public-evidence',
+      activityId: 'public-activity',
       lotId: lot?.code || token || 'public-lot',
       remoteUrl: ev.remoteUrl || undefined,
       caption: ev.caption,
       capturedAt: ev.capturedAt || new Date().toISOString(),
-      auditStatus:
-        ev.auditStatus === 'APROBADO' || ev.auditStatus === 'RECHAZADO'
-          ? ev.auditStatus
-          : undefined,
-      uploadStatus: ev.uploadStatus || 'UPLOADED',
+      auditStatus: 'APROBADO',
+      uploadStatus: 'UPLOADED',
     });
     setInspectModalVisible(true);
   };
@@ -1010,7 +1001,7 @@ export default function PublicTraceScreen() {
                 <View style={styles.evidenceRowGrid}>
                   {displayEvidences.map((ev: TraceEvidence, idx: number) => (
                     <Pressable
-                      key={ev.id || idx}
+                      key={idx}
                       style={({ pressed, hovered }: any) => [
                         styles.evidenceCompactTile,
                         {
@@ -1152,6 +1143,7 @@ export default function PublicTraceScreen() {
         visible={inspectModalVisible}
         evidence={inspectEvidence}
         lotCode={lotCode}
+        publicMode
         onClose={() => setInspectModalVisible(false)}
       />
     </View>

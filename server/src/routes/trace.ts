@@ -3,7 +3,7 @@
 
 import { Hono } from 'hono';
 import { withTx } from '../db';
-import { errorMessage, buildPublicTraceActivity } from '../../../packages/contracts/src';
+import { errorMessage, buildPublicTraceActivity, buildPublicTraceEvidence } from '../../../packages/contracts/src';
 
 export const traceRouter = new Hono();
 
@@ -77,7 +77,7 @@ traceRouter.get('/:token', async (c) => {
       let evRes;
       try {
         evRes = await client.query(
-          `SELECT e.id, e.activity_id as "activityId", e.remote_url as "remoteUrl",
+          `SELECT e.remote_url as "remoteUrl",
                   caption, e.captured_at as "capturedAt"
            FROM evidences e
            JOIN activities a ON a.id = e.activity_id
@@ -257,7 +257,9 @@ traceRouter.get('/:token', async (c) => {
           certifications: publicCertifications,
           lastUpdate,
           activities: publicActivities,
-          evidences: evRes.rows,
+          evidences: evRes.rows
+            .map((row) => buildPublicTraceEvidence(row))
+            .filter((row) => row !== null),
         },
       });
     });

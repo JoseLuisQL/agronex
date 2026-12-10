@@ -19,6 +19,7 @@ import type {
   CertificationEvidenceAttachment,
   BuyerContact,
   PublicTraceActivityDto,
+  PublicTraceEvidenceDto,
   PublicTraceLotDto,
   PublicTraceParcelDto,
   PublicTraceProducerDto,
@@ -38,6 +39,7 @@ import {
   binaryMatchesEvidenceMimeType,
   getScheduleReprogramCancelReason,
   buildPublicTraceActivity,
+  buildPublicTraceEvidence,
 } from '../../packages/contracts/src';
 
 export interface IDurableStorage {
@@ -194,7 +196,7 @@ export interface PublicTraceResponse {
   certifications?: Array<{ certificationType: string; total: number; completed: number }>;
   lastUpdate?: string | null;
   activities: PublicTraceActivityDto[];
-  evidences: Evidence[];
+  evidences: PublicTraceEvidenceDto[];
 }
 
 /** Interfaz mínima de Cloudflare R2 usada por el actor sin acoplar pruebas al runtime. */
@@ -2197,7 +2199,9 @@ export class AgronexStore {
       certifications: Array.from(certAgg.values()),
       lastUpdate,
       activities: publicActivities,
-      evidences,
+      evidences: evidences
+        .map((evidence) => buildPublicTraceEvidence(evidence))
+        .filter((evidence): evidence is PublicTraceEvidenceDto => evidence !== null),
     };
   }
 

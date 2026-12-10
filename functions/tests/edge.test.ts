@@ -868,6 +868,50 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
       expect(JSON.stringify(trace.producer)).not.toContain('Fortunato');
     });
 
+    it('el DTO público de evidencias elimina IDs y estados internos en Edge', async () => {
+      const activityAction: ClientAction = {
+        id: 'act-edge-public-evidence',
+        type: 'ACTIVITY_CREATE',
+        payload: {
+          lotId: mockLotEntity.id,
+          producerId: mockProducerEntity.id,
+          type: 'COSECHA',
+          date: getTodayLimaKey(),
+          description: 'Cosecha con evidencia pública',
+          specificData: {
+            totalKg: 800,
+            boxCount: 40,
+            dryMatterPercentage: 22.4,
+            destiny: 'NACIONAL',
+          },
+        },
+      };
+      await store.sync([activityAction], mockProductor);
+      await storage.put('evidence_43b9521f-secret', {
+        id: '43b9521f-0000-4000-8000-000000000001',
+        activityId: activityAction.id,
+        lotId: mockLotEntity.id,
+        remoteUrl: 'https://agronex.pe/evidences/edge-publica.jpg',
+        uploadStatus: 'UPLOADED',
+        auditStatus: 'APROBADO',
+        caption: 'Evidencia aprobada de cosecha',
+        capturedAt: new Date().toISOString(),
+      });
+
+      const trace = await store.getTrace(mockLotEntity.qrToken);
+      expect(trace).not.toBeNull();
+      if (!trace) return;
+      expect(trace.evidences.length).toBe(1);
+      const evidence = trace.evidences[0];
+      expect(evidence.remoteUrl).toBe('https://agronex.pe/evidences/edge-publica.jpg');
+      expect('id' in evidence).toBe(false);
+      expect('activityId' in evidence).toBe(false);
+      expect('lotId' in evidence).toBe(false);
+      expect('auditStatus' in evidence).toBe(false);
+      expect('uploadStatus' in evidence).toBe(false);
+      expect(JSON.stringify(trace.evidences)).not.toContain('43b9521f');
+    });
+
     it('retorna null para tokens QR inexistentes o inactivos', async () => {
       const missingTrace = await store.getTrace('qr-inexistente');
       expect(missingTrace).toBeNull();

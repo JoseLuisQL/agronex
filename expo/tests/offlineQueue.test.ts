@@ -443,7 +443,20 @@ describe('Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offl
 
       expect(modalCode).toContain('EVIDENCIA APROBADA');
       expect(modalCode).toContain('EVIDENCIA PENDIENTE DE AUDITORÍA');
+      expect(modalCode).toContain('publicMode');
+      expect(modalCode).toContain('EVIDENCIA PUBLICADA');
+      expect(modalCode).toContain('Evidencia de Trazabilidad');
+      expect(modalCode).toContain('allowAudit');
       expect(modalCode).not.toContain('EVIDENCIA VERIFICADA');
+    });
+
+    it('la auditoría admin resuelve el código real del lote en lugar del fallback LOTE-AND-001', () => {
+      const adminPath = resolve(__dirname, '../app/(admin)/index.tsx');
+      const adminCode = readFileSync(adminPath, 'utf8');
+
+      expect(adminCode).toContain('lots.find((lot) => lot.id === inspectEvidence?.lotId)?.code');
+      expect(adminCode).toContain('Lote no identificado');
+      expect(adminCode).not.toContain('evidence={inspectEvidence}\n        canAudit');
     });
   });
 });
