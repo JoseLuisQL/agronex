@@ -272,7 +272,7 @@ export default function PublicTraceScreen() {
       lotId: lot?.code || token || 'public-lot',
       remoteUrl: ev.remoteUrl || undefined,
       caption: ev.caption,
-      capturedAt: ev.capturedAt || new Date().toISOString(),
+      capturedAt: ev.capturedAt || '',
       auditStatus: 'APROBADO',
       uploadStatus: 'UPLOADED',
     });

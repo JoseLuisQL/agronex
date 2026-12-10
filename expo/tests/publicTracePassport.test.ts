@@ -301,6 +301,7 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx)', () => {
       expect(code).toContain('publicMode');
       expect(code).toContain("id: 'public-evidence'");
       expect(code).not.toContain('ev.id ||');
+      expect(code).not.toContain('ev.capturedAt || new Date().toISOString()');
       expect(code).toContain('QRCode');
       expect(code).not.toContain('—');
       expect(code).not.toContain('getCanonicalTraceData');
