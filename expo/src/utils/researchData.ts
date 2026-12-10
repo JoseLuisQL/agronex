@@ -172,7 +172,7 @@ function calcCohenD(pairs: { pre: number; post: number }[], test: PairedTResult 
   const diffs = pairs.map((pair) => pair.post - pair.pre);
   const variance = diffs.reduce((acc, diff) => acc + (diff - test.meanDiff) ** 2, 0) / (test.n - 1);
   const sd = Math.sqrt(variance);
-  return sd > 0 ? round1(test.meanDiff / sd) : 0;
+  return sd > 0 ? test.meanDiff / sd : 0;
 }
 
 /**

@@ -210,6 +210,19 @@ describe('Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research
       expect(getSusRating(45).grade).toBe('F');
       expect(getSusRating(null).adjective).toBe('Sin datos');
     });
+
+    it('conserva la precisión de efectos pequeños de Cohen d para mostrarlos con dos decimales', () => {
+      const producers = [makeProducer(1), makeProducer(2), makeProducer(3)];
+      const assessments: ResearchAssessment[] = [];
+      addScores(assessments, producers[0].id, { vdPre: 0, vdPost: 22 });
+      addScores(assessments, producers[1].id, { vdPre: 22, vdPost: 0 });
+      addScores(assessments, producers[2].id, { vdPre: 0, vdPost: 3 });
+
+      const stats = calculateResearchStats(buildResearchMatrix(producers, assessments));
+
+      expect(stats.cohenDVd).toBeCloseTo(0.045314, 4);
+      expect(stats.cohenDVd.toFixed(2)).toBe('0.05');
+    });
   });
 
   describe('Acciones de exportacion de sintaxis SPSS (.sps) y matriz CSV (.csv)', () => {
