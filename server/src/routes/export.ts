@@ -202,7 +202,7 @@ exportRouter.get('/excel/report', async (c) => {
     let buyerRows: any = { rows: [] };
     try {
       buyerRows = await client.query(`
-        SELECT producer_id, company_name, contact_name, phone, email, country, channel,
+        SELECT producer_id, lot_id, company_name, contact_name, phone, email, country, channel,
                origin, status, TO_CHAR(contact_date, 'YYYY-MM-DD') as contact_date, notes
         FROM buyer_contacts
         ORDER BY contact_date DESC
@@ -253,6 +253,14 @@ exportRouter.get('/excel/report', async (c) => {
       return true;
     };
 
+    const matchBuyerScope = (buyer: any) => {
+      if (!matchProducerScope(buyer.producer_id)) return false;
+      if (!buyer.lot_id) return true;
+      const buyerLot = lotById.get(buyer.lot_id);
+      if (!buyerLot) return false;
+      return matchLotScope(buyer.producer_id, buyerLot.parcel_id, buyerLot.id);
+    };
+
     // Hoja 1: Productores con métricas operativas y de investigación
     const researchPivot = new Map<string, any>();
     for (const row of assRows.rows) {
@@ -299,7 +307,7 @@ exportRouter.get('/excel/report', async (c) => {
         .reduce((acc: number, a: any) => acc + (Number(a.specific_data?.totalKg) || 0), 0);
       const myCerts = certRows.rows.filter((r: any) => r.producer_id === prod.id);
       const certsCompleted = myCerts.filter((r: any) => r.status === 'CUMPLIDO').length;
-      const myBuyers = buyerRows.rows.filter((b: any) => b.producer_id === prod.id);
+      const myBuyers = buyerRows.rows.filter((b: any) => b.producer_id === prod.id && matchBuyerScope(b));
       const qrOpportunities = myBuyers.filter(
         (b: any) => b.origin === 'QR_PUBLICO' && ['OPORTUNIDAD', 'NEGOCIACION', 'CERRADO'].includes(b.status)
       ).length;
@@ -485,7 +493,7 @@ exportRouter.get('/excel/report', async (c) => {
     };
     for (const buyer of buyerRows.rows) {
       const prod = producerById.get(buyer.producer_id);
-      if (!matchProducerScope(buyer.producer_id)) continue;
+      if (!matchBuyerScope(buyer)) continue;
       buyerSheet.rows.push([
         buyer.contact_date,
         prod?.name || '',
