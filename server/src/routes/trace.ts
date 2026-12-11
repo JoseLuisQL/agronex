@@ -9,6 +9,7 @@ import {
   buildPublicTraceEvidence,
   withoutSupersededActivities,
 } from '../../../packages/contracts/src';
+import { signLocalMediaUrl } from '../security/mediaAccess';
 
 export const traceRouter = new Hono();
 
@@ -29,6 +30,9 @@ function htmlText(value: unknown, fallback = 'Sin registro'): string {
 }
 
 traceRouter.get('/:token', async (c) => {
+  // La ficha pública y sus credenciales de evidencia son estado revocable;
+  // no deben servirse desde caché después de retirar el pasaporte.
+  c.header('Cache-Control', 'no-store');
   const token = c.req.param('token');
   if (!token) {
     return c.json({ ok: false, error: 'Token de trazabilidad requerido' }, 400);
@@ -80,7 +84,10 @@ traceRouter.get('/:token', async (c) => {
 
       // 3. Obtener evidencias certificadas por el auditor tecnico (solo APROBADO),
       // subidas y con URL remota (excluyendo labores anuladas y uploads pendientes)
-      let evRes;
+      let evRes: {
+        rows: Array<{ remoteUrl?: string; caption?: string | null; capturedAt?: string }>;
+        rowCount?: number | null;
+      };
       try {
         evRes = await client.query(
           `SELECT e.remote_url as "remoteUrl",
@@ -220,6 +227,13 @@ traceRouter.get('/:token', async (c) => {
         // Tabla aún no migrada: las certificaciones simplemente no se publican
       }
 
+      const signedEvidenceRows = await Promise.all(
+        evRes.rows.map(async (row) => ({
+          ...row,
+          remoteUrl: await signLocalMediaUrl(row.remoteUrl, 'public'),
+        }))
+      );
+
       return c.json({
         ok: true,
         traceData: {
@@ -264,7 +278,7 @@ traceRouter.get('/:token', async (c) => {
           certifications: publicCertifications,
           lastUpdate,
           activities: publicActivities,
-          evidences: evRes.rows
+          evidences: signedEvidenceRows
             .map((row) => buildPublicTraceEvidence(row))
             .filter((row) => row !== null),
         },

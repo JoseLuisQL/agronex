@@ -3,7 +3,7 @@
 // Distrito de Andarapa, Andahuaylas, Apurímac, Perú
 
 import { pool } from './db';
-import { hashPassword } from './security/password';
+import { assertProvisionedPassword, generateTemporaryPassword, hashPassword } from './security/password';
 import { errorMessage } from '../../packages/contracts/src';
 
 export interface SeedAllOptions {
@@ -22,11 +22,20 @@ export async function seedDatabase(options: SeedAllOptions = {}) {
 
     console.log('Sembrando datos reales de pruebas en PostgreSQL (agronex_v2)...');
 
-    const seedPassword = options.producerPassword || process.env.SEED_PRODUCER_PASSWORD || 'Productor1234!';
-    const adminPassword = options.adminPassword || process.env.ADMIN_PASSWORD || 'Admin1234!';
+    const explicitProducerPassword = options.producerPassword ?? process.env.SEED_PRODUCER_PASSWORD;
+    const generatedProducerPassword = explicitProducerPassword
+      ? undefined
+      : generateTemporaryPassword(14);
+    const seedPassword = explicitProducerPassword || generatedProducerPassword!;
+    const explicitAdminPassword = options.adminPassword ?? process.env.ADMIN_PASSWORD;
+    if (explicitProducerPassword !== undefined) {
+      assertProvisionedPassword(explicitProducerPassword, 'SEED_PRODUCER_PASSWORD o producerPassword');
+    }
+    if (explicitAdminPassword !== undefined) {
+      assertProvisionedPassword(explicitAdminPassword, 'ADMIN_PASSWORD o adminPassword');
+    }
 
     const seedHash = await hashPassword(seedPassword);
-    const adminHash = await hashPassword(adminPassword);
 
     // 0. Tabla de auditoría del sistema
     await client.query(`
@@ -42,16 +51,54 @@ export async function seedDatabase(options: SeedAllOptions = {}) {
       );
     `);
 
-    // 1. Administrador Inicial
-    await client.query(`
-      INSERT INTO users (id, dni, password_hash, name, phone, role, is_active)
-      VALUES ('aaaa0000-0000-4000-8000-000000000001', '10000001', $1, 'Ing. Administrador Agrícola', '987654321', 'admin', TRUE)
-      ON CONFLICT (dni) DO UPDATE SET
-        name = EXCLUDED.name,
-        role = EXCLUDED.role,
-        password_hash = EXCLUDED.password_hash,
-        is_active = EXCLUDED.is_active;
-    `, [adminHash]);
+    // 1. Administrador inicial: preserva su hash salvo rotación explícita.
+    const adminDni = process.env.ADMIN_DNI || '10000001';
+    const existingAdminRes = await client.query(
+      `SELECT id, password_hash FROM users WHERE dni = $1`,
+      [adminDni]
+    );
+    let adminUserId: string;
+    if (existingAdminRes.rows.length > 0) {
+      const existingAdmin = existingAdminRes.rows[0];
+      adminUserId = existingAdmin.id;
+      if (explicitAdminPassword) {
+        await client.query(
+          `UPDATE users
+           SET password_hash = $1,
+               name = 'Ing. Administrador Agrícola',
+               phone = '987654321',
+               role = 'admin',
+               is_active = TRUE
+           WHERE dni = $2`,
+          [await hashPassword(explicitAdminPassword), adminDni]
+        );
+      } else {
+        if (!existingAdmin.password_hash?.startsWith('$2')) {
+          throw new Error('El administrador existente no tiene hash bcrypt válido; provisione ADMIN_PASSWORD.');
+        }
+        await client.query(
+          `UPDATE users
+           SET name = 'Ing. Administrador Agrícola',
+               phone = '987654321',
+               role = 'admin',
+               is_active = TRUE
+           WHERE dni = $1`,
+          [adminDni]
+        );
+      }
+    } else {
+      if (!explicitAdminPassword) {
+        throw new Error(
+          'ADMIN_PASSWORD o adminPassword es obligatorio para crear el administrador inicial; no existen credenciales por defecto.'
+        );
+      }
+      adminUserId = 'aaaa0000-0000-4000-8000-000000000001';
+      await client.query(
+        `INSERT INTO users (id, dni, password_hash, name, phone, role, is_active)
+         VALUES ($1, $2, $3, 'Ing. Administrador Agrícola', '987654321', 'admin', TRUE)`,
+        [adminUserId, adminDni, await hashPassword(explicitAdminPassword)]
+      );
+    }
 
     // 2. Los 14 Productores Oficiales de Andarapa
     const producersData = [
@@ -117,19 +164,17 @@ export async function seedDatabase(options: SeedAllOptions = {}) {
       // 2.5 Evaluaciones Pretest y Postest (SPSS)
       const preAssId = 'a1' + p.id.substring(2);
       const postAssId = 'a2' + p.id.substring(2);
-      const adminId = 'aaaa0000-0000-4000-8000-000000000001';
-
       await client.query(`
         INSERT INTO research_assessments (id, producer_id, instrument_type, phase, responses, total_score, evaluated_at, evaluated_by)
         VALUES ($1, $2, 'VD_GESTION_AGRICOLA', 'PRETEST', '{"q1": 2, "q2": 2, "q3": 2, "q4": 2, "q5": 2}', $3, '2024-03-01T10:00:00Z', $4)
         ON CONFLICT (id) DO NOTHING;
-      `, [preAssId, p.id, p.pre, adminId]);
+      `, [preAssId, p.id, p.pre, adminUserId]);
 
       await client.query(`
         INSERT INTO research_assessments (id, producer_id, instrument_type, phase, responses, total_score, evaluated_at, evaluated_by)
         VALUES ($1, $2, 'VD_GESTION_AGRICOLA', 'POSTEST', '{"q1": 5, "q2": 5, "q3": 5, "q4": 5, "q5": 4}', $3, '2024-11-15T15:00:00Z', $4)
         ON CONFLICT (id) DO NOTHING;
-      `, [postAssId, p.id, p.post, adminId]);
+      `, [postAssId, p.id, p.post, adminUserId]);
     }
 
     // 2.6 Registrar auditoría del sembrado
@@ -149,6 +194,7 @@ export async function seedDatabase(options: SeedAllOptions = {}) {
       ok: true,
       mode: 'PRUEBAS',
       message: 'Base de datos sembrada con datos de prueba (N=14 productores).',
+      generatedProducerPassword,
     };
   } catch (err) {
     if (shouldRelease) {
@@ -164,5 +210,9 @@ export async function seedDatabase(options: SeedAllOptions = {}) {
 }
 
 if (import.meta.main) {
+  if (!process.env.SEED_PRODUCER_PASSWORD) {
+    console.error('[ERROR] SEED_PRODUCER_PASSWORD es obligatorio para sembrar datos demo por CLI; no existen credenciales por defecto.');
+    process.exit(1);
+  }
   seedDatabase().then(() => process.exit(0)).catch(() => process.exit(1));
 }

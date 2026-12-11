@@ -4,7 +4,7 @@
 // Cero productores de prueba, cero lotes, cero labores ficticias.
 
 import { pool } from './db';
-import { hashPassword } from './security/password';
+import { assertProvisionedPassword, hashPassword } from './security/password';
 import { errorMessage } from '../../packages/contracts/src';
 
 export interface SeedProductionOptions {
@@ -15,7 +15,6 @@ export interface SeedProductionOptions {
   customClient?: any;
 }
 
-export const DEFAULT_ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Admin1234!';
 export const DEFAULT_ADMIN_DNI = process.env.ADMIN_DNI || '10000001';
 export const DEFAULT_ADMIN_NAME = process.env.ADMIN_NAME || 'Ing. Administrador Agrícola';
 export const DEFAULT_ADMIN_PHONE = process.env.ADMIN_PHONE || '987654321';
@@ -30,11 +29,12 @@ export async function seedProductionDatabase(options: SeedProductionOptions = {}
     }
 
     const dni = options.adminDni || DEFAULT_ADMIN_DNI;
-    const password = options.adminPassword || DEFAULT_ADMIN_PASSWORD;
+    const explicitPassword = options.adminPassword ?? process.env.ADMIN_PASSWORD;
+    if (explicitPassword !== undefined) {
+      assertProvisionedPassword(explicitPassword, 'ADMIN_PASSWORD o adminPassword');
+    }
     const name = options.adminName || DEFAULT_ADMIN_NAME;
     const phone = options.adminPhone || DEFAULT_ADMIN_PHONE;
-
-    const passwordHash = await hashPassword(password);
 
     // 0. Crear tabla de auditoria si no existe
     await client.query(`
@@ -72,9 +72,14 @@ export async function seedProductionDatabase(options: SeedProductionOptions = {}
     );
 
     if (existingAdminByDni.rows.length > 0) {
-      // Si el usuario ya existe por DNI, actualizamos sus datos preservando su clave primaria existente
+      // Si el usuario ya existe por DNI, preserva su hash salvo rotación explícita.
       const existingUser = existingAdminByDni.rows[0];
-      const finalHash = options.adminPassword ? passwordHash : (existingUser.password_hash || passwordHash);
+      const finalHash = explicitPassword
+        ? await hashPassword(explicitPassword)
+        : existingUser.password_hash;
+      if (!finalHash?.startsWith('$2')) {
+        throw new Error('El administrador existente no tiene hash bcrypt válido; provisione ADMIN_PASSWORD.');
+      }
       await client.query(
         `UPDATE users
          SET password_hash = $1,
@@ -86,6 +91,13 @@ export async function seedProductionDatabase(options: SeedProductionOptions = {}
         [finalHash, name, phone, dni]
       );
     } else {
+      if (!explicitPassword) {
+        throw new Error(
+          'ADMIN_PASSWORD o adminPassword es obligatorio para crear el administrador inicial; no existen credenciales por defecto.'
+        );
+      }
+      const passwordHash = await hashPassword(explicitPassword);
+
       // Si el usuario no existe por DNI, verificar si el UUID maestro por defecto ya esta ocupado
       const defaultAdminUuid = 'aaaa0000-0000-4000-8000-000000000001';
       const existingById = await client.query(

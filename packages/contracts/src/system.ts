@@ -1,6 +1,8 @@
 // packages/contracts/src/system.ts
 // Contratos de gestion de entorno, semillas y auditoria de sistema (AGRONEX)
 
+import type { Snapshot } from './sync';
+
 export type SystemMode = 'PRUEBAS' | 'PRODUCCION';
 
 export type SystemActionType =
@@ -47,4 +49,14 @@ export interface MaintenanceModeRequest {
   isMaintenanceMode?: boolean;
   message?: string;
   reason?: string;
+}
+
+export interface SystemMutationResponse {
+  ok: boolean;
+  mode?: SystemMode;
+  snapshot?: Snapshot;
+  /** Contraseña demo generada una sola vez al restaurar PRUEBAS; nunca persistida por el servidor. */
+  generatedProducerPassword?: string;
+  message?: string;
+  error?: string;
 }

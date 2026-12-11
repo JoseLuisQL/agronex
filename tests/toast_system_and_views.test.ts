@@ -438,13 +438,13 @@ describe('5. Pruebas de Control de Usuarios y Acceso (users.tsx)', () => {
     expect(manager.toasts[0].title).toBe('Cuenta Deshabilitada');
   });
 
-  it('5.2. Validación de contraseña mínima de 4 caracteres en reseteo', () => {
-    const shortPassword = '123';
+  it('5.2. Validación de contraseña mínima de 8 caracteres en reseteo', () => {
+    const shortPassword = '1234567';
     let errorTriggered = false;
 
-    if (shortPassword.length < 4) {
+    if (shortPassword.length < 8) {
       errorTriggered = true;
-      toast.warning('Clave Muy Corta', 'La nueva contraseña debe tener al menos 4 caracteres.');
+      toast.warning('Clave Muy Corta', 'La nueva contraseña debe tener al menos 8 caracteres.');
     }
 
     expect(errorTriggered).toBe(true);

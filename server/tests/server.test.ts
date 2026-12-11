@@ -11,13 +11,16 @@ import { buildSnapshot } from '../src/sync/snapshot';
 import { SPSS_SYNTAX_CONTENT } from '../src/routes/export';
 import { clearAllRateLimits } from '../src/auth/rateLimit';
 import { hashPassword, verifyPassword, generateTemporaryPassword } from '../src/security/password';
+import { getMediaSigningSecret, signLocalMediaUrl } from '../src/security/mediaAccess';
+import { redactMediaAccessLog } from '../src/security/logRedaction';
+import { expectSignedMediaUrl } from './helpers/mediaAssertions';
 import { migratePasswordHashes } from '../scripts/migrate-password-hashes';
 import { seedAdmin, parseCliArgs, validateSeedAdminInput, resolveEnvVars } from '../scripts/seed-admin';
 import bcrypt from 'bcryptjs';
 import type { User, ClientAction, Snapshot } from '../../packages/contracts/src';
 import { getTodayLimaKey, applyOutbox } from '../../packages/contracts/src';
 
-const DEFAULT_PASSWORD = 'PasswordSeguro2026';
+const DEFAULT_PASSWORD = `TestLogin-${crypto.randomUUID()}`;
 const DEFAULT_PASSWORD_HASH = bcrypt.hashSync(DEFAULT_PASSWORD, 10);
 
 function extractStoredZipTextEntries(bytes: Uint8Array): Record<string, string> {
@@ -1016,6 +1019,26 @@ class MockPgDatabase implements IDbClient {
       }
       return { rowCount: 0, rows: [] };
     }
+    // Validación dinámica de servicio público de evidencia firmada en /uploads.
+    if (
+      q.includes('FROM EVIDENCES E') &&
+      q.includes('JOIN ACTIVITIES A') &&
+      q.includes('JOIN LOTS L') &&
+      q.includes('L.IS_PUBLIC_TRACE_ACTIVE = TRUE')
+    ) {
+      const ev = this.evidences.find(
+        (item) =>
+          item.lot_id === values[0] &&
+          item.id === values[1] &&
+          String(item.remote_url || '').split('?')[0] === values[2] &&
+          item.upload_status === 'UPLOADED' &&
+          item.audit_status === 'APROBADO'
+      );
+      const act = ev ? this.activities.find((a) => a.id === ev.activity_id) : null;
+      const lot = ev ? this.lots.find((l) => l.id === ev.lot_id) : null;
+      const allowed = Boolean(ev && act && !act.deleted_at && lot?.is_public_trace_active);
+      return { rowCount: allowed ? 1 : 0, rows: allowed ? [{ id: ev!.id }] : [] };
+    }
     if (q.includes('FROM EVIDENCES') && q.includes('JOIN ACTIVITIES A')) {
       const rows = this.evidences
         .filter((e) => {
@@ -1058,7 +1081,19 @@ class MockPgDatabase implements IDbClient {
       return { rowCount: rows.length, rows };
     }
     if (q.includes('FROM EVIDENCES')) {
-      return { rowCount: this.evidences.length, rows: this.evidences };
+      const rows = this.evidences.map((e) => ({
+        ...e,
+        activityId: e.activity_id,
+        lotId: e.lot_id,
+        remoteUrl: e.remote_url,
+        uploadStatus: e.upload_status || (e.remote_url ? 'UPLOADED' : 'PENDING'),
+        capturedAt: e.captured_at,
+        uploadedAt: e.uploaded_at,
+        auditStatus: e.audit_status,
+        auditedBy: e.audited_by,
+        auditedAt: e.audited_at,
+      }));
+      return { rowCount: rows.length, rows };
     }
 
     // 10. RESEARCH ASSESSMENTS
@@ -2696,7 +2731,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
 
       it('POST /api/auth/login elimina el valor de bypass y no permite contraseñas arbitrarias no configuradas', async () => {
         const customDni = '30000003';
-        const customPass = 'MiClaveSecreta#2026';
+        const customPass = `CustomPass-${crypto.randomUUID()}`;
         const customHash = await hashPassword(customPass);
 
         mockDb.users.push({
@@ -2731,6 +2766,22 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         const okJson = await okRes.json();
         expect(okJson.ok).toBe(true);
         expect(okJson.user.dni).toBe(customDni);
+      });
+
+      it('POST /api/auth/login exige bcrypt incluso para DNIs canónicos de administrador y productor', async () => {
+        const wrongPassword = `WrongCanonical-${crypto.randomUUID()}`;
+
+        for (const canonicalDni of ['10000001', '20000002']) {
+          const res = await app.request('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ dni: canonicalDni, password: wrongPassword }),
+          });
+          expect(res.status).toBe(401);
+          const json = await res.json();
+          expect(json.ok).toBe(false);
+          expect(json.error).toBe('Credenciales incorrectas');
+        }
       });
 
       it('POST /api/auth/login aplica limitación de tasa (429) tras 5 intentos fallidos consecutivos', async () => {
@@ -3493,7 +3544,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
               dni: newDni,
               name: 'Técnico de Campo',
               role: 'productor',
-              password: 'MiPassword123',
+              password: `UserCreate-${crypto.randomUUID()}`,
             },
           },
           adminUser
@@ -3505,6 +3556,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(createdUser.password_hash.startsWith('$2')).toBe(true);
 
         // Actualizar contraseña con USER_UPDATE
+        const updatedPassword = `UserUpdate-${crypto.randomUUID()}`;
         const updateActionId = crypto.randomUUID();
         const updateRes = await processClientAction(
           mockDb,
@@ -3514,7 +3566,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
             payload: {
               id: createdUser.id,
               changes: {
-                password: 'NuevaClaveActualizada456',
+                password: updatedPassword,
               },
             },
           },
@@ -3522,12 +3574,12 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         );
         expect(updateRes.ok).toBe(true);
         expect(createdUser.password_hash.startsWith('$2')).toBe(true);
-        expect(await verifyPassword('NuevaClaveActualizada456', createdUser.password_hash)).toBe(true);
+        expect(await verifyPassword(updatedPassword, createdUser.password_hash)).toBe(true);
       });
 
       it('migratePasswordHashes migra todas las contraseñas en texto plano y permite login posterior', async () => {
         const unmigratedDni = '70000007';
-        const unmigratedPass = 'ClavePlanaParaMigrar';
+        const unmigratedPass = `LegacyMigrated-${crypto.randomUUID()}`;
         const unmigratedUserId = 'eeee0000-0000-4000-8000-000000000005';
 
         mockDb.users.push({
@@ -3614,7 +3666,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       it('USER_CREATE con contraseña explícita (>= 8 caracteres) asigna hash seguro y must_change_password = false', async () => {
         const actionId = crypto.randomUUID();
         const dni = '44556677';
-        const explicitPass = 'AdminSeguro#2026';
+        const explicitPass = `ExplicitAdmin-${crypto.randomUUID()}`;
 
         const res = await processClientAction(
           mockDb,
@@ -3696,7 +3748,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       it('PRODUCER_CREATE con contraseña explícita (>= 8 caracteres) asigna hash seguro y must_change_password = false', async () => {
         const actionId = crypto.randomUUID();
         const dni = '66778899';
-        const producerPass = 'ProductorSeguro#2026';
+        const explicitProducerPass = `ExplicitProducer-${crypto.randomUUID()}`;
 
         const res = await processClientAction(
           mockDb,
@@ -3712,7 +3764,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
               totalParcels: 0,
               status: 'ACTIVO',
               userId: crypto.randomUUID(),
-              password: producerPass,
+              password: explicitProducerPass,
             },
           },
           adminUser
@@ -3725,7 +3777,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(created).toBeDefined();
         expect(created.password_hash.startsWith('$2')).toBe(true);
         expect(created.must_change_password).toBe(false);
-        expect(await verifyPassword(producerPass, created.password_hash)).toBe(true);
+        expect(await verifyPassword(explicitProducerPass, created.password_hash)).toBe(true);
       });
 
       it('PRODUCER_CREATE rechaza contraseñas con menos de 8 caracteres', async () => {
@@ -3845,7 +3897,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
 
       it('Reenviar un PRODUCER_CREATE con DNI existente y sin contraseña no cambia la contraseña actual', async () => {
         const dni = '83334455';
-        const originalPass = 'ClaveOriginalSegura123';
+        const originalPass = `OriginalProducer-${crypto.randomUUID()}`;
         const userId = crypto.randomUUID();
 
         // 1. Alta inicial con contraseña explícita
@@ -3956,6 +4008,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(targetUser.must_change_password).toBe(true);
 
         // Actualizar contraseña mediante USER_UPDATE
+        const permanentPassword = `Permanent-${crypto.randomUUID()}`;
         const updateRes = await processClientAction(
           mockDb,
           {
@@ -3964,7 +4017,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
             payload: {
               id: targetUser.id,
               changes: {
-                password: 'NuevaClavePermanente2026*',
+                password: permanentPassword,
               },
             },
           },
@@ -3972,7 +4025,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         );
         expect(updateRes.ok).toBe(true);
         expect(targetUser.must_change_password).toBe(false);
-        expect(await verifyPassword('NuevaClavePermanente2026*', targetUser.password_hash)).toBe(true);
+        expect(await verifyPassword(permanentPassword, targetUser.password_hash)).toBe(true);
       });
     });
 
@@ -4764,7 +4817,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         const json = await res.json();
         expect(json.ok).toBe(true);
         expect(json.evidenceId).toBe(testEvidenceId);
-        expect(json.remoteUrl).toBe(`/uploads/${lot1Id}/${testEvidenceId}.jpg`);
+        expectSignedMediaUrl(json.remoteUrl, `/uploads/${lot1Id}/${testEvidenceId}.jpg`, 'app');
 
         const evInDb = mockDb.evidences.find((e) => e.id === testEvidenceId);
         expect(evInDb).toBeDefined();
@@ -4797,7 +4850,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(res.status).toBe(200);
         const json = await res.json();
         expect(json.ok).toBe(true);
-        expect(json.remoteUrl).toBe(`/uploads/${lot1Id}/${adminEvidenceId}.png`);
+        expectSignedMediaUrl(json.remoteUrl, `/uploads/${lot1Id}/${adminEvidenceId}.png`, 'app');
       });
 
       it('idempotencia: responde 200 con alreadyUploaded: true si la evidencia ya está en estado UPLOADED', async () => {
@@ -4825,7 +4878,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         const json = await res.json();
         expect(json.ok).toBe(true);
         expect(json.alreadyUploaded).toBe(true);
-        expect(json.remoteUrl).toBe(`/uploads/${lot1Id}/${uploadedEvId}.jpg`);
+        expectSignedMediaUrl(json.remoteUrl, `/uploads/${lot1Id}/${uploadedEvId}.jpg`, 'app');
       });
 
       it('servicio estático /uploads/:lotId/:file sirve la imagen subida con Content-Type adecuado', async () => {
@@ -4845,15 +4898,138 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
           uploaded_at: null,
         });
 
-        await app.request(`/api/upload/${staticEvId}`, {
+        const uploadRes = await app.request(`/api/upload/${staticEvId}`, {
           method: 'POST',
           headers: { 'X-AGRO-Token': producerToken },
           body: formData,
         });
+        const uploadJson = await uploadRes.json();
+        expectSignedMediaUrl(uploadJson.remoteUrl, `/uploads/${lot1Id}/${staticEvId}.jpg`, 'app');
 
-        const getRes = await app.request(`/uploads/${lot1Id}/${staticEvId}.jpg`);
+        const unsignedRes = await app.request(`/uploads/${lot1Id}/${staticEvId}.jpg`);
+        expect(unsignedRes.status).toBe(404);
+
+        const getRes = await app.request(uploadJson.remoteUrl);
         expect(getRes.status).toBe(200);
         expect(getRes.headers.get('Content-Type')).toBe('image/jpeg');
+        expect(getRes.headers.get('Cache-Control')).toBe('private, max-age=3600');
+      });
+
+      it('snapshot de aplicación firma evidencias sin persistir la firma en la URL canonical', async () => {
+        const imageBuffer = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+        const formData = new FormData();
+        formData.append('file', new File([imageBuffer], 'snapshot.jpg', { type: 'image/jpeg' }));
+
+        const uploadRes = await app.request(`/api/upload/${testEvidenceId}`, {
+          method: 'POST',
+          headers: { 'X-AGRO-Token': producerToken },
+          body: formData,
+        });
+        expect(uploadRes.status).toBe(200);
+
+        const canonicalUrl = `/uploads/${lot1Id}/${testEvidenceId}.jpg`;
+        const snapshot = await buildSnapshot(mockDb, adminUser);
+        const evidence = snapshot.evidences.find((item) => item.id === testEvidenceId);
+        expectSignedMediaUrl(evidence?.remoteUrl, canonicalUrl, 'app');
+
+        const stored = mockDb.evidences.find((item) => item.id === testEvidenceId);
+        expect(stored?.remote_url).toBe(canonicalUrl);
+      });
+
+      it('trazabilidad pública firma evidencias y revoca su acceso al retirar el pasaporte', async () => {
+        const imageBuffer = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+        const formData = new FormData();
+        formData.append('file', new File([imageBuffer], 'publica.jpg', { type: 'image/jpeg' }));
+
+        const uploadRes = await app.request(`/api/upload/${testEvidenceId}`, {
+          method: 'POST',
+          headers: { 'X-AGRO-Token': producerToken },
+          body: formData,
+        });
+        expect(uploadRes.status).toBe(200);
+        const stored = mockDb.evidences.find((item) => item.id === testEvidenceId);
+        stored.audit_status = 'APROBADO';
+
+        const traceRes = await app.request(`/api/trace/${qrToken1}`);
+        expect(traceRes.status).toBe(200);
+        expect(traceRes.headers.get('Cache-Control')).toBe('no-store');
+        const traceJson = await traceRes.json();
+        const traceEvidences = traceJson.traceData.evidences as Array<{
+          caption?: string;
+          remoteUrl?: string;
+        }>;
+        const publicEvidence = traceEvidences.find(
+          (item) => item.caption === 'Foto testigo de cosecha'
+        );
+        expect(publicEvidence).toBeDefined();
+        if (!publicEvidence?.remoteUrl) {
+          throw new Error('La trazabilidad pública no devolvió la evidencia esperada');
+        }
+        const canonicalUrl = `/uploads/${lot1Id}/${testEvidenceId}.jpg`;
+        expectSignedMediaUrl(publicEvidence.remoteUrl, canonicalUrl, 'public');
+
+        const unsignedRes = await app.request(canonicalUrl);
+        expect(unsignedRes.status).toBe(404);
+
+        const tamperedUrl = publicEvidence.remoteUrl.replace(
+          /msig=[0-9a-f]{64}/,
+          `msig=${'0'.repeat(64)}`
+        );
+        const tamperedRes = await app.request(tamperedUrl);
+        expect(tamperedRes.status).toBe(404);
+
+        const publicRes = await app.request(publicEvidence.remoteUrl);
+        expect(publicRes.status).toBe(200);
+        expect(publicRes.headers.get('Cache-Control')).toBe('no-store');
+
+        stored.audit_status = 'RECHAZADO';
+        const rejectedRes = await app.request(publicEvidence.remoteUrl);
+        expect(rejectedRes.status).toBe(404);
+        stored.audit_status = 'APROBADO';
+
+        const storedActivity = mockDb.activities.find((item) => item.id === testActivityId);
+        storedActivity.deleted_at = new Date().toISOString();
+        const deletedActivityRes = await app.request(publicEvidence.remoteUrl);
+        expect(deletedActivityRes.status).toBe(404);
+        delete storedActivity.deleted_at;
+
+        mockDb.lots[0].is_public_trace_active = false;
+        const revokedRes = await app.request(publicEvidence.remoteUrl);
+        expect(revokedRes.status).toBe(404);
+      });
+
+      it('MEDIA_SIGNING_SECRET exige longitud segura y es obligatorio en producción', () => {
+        const previousSecret = process.env.MEDIA_SIGNING_SECRET;
+        const previousNodeEnv = process.env.NODE_ENV;
+        try {
+          process.env.MEDIA_SIGNING_SECRET = 'corto';
+          expect(() => getMediaSigningSecret()).toThrow('al menos 32 caracteres');
+
+          const configuredSecret = 'x'.repeat(32);
+          process.env.MEDIA_SIGNING_SECRET = configuredSecret;
+          expect(getMediaSigningSecret()).toBe(configuredSecret);
+
+          delete process.env.MEDIA_SIGNING_SECRET;
+          process.env.NODE_ENV = 'production';
+          expect(() => getMediaSigningSecret()).toThrow('obligatorio en producción');
+        } finally {
+          if (previousSecret !== undefined) process.env.MEDIA_SIGNING_SECRET = previousSecret;
+          else delete process.env.MEDIA_SIGNING_SECRET;
+          if (previousNodeEnv !== undefined) process.env.NODE_ENV = previousNodeEnv;
+          else delete process.env.NODE_ENV;
+        }
+      });
+
+      it('redacta credenciales firmadas de evidencias en los logs HTTP', () => {
+        const signature = 'a'.repeat(64);
+        const line = `<-- GET /uploads/${lot1Id}/evidencia.jpg?maud=app&mexp=1893456000&msig=${signature}`;
+        const redacted = redactMediaAccessLog(line);
+
+        expect(redacted).toBe(`<-- GET /uploads/${lot1Id}/evidencia.jpg?[credencial-redactada]`);
+        expect(redacted).not.toContain(signature);
+        expect(redactMediaAccessLog('<-- GET /api/system/maintenance')).toBe(
+          '<-- GET /api/system/maintenance'
+        );
       });
 
       it('servicio estático /uploads/:lotId/:file previene directory traversal devolviendo 400', async () => {
@@ -4861,9 +5037,18 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(res.status).toBe(400);
       });
 
-      it('servicio estático /uploads/:lotId/:file devuelve 404 para archivo inexistente', async () => {
+      it('servicio estático restringe PDF/TXT a directorios de certificación, no a evidencias de lote', async () => {
+        const lotDocument = crypto.randomUUID() + '.pdf';
+        const signedLotDocument = await signLocalMediaUrl(`/uploads/${lot1Id}/${lotDocument}`, 'app');
+        const res = await app.request(signedLotDocument!);
+        expect(res.status).toBe(400);
+      });
+
+      it('servicio estático /uploads/:lotId/:file devuelve 404 para archivo inexistente aun con firma válida', async () => {
         const nonExistentFile = crypto.randomUUID() + '.jpg';
-        const res = await app.request(`/uploads/${lot1Id}/${nonExistentFile}`);
+        const canonicalPath = `/uploads/${lot1Id}/${nonExistentFile}`;
+        const signedMissing = await signLocalMediaUrl(canonicalPath, 'app');
+        const res = await app.request(signedMissing!);
         expect(res.status).toBe(404);
       });
     });
@@ -6333,6 +6518,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
 
     describe('Script seed-admin: Aprovisionamiento Idempotente del Primer Administrador (Issue #8)', () => {
       it('validateSeedAdminInput valida correctamente campos obligatorios y formatos', () => {
+        const validationPassword = `Validation-${crypto.randomUUID()}`;
         expect(() => validateSeedAdminInput({})).toThrow('El DNI es obligatorio');
         expect(() => validateSeedAdminInput({ dni: '123' })).toThrow('8 digitos numericos');
         expect(() => validateSeedAdminInput({ dni: '1234567a' })).toThrow('8 digitos numericos');
@@ -6340,30 +6526,31 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         expect(() => validateSeedAdminInput({ dni: '12345678', name: 'A' })).toThrow('entre 2 y 128');
         expect(() => validateSeedAdminInput({ dni: '12345678', name: 'Admin Agronex' })).toThrow('La contraseña es obligatoria');
         expect(() => validateSeedAdminInput({ dni: '12345678', name: 'Admin Agronex', password: '123' })).toThrow('al menos 8 caracteres');
-        expect(() => validateSeedAdminInput({ dni: '12345678', name: 'Admin Agronex', password: 'PasswordValido123', phone: '12' })).toThrow('entre 6 y 15');
+        expect(() => validateSeedAdminInput({ dni: '12345678', name: 'Admin Agronex', password: validationPassword, phone: '12' })).toThrow('entre 6 y 15');
 
         const valid = validateSeedAdminInput({
           dni: ' 12345678 ',
           name: '  Ing. Administrador Principal  ',
-          password: 'PasswordValido123',
+          password: validationPassword,
           phone: ' 987654321 ',
         });
         expect(valid.dni).toBe('12345678');
         expect(valid.name).toBe('Ing. Administrador Principal');
-        expect(valid.password).toBe('PasswordValido123');
+        expect(valid.password).toBe(validationPassword);
         expect(valid.phone).toBe('987654321');
       });
 
       it('parseCliArgs interpreta argumentos con espacios y con signo igual', () => {
+        const cliPassword = `CliAdmin-${crypto.randomUUID()}`;
         const parsed = parseCliArgs([
           '--dni', '11223344',
           '--name=Administrador de Campo',
-          '--password', 'ClaveSegura2026*',
+          '--password', cliPassword,
           '--phone=984112233',
         ]);
         expect(parsed.dni).toBe('11223344');
         expect(parsed.name).toBe('Administrador de Campo');
-        expect(parsed.password).toBe('ClaveSegura2026*');
+        expect(parsed.password).toBe(cliPassword);
         expect(parsed.phone).toBe('984112233');
       });
 
@@ -6371,11 +6558,12 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
         const prevDni = process.env.ADMIN_DNI;
         const prevPass = process.env.ADMIN_PASSWORD;
         try {
+          const envPassword = `EnvAdmin-${crypto.randomUUID()}`;
           process.env.ADMIN_DNI = '99887766';
-          process.env.ADMIN_PASSWORD = 'ClavePorEnv2026*';
+          process.env.ADMIN_PASSWORD = envPassword;
           const env = resolveEnvVars();
           expect(env.dni).toBe('99887766');
-          expect(env.password).toBe('ClavePorEnv2026*');
+          expect(env.password).toBe(envPassword);
         } finally {
           if (prevDni !== undefined) process.env.ADMIN_DNI = prevDni;
           else delete process.env.ADMIN_DNI;
@@ -6386,7 +6574,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
 
       it('crea exitosamente un nuevo administrador y permite login con sus credenciales', async () => {
         const adminDni = '10203040';
-        const adminPass = 'AdminAndarapa2026*';
+        const adminPass = `SeedAdmin-${crypto.randomUUID()}`;
         const adminName = 'Ing. Roberto Huamán';
 
         const result = await seedAdmin(
@@ -6428,7 +6616,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
 
       it('idempotencia: si el administrador ya existe, actualiza credenciales y retorna UPDATED', async () => {
         const adminDni = '10000001';
-        const newPass = 'NuevaClaveAdmin2026*';
+        const newPass = `RotatedSeedAdmin-${crypto.randomUUID()}`;
         const newName = 'Ing. Administrador Agrícola Actualizado';
 
         const updateResult = await seedAdmin(
@@ -6458,7 +6646,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
 
       it('si el usuario existe con rol productor, lo promueve a admin y actualiza credenciales', async () => {
         const prodDni = '30405060';
-        const initialPass = 'ClaveProductor2026*';
+        const initialPass = `InitialProducer-${crypto.randomUUID()}`;
         const prodUserId = crypto.randomUUID();
 
         // Crear productor previo
@@ -6474,7 +6662,7 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
           created_at: new Date().toISOString(),
         });
 
-        const promotedPass = 'ClavePromovidaAdmin2026*';
+        const promotedPass = `PromotedAdmin-${crypto.randomUUID()}`;
         const promoteResult = await seedAdmin(
           {
             dni: prodDni,

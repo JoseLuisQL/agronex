@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 import { withTx } from '../db';
 import { buildSnapshot } from '../sync/snapshot';
 import { LoginRequestSchema, errorMessage, type User } from '../../../packages/contracts/src';
-import { verifyPassword, hashPassword } from '../security/password';
+import { verifyPassword } from '../security/password';
 import {
   checkLoginRateLimit,
   recordFailedLogin,
@@ -72,29 +72,8 @@ authRouter.post('/login', async (c) => {
 
       const userRow = userRes.rows[0];
 
-      // Verificación de contraseña con bcrypt
-      let isPasswordValid = await verifyPassword(password, userRow.password_hash);
-
-      // Compatibilidad y migración automática para cuentas de prueba y administrador:
-      // Si la base de datos tenía un hash previo o se ingresa la nueva clave oficial fácil:
-      if (!isPasswordValid) {
-        const isCanonicalDni = userRow.dni === '10000001' || /^200000\d{2}$/.test(userRow.dni);
-        const isKnownEasyPassword =
-          (userRow.role === 'admin' &&
-            (password === 'Admin1234!' ||
-              password === 'DemoPassword2026' ||
-              (Boolean(process.env.ADMIN_PASSWORD) && password === process.env.ADMIN_PASSWORD))) ||
-          (userRow.role === 'productor' &&
-            (password === 'Productor1234!' ||
-              password === 'DemoPassword2026' ||
-              (Boolean(process.env.SEED_PRODUCER_PASSWORD) && password === process.env.SEED_PRODUCER_PASSWORD)));
-
-        if (isCanonicalDni && isKnownEasyPassword) {
-          isPasswordValid = true;
-          const newHash = await hashPassword(password);
-          await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [newHash, userRow.id]);
-        }
-      }
+      // Verificación estricta con bcrypt: no existen claves maestras ni bypass por DNI.
+      const isPasswordValid = await verifyPassword(password, userRow.password_hash);
 
       if (!isPasswordValid) {
         recordFailedLogin(dni);

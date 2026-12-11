@@ -11,6 +11,8 @@ import { setCustomWithTx, type IDbClient } from '../src/db';
 import { processClientAction } from '../src/sync/actions';
 import { UPLOADS_BASE_DIR } from '../src/routes/upload';
 import type { ClientAction, User } from '../../packages/contracts/src';
+import { expectSignedMediaUrl } from './helpers/mediaAssertions';
+import { signLocalMediaUrl } from '../src/security/mediaAccess';
 
 class CertificationMockDb implements IDbClient {
   appliedActions = new Set<string>();
@@ -300,6 +302,16 @@ describe('Backend VPS: checklist inteligente y evidencias de certificacion (Issu
             uploadStatus: 'UPLOADED',
             createdAt: new Date().toISOString(),
           },
+          {
+            id: 'a1000000-0000-4000-8000-000000000030',
+            kind: 'DOCUMENTO',
+            fileName: 'evidencia-firmada.pdf',
+            mimeType: 'application/pdf',
+            remoteUrl:
+              '/uploads/cert-a1000000-0000-4000-8000-000000000004/a1000000-0000-4000-8000-000000000030.pdf?maud=app&mexp=1999999999&msig=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+            uploadStatus: 'UPLOADED',
+            createdAt: new Date().toISOString(),
+          },
         ],
       },
     };
@@ -313,6 +325,11 @@ describe('Backend VPS: checklist inteligente y evidencias de certificacion (Issu
     expect(stored.evidence_attachments[0].localUri).toBeUndefined();
     expect(stored.evidence_attachments[0].uploadStatus).toBe('PENDING');
     expect(stored.evidence_attachments[1].uploadStatus).toBeUndefined();
+    expect(stored.evidence_attachments[2].remoteUrl).toBe(
+      '/uploads/cert-a1000000-0000-4000-8000-000000000004/a1000000-0000-4000-8000-000000000030.pdf'
+    );
+    expect(stored.evidence_attachments[2].remoteUrl).not.toContain('msig=');
+    expect(stored.evidence_attachments[2].uploadStatus).toBe('UPLOADED');
   });
 
   it('deduplica por productor, certificacion e item de catalogo sin duplicar requisitos', async () => {
@@ -560,16 +577,29 @@ describe('Backend VPS: checklist inteligente y evidencias de certificacion (Issu
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.ok).toBe(true);
-    expect(body.remoteUrl).toBe(`/uploads/cert-${requirementId}/${attachmentId}.pdf`);
+    const canonicalUrl = `/uploads/cert-${requirementId}/${attachmentId}.pdf`;
+    expectSignedMediaUrl(body.remoteUrl, canonicalUrl, 'app');
 
     const stored = db.certificationRequirements.find((item) => item.id === requirementId);
-    expect(stored.evidence_attachments[0].remoteUrl).toBe(body.remoteUrl);
+    expect(stored.evidence_attachments[0].remoteUrl).toBe(canonicalUrl);
     expect(stored.evidence_attachments[0].uploadStatus).toBe('UPLOADED');
 
     const written = await fs.readFile(
       path.join(UPLOADS_BASE_DIR, `cert-${requirementId}`, `${attachmentId}.pdf`)
     );
     expect(written.subarray(0, 4).toString()).toBe('%PDF');
+
+    const unsignedRes = await app.request(canonicalUrl);
+    expect(unsignedRes.status).toBe(404);
+
+    const publicSignedUrl = await signLocalMediaUrl(canonicalUrl, 'public');
+    const publicAudienceRes = await app.request(publicSignedUrl!);
+    expect(publicAudienceRes.status).toBe(404);
+
+    const appRes = await app.request(body.remoteUrl);
+    expect(appRes.status).toBe(200);
+    expect(appRes.headers.get('Content-Type')).toBe('application/pdf');
+    expect(appRes.headers.get('Cache-Control')).toBe('private, max-age=3600');
   });
 
   it('la subida repetida del mismo adjunto responde idempotentemente con la URL existente', async () => {
@@ -604,7 +634,7 @@ describe('Backend VPS: checklist inteligente y evidencias de certificacion (Issu
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body.alreadyUploaded).toBe(true);
-    expect(body.remoteUrl).toBe(existingUrl);
+    expectSignedMediaUrl(body.remoteUrl, existingUrl, 'app');
   });
 
   it('rechaza MIME peligroso o no soportado para evidencias de certificación', async () => {

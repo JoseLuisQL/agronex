@@ -262,13 +262,13 @@ export function buildPublicTraceActivity(activity: {
 
 export function buildPublicTraceEvidence(evidence: {
   remoteUrl?: string | null;
-  caption?: string;
+  caption?: string | null;
   capturedAt?: string;
 }): PublicTraceEvidenceDto | null {
   if (!evidence.remoteUrl) return null;
   return {
     remoteUrl: evidence.remoteUrl,
-    caption: evidence.caption,
+    caption: evidence.caption ?? undefined,
     capturedAt: evidence.capturedAt,
   };
 }

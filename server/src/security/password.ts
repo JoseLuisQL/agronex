@@ -22,6 +22,15 @@ export function generateTemporaryPassword(length: number = 10): string {
 }
 
 /**
+ * Exige una contraseña explícita mínimamente usable antes de provisionar cuentas.
+ */
+export function assertProvisionedPassword(plain: string, label: string): void {
+  if (typeof plain !== 'string' || plain.length < 8 || plain.trim().length === 0) {
+    throw new Error(`${label} debe tener al menos 8 caracteres no vacíos.`);
+  }
+}
+
+/**
  * Genera un hash seguro utilizando bcrypt con 12 rondas de salting.
  */
 export async function hashPassword(plain: string): Promise<string> {

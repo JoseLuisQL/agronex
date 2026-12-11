@@ -266,6 +266,9 @@ El sistema implementa un estricto Control de Acceso Basado en Roles (RBAC):
 ### 3. Rol Publico (Consumidor / Auditor)
 - Acceso de solo lectura sin autenticacion a traves de la ruta `/trace/[token]`.
 - Ficha web interactiva con la historia completa del lote: productor, comunidad, altitud, fecha de cosecha, % de materia seca y certificacion fitosanitaria.
+- Las evidencias locales se sirven con URLs firmadas de expiracion corta. Una URL publica deja de funcionar cuando expira, cuando la evidencia deja de estar aprobada o cuando el administrador retira la publicacion del pasaporte QR.
+- Las credenciales de descarga `app` y `public` expiran en 1 hora y se renuevan al obtener una trazabilidad o snapshot actualizado. Los documentos de certificaciones solo admiten audiencia `app`; nunca se sirven con audiencia publica.
+- Rotar `MEDIA_SIGNING_SECRET` invalida inmediatamente las credenciales de descarga emitidas; los clientes obtienen firmas nuevas en la próxima sincronización o consulta de trazabilidad.
 
 ---
 
@@ -273,12 +276,14 @@ El sistema implementa un estricto Control de Acceso Basado en Roles (RBAC):
 
 El sistema provee herramientas de sembrado idempotentes (`server/src/seedAll.ts`) con el padron de los 14 productores del estudio de investigacion en Andarapa:
 
-### Credenciales Principales de Acceso
+### Cuentas Principales de Acceso
 
-| Rol | DNI | Contrasena Demo | Titular / Responsable | Alcance Operativo |
-|---|---|---|---|---|
-| **Administrador** | `10000001` | `DemoPassword2026` | Ing. Administrador Agricola | Control total de consola territorial, catastro, lotes QR, settings y matriz cientifica SPSS. |
-| **Productor Lider** | `20000002` | `DemoPassword2026` | Don Fortunato Quispe Condori | Acceso a Parcela Chuspi Alta, Lote LOTE-AND-001 y cuaderno de campo con fotos. |
+No existen contrasenas demo incrustadas en el codigo ni documentadas en el repositorio. El administrador inicial se crea con una contrasena explicita mediante `seed:admin`. Los productores de prueba reciben la contrasena definida en `SEED_PRODUCER_PASSWORD` o una contrasena temporal generada y mostrada una sola vez al restaurar el modo de pruebas.
+
+| Rol | DNI | Titular / Responsable | Alcance Operativo |
+|---|---|---|---|
+| **Administrador** | `10000001` | Ing. Administrador Agricola | Control total de consola territorial, catastro, lotes QR, settings y matriz cientifica SPSS. |
+| **Productor Lider** | `20000002` | Don Fortunato Quispe Condori | Acceso a Parcela Chuspi Alta, Lote LOTE-AND-001 y cuaderno de campo con fotos. |
 
 ### Padron de los 14 Productores del Estudio Territorial
 
@@ -319,12 +324,17 @@ Levanta la base de datos PostgreSQL 17, el backend Hono y el cliente Web SPA en 
 git clone https://github.com/JoseLuisQL/agronex.git
 cd agronex
 
-# 2. Levantar los tres contenedores en segundo plano
+# 2. Crear la configuracion local y definir POSTGRES_PASSWORD con un valor seguro
+cp .env.example .env
+
+# 3. Levantar los tres contenedores en segundo plano
 docker compose up -d --build
 
-# 3. Monitorear logs de inicializacion
+# 4. Monitorear logs de inicializacion
 docker compose logs -f
 ```
+
+En Docker Compose, `POSTGRES_PASSWORD` es obligatorio y no tiene valor por defecto. Si `DATABASE_URL` queda vacia, Compose construye automaticamente la cadena interna `agronex-db`; para ejecucion nativa si debe completarse con el host `localhost`. En volumenes Docker ya inicializados, cambiar `POSTGRES_PASSWORD` en `.env` no rota la contrasena interna de PostgreSQL; primero rotela dentro de la base con `ALTER USER` o reprovisione el volumen en entornos desechables.
 
 Puntos de acceso en Docker Compose:
 - **Web SPA (Nginx)**: `http://localhost:8080`
@@ -343,17 +353,24 @@ Para desarrollo activo con recarga en caliente (`hot reload`):
 bun install
 
 # 2. Configurar variables de entorno desde plantillas
-cp .env.example server/.env
-cp .env.example expo/.env
+cp .env.example .env
+cp server/.env.example server/.env
+cp expo/.env.example expo/.env
+# Complete POSTGRES_PASSWORD en .env y DATABASE_URL en server/.env usando la misma contrasena
 
 # 3. Iniciar el contenedor de PostgreSQL 17
 docker compose up -d agronex-db
 
-# 4. Aprovisionar el administrador del sistema
-bun run seed:admin -- --dni 10000001 --name "Ing. Administrador Agricola" --password "DemoPassword2026"
+# 4. Aprovisionar el administrador del sistema con una contrasena explicita
+# Defina ADMIN_PASSWORD en el entorno o ejecute el script en terminal interactiva;
+# evite pasar contrasenas reales como argumentos CLI porque quedan en historial/procesos.
+bun run seed:admin -- --dni 10000001 --name "Ing. Administrador Agricola"
 
 # 5. (Opcional) Sembrar los 14 productores con parcelas, lotes y evaluaciones
-SEED_PRODUCER_PASSWORD="DemoPassword2026" bun run server/src/seedAll.ts
+# Defina SEED_PRODUCER_PASSWORD en el entorno sin escribirla como argumento visible.
+read -s -p "Contrasena demo para productores: " SEED_PRODUCER_PASSWORD; echo
+export SEED_PRODUCER_PASSWORD
+bun run server/src/seedAll.ts
 
 # 6. Iniciar el servidor backend en modo observador
 bun run dev:server
@@ -377,30 +394,34 @@ El archivo `.env.example` en la raiz define la configuracion de referencia. Cada
 |---|---|---|---|
 | `PORT` | Puerto HTTP donde escucha el servidor Hono VPS | `3000` | `server`, `docker` |
 | `NODE_ENV` | Entorno de ejecucion (`development`, `production`, `test`) | `development` | `server`, `docker` |
-| `DATABASE_URL` | Cadena de conexion PostgreSQL con credenciales | `postgresql://agronex:agronex_pass@localhost:5432/agronex_db` | `server` |
+| `DATABASE_URL` | Cadena de conexion PostgreSQL con credenciales | Sin valor por defecto | `server` |
 | `CORS_ORIGINS` | Lista blanca de origenes web permitidos separados por coma | `http://localhost:8080,http://localhost:8081` | `server`, `functions` |
 | `UPLOADS_DIR` | Directorio local en disco para evidencias fotograficas | `./uploads` (`/app/uploads` en contenedor) | `server`, `docker` |
 | `PUBLIC_TRACE_URL` | URL base para resolver el pasaporte de trazabilidad QR | `http://localhost:8080/trace/` | `server`, `docker` |
+| `MEDIA_SIGNING_SECRET` | Secreto HMAC de al menos 32 caracteres para URLs temporales de evidencias | Obligatoria en produccion | `server`, `functions`, `docker` |
 | `POSTGRES_USER` | Usuario de conexion a PostgreSQL | `agronex` | `docker`, local |
-| `POSTGRES_PASSWORD` | Contrasena del usuario de base de datos | `agronex_pass` | `docker`, local |
+| `POSTGRES_PASSWORD` | Contrasena del usuario de base de datos | Sin valor por defecto | `docker`, local |
 | `POSTGRES_DB` | Nombre de la base de datos relacional | `agronex_db` | `docker`, local |
 | `POSTGRES_PORT` | Puerto de escucha de PostgreSQL expuesto al anfitrion | `5432` | `docker`, local |
 | `WEB_PORT` | Puerto expuesto para el contenedor Web SPA | `8080` | `docker` |
 | `EXPO_PUBLIC_API_URL` | URL del backend consumida por la aplicacion Expo | `http://localhost:3000` | `expo` |
 | `ADMIN_DNI` | DNI de 8 digitos para aprovisionamiento con `seed:admin` | Opcional | `server` (CLI) |
 | `ADMIN_NAME` | Nombre completo para aprovisionamiento con `seed:admin` | Opcional | `server` (CLI) |
-| `ADMIN_PASSWORD` | Contrasena inicial (minimo 8 car.) para `seed:admin` | Opcional | `server` (CLI) |
+| `ADMIN_PASSWORD` | Contrasena inicial explicita (minimo 8 car.) para `seed:admin` | Sin valor por defecto | `server` (CLI) |
 | `SEED_PRODUCER_PASSWORD` | Contrasena asignada a los 14 productores en `seedAll.ts` | Obligatoria para sembrado | `server` (Script) |
 | `ENABLE_DEMO_SEED` | `"1"` habilita el sembrado demo en backend Edge | `"0"` (desactivado) | `functions` |
-| `EXPO_PUBLIC_ENABLE_DEMO_ACCESS` | `"1"` muestra botones de acceso rapido demo en login | `"0"` (desactivado) | `expo` |
+| `DEMO_SEED_PASSWORD` | Contrasena explicita del sembrado demo Edge cuando `ENABLE_DEMO_SEED=1` | Obligatoria si el sembrado demo esta activo | `functions` |
+| `EXPO_PUBLIC_ENABLE_DEMO_ACCESS` | `"1"` muestra botones de acceso rapido demo en login; solo completan DNI | `"0"` (desactivado) | `expo` |
 
-Para el backend Edge, `functions/wrangler.jsonc` declara el binding `EVIDENCE_BUCKET` apuntando al bucket R2 `agronex-evidences`. Antes del primer despliegue productivo del Worker debe crearse ese bucket en Cloudflare R2; si el binding no esta disponible en un entorno de prueba, el Durable Object conserva un almacenamiento fragmentado de respaldo con el mismo contrato funcional.
+Para el backend Edge, `functions/wrangler.jsonc` declara el binding `EVIDENCE_BUCKET` apuntando al bucket R2 `agronex-evidences`. Antes del primer despliegue productivo del Worker debe crearse ese bucket en Cloudflare R2; si el binding no esta disponible en un entorno de prueba, el Durable Object conserva un almacenamiento fragmentado de respaldo con el mismo contrato funcional. El bucket debe permanecer privado: las evidencias solo deben salir a traves del Worker, que valida la firma y el estado de publicacion.
+
+`MEDIA_SIGNING_SECRET` y `DEMO_SEED_PASSWORD` deben configurarse como secretos de Wrangler (`wrangler secret put`), nunca dentro de `wrangler.jsonc` ni del codigo fuente. Cuando el sembrado demo Edge esta habilitado, cambiar `DEMO_SEED_PASSWORD` rota las cuentas demo heredadas en la siguiente autenticacion. Si se actualiza una instalacion VPS que fue sembrada con versiones antiguas, rota las contrasenas de administrador y productores antes de exponerla a produccion. El cambio a Produccion Limpia admite una nueva contrasena de administrador desde Configuracion para reemplazar credenciales heredadas.
 
 ---
 
 ## Bateria de Pruebas y Aseguramiento de Calidad
 
-El monorepo cuenta con una suite integral de **623 pruebas automatizadas** ejecutadas sobre **Bun Test** con un ratio de aprobacion del **100%**:
+El monorepo cuenta con una suite integral de **más de 970 pruebas automatizadas** ejecutadas sobre **Bun Test** con un ratio de aprobacion del **100%**:
 
 ```bash
 # Ejecutar la totalidad de las suites de prueba del monorepo

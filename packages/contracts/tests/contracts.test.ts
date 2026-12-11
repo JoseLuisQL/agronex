@@ -24,6 +24,11 @@ import {
   validateNonFutureDate,
   applyOutbox,
   withoutSupersededActivities,
+  signMediaUrl,
+  verifyMediaAccess,
+  MEDIA_ACCESS_AUDIENCE_PARAM,
+  MEDIA_ACCESS_EXPIRES_PARAM,
+  MEDIA_ACCESS_SIGNATURE_PARAM,
   type Snapshot,
   type User,
   type ClientAction,
@@ -1412,3 +1417,115 @@ describe('FASE 1: Contratos y Reglas de Negocio Agronómico (Andarapa)', () => {
   });
 });
 
+
+describe('Firma de acceso a medios locales', () => {
+  const secret = `media-test-${crypto.randomUUID()}`;
+  const path = '/uploads/44444444-4444-4444-8444-444444444444/55555555-5555-4555-8555-555555555555.jpg';
+
+  it('firma rutas locales y verifica audiencia, expiración y contenido exacto', async () => {
+    const signed = await signMediaUrl(path, 'public', secret, {
+      ttlSeconds: 60,
+      nowEpochSeconds: 1_000,
+    });
+
+    expect(signed).toBeDefined();
+    const [signedPath, queryString] = signed!.split('?');
+    expect(signedPath).toBe(path);
+    const params = new URLSearchParams(queryString);
+    expect(params.get(MEDIA_ACCESS_AUDIENCE_PARAM)).toBe('public');
+    expect(params.get(MEDIA_ACCESS_EXPIRES_PARAM)).toBe('1060');
+    expect(params.get(MEDIA_ACCESS_SIGNATURE_PARAM)).toMatch(/^[0-9a-f]{64}$/);
+
+    await expect(
+      verifyMediaAccess({
+        path,
+        audience: params.get(MEDIA_ACCESS_AUDIENCE_PARAM) || undefined,
+        expiresAtEpochSeconds: params.get(MEDIA_ACCESS_EXPIRES_PARAM) || undefined,
+        signature: params.get(MEDIA_ACCESS_SIGNATURE_PARAM) || undefined,
+        secret,
+        nowEpochSeconds: 1_050,
+      })
+    ).resolves.toBe(true);
+  });
+
+  it('rechaza firma alterada, audiencia incorrecta y expiración vencida', async () => {
+    const signed = await signMediaUrl(path, 'app', secret, {
+      ttlSeconds: 30,
+      nowEpochSeconds: 2_000,
+    });
+    const params = new URLSearchParams(signed!.split('?')[1]);
+    const base = {
+      path,
+      expiresAtEpochSeconds: params.get(MEDIA_ACCESS_EXPIRES_PARAM) || undefined,
+      secret,
+    };
+
+    await expect(
+      verifyMediaAccess({
+        ...base,
+        audience: 'public',
+        signature: params.get(MEDIA_ACCESS_SIGNATURE_PARAM) || undefined,
+        nowEpochSeconds: 2_010,
+      })
+    ).resolves.toBe(false);
+
+    await expect(
+      verifyMediaAccess({
+        ...base,
+        audience: 'app',
+        signature: '0'.repeat(64),
+        nowEpochSeconds: 2_010,
+      })
+    ).resolves.toBe(false);
+
+    await expect(
+      verifyMediaAccess({
+        ...base,
+        audience: 'app',
+        signature: params.get(MEDIA_ACCESS_SIGNATURE_PARAM) || undefined,
+        nowEpochSeconds: 2_030,
+      })
+    ).resolves.toBe(false);
+  });
+
+  it('canonicaliza rutas locales ya firmadas antes de emitir una nueva credencial', async () => {
+    const previouslySigned = `${path}?maud=public&mexp=1000&msig=${'f'.repeat(64)}`;
+    const signed = await signMediaUrl(previouslySigned, 'app', secret, {
+      ttlSeconds: 60,
+      nowEpochSeconds: 1_000,
+    });
+
+    expect(signed?.split('?')[0]).toBe(path);
+    expect(signed?.match(/\?/g)?.length).toBe(1);
+    expect(signed).toContain('maud=app');
+  });
+
+  it('exige secreto y TTL positivo antes de emitir credenciales', async () => {
+    await expect(
+      signMediaUrl(path, 'app', '', { ttlSeconds: 60, nowEpochSeconds: 1_000 })
+    ).rejects.toThrow('secreto de firma');
+    await expect(
+      signMediaUrl(path, 'app', 'secreto-corto', { ttlSeconds: 60, nowEpochSeconds: 1_000 })
+    ).rejects.toThrow('al menos 32 caracteres');
+    await expect(
+      signMediaUrl(path, 'app', secret, { ttlSeconds: 0, nowEpochSeconds: 1_000 })
+    ).rejects.toThrow('entero positivo');
+    await expect(
+      verifyMediaAccess({
+        path,
+        audience: 'app',
+        expiresAtEpochSeconds: '1060',
+        signature: '0'.repeat(64),
+        secret: '',
+        nowEpochSeconds: 1_000,
+      })
+    ).resolves.toBe(false);
+  });
+
+  it('no altera URLs externas porque el backend no controla su acceso', async () => {
+    const external = 'https://images.example.test/evidence.jpg';
+    await expect(
+      signMediaUrl(external, 'public', secret, { ttlSeconds: 60, nowEpochSeconds: 1_000 })
+    ).resolves.toBe(external);
+  });
+});

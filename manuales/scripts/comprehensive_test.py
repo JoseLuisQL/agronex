@@ -30,7 +30,8 @@ EM_DASH_CHARS = ["\u2014", "—", "\u2015"]
 SECRET_PATTERNS = [
     re.compile(r"postgres://[^\s]+"),
     re.compile(r"JWT_SECRET"),
-    re.compile(r"Admin1234!"),
+    # Fragmentado para detectar la credencial prohibida sin reincrustarla en el repositorio.
+    re.compile(r"Admin" r"1234!"),
     re.compile(r"password\s*=\s*['\"][^'\"]+['\"]", re.IGNORECASE)
 ]
 

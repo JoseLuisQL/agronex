@@ -21,6 +21,7 @@ import type {
   ActionResult,
 } from '../packages/contracts/src';
 import { getTodayLimaKey } from '../packages/contracts/src';
+import { expectSignedMediaUrl } from '../server/tests/helpers/mediaAssertions';
 
 // Almacén en memoria emulando AsyncStorage de Expo
 class MockAsyncStorage {
@@ -268,6 +269,23 @@ class MockE2EDatabase implements IDbClient {
       return { rowCount: rows.length, rows };
     }
 
+    if (q.includes('SPLIT_PART(E.REMOTE_URL')) {
+      const [lotId, evidenceId, canonicalPath] = values;
+      const ev = this.evidences.find((item) => item.id === evidenceId && item.lot_id === lotId);
+      const activity = this.activities.find((item) => item.id === ev?.activity_id);
+      const lot = this.lots.find((item) => item.id === lotId);
+      const allowed = Boolean(
+        ev &&
+          activity &&
+          !activity.deleted_at &&
+          lot?.is_public_trace_active &&
+          ev.upload_status === 'UPLOADED' &&
+          ev.audit_status === 'APROBADO' &&
+          String(ev.remote_url || '').split('?')[0] === canonicalPath
+      );
+      return { rowCount: allowed ? 1 : 0, rows: allowed ? [{ id: ev!.id }] : [] };
+    }
+
     if (q.includes('FROM EVIDENCES') && q.includes('LOT_ID = $1')) {
       const rows = this.evidences
         .filter((e) => {
@@ -276,7 +294,10 @@ class MockE2EDatabase implements IDbClient {
             if (!act || act.deleted_at) return false;
           }
           if (q.includes("UPLOAD_STATUS = 'UPLOADED'")) {
-            return e.upload_status === 'UPLOADED' && Boolean(e.remote_url);
+            if (!(e.upload_status === 'UPLOADED' && Boolean(e.remote_url))) return false;
+          }
+          if (q.includes("AUDIT_STATUS = 'APROBADO'") && e.audit_status !== 'APROBADO') {
+            return false;
           }
           return true;
         })
@@ -607,19 +628,39 @@ describe('FASE 6: Simulación End-to-End de Campo (Andarapa)', () => {
     const uploadJson = await uploadResponse.json();
     expect(uploadJson.ok).toBe(true);
     expect(uploadJson.evidenceId).toBe(photoId);
-    expect(uploadJson.remoteUrl).toBe(`/uploads/${lotEntity.id}/${photoId}.jpg`);
+    const canonicalUploadUrl = `/uploads/${lotEntity.id}/${photoId}.jpg`;
+    expectSignedMediaUrl(uploadJson.remoteUrl, canonicalUploadUrl, 'app');
 
     expect(mockDb.evidences[0].upload_status).toBe('UPLOADED');
-    expect(mockDb.evidences[0].remote_url).toBe(`/uploads/${lotEntity.id}/${photoId}.jpg`);
+    expect(mockDb.evidences[0].remote_url).toBe(canonicalUploadUrl);
+
+    const unsignedMediaRes = await app.request(canonicalUploadUrl);
+    expect(unsignedMediaRes.status).toBe(404);
+    const appMediaRes = await app.request(uploadJson.remoteUrl);
+    expect(appMediaRes.status).toBe(200);
+    expect(appMediaRes.headers.get('Cache-Control')).toBe('private, max-age=3600');
+
+    // La subida binaria por sí sola no publica la evidencia: primero debe aprobarla un auditor.
+    const traceBeforeAuditRes = await app.request(`/api/trace/${qrTokenField}`);
+    expect(traceBeforeAuditRes.status).toBe(200);
+    const traceBeforeAudit = await traceBeforeAuditRes.json();
+    expect(traceBeforeAudit.traceData.evidences.length).toBe(0);
+
+    mockDb.evidences[0].audit_status = 'APROBADO';
 
     // Al consultar nuevamente la trazabilidad pública por QR, la evidencia aprobada se expone
-    // solo con datos públicos; los identificadores y estados internos permanecen fuera del DTO.
+    // solo con datos públicos y una credencial firmada de audiencia pública.
     const traceResponseUploaded = await app.request(`/api/trace/${qrTokenField}`);
     expect(traceResponseUploaded.status).toBe(200);
+    expect(traceResponseUploaded.headers.get('Cache-Control')).toBe('no-store');
     const traceJsonUploaded = await traceResponseUploaded.json();
     expect(traceJsonUploaded.ok).toBe(true);
     expect(traceJsonUploaded.traceData.evidences.length).toBe(1);
-    expect(traceJsonUploaded.traceData.evidences[0].remoteUrl).toBe(`/uploads/${lotEntity.id}/${photoId}.jpg`);
+    expectSignedMediaUrl(
+      traceJsonUploaded.traceData.evidences[0].remoteUrl,
+      canonicalUploadUrl,
+      'public'
+    );
     expect(traceJsonUploaded.traceData.evidences[0].uploadStatus).toBeUndefined();
     expect(traceJsonUploaded.traceData.evidences[0].auditStatus).toBeUndefined();
     expect(traceJsonUploaded.traceData.evidences[0].id).toBeUndefined();
@@ -628,6 +669,10 @@ describe('FASE 6: Simulación End-to-End de Campo (Andarapa)', () => {
       'capturedAt',
       'remoteUrl',
     ]);
+
+    const publicMediaRes = await app.request(traceJsonUploaded.traceData.evidences[0].remoteUrl);
+    expect(publicMediaRes.status).toBe(200);
+    expect(publicMediaRes.headers.get('Cache-Control')).toBe('no-store');
 
     // -------------------------------------------------------------
     // PASO 8: Idempotencia Ante Reintento de Sincronización

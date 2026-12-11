@@ -29,6 +29,11 @@ import {
 import type { CertificationRequirement, ClientAction, User, Snapshot, Evidence } from '../../packages/contracts/src';
 import appJson from '../app.json';
 
+function signedTestMediaUrl(path: string, audience: 'app' | 'public' = 'app'): string {
+  const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+  return `${path}?maud=${audience}&mexp=${expiresAt}&msig=${'0'.repeat(64)}`;
+}
+
 describe('Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VAL-EVID-002, VAL-EVID-003)', () => {
   const memory = new Map<string, string>();
 
@@ -68,6 +73,9 @@ describe('Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VA
       const base = getBaseApiUrl().replace(/\/+$/, '');
       expect(resolveMediaUrl('/uploads/lote-001/evidencia-123.jpg')).toBe(`${base}/uploads/lote-001/evidencia-123.jpg`);
       expect(resolveMediaUrl('uploads/lote-001/evidencia-123.jpg')).toBe(`${base}/uploads/lote-001/evidencia-123.jpg`);
+
+      const signedPath = signedTestMediaUrl('/uploads/lote-001/evidencia-123.jpg');
+      expect(resolveMediaUrl(signedPath)).toBe(`${base}${signedPath}`);
     });
   });
 
@@ -144,7 +152,8 @@ describe('Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VA
 
       await enqueueUploads(testUser.dni, [uploadItem]);
 
-      // Mock de fetch global para responder a /api/upload/:evidenceId con 200 y remoteUrl
+      // Mock de fetch global para responder a /api/upload/:evidenceId con 200 y remoteUrl firmada
+      const uploadedRemoteUrl = signedTestMediaUrl('/uploads/lot-001/ev-test-reconcile-1.jpg');
       const originalFetch = globalThis.fetch;
       globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
         const urlStr = String(input);
@@ -153,7 +162,7 @@ describe('Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VA
             JSON.stringify({
               ok: true,
               evidenceId: 'ev-test-reconcile-1',
-              remoteUrl: '/uploads/lot-001/ev-test-reconcile-1.jpg',
+              remoteUrl: uploadedRemoteUrl,
             }),
             {
               status: 200,
@@ -173,7 +182,7 @@ describe('Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VA
         const ev = updatedSnapshot?.evidences.find((e) => e.id === 'ev-test-reconcile-1');
         expect(ev).toBeDefined();
         expect(ev?.uploadStatus).toBe('UPLOADED');
-        expect(ev?.remoteUrl).toBe('/uploads/lot-001/ev-test-reconcile-1.jpg');
+        expect(ev?.remoteUrl).toBe(uploadedRemoteUrl);
       } finally {
         globalThis.fetch = originalFetch;
       }
@@ -311,6 +320,7 @@ describe('Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VA
       };
       await enqueueCertificationUploads(testUser.dni, [uploadItem]);
 
+      const uploadedRemoteUrl = signedTestMediaUrl(`/uploads/cert-${requirementId}/${attachmentId}.pdf`);
       const originalFetch = globalThis.fetch;
       globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
         const urlStr = String(input);
@@ -320,7 +330,7 @@ describe('Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VA
               ok: true,
               requirementId,
               attachmentId,
-              remoteUrl: `/uploads/cert-${requirementId}/${attachmentId}.pdf`,
+              remoteUrl: uploadedRemoteUrl,
             }),
             {
               status: 200,
@@ -347,7 +357,7 @@ describe('Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VA
         const updatedReq = updatedSnapshot?.certificationRequirements?.find((req) => req.id === requirementId);
         const updatedAttachment = updatedReq?.evidenceAttachments?.find((item) => item.id === attachmentId);
         expect(updatedAttachment?.uploadStatus).toBe('UPLOADED');
-        expect(updatedAttachment?.remoteUrl).toBe(`/uploads/cert-${requirementId}/${attachmentId}.pdf`);
+        expect(updatedAttachment?.remoteUrl).toBe(uploadedRemoteUrl);
         expect(updatedAttachment?.localUri).toBeUndefined();
 
         expect(notifiedSnapshots.length).toBeGreaterThan(0);
@@ -358,7 +368,7 @@ describe('Pipeline de Evidencias y Resolucion Canonica de URLs (VAL-EVID-001, VA
           (item) => item.id === attachmentId
         );
         expect(notifiedAttachment?.uploadStatus).toBe('UPLOADED');
-        expect(notifiedAttachment?.remoteUrl).toBe(`/uploads/cert-${requirementId}/${attachmentId}.pdf`);
+        expect(notifiedAttachment?.remoteUrl).toBe(uploadedRemoteUrl);
       } finally {
         unsubscribeSnapshotListener();
         globalThis.fetch = originalFetch;

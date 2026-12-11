@@ -8,3 +8,4 @@ export * from './certificationCatalog';
 export * from './utils';
 export * from './system';
 export * from './xlsx';
+export * from './mediaAccess';

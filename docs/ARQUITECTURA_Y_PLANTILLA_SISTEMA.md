@@ -1438,7 +1438,7 @@ A diferencia de las APIs REST tradicionales con endpoints granulares (`/api/snap
   - Incluyen el mismo catálogo educativo con 6 artículos (`DEFAULT_ARTICLES`): alimentación andina, signos de alarma, suplementos de hierro/ácido fólico, plan de parto, lactancia materna y salud mental.
 - **Diferencias Técnicas de Implementación**:
   - **Manejo de Contraseñas**:
-    - `functions/seed.ts`: Inserta contraseñas en texto plano (`password: "Test@1234"`) dentro del objeto `StoredUser`.
+    - `functions/seed.ts`: Inserta contraseñas en texto plano (`password: "<TEXTO_PLANO_PROHIBIDO>"`) dentro del objeto `StoredUser`.
     - `server/src/seed.ts`: Emplea `bcryptjs` con salt rounds de 10 (`hashPassword`) y caché en memoria (`hashCache: Map<string, string>`) para optimizar el tiempo de inicialización de los fixtures en PostgreSQL.
   - **Mecanismo de Persistencia**:
     - `functions/seed.ts`: Devuelve un objeto en memoria `DBState` que se guarda como un único blob JSON con `await this.ctx.storage.put("state", this.db)`.
@@ -1696,13 +1696,13 @@ Nginx resuelve los problemas de CORS sirviendo en un único origen:
 ### 10.3 Configuración de Entorno (`server/.env`)
 Variables requeridas:
 ```bash
-POSTGRES_PASSWORD=ClaveRobustaYUnica2026!
+POSTGRES_PASSWORD=<DEFINIR_CONTRASENA_DB_SEGURA>
 POSTGRES_DB=vitmaterna
 POSTGRES_USER=vitmaterna
 WEB_PORT=8080
 SEED_MODE=demo  # O 'produccion' para arranque limpio
 ADMIN_DNI=22222222
-ADMIN_PASSWORD=ClaveAdminSegura123!
+ADMIN_PASSWORD=<DEFINIR_CONTRASENA_ADMIN_SEGURA>
 ADMIN_FIRST_NAME=Patricia
 ADMIN_LAST_NAME=Salas
 ```

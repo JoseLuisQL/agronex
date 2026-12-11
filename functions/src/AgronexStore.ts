@@ -41,6 +41,12 @@ import {
   buildPublicTraceActivity,
   buildPublicTraceEvidence,
   withoutSupersededActivities,
+  signMediaUrl,
+  APP_MEDIA_URL_TTL_SECONDS,
+  PUBLIC_MEDIA_URL_TTL_SECONDS,
+  MIN_MEDIA_SIGNING_SECRET_LENGTH,
+  canonicalUploadsPath,
+  isLocalUploadsPath,
 } from '../../packages/contracts/src';
 
 export interface IDurableStorage {
@@ -82,9 +88,15 @@ function sanitizeCertificationEvidenceAttachments(
   return (attachments || []).map((attachment) => {
     const { localUri, ...canonical } = attachment;
     const hasBinary = Boolean(localUri);
+    const canonicalRemoteUrl = canonical.remoteUrl
+      ? isLocalUploadsPath(canonical.remoteUrl)
+        ? canonicalUploadsPath(canonical.remoteUrl)
+        : canonical.remoteUrl
+      : undefined;
     return {
       ...canonical,
-      uploadStatus: canonical.remoteUrl
+      remoteUrl: canonicalRemoteUrl,
+      uploadStatus: canonicalRemoteUrl
         ? 'UPLOADED'
         : hasBinary || canonical.uploadStatus === 'PENDING'
         ? 'PENDING'
@@ -114,11 +126,6 @@ export function generateTemporaryPassword(): string {
   }
   return pwd;
 }
-
-// Hash bcrypt precomputado (12 rondas) exclusivo del sembrado demo.
-// La contrasena correspondiente NUNCA se documenta en el codigo (Norma 8.2):
-// el sembrado solo procede cuando el operador habilita ENABLE_DEMO_SEED=1.
-const DEFAULT_DEMO_HASH = '$2b$12$r9VqZA3hfCXyU2sau.5Fx.GYjyJo7nXzsK4oFYxHpr02/DfZS.Zlm';
 
 // Limitador de tasa de login en Edge (paridad con server/src/auth/rateLimit.ts):
 // 5 intentos fallidos por DNI en ventana de 15 minutos => bloqueo de 15 minutos.
@@ -227,16 +234,26 @@ export interface StoredFileDownload {
 
 const EDGE_FILE_CHUNK_SIZE = 64 * 1024;
 
+function randomHex(byteLength: number): string {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 /** Bindings del Worker que el DO consume directamente (resto ignorado). */
 export interface AgronexEnv {
   CORS_ORIGINS?: string;
   ENABLE_DEMO_SEED?: string;
+  DEMO_SEED_PASSWORD?: string;
+  MEDIA_SIGNING_SECRET?: string;
   EVIDENCE_BUCKET?: R2BucketLike;
 }
 
 export class AgronexStore {
   storage: IDurableStorage;
   env?: AgronexEnv;
+  private demoSeedInitialized = false;
+  private mediaSigningSecretPromise?: Promise<string>;
 
   constructor(ctx: { storage: IDurableStorage }, env?: AgronexEnv) {
     this.storage = ctx.storage;
@@ -244,46 +261,148 @@ export class AgronexStore {
   }
 
   /**
+   * Secreto HMAC persistente del Durable Object. Se recomienda inyectar
+   * MEDIA_SIGNING_SECRET como secreto operativo estable; si se omite, se genera
+   * uno aleatorio y se conserva en storage para no romper firmas ya emitidas.
+   */
+  async getMediaSigningSecret(): Promise<string> {
+    const configured = this.env?.MEDIA_SIGNING_SECRET?.trim();
+    if (configured) {
+      if (configured.length < MIN_MEDIA_SIGNING_SECRET_LENGTH) {
+        throw new Error('MEDIA_SIGNING_SECRET debe tener al menos 32 caracteres.');
+      }
+      return configured;
+    }
+
+    if (!this.mediaSigningSecretPromise) {
+      this.mediaSigningSecretPromise = (async () => {
+        const key = 'system_media_signing_secret_v1';
+        let secret = await this.storage.get<string>(key);
+        if (!secret) {
+          secret = randomHex(32);
+          await this.storage.put(key, secret);
+        }
+        return secret;
+      })();
+    }
+
+    try {
+      return await this.mediaSigningSecretPromise;
+    } catch (error) {
+      this.mediaSigningSecretPromise = undefined;
+      throw error;
+    }
+  }
+
+  async signLocalMediaUrl(
+    url: string | undefined,
+    audience: 'app' | 'public'
+  ): Promise<string | undefined> {
+    return signMediaUrl(url, audience, await this.getMediaSigningSecret(), {
+      ttlSeconds:
+        audience === 'public' ? PUBLIC_MEDIA_URL_TTL_SECONDS : APP_MEDIA_URL_TTL_SECONDS,
+    });
+  }
+
+  /**
+   * Una evidencia de lote solo puede servirse con audiencia pública mientras el
+   * lote siga publicado, la labor no esté anulada y la evidencia aprobada siga canonical.
+   */
+  async canServePublicLotEvidence(
+    lotId: string,
+    evidenceId: string,
+    canonicalPath: string
+  ): Promise<boolean> {
+    const evidence = await this.storage.get<Evidence>(`evidence_${evidenceId}`);
+    const storedCanonicalUrl = evidence?.remoteUrl
+      ? isLocalUploadsPath(evidence.remoteUrl)
+        ? canonicalUploadsPath(evidence.remoteUrl)
+        : evidence.remoteUrl
+      : undefined;
+    if (!evidence || evidence.lotId !== lotId || storedCanonicalUrl !== canonicalPath) {
+      return false;
+    }
+    if (evidence.uploadStatus !== 'UPLOADED' || evidence.auditStatus !== 'APROBADO') {
+      return false;
+    }
+    const lot = await this.storage.get<Lot>(`lot_${lotId}`);
+    if (!lot?.isPublicTraceActive) {
+      return false;
+    }
+    const activity = await this.storage.get<Activity>(`activity_${evidence.activityId}`);
+    return Boolean(activity && !activity.deletedAt);
+  }
+
+  /**
    * Inicialización idempotente de usuarios demo con contraseñas hasheadas (bcrypt 12 rondas).
    * Cero credenciales por defecto en el codigo (Norma de Seguridad 8.2): el sembrado
    * demo solo procede cuando el operador habilita explicitamente ENABLE_DEMO_SEED=1
-   * en los bindings del Worker. En produccion los usuarios se provisionan via
+   * y provisiona DEMO_SEED_PASSWORD como secreto del Worker. En produccion los usuarios se provisionan via
    * USER_CREATE/PRODUCER_CREATE desde el canal /api/sync.
    */
   async ensureInitialized(): Promise<void> {
-    if (this.env?.ENABLE_DEMO_SEED !== '1') {
+    if (this.env?.ENABLE_DEMO_SEED !== '1' || this.demoSeedInitialized) {
       return;
     }
-    const adminUser = await this.storage.get<UserRecord>('user_aaaa0000-0000-4000-8000-000000000001');
-    if (!adminUser) {
-      const admin: UserRecord = {
-        id: 'aaaa0000-0000-4000-8000-000000000001',
-        dni: '10000001',
-        name: 'Ing. Administrador Agrícola',
-        phone: '987654321',
-        role: 'admin',
-        isActive: true,
-        mustChangePassword: false,
-        passwordHash: DEFAULT_DEMO_HASH,
-        createdAt: new Date().toISOString(),
-      };
-      await this.storage.put(`user_${admin.id}`, admin);
-      await this.storage.put(`user_by_dni_${admin.dni}`, admin.id);
-
-      const prodUser: UserRecord = {
-        id: 'bbbb0000-0000-4000-8000-000000000002',
-        dni: '20000002',
-        name: 'Don Fortunato Quispe',
-        phone: '984112233',
-        role: 'productor',
-        isActive: true,
-        mustChangePassword: false,
-        passwordHash: DEFAULT_DEMO_HASH,
-        createdAt: new Date().toISOString(),
-      };
-      await this.storage.put(`user_${prodUser.id}`, prodUser);
-      await this.storage.put(`user_by_dni_${prodUser.dni}`, prodUser.id);
+    const demoPassword = this.env?.DEMO_SEED_PASSWORD;
+    if (!demoPassword) {
+      throw new Error(
+        'DEMO_SEED_PASSWORD es obligatorio cuando ENABLE_DEMO_SEED=1; no existen credenciales demo por defecto.'
+      );
     }
+    if (demoPassword.length < 8 || demoPassword.trim().length === 0) {
+      throw new Error('DEMO_SEED_PASSWORD debe tener al menos 8 caracteres no vacíos.');
+    }
+
+    const adminUserId = 'aaaa0000-0000-4000-8000-000000000001';
+    const producerUserId = 'bbbb0000-0000-4000-8000-000000000002';
+    const existingAdmin = await this.storage.get<UserRecord>(`user_${adminUserId}`);
+    const existingProducerUser = await this.storage.get<UserRecord>(`user_${producerUserId}`);
+
+    // ENABLE_DEMO_SEED representa cuentas de evaluación administradas por el operador.
+    // Si el secreto provisionado cambia o una instalación heredada conserva un hash antiguo,
+    // la inicialización rota ambas cuentas demo al secreto explícito actual.
+    if (
+      existingAdmin?.role === 'admin' &&
+      existingAdmin.isActive &&
+      existingProducerUser?.role === 'productor' &&
+      existingProducerUser.isActive &&
+      (await verifyPassword(demoPassword, existingAdmin.passwordHash))
+    ) {
+      this.demoSeedInitialized = true;
+      return;
+    }
+
+    const demoHash = await hashPassword(demoPassword);
+    const createdAt = new Date().toISOString();
+    const admin: UserRecord = {
+      id: adminUserId,
+      dni: '10000001',
+      name: 'Ing. Administrador Agrícola',
+      phone: '987654321',
+      role: 'admin',
+      isActive: true,
+      mustChangePassword: false,
+      passwordHash: demoHash,
+      createdAt: existingAdmin?.createdAt || createdAt,
+    };
+    await this.storage.put(`user_${admin.id}`, admin);
+    await this.storage.put(`user_by_dni_${admin.dni}`, admin.id);
+
+    const prodUser: UserRecord = {
+      id: producerUserId,
+      dni: '20000002',
+      name: 'Don Fortunato Quispe',
+      phone: '984112233',
+      role: 'productor',
+      isActive: true,
+      mustChangePassword: false,
+      passwordHash: demoHash,
+      createdAt: existingProducerUser?.createdAt || createdAt,
+    };
+    await this.storage.put(`user_${prodUser.id}`, prodUser);
+    await this.storage.put(`user_by_dni_${prodUser.dni}`, prodUser.id);
+    this.demoSeedInitialized = true;
   }
 
   /**
@@ -557,7 +676,19 @@ export class AgronexStore {
               for (const ev of act.localEvidence) {
                 let capturedAtISO = new Date().toISOString();
                 if (ev.capturedAt) {
-                  const capturedDateKey = ev.capturedAt.slice(0, 10);
+                  const parsedDate = new Date(ev.capturedAt);
+                  const isValidDate = !isNaN(parsedDate.getTime());
+                  if (isValidDate) {
+                    capturedAtISO = parsedDate.toISOString();
+                  }
+                  // Normalizar a America/Lima igual que el VPS para evitar falsos
+                  // rechazos nocturnos cuando UTC ya avanzó al día siguiente.
+                  const capturedDateKey = /^\d{4}-\d{2}-\d{2}$/.test(ev.capturedAt)
+                    ? ev.capturedAt
+                    : isValidDate
+                    ? getTodayLimaKey(parsedDate)
+                    : ev.capturedAt.slice(0, 10);
+
                   if (!validateNonFutureDate(capturedDateKey)) {
                     results.push({
                       id: act.id,
@@ -567,10 +698,6 @@ export class AgronexStore {
                       errorCode: 'RN-02',
                     });
                     continue;
-                  }
-                  const parsed = new Date(ev.capturedAt);
-                  if (!isNaN(parsed.getTime())) {
-                    capturedAtISO = parsed.toISOString();
                   }
                 }
 
@@ -2006,6 +2133,24 @@ export class AgronexStore {
       }
     }
 
+    const signedEvidences = await Promise.all(
+      evidences.map(async (evidence) => ({
+        ...evidence,
+        remoteUrl: await this.signLocalMediaUrl(evidence.remoteUrl, 'app'),
+      }))
+    );
+    const signedCertificationRequirements = await Promise.all(
+      certificationRequirements.map(async (requirement) => ({
+        ...requirement,
+        evidenceAttachments: await Promise.all(
+          (requirement.evidenceAttachments || []).map(async (attachment) => ({
+            ...attachment,
+            remoteUrl: await this.signLocalMediaUrl(attachment.remoteUrl, 'app'),
+          }))
+        ),
+      }))
+    );
+
     return {
       serverTimeISO: new Date().toISOString(),
       todayKey: getTodayLimaKey(),
@@ -2014,10 +2159,10 @@ export class AgronexStore {
       parcels,
       lots,
       activities,
-      evidences,
+      evidences: signedEvidences,
       assessments,
       schedules,
-      certificationRequirements,
+      certificationRequirements: signedCertificationRequirements,
       buyerContacts,
       users,
       config: {
@@ -2160,6 +2305,13 @@ export class AgronexStore {
       certAgg.set(req.certificationType, entry);
     }
 
+    const signedEvidences = await Promise.all(
+      evidences.map(async (evidence) => ({
+        ...evidence,
+        remoteUrl: await this.signLocalMediaUrl(evidence.remoteUrl, 'public'),
+      }))
+    );
+
     return {
       lot: {
         code: lot.code,
@@ -2201,7 +2353,7 @@ export class AgronexStore {
       certifications: Array.from(certAgg.values()),
       lastUpdate,
       activities: publicActivities,
-      evidences: evidences
+      evidences: signedEvidences
         .map((evidence) => buildPublicTraceEvidence(evidence))
         .filter((evidence): evidence is PublicTraceEvidenceDto => evidence !== null),
     };
@@ -2322,7 +2474,7 @@ export class AgronexStore {
     }
 
     if (attachment.uploadStatus === 'UPLOADED' && attachment.remoteUrl) {
-      return { ok: true, remoteUrl: attachment.remoteUrl };
+      return { ok: true, remoteUrl: await this.signLocalMediaUrl(attachment.remoteUrl, 'app') };
     }
 
     const normalizedMime = (mimeType || '').split(';')[0].trim().toLowerCase();
@@ -2378,7 +2530,7 @@ export class AgronexStore {
       evidenceAttachments: updatedAttachments,
       updatedAt: new Date().toISOString(),
     });
-    return { ok: true, remoteUrl };
+    return { ok: true, remoteUrl: await this.signLocalMediaUrl(remoteUrl, 'app') };
   }
 
   /**
@@ -2398,22 +2550,33 @@ export class AgronexStore {
     if (user.role === 'productor') {
       const myProducer = await this.resolveMyProducer(user);
       const lot = await this.storage.get<Lot>(`lot_${ev.lotId}`);
-      if (lot && myProducer && lot.producerId !== myProducer.id) {
+      const activity = await this.storage.get<Activity>(`activity_${ev.activityId}`);
+      const ownsEvidence =
+        Boolean(myProducer && lot?.producerId === myProducer.id) ||
+        Boolean(myProducer && activity?.producerId === myProducer.id);
+      if (!ownsEvidence) {
         return {
           ok: false,
           error: 'No autorizado para subir evidencias en este lote',
           errorCode: 'FORBIDDEN',
         };
       }
+    } else if (user.role !== 'admin') {
+      return {
+        ok: false,
+        error: 'No autorizado para subir evidencias en este lote',
+        errorCode: 'FORBIDDEN',
+      };
     }
 
     // Idempotencia
     if (ev.uploadStatus === 'UPLOADED' && ev.remoteUrl) {
-      return { ok: true, remoteUrl: ev.remoteUrl };
+      return { ok: true, remoteUrl: await this.signLocalMediaUrl(ev.remoteUrl, 'app') };
     }
 
-    const allowedMimes = ['image/jpeg', 'image/png'];
-    if (!allowedMimes.includes(mimeType)) {
+    const normalizedMime = (mimeType || '').split(';')[0].trim().toLowerCase();
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/jpg', 'image/pjpeg'];
+    if (!allowedMimes.includes(normalizedMime)) {
       return { ok: false, error: 'Tipo MIME no permitido', errorCode: 'INVALID_MIME' };
     }
 
@@ -2421,9 +2584,17 @@ export class AgronexStore {
       return { ok: false, error: 'Tamaño de archivo excede 5 MB', errorCode: 'FILE_TOO_LARGE' };
     }
 
-    const ext = mimeType === 'image/png' ? '.png' : '.jpg';
+    if (!binaryMatchesEvidenceMimeType(normalizedMime, fileBuffer)) {
+      return {
+        ok: false,
+        error: 'El contenido del archivo no coincide con una imagen JPEG o PNG válida',
+        errorCode: 'INVALID_FILE_SIGNATURE',
+      };
+    }
+
+    const ext = normalizedMime === 'image/png' ? '.png' : '.jpg';
     const objectKey = `activities/${ev.lotId}/${evidenceId}${ext}`;
-    await this.storeBinaryFile(objectKey, mimeType, fileBuffer);
+    await this.storeBinaryFile(objectKey, normalizedMime, fileBuffer);
 
     const remoteUrl = `/uploads/${ev.lotId}/${evidenceId}${ext}`;
     const updatedEv: Evidence = {
@@ -2433,6 +2604,6 @@ export class AgronexStore {
       uploadedAt: new Date().toISOString(),
     };
     await this.storage.put(`evidence_${evidenceId}`, updatedEv);
-    return { ok: true, remoteUrl };
+    return { ok: true, remoteUrl: await this.signLocalMediaUrl(remoteUrl, 'app') };
   }
 }

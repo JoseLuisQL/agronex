@@ -2,7 +2,11 @@
 // Pruebas Unitarias de la Pantalla de Login y Portal Oficial de Acceso (VAL-AUTH-001, VAL-AUTH-002, VAL-AUTH-003)
 
 import { describe, expect, it } from 'bun:test';
+import fs from 'fs';
+import path from 'path';
 import { isValidDni, isValidPassword } from '../src/utils/formValidation';
+
+const VALIDATION_ONLY_PASSWORD = 'validation-only-password';
 
 describe('Portal Oficial de Login AGRONEX (app/(auth)/login.tsx)', () => {
   describe('VAL-AUTH-001: Diseño Responsivo y Restricciones de Composición', () => {
@@ -56,7 +60,7 @@ describe('Portal Oficial de Login AGRONEX (app/(auth)/login.tsx)', () => {
     });
 
     it('valida que la contraseña institucional esté presente y no vacía', () => {
-      expect(isValidPassword('DemoPassword2026')).toBe(true);
+      expect(isValidPassword(VALIDATION_ONLY_PASSWORD)).toBe(true);
       expect(isValidPassword('Pass1234!')).toBe(true);
 
       expect(isValidPassword('')).toBe(false);
@@ -93,12 +97,12 @@ describe('Portal Oficial de Login AGRONEX (app/(auth)/login.tsx)', () => {
       expect(res1.passError).toBe('Por favor ingrese su contraseña de acceso');
 
       // DNI inválido
-      const res2 = validateLoginForm('12345', 'DemoPassword2026');
+      const res2 = validateLoginForm('12345', VALIDATION_ONLY_PASSWORD);
       expect(res2.dniError).toBe('El DNI debe contener exactamente 8 dígitos numéricos');
       expect(res2.passError).toBeNull();
 
       // Formulario válido
-      const res3 = validateLoginForm('20000002', 'DemoPassword2026');
+      const res3 = validateLoginForm('20000002', VALIDATION_ONLY_PASSWORD);
       expect(res3.dniError).toBeNull();
       expect(res3.passError).toBeNull();
     });
@@ -114,10 +118,10 @@ describe('Portal Oficial de Login AGRONEX (app/(auth)/login.tsx)', () => {
       expect(getRedirectRoute('admin')).toBe('/(admin)');
     });
 
-    it('asigna correctamente las credenciales del perfil demo de Don Fortunato (Productor)', () => {
+    it('valida el identificador demo de Don Fortunato sin incrustar contraseña', () => {
       const demoProducer = {
         dni: '20000002',
-        password: 'DemoPassword2026',
+        password: VALIDATION_ONLY_PASSWORD,
         expectedRole: 'productor',
         expectedRoute: '/(productor)',
       };
@@ -127,10 +131,10 @@ describe('Portal Oficial de Login AGRONEX (app/(auth)/login.tsx)', () => {
       expect(demoProducer.expectedRole).toBe('productor');
     });
 
-    it('asigna correctamente las credenciales del perfil demo del Administrador Agrícola (Admin)', () => {
+    it('valida el identificador demo del Administrador Agrícola sin incrustar contraseña', () => {
       const demoAdmin = {
         dni: '10000001',
-        password: 'DemoPassword2026',
+        password: VALIDATION_ONLY_PASSWORD,
         expectedRole: 'admin',
         expectedRoute: '/(admin)',
       };
@@ -138,6 +142,16 @@ describe('Portal Oficial de Login AGRONEX (app/(auth)/login.tsx)', () => {
       expect(isValidDni(demoAdmin.dni)).toBe(true);
       expect(isValidPassword(demoAdmin.password)).toBe(true);
       expect(demoAdmin.expectedRole).toBe('admin');
+    });
+
+    it('el acceso demo solo completa el DNI y nunca envía una contraseña automáticamente', () => {
+      const loginPath = path.resolve(__dirname, '../app/(auth)/login.tsx');
+      const source = fs.readFileSync(loginPath, 'utf-8');
+
+      expect(source).toContain("setPassword('')");
+      expect(source).not.toMatch(/setPassword\(['"][^'"]+['"]\)/);
+      expect(source).not.toContain('handleLogin(demoDni');
+      expect(source).toContain('Ingrese la contraseña explícitamente provisionada');
     });
   });
 });

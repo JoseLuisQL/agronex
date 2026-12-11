@@ -269,6 +269,13 @@ describe('VAL-ADMIN-SETTINGS-001 & 003: Sistema de Configuración y Navegación 
     expect(settingsCode).toContain('Restablecer Datos Iniciales');
     expect(settingsCode).toContain('RESET_CONFIRM');
     expect(settingsCode).toContain('PRODUCCION_CONFIRM');
+    expect(settingsCode).toContain('Nueva contraseña de administrador (opcional)');
+    expect(settingsCode).toContain('switchModeAdminPassword');
+    expect(settingsCode).toContain('showPasswordToggle');
+    expect(settingsCode).toContain('adminPassword:');
+    expect(settingsCode).toContain('SystemMutationResponse');
+    expect(settingsCode).toContain('Contraseña demo generada para productores');
+    expect(settingsCode).toContain('Visible solo en esta respuesta y no guardada en almacenamiento persistente');
     expect(settingsCode).toContain('El modo de entorno es global y no se cambia localmente');
     expect(settingsCode).toContain('El restablecimiento de datos es global y no se ejecuta localmente');
     expect(settingsCode).not.toContain('Entorno Local Actualizado');
