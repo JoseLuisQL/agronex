@@ -66,7 +66,7 @@ function NavItemButton({ item, onPress }: NavItemButtonProps) {
   const active = item.isActive;
 
   const iconColor = active
-    ? colors.primary
+    ? colors.primaryText
     : isHovered
     ? colors.text
     : colors.textSecondary;
@@ -102,7 +102,7 @@ function NavItemButton({ item, onPress }: NavItemButtonProps) {
           style={[
             styles.activeIndicatorBar,
             {
-              backgroundColor: colors.primary,
+              backgroundColor: colors.primaryText,
             },
           ]}
         />
@@ -122,7 +122,7 @@ function NavItemButton({ item, onPress }: NavItemButtonProps) {
         style={[
           styles.navItemLabel,
           {
-            color: active ? colors.primary : colors.text,
+            color: active ? colors.primaryText : colors.text,
             fontWeight: active ? '600' : '500',
           },
         ]}
@@ -341,7 +341,13 @@ export function DesktopSidebar({
     >
       {/* 1. Cabecera de Marca AGRONEX */}
       <View style={[styles.brandContainer, { borderBottomColor: colors.border }]}>
-        <AgronexLogo variant="horizontal" height={30} showTagline={false} style={{ alignSelf: 'flex-start' }} />
+        <AgronexLogo
+          variant="horizontal"
+          height={30}
+          showTagline={false}
+          theme={isDark ? 'dark' : 'light'}
+          style={{ alignSelf: 'flex-start' }}
+        />
       </View>
 
       {/* 2. Perfil Compacto del Usuario Activo */}
@@ -486,7 +492,7 @@ export function DesktopSidebar({
               <Icon
                 name="sync"
                 size={15}
-                color={isSyncing ? colors.primary : colors.textSecondary}
+                color={isSyncing ? colors.primaryText : colors.textSecondary}
               />
             </Pressable>
 
@@ -577,7 +583,7 @@ export function DesktopSidebar({
 
 const styles = StyleSheet.create({
   sidebar: {
-    width: 248,
+    width: 260,
     borderRightWidth: 1,
     flexDirection: 'column',
     justifyContent: 'space-between',

@@ -52,6 +52,7 @@ export const lightColors = {
   onPrimaryFixedVariant: '#0C3B24',
   primaryLight: '#E6F1EA',   // Compatibilidad retroactiva
   primaryLine: '#C9DED2',
+  primaryText: '#1F6B43',    // Primario como texto/acento sobre superficies claras (WCAG AA 5.6:1)
 
   // Secondaries (Canopia y Follaje)
   secondary: '#2E7D52',
@@ -172,6 +173,7 @@ export const darkColors: typeof lightColors = {
   onPrimaryFixedVariant: '#BCE8D0',
   primaryLight: '#1A3D28',
   primaryLine: '#2D593E',
+  primaryText: '#22C55E',    // Primario como texto/acento sobre superficies oscuras (WCAG AAA 7.7:1)
 
   // Secondaries
   secondary: '#38A169',

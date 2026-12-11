@@ -3097,7 +3097,8 @@ export default function RegisterActivityScreen() {
               Guardar y anotar otro
             </Text>
           </TouchableOpacity>
-          </View>        </View>
+          </View>
+        </View>
       </TourTarget>
     </Card>
   );

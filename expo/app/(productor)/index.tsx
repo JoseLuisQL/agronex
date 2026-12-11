@@ -22,7 +22,7 @@ import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useResponsive } from '../../src/theme/useResponsive';
-import { Radius, Spacing, Fonts } from '../../src/theme/tokens';
+import { Radius, Spacing, Fonts, Shadows } from '../../src/theme/tokens';
 import { ScalePresets, getSpringConfig } from '../../src/theme/motion';
 import { Icon, type SemanticIconName } from '../../src/theme/icons';
 import {
@@ -323,7 +323,7 @@ const renderSimpleActivityText = (act: Activity) => {
 /**
  * Componente Skeleton de Carga Geométrica con Cero Layout Shift
  */
-function DashboardGeometricSkeleton({ isDesktop }: { isDesktop: boolean }) {
+function DashboardGeometricSkeleton({ isDesktop, isWidescreen }: { isDesktop: boolean; isWidescreen: boolean }) {
   const { colors } = useTheme();
 
   return (
@@ -360,8 +360,8 @@ function DashboardGeometricSkeleton({ isDesktop }: { isDesktop: boolean }) {
         contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.canvas, isDesktop && styles.canvasDesktop]}>
-          <View style={[styles.columnWrapper, isDesktop && styles.columnLeftDesktop]}>
+        <View style={[styles.canvas, isDesktop && styles.canvasDesktop, isWidescreen && styles.canvasWidescreen]}>
+          <View style={[styles.columnWrapper, isWidescreen && styles.columnLeftDesktop]}>
             <SkeletonCard height={116} borderRadius="lg" padding={Spacing.md}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <View style={{ gap: 6 }}>
@@ -389,7 +389,7 @@ function DashboardGeometricSkeleton({ isDesktop }: { isDesktop: boolean }) {
             </SkeletonCard>
           </View>
 
-          <View style={[styles.columnWrapper, isDesktop && styles.columnRightDesktop]}>
+          <View style={[styles.columnWrapper, isWidescreen && styles.columnRightDesktop]}>
             <SkeletonCard height={340} borderRadius="lg" padding={Spacing.md}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
                 <Skeleton width={140} height={16} borderRadius="xs" />
@@ -455,9 +455,9 @@ function HeroRecordLaborButton({
         onPressOut={handlePressOut}
         style={({ pressed }) => [
           styles.heroRecordBtn,
+          Shadows.activeCard,
           {
             backgroundColor: pressed ? colors.primaryDark : colors.primary,
-            borderColor: colors.primaryBorder,
           },
         ]}
         accessibilityRole="button"
@@ -484,7 +484,14 @@ function HeroRecordLaborButton({
           </View>
         </View>
 
-        <Icon name="arrow_right" size={18} color={colors.onPrimary} />
+        <View
+          style={[
+            styles.heroBtnArrowChip,
+            { backgroundColor: `${colors.onPrimary}24` },
+          ]}
+        >
+          <Icon name="arrow_right" size={17} color={colors.onPrimary} />
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -493,7 +500,7 @@ function HeroRecordLaborButton({
 export default function ProductorDashboard() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { isDesktop } = useResponsive();
+  const { isDesktop, isWidescreen, width } = useResponsive();
   const { activeBranch } = useBranches();
   const toast = useToast();
   const {
@@ -515,11 +522,15 @@ export default function ProductorDashboard() {
   const activities = snapshot?.activities || [];
   const evidences = snapshot?.evidences || [];
 
-  // Lote Activo Seleccionado
-  const [selectedLotId, setSelectedLotId] = useState<string>(lots[0]?.id || '1');
+  // Lote Activo Seleccionado: la selección manual se deriva contra el snapshot canónico.
+  // Si la selección persistida no existe en el snapshot (p. ej. arranque inicial), se usa el primer lote disponible.
+  const [selectedLotId, setSelectedLotId] = useState<string>('');
   const [isLotModalVisible, setIsLotModalVisible] = useState(false);
 
-  const activeLot = lots.find((l) => l.id === selectedLotId) || lots[0];
+  const effectiveLotId = lots.some((l) => l.id === selectedLotId)
+    ? selectedLotId
+    : lots[0]?.id || '';
+  const activeLot = lots.find((l) => l.id === effectiveLotId);
   const activeParcel = parcels.find((p) => p.id === activeLot?.parcelId) || parcels[0];
   const altitudeMsnm = activeParcel?.altitudeMsnm || activeBranch.altitudeMsnm;
 
@@ -586,8 +597,8 @@ export default function ProductorDashboard() {
       return {
         label: 'Sincronizando',
         iconName: 'sync' as SemanticIconName,
-        dotColor: colors.primary,
-        textColor: colors.primary,
+        dotColor: colors.primaryText,
+        textColor: colors.primaryText,
         mode: 'syncing' as const,
       };
     }
@@ -628,7 +639,7 @@ export default function ProductorDashboard() {
       label: 'En línea',
       iconName: 'wifi' as SemanticIconName,
       dotColor: colors.online,
-      textColor: colors.primary,
+      textColor: colors.primaryText,
       mode: 'online' as const,
     };
   }, [
@@ -669,15 +680,15 @@ export default function ProductorDashboard() {
 
   // Actividades filtradas por lote activo (Reductor optimista con 0 ms de latencia visual)
   const displayActivities = useMemo(() => {
-    const lotFiltered = activities.filter((a) => a.lotId === selectedLotId || !selectedLotId);
+    const lotFiltered = activities.filter((a) => !effectiveLotId || a.lotId === effectiveLotId);
     return lotFiltered.sort(
       (a, b) => new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime()
     );
-  }, [activities, selectedLotId]);
+  }, [activities, effectiveLotId]);
 
   // Resumen agronómico y productivo del lote activo
   const productionMetrics = useMemo(() => {
-    const lotActivities = activities.filter((a) => a.lotId === selectedLotId || !selectedLotId);
+    const lotActivities = activities.filter((a) => !effectiveLotId || a.lotId === effectiveLotId);
     const harvestActs = lotActivities.filter((a) => a.type === 'COSECHA');
 
     let totalHarvestBoxes = 0;
@@ -714,11 +725,11 @@ export default function ProductorDashboard() {
       irrigationCount: lotActivities.filter((a) => a.type === 'RIEGO').length,
       fertilizerCount: lotActivities.filter((a) => a.type === 'FERTILIZACION').length,
     };
-  }, [activities, selectedLotId]);
+  }, [activities, effectiveLotId]);
 
   // Si aún se está restaurando la sesión o no hay snapshot inicial, renderizar el skeleton geométrico
   if (isLoadingSession || !snapshot) {
-    return <DashboardGeometricSkeleton isDesktop={isDesktop} />;
+    return <DashboardGeometricSkeleton isDesktop={isDesktop} isWidescreen={isWidescreen} />;
   }
 
   // Saludo personalizado del productor
@@ -765,30 +776,33 @@ export default function ProductorDashboard() {
             accessibilityLabel={`Clima actual: ${weatherTempLabel}, ${weatherConditionLabel}. Toca para actualizar en tiempo real`}
             style={({ pressed }) => [
               styles.telemetrySegment,
+              isDesktop && styles.telemetrySegmentDesktop,
               pressed && { opacity: 0.72 },
             ]}
           >
             <Icon
               name={weather?.iconName || 'sun'}
-              size={13}
-              color={isWeatherRefreshing ? colors.primary : colors.harvest}
+              size={14}
+              color={isWeatherRefreshing ? colors.primaryText : colors.harvest}
             />
             <Text style={[styles.telemetryPrimaryValue, { color: colors.text }]}>
               {weatherTempLabel}
             </Text>
-            <Text
-              style={[styles.telemetrySecondaryLabel, { color: colors.textSecondary }]}
-              numberOfLines={1}
-            >
-              {weatherConditionLabel}
-            </Text>
+            {width >= 560 ? (
+              <Text
+                style={[styles.telemetrySecondaryLabel, { color: colors.textSecondary }]}
+                numberOfLines={1}
+              >
+                {weatherConditionLabel}
+              </Text>
+            ) : null}
           </Pressable>
 
-          <View style={[styles.telemetryDivider, { backgroundColor: colors.border }]} />
+          <View style={[styles.telemetryDivider, { backgroundColor: colors.borderStrong }]} />
 
           {/* Segmento 2: Altitud Andina (RN-04) */}
-          <View style={styles.telemetrySegment}>
-            <Icon name="mountain" size={13} color={colors.primary} />
+          <View style={[styles.telemetrySegment, isDesktop && styles.telemetrySegmentDesktop]}>
+            <Icon name="mountain" size={14} color={colors.primaryText} />
             <Text
               style={[styles.telemetryPrimaryValue, { color: colors.textSecondary }]}
               numberOfLines={1}
@@ -797,7 +811,7 @@ export default function ProductorDashboard() {
             </Text>
           </View>
 
-          <View style={[styles.telemetryDivider, { backgroundColor: colors.border }]} />
+          <View style={[styles.telemetryDivider, { backgroundColor: colors.borderStrong }]} />
 
           {/* Segmento 3: Estado Online / Offline en Tiempo Real */}
           <Pressable
@@ -808,6 +822,7 @@ export default function ProductorDashboard() {
             accessibilityLabel={`Estado de conexión y sincronización: ${realtimeConnectivityMeta.label}. Toca para sincronizar o ver cola offline`}
             style={({ pressed }) => [
               styles.telemetrySegment,
+              isDesktop && styles.telemetrySegmentDesktop,
               pressed && { opacity: 0.75 },
             ]}
           >
@@ -838,9 +853,9 @@ export default function ProductorDashboard() {
         contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.canvas, isDesktop && styles.canvasDesktop]}>
+        <View style={[styles.canvas, isDesktop && styles.canvasDesktop, isWidescreen && styles.canvasWidescreen]}>
           {/* COLUMNA IZQUIERDA: Lote Activo, CTA de Registro y Métricas */}
-          <View style={[styles.columnWrapper, isDesktop && styles.columnLeftDesktop]}>
+          <View style={[styles.columnWrapper, isWidescreen && styles.columnLeftDesktop]}>
             {/* Tarjeta de Parcela y Lote Activo */}
             <TourTarget id="prod-lot-card" padding={6} radius={16}>
               <Card
@@ -877,8 +892,8 @@ export default function ProductorDashboard() {
                     accessibilityRole="button"
                     accessibilityLabel="Ver lote y QR"
                   >
-                    <Icon name="qr" size={15} color={colors.primary} />
-                    <Text style={[styles.lotInlineActionText, { color: colors.primary }]}>
+                    <Icon name="qr" size={16} color={colors.primaryText} />
+                    <Text style={[styles.lotInlineActionText, { color: colors.primaryText }]}>
                       Ver lote y QR
                     </Text>
                   </Pressable>
@@ -894,7 +909,7 @@ export default function ProductorDashboard() {
                     accessibilityRole="button"
                     accessibilityLabel="Cambiar de lote"
                   >
-                    <Icon name="swap" size={15} color={colors.textSecondary} />
+                    <Icon name="swap" size={16} color={colors.textSecondary} />
                     <Text style={[styles.lotInlineActionText, { color: colors.textSecondary }]}>
                       Cambiar de lote
                     </Text>
@@ -909,7 +924,7 @@ export default function ProductorDashboard() {
                 onPress={() =>
                   router.push({
                     pathname: '/(productor)/register-activity',
-                    params: { lotId: activeLot?.id || selectedLotId },
+                    params: { lotId: activeLot?.id || effectiveLotId },
                   } as any)
                 }
               />
@@ -978,7 +993,9 @@ export default function ProductorDashboard() {
                       </Text>
                     </View>
                     <Text style={[styles.summarySub, { color: colors.textSecondary }]}>
-                      {productionMetrics.totalHarvestBoxes} jabas cosechadas
+                      {productionMetrics.totalHarvestBoxes === 1
+                        ? '1 jaba cosechada'
+                        : `${productionMetrics.totalHarvestBoxes} jabas cosechadas`}
                     </Text>
                   </View>
 
@@ -994,11 +1011,11 @@ export default function ProductorDashboard() {
                         {productionMetrics.totalLabors}
                       </Text>
                       <Text style={[styles.summaryUnitInline, { color: colors.textSecondary }]}>
-                        labores
+                        {productionMetrics.totalLabors === 1 ? 'labor' : 'labores'}
                       </Text>
                     </View>
                     <Text style={[styles.summarySub, { color: colors.textSecondary }]}>
-                      {productionMetrics.irrigationCount} riegos • {productionMetrics.fertilizerCount} abonos
+                      {`${productionMetrics.irrigationCount} ${productionMetrics.irrigationCount === 1 ? 'riego' : 'riegos'} • ${productionMetrics.fertilizerCount} ${productionMetrics.fertilizerCount === 1 ? 'abono' : 'abonos'}`}
                     </Text>
                   </View>
                 </View>
@@ -1006,7 +1023,7 @@ export default function ProductorDashboard() {
           </View>
 
           {/* COLUMNA DERECHA: Últimas Labores */}
-          <View style={[styles.columnWrapper, isDesktop && styles.columnRightDesktop]}>
+          <View style={[styles.columnWrapper, isWidescreen && styles.columnRightDesktop]}>
             <Card
               variant="default"
               padding={Spacing.md}
@@ -1030,19 +1047,33 @@ export default function ProductorDashboard() {
               </View>
 
               {displayActivities.length === 0 ? (
-                <EmptyState
-                  icon="sprout"
-                  title="Aún no tienes trabajos anotados"
-                  description="Toca el botón Registrar Labor cuando termines de regar, abonar o cosechar."
-                  actionLabel="Anotar mi primer trabajo"
-                  onAction={() =>
-                    router.push({
-                      pathname: '/(productor)/register-activity',
-                      params: { lotId: activeLot?.id || selectedLotId },
-                    } as any)
-                  }
-                  compact={false}
-                />
+                <View style={styles.historyEmptyWrap}>
+                  <EmptyState
+                    iconNode={
+                      <View
+                        style={[
+                          styles.historyEmptyIconBox,
+                          {
+                            backgroundColor: colors.primarySoft,
+                            borderColor: colors.primaryBorder,
+                          },
+                        ]}
+                      >
+                        <Icon name="sprout" size={26} color={colors.primaryText} />
+                      </View>
+                    }
+                    title="Aún no tienes trabajos anotados"
+                    description="Toca el botón Registrar Labor cuando termines de regar, abonar o cosechar."
+                    actionLabel="Anotar mi primer trabajo"
+                    onAction={() =>
+                      router.push({
+                        pathname: '/(productor)/register-activity',
+                        params: { lotId: activeLot?.id || effectiveLotId },
+                      } as any)
+                    }
+                    compact={false}
+                  />
+                </View>
               ) : (
                 <View style={styles.historyList}>
                   {displayActivities.slice(0, 5).map((act) => {
@@ -1084,11 +1115,11 @@ export default function ProductorDashboard() {
                             <LaborThumbnail
                               photoUri={photoUri}
                               type={act.type}
-                              size={36}
+                              size={40}
                               borderRadius={Radius.sm}
                             />
                           ) : (
-                            <Icon name={cfg.iconName} size={18} color={cfg.color} />
+                            <Icon name={cfg.iconName} size={19} color={cfg.color} />
                           )}
                         </View>
 
@@ -1101,7 +1132,7 @@ export default function ProductorDashboard() {
                               {cfg.title}
                             </Text>
                             {photoUri ? (
-                              <Icon name="camera" size={12} color={colors.primary} />
+                              <Icon name="camera" size={12} color={colors.primaryText} />
                             ) : null}
                           </View>
                           <Text
@@ -1133,7 +1164,7 @@ export default function ProductorDashboard() {
         visible={isLotModalVisible}
         onClose={() => setIsLotModalVisible(false)}
         lots={lots}
-        selectedLotId={selectedLotId}
+        selectedLotId={effectiveLotId}
         onSelectLot={(lotId) => {
           setSelectedLotId(lotId);
           setIsLotModalVisible(false);
@@ -1182,6 +1213,7 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.md,
     paddingBottom: Spacing.xl,
     alignItems: 'center',
+    flexGrow: 1,
   },
   contentDesktop: {
     paddingHorizontal: Spacing.xl,
@@ -1191,32 +1223,36 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 640,
     gap: Spacing.md,
+    flex: 1,
   },
   canvasDesktop: {
-    maxWidth: 1200,
+    maxWidth: 760,
+  },
+  canvasWidescreen: {
+    maxWidth: 1280,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.lg,
+    alignItems: 'stretch',
+    gap: Spacing.xl,
   },
   columnWrapper: {
     width: '100%',
     gap: Spacing.md,
   },
   columnLeftDesktop: {
-    flex: 1,
-    gap: Spacing.md,
+    flex: 5,
+    gap: Spacing.lg,
   },
   columnRightDesktop: {
-    flex: 1,
+    flex: 7,
     gap: Spacing.md,
   },
 
   // Barra Minimalista y Simétrica de Telemetría (3 Segmentos Equilibrados)
   telemetryBar: {
     borderBottomWidth: 1,
-    minHeight: 36,
+    minHeight: 42,
     justifyContent: 'center',
-    paddingVertical: 6,
+    paddingVertical: 8,
     paddingHorizontal: Spacing.sm,
     zIndex: 10,
   },
@@ -1229,45 +1265,53 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   telemetryInnerDesktop: {
-    maxWidth: 1200,
+    maxWidth: 1280,
+    justifyContent: 'center',
+    gap: 28,
   },
   telemetrySegment: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 6,
     paddingHorizontal: 4,
     minWidth: 0,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
+  telemetrySegmentDesktop: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 'auto' as any,
+    paddingHorizontal: 0,
+  },
   telemetryPrimaryValue: {
     fontFamily: Fonts.mono,
-    fontSize: 11.5,
+    fontSize: 12.5,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.1,
   },
   telemetrySecondaryLabel: {
     fontFamily: Fonts.body,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     flexShrink: 1,
   },
   telemetryDivider: {
     width: 1,
-    height: 14,
+    height: 16,
     flexShrink: 0,
   },
   telemetryStatusDot: {
-    width: 6,
-    height: 6,
+    width: 7,
+    height: 7,
     borderRadius: Radius.full,
     flexShrink: 0,
   },
   telemetryStatusText: {
     fontFamily: Fonts.body,
-    fontSize: 11.5,
+    fontSize: 12.5,
     fontWeight: '600',
     letterSpacing: -0.1,
   },
@@ -1314,8 +1358,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderTopWidth: 1,
-    paddingTop: Spacing.xs,
-    marginTop: 2,
+    paddingTop: Spacing.sm,
+    marginTop: Spacing.xs,
   },
   lotInlineAction: {
     flex: 1,
@@ -1323,24 +1367,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 7,
+    borderRadius: Radius.sm,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
   lotInlineActionText: {
     fontFamily: Fonts.body,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
   },
   lotActionDivider: {
     width: 1,
-    height: 18,
+    height: 20,
   },
 
   // Hero CTA Botón Principal
   heroRecordBtn: {
-    minHeight: 62,
+    minHeight: 64,
     borderRadius: Radius.lg,
-    borderWidth: 1,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     flexDirection: 'row',
@@ -1367,15 +1411,23 @@ const styles = StyleSheet.create({
   },
   heroBtnTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '700',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   heroBtnSubtitle: {
     fontFamily: Fonts.body,
     fontSize: 12,
     marginTop: 1,
     fontWeight: '400',
+  },
+  heroBtnArrowChip: {
+    width: 30,
+    height: 30,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: Spacing.sm,
   },
 
   // Acceso directo a autoevaluación de certificaciones
@@ -1431,7 +1483,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     borderTopWidth: 1,
-    paddingTop: Spacing.sm,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.xs,
   },
   summaryMetricCol: {
     flex: 1,
@@ -1440,41 +1493,44 @@ const styles = StyleSheet.create({
   },
   summaryVerticalHairline: {
     width: 1,
-    marginHorizontal: Spacing.md,
+    marginHorizontal: Spacing.lg,
   },
   summaryMetricLabel: {
     fontFamily: Fonts.body,
     fontSize: 11,
-    fontWeight: '500',
+    fontWeight: '600',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
   summaryMetricValueRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 4,
-    marginTop: 2,
+    gap: 5,
+    marginTop: 5,
   },
   summaryNumber: {
     fontFamily: Fonts.mono,
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '700',
-    lineHeight: 26,
+    lineHeight: 28,
     fontVariant: ['tabular-nums'],
   },
   summaryUnitInline: {
     fontFamily: Fonts.body,
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '500',
   },
   summarySub: {
     fontFamily: Fonts.body,
-    fontSize: 11,
-    marginTop: 1,
+    fontSize: 12,
+    marginTop: 3,
   },
 
   // Últimas Labores
   historyCard: {
     width: '100%',
     gap: Spacing.xs,
+    flex: 1,
   },
   historyHeader: {
     flexDirection: 'row',
@@ -1491,17 +1547,17 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   historyItemRow: {
-    minHeight: 56,
+    minHeight: 62,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderTopWidth: 1,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
   laborThumbnailWrap: {
-    width: 36,
-    height: 36,
+    width: 40,
+    height: 40,
     borderRadius: Radius.sm,
     borderWidth: 1,
     alignItems: 'center',
@@ -1519,13 +1575,13 @@ const styles = StyleSheet.create({
   },
   historyItemTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '600',
   },
   historyItemBody: {
     fontFamily: Fonts.body,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 12.5,
+    lineHeight: 17,
   },
   historyItemRight: {
     flexDirection: 'row',
@@ -1537,6 +1593,19 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '500',
     fontVariant: ['tabular-nums'],
+  },
+  historyEmptyWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    minHeight: 280,
+  },
+  historyEmptyIconBox: {
+    width: 56,
+    height: 56,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   // Skeleton de Header
