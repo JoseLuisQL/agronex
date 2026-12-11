@@ -26,7 +26,7 @@ import { AgronexLogo } from '../../src/components/AgronexLogo';
 import { useToast } from '../../src/components';
 import { isValidDni } from '../../src/utils/formValidation';
 
-const SHOW_DEMO_ACCESS = process.env.EXPO_PUBLIC_ENABLE_DEMO_ACCESS !== '0';
+const SHOW_DEMO_ACCESS = process.env.EXPO_PUBLIC_ENABLE_DEMO_ACCESS === '1';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -110,10 +110,12 @@ export default function LoginScreen() {
     setFormError(null);
 
     const demoDni = role === 'productor' ? '20000002' : '10000001';
-    const demoPass = 'DemoPassword2026';
     setDni(demoDni);
-    setPassword(demoPass);
-    handleLogin(demoDni, demoPass);
+    setPassword('');
+    toast.info(
+      'DNI demo completado',
+      'Ingrese la contraseña explícitamente provisionada para este entorno.'
+    );
   };
 
   const resolvedDangerBorder =

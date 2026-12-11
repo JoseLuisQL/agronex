@@ -15,6 +15,9 @@ import { exportRouter } from './routes/export';
 import { presenceRouter } from './routes/presence';
 import { systemRouter } from './routes/system';
 import { ensureSchemaMigrated, pool } from './db';
+import { getMediaSigningSecret, verifySignedMediaPath } from './security/mediaAccess';
+import { canServePublicLotEvidence } from './security/evidenceAccess';
+import { logWithMediaRedaction } from './security/logRedaction';
 
 export const app = new Hono();
 
@@ -23,8 +26,16 @@ ensureSchemaMigrated().catch((err) => {
   console.warn('[AGRONEX] Aviso en migración preventiva de esquema:', err);
 });
 
-// Middlewares globales
-app.use('*', logger());
+// En producción el secreto de firma es obligatorio y se valida al arrancar.
+// Si el operador define uno en desarrollo, también se valida de inmediato para
+// evitar un servicio aparentemente sano que luego rechaza toda evidencia.
+if (process.env.NODE_ENV === 'production' || process.env.MEDIA_SIGNING_SECRET !== undefined) {
+  getMediaSigningSecret();
+}
+
+// Middlewares globales. Las URLs firmadas de evidencias son credenciales temporales;
+// el logger redacta su query para no persistirlas en archivos de log.
+app.use('*', logger(logWithMediaRedaction));
 
 // CORS permisivo específico para el portal público de trazabilidad por QR
 app.use(
@@ -134,19 +145,54 @@ app.get('/uploads/:lotId/:file', async (c) => {
   const lotId = c.req.param('lotId');
   const file = c.req.param('file');
 
-  const isLotDirectory = /^[0-9a-fA-F-]+$/.test(lotId);
-  const isCertificationDirectory = /^cert-[0-9a-fA-F-]+$/.test(lotId);
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const certificationPrefix = 'cert-';
+  const isCertificationDirectory =
+    lotId.startsWith(certificationPrefix) && uuidRegex.test(lotId.slice(certificationPrefix.length));
+  const isLotDirectory = !isCertificationDirectory && uuidRegex.test(lotId);
+  const fileMatch = file.match(/^([0-9a-f-]{36})\.(jpg|jpeg|png|pdf|txt)$/i);
+  const fileExtension = fileMatch?.[2]?.toLowerCase();
+  const isValidExtension = isCertificationDirectory
+    ? Boolean(fileExtension)
+    : fileExtension === 'jpg' || fileExtension === 'jpeg' || fileExtension === 'png';
   if (
     (!isLotDirectory && !isCertificationDirectory) ||
-    !/^[0-9a-fA-F-]+\.(jpg|jpeg|png|pdf|txt)$/i.test(file)
+    !fileMatch ||
+    !uuidRegex.test(fileMatch[1]) ||
+    !isValidExtension
   ) {
     return c.text('Ruta de archivo no válida', 400);
+  }
+
+  const canonicalPath = `/uploads/${lotId}/${file}`;
+  const accessQuery = {
+    maud: c.req.query('maud'),
+    mexp: c.req.query('mexp'),
+    msig: c.req.query('msig'),
+  };
+  const hasValidSignature = await verifySignedMediaPath(canonicalPath, accessQuery);
+  if (!hasValidSignature) {
+    return c.text('Evidencia no encontrada', 404);
+  }
+
+  const audience = c.req.query('maud');
+  if (isCertificationDirectory && audience !== 'app') {
+    return c.text('Evidencia no encontrada', 404);
+  }
+
+  if (!isCertificationDirectory && audience === 'public') {
+    const evidenceId = fileMatch[1];
+    const canServePublic = await canServePublicLotEvidence(lotId, evidenceId, canonicalPath);
+    if (!canServePublic) {
+      return c.text('Evidencia no encontrada', 404);
+    }
   }
 
   const resolvedBase = path.resolve(UPLOADS_BASE_DIR);
   const resolvedPath = path.resolve(resolvedBase, lotId, file);
 
-  if (!resolvedPath.startsWith(resolvedBase)) {
+  const relativePath = path.relative(resolvedBase, resolvedPath);
+  if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
     return c.text('Acceso no permitido', 403);
   }
 
@@ -164,11 +210,16 @@ app.get('/uploads/:lotId/:file', async (c) => {
       ? 'text/plain; charset=utf-8'
       : 'image/jpeg';
   const fileBytes = await Bun.file(resolvedPath).arrayBuffer();
+  const cacheControl = isCertificationDirectory
+    ? 'private, max-age=3600'
+    : audience === 'public'
+    ? 'no-store'
+    : 'private, max-age=3600';
 
   return new Response(fileBytes, {
     headers: {
       'Content-Type': contentType,
-      'Cache-Control': isCertificationDirectory ? 'private, max-age=3600' : 'public, max-age=86400',
+      'Cache-Control': cacheControl,
       'X-Content-Type-Options': 'nosniff',
       'Access-Control-Allow-Origin': '*',
     },
@@ -183,10 +234,21 @@ app.get('/uploads/:file', async (c) => {
     return c.text('Ruta de archivo no válida', 400);
   }
 
+  const canonicalPath = `/uploads/${file}`;
+  const hasValidSignature = await verifySignedMediaPath(canonicalPath, {
+    maud: c.req.query('maud'),
+    mexp: c.req.query('mexp'),
+    msig: c.req.query('msig'),
+  });
+  if (!hasValidSignature || c.req.query('maud') !== 'app') {
+    return c.text('Evidencia no encontrada', 404);
+  }
+
   const resolvedBase = path.resolve(UPLOADS_BASE_DIR);
   const resolvedPath = path.resolve(resolvedBase, file);
 
-  if (!resolvedPath.startsWith(resolvedBase)) {
+  const relativePath = path.relative(resolvedBase, resolvedPath);
+  if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
     return c.text('Acceso no permitido', 403);
   }
 
@@ -201,7 +263,7 @@ app.get('/uploads/:file', async (c) => {
   return new Response(fileBytes, {
     headers: {
       'Content-Type': contentType,
-      'Cache-Control': 'public, max-age=86400',
+      'Cache-Control': 'private, max-age=3600',
       'X-Content-Type-Options': 'nosniff',
       'Access-Control-Allow-Origin': '*',
     },

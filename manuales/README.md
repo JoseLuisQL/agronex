@@ -147,9 +147,11 @@ El flujo de trabajo es completamente determinista y reproducible:
 ### Paso 1: Ejecutar Capturas de Pantalla
 Para capturar de forma automatizada las vistas de la consola administrativa de escritorio:
 ```bash
+read -s -p "Contrasena administrativa provisionada: " AGRONEX_ADMIN_PASSWORD; echo
+export AGRONEX_ADMIN_PASSWORD
 python manuales/scripts/capture_admin.py
 ```
-Este script inicializa Playwright sobre Chromium, configura el viewport en 1440x900 px, inicia sesion con credenciales administrativas, descarta guias interactivas y almacena las 13 imagenes sin alterar en `manuales/capturas/admin/raw/`.
+Este script inicializa Playwright sobre Chromium, configura el viewport en 1440x900 px, inicia sesion con la contrasena administrativa explícitamente provisionada en `AGRONEX_ADMIN_PASSWORD`, descarta guias interactivas y almacena las 13 imagenes sin alterar en `manuales/capturas/admin/raw/`. No existe contrasena por defecto en el script.
 
 ### Paso 2: Anotar Imagenes con Recuadros Tecnicos y Marcadores
 Aplica los recuadros de delimitacion y las insignias circulares numeradas sobre las imagenes crudas basandose en las coordenadas de `annotations.json`:

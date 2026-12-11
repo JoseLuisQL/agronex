@@ -2,7 +2,8 @@
 // Pruebas Unitarias e Integración para Backend Serverless Edge (Cloudflare Durable Object AgronexStore)
 
 import { describe, expect, it, beforeEach } from 'bun:test';
-import { AgronexStore, clearEdgeRateLimits, type IDurableStorage, type UserRecord } from '../src/AgronexStore';
+import bcrypt from 'bcryptjs';
+import { AgronexStore, clearEdgeRateLimits, verifyPassword, type IDurableStorage, type UserRecord } from '../src/AgronexStore';
 import { app, type Env } from '../src/index';
 import type {
   User,
@@ -11,8 +12,12 @@ import type {
   Lot,
   ClientAction,
   Snapshot,
+  Evidence,
+  Activity,
+  CertificationRequirement,
 } from '../../packages/contracts/src';
 import { getTodayLimaKey, applyOutbox } from '../../packages/contracts/src';
+import { expectSignedMediaUrl } from './helpers/mediaAssertions';
 
 class MockDurableStorage implements IDurableStorage {
   private map = new Map<string, any>();
@@ -41,8 +46,8 @@ class MockDurableStorage implements IDurableStorage {
   }
 }
 
-const TEST_PASSWORD = 'DemoPassword2026';
-const TEST_PASSWORD_HASH = '$2b$12$r9VqZA3hfCXyU2sau.5Fx.GYjyJo7nXzsK4oFYxHpr02/DfZS.Zlm';
+const TEST_PASSWORD = `EdgeTest-${crypto.randomUUID()}`;
+const TEST_PASSWORD_HASH = bcrypt.hashSync(TEST_PASSWORD, 10);
 
 describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers Router)', () => {
   let storage: MockDurableStorage;
@@ -213,6 +218,90 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
         const userAfter = await store.authenticate(loginRes.token);
         expect(userAfter).toBeNull();
       }
+    });
+  });
+
+  describe('Secreto de firma de medios en Edge', () => {
+    it('rechaza MEDIA_SIGNING_SECRET configurado con menos de 32 caracteres', async () => {
+      const insecureStore = new AgronexStore(
+        { storage: new MockDurableStorage() },
+        { MEDIA_SIGNING_SECRET: 'corto' }
+      );
+      await expect(insecureStore.getMediaSigningSecret()).rejects.toThrow('al menos 32 caracteres');
+    });
+
+    it('genera un solo secreto persistente aunque se soliciten firmas concurrentes', async () => {
+      const isolatedStorage = new MockDurableStorage();
+      const concurrentStore = new AgronexStore({ storage: isolatedStorage });
+
+      const secrets = await Promise.all([
+        concurrentStore.getMediaSigningSecret(),
+        concurrentStore.getMediaSigningSecret(),
+        concurrentStore.getMediaSigningSecret(),
+      ]);
+      expect(new Set(secrets).size).toBe(1);
+      expect(secrets[0].length).toBeGreaterThanOrEqual(32);
+      await expect(isolatedStorage.get<string>('system_media_signing_secret_v1')).resolves.toBe(
+        secrets[0]
+      );
+    });
+  });
+
+  describe('Sembrado demo explícito en Edge', () => {
+    it('exige DEMO_SEED_PASSWORD y autentica solo con la contraseña provisionada', async () => {
+      const noPasswordStore = new AgronexStore(
+        { storage: new MockDurableStorage() },
+        { ENABLE_DEMO_SEED: '1' }
+      );
+      await expect(noPasswordStore.login('10000001', 'cualquier-clave')).rejects.toThrow(
+        'DEMO_SEED_PASSWORD es obligatorio'
+      );
+
+      const demoPassword = `DemoSeed-${crypto.randomUUID()}`;
+      const seededStorage = new MockDurableStorage();
+      const seededStore = new AgronexStore(
+        { storage: seededStorage },
+        { ENABLE_DEMO_SEED: '1', DEMO_SEED_PASSWORD: demoPassword }
+      );
+      const loginRes = await seededStore.login('10000001', demoPassword);
+      expect(loginRes.ok).toBe(true);
+
+      const wrongRes = await seededStore.login('10000001', `WrongDemo-${crypto.randomUUID()}`);
+      expect(wrongRes.ok).toBe(false);
+    });
+
+    it('rota cuentas demo heredadas cuando cambia DEMO_SEED_PASSWORD', async () => {
+      const seededStorage = new MockDurableStorage();
+      const firstPassword = `DemoSeedFirst-${crypto.randomUUID()}`;
+      const rotatedPassword = `DemoSeedRotated-${crypto.randomUUID()}`;
+      const legacyHash = bcrypt.hashSync(firstPassword, 10);
+      const createdAt = new Date().toISOString();
+
+      await seededStorage.put(`user_${adminUserId}`, {
+        ...mockAdmin,
+        passwordHash: legacyHash,
+        createdAt,
+      });
+      await seededStorage.put(`user_by_dni_${mockAdmin.dni}`, adminUserId);
+      await seededStorage.put(`user_${prodUserId}`, {
+        ...mockProductor,
+        passwordHash: legacyHash,
+        createdAt,
+      });
+      await seededStorage.put(`user_by_dni_${mockProductor.dni}`, prodUserId);
+
+      const rotatedStore = new AgronexStore(
+        { storage: seededStorage },
+        { ENABLE_DEMO_SEED: '1', DEMO_SEED_PASSWORD: rotatedPassword }
+      );
+      await rotatedStore.ensureInitialized();
+
+      const rotatedAdmin = await seededStorage.get<UserRecord>(`user_${adminUserId}`);
+      const rotatedProducer = await seededStorage.get<UserRecord>(`user_${prodUserId}`);
+      expect(rotatedAdmin?.createdAt).toBe(createdAt);
+      expect(await verifyPassword(rotatedPassword, rotatedAdmin?.passwordHash)).toBe(true);
+      expect(await verifyPassword(firstPassword, rotatedAdmin?.passwordHash)).toBe(false);
+      expect(await verifyPassword(rotatedPassword, rotatedProducer?.passwordHash)).toBe(true);
     });
   });
 
@@ -960,6 +1049,220 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
       expect(JSON.stringify(trace.evidences)).not.toContain('43b9521f');
     });
 
+    it('normaliza evidencias nocturnas a America/Lima sin falso rechazo RN-02', async () => {
+      const todayLima = getTodayLimaKey();
+      const evidenceId = crypto.randomUUID();
+      const nocturnalUtcIso = new Date(`${todayLima}T21:30:00-05:00`).toISOString();
+      const action: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_CREATE',
+        payload: {
+          lotId: mockLotEntity.id,
+          producerId: mockProducerEntity.id,
+          type: 'RIEGO',
+          date: todayLima,
+          description: 'Riego nocturno con evidencia Edge',
+          specificData: {
+            method: 'GOTEO',
+            durationHours: 2,
+            volumeM3: 2.5,
+          },
+        },
+        localEvidence: [
+          {
+            id: evidenceId,
+            capturedAt: nocturnalUtcIso,
+            caption: 'Foto nocturna válida en Peru',
+          },
+        ],
+      };
+
+      const syncRes = await store.sync([action], mockProductor);
+      expect(syncRes.results[0].ok).toBe(true);
+      const storedEvidence = await storage.get<Evidence>(`evidence_${evidenceId}`);
+      expect(storedEvidence).toBeDefined();
+      expect(storedEvidence?.uploadStatus).toBe('PENDING');
+    });
+
+    it('firma evidencias públicas en Edge y revoca el acceso al retirar el pasaporte', async () => {
+      const evidenceId = crypto.randomUUID();
+      const activityAction: ClientAction = {
+        id: crypto.randomUUID(),
+        type: 'ACTIVITY_CREATE',
+        payload: {
+          lotId: mockLotEntity.id,
+          producerId: mockProducerEntity.id,
+          type: 'COSECHA',
+          date: getTodayLimaKey(),
+          description: 'Cosecha con evidencia firmada',
+          specificData: {
+            totalKg: 600,
+            boxCount: 30,
+            dryMatterPercentage: 22.4,
+            destiny: 'NACIONAL',
+          },
+        },
+        localEvidence: [
+          {
+            id: evidenceId,
+            localUri: 'file:///test/evidencia-publica.jpg',
+            caption: 'Evidencia pública firmada',
+            capturedAt: new Date().toISOString(),
+          },
+        ],
+      };
+      const syncRes = await store.sync([activityAction], mockProductor);
+      expect(syncRes.results[0].ok).toBe(true);
+
+      const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]).buffer;
+      const uploadRes = await store.uploadEvidence(evidenceId, 'image/jpeg', jpegBytes, mockProductor);
+      expect(uploadRes.ok).toBe(true);
+      const canonicalUrl = `/uploads/${mockLotEntity.id}/${evidenceId}.jpg`;
+      expectSignedMediaUrl(uploadRes.remoteUrl, canonicalUrl, 'app');
+
+      const storedEvidence = (await storage.get<Evidence>(`evidence_${evidenceId}`))!;
+      expect(storedEvidence.remoteUrl).toBe(canonicalUrl);
+      await storage.put(`evidence_${evidenceId}`, {
+        ...storedEvidence,
+        auditStatus: 'APROBADO',
+      });
+
+      const snapshot = await store.buildSnapshot(mockAdmin);
+      const snapshotEvidence = snapshot.evidences.find((item) => item.id === evidenceId);
+      expectSignedMediaUrl(snapshotEvidence?.remoteUrl, canonicalUrl, 'app');
+
+      const trace = await store.getTrace(mockLotEntity.qrToken);
+      expect(trace).not.toBeNull();
+      if (!trace) return;
+      const publicEvidence = trace.evidences.find((item) => item.caption === 'Evidencia pública firmada');
+      expect(publicEvidence).toBeDefined();
+      expectSignedMediaUrl(publicEvidence!.remoteUrl, canonicalUrl, 'public');
+
+      const unsignedRes = await app.request(canonicalUrl, { method: 'GET' }, mockEnv);
+      expect(unsignedRes.status).toBe(404);
+
+      const appRes = await app.request(uploadRes.remoteUrl!, { method: 'GET' }, mockEnv);
+      expect(appRes.status).toBe(200);
+      expect(appRes.headers.get('Cache-Control')).toBe('private, max-age=3600');
+
+      const publicRes = await app.request(publicEvidence!.remoteUrl, { method: 'GET' }, mockEnv);
+      expect(publicRes.status).toBe(200);
+      expect(publicRes.headers.get('Cache-Control')).toBe('no-store');
+
+      await storage.put(`evidence_${evidenceId}`, {
+        ...storedEvidence,
+        auditStatus: 'RECHAZADO',
+      });
+      const rejectedRes = await app.request(publicEvidence!.remoteUrl, { method: 'GET' }, mockEnv);
+      expect(rejectedRes.status).toBe(404);
+      await storage.put(`evidence_${evidenceId}`, {
+        ...storedEvidence,
+        auditStatus: 'APROBADO',
+      });
+
+      const storedActivity = (await storage.get<Activity>(`activity_${activityAction.id}`))!;
+      await storage.put(`activity_${activityAction.id}`, {
+        ...storedActivity,
+        deletedAt: new Date().toISOString(),
+      });
+      const deletedActivityRes = await app.request(publicEvidence!.remoteUrl, { method: 'GET' }, mockEnv);
+      expect(deletedActivityRes.status).toBe(404);
+      await storage.put(`activity_${activityAction.id}`, storedActivity);
+
+      await storage.put(`lot_${mockLotEntity.id}`, {
+        ...mockLotEntity,
+        isPublicTraceActive: false,
+      });
+      const revokedRes = await app.request(publicEvidence!.remoteUrl, { method: 'GET' }, mockEnv);
+      expect(revokedRes.status).toBe(404);
+    });
+
+    it('uploadEvidence valida firma binaria y acepta alias JPEG en paridad con VPS', async () => {
+      const evidenceId = crypto.randomUUID();
+      await storage.put(`evidence_${evidenceId}`, {
+        id: evidenceId,
+        activityId: crypto.randomUUID(),
+        lotId: mockLotEntity.id,
+        caption: 'Evidencia binaria Edge',
+        capturedAt: new Date().toISOString(),
+        uploadStatus: 'PENDING',
+        createdAt: new Date().toISOString(),
+      });
+
+      const executableBytes = new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00]).buffer;
+      const orphanProducerUser: User = {
+        ...mockProductor,
+        id: crypto.randomUUID(),
+        dni: '29999998',
+      };
+      const forbidden = await store.uploadEvidence(evidenceId, 'image/jpeg', executableBytes, orphanProducerUser);
+      expect(forbidden.ok).toBe(false);
+      expect(forbidden.errorCode).toBe('FORBIDDEN');
+
+      const rejected = await store.uploadEvidence(evidenceId, 'image/jpeg', executableBytes, mockProductor);
+      expect(rejected.ok).toBe(false);
+      expect(rejected.errorCode).toBe('INVALID_FILE_SIGNATURE');
+      expect((await storage.get<Evidence>(`evidence_${evidenceId}`))?.uploadStatus).toBe('PENDING');
+
+      const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]).buffer;
+      const accepted = await store.uploadEvidence(evidenceId, 'image/jpg', jpegBytes, mockProductor);
+      expect(accepted.ok).toBe(true);
+      expectSignedMediaUrl(
+        accepted.remoteUrl,
+        `/uploads/${mockLotEntity.id}/${evidenceId}.jpg`,
+        'app'
+      );
+    });
+
+    it('sirve evidencias de certificación solo con credencial app firmada', async () => {
+      const requirementId = crypto.randomUUID();
+      const attachmentId = crypto.randomUUID();
+      const requirement: CertificationRequirement = {
+        id: requirementId,
+        producerId: mockProducerEntity.id,
+        certificationType: 'SENASA_BPA',
+        requirement: 'Croquis del predio',
+        evidenceRequired: true,
+        evidenceAttachments: [
+          {
+            id: attachmentId,
+            kind: 'DOCUMENTO',
+            fileName: 'croquis.pdf',
+            mimeType: 'application/pdf',
+            uploadStatus: 'PENDING',
+            createdAt: new Date().toISOString(),
+          },
+        ],
+        status: 'PENDIENTE',
+        createdAt: new Date().toISOString(),
+      };
+      await storage.put(`certreq_${requirementId}`, requirement);
+
+      const pdfBytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 52]).buffer;
+      const uploaded = await store.uploadCertificationEvidence(
+        requirementId,
+        attachmentId,
+        'application/pdf',
+        pdfBytes,
+        mockAdmin
+      );
+      expect(uploaded.ok).toBe(true);
+      const canonicalUrl = `/uploads/cert-${requirementId}/${attachmentId}.pdf`;
+      expectSignedMediaUrl(uploaded.remoteUrl, canonicalUrl, 'app');
+
+      const unsignedRes = await app.request(canonicalUrl, { method: 'GET' }, mockEnv);
+      expect(unsignedRes.status).toBe(404);
+
+      const publicSignedUrl = await store.signLocalMediaUrl(canonicalUrl, 'public');
+      const publicAudienceRes = await app.request(publicSignedUrl!, { method: 'GET' }, mockEnv);
+      expect(publicAudienceRes.status).toBe(404);
+
+      const appRes = await app.request(uploaded.remoteUrl!, { method: 'GET' }, mockEnv);
+      expect(appRes.status).toBe(200);
+      expect(appRes.headers.get('Content-Type')).toBe('application/pdf');
+      expect(appRes.headers.get('Cache-Control')).toBe('private, max-age=3600');
+    });
+
     it('retorna null para tokens QR inexistentes o inactivos', async () => {
       const missingTrace = await store.getTrace('qr-inexistente');
       expect(missingTrace).toBeNull();
@@ -975,6 +1278,7 @@ describe('FASE 3: Backend Serverless Edge (Cloudflare Durable Objects & Workers 
     it('GET /api/trace/:token devuelve 200 si el QR existe', async () => {
       const res = await app.request('/api/trace/55555555-5555-4555-8555-555555555555', { method: 'GET' }, mockEnv);
       expect(res.status).toBe(200);
+      expect(res.headers.get('Cache-Control')).toBe('no-store');
       const json = await res.json();
       expect(json.ok).toBe(true);
       expect(json.traceData.lot.code).toBe('LOTE-AND-001');

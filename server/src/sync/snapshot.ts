@@ -17,6 +17,7 @@ import type {
   SystemMode,
 } from '../../../packages/contracts/src';
 import { getTodayLimaKey } from '../../../packages/contracts/src';
+import { signLocalMediaUrl } from '../security/mediaAccess';
 
 function parseEvidenceAttachmentsJson(raw: unknown): unknown[] {
   if (Array.isArray(raw)) return raw;
@@ -169,6 +170,31 @@ async function queryEvidencesSafely(
     }
     throw err;
   }
+}
+
+async function signEvidencesForApp(evidences: Evidence[]): Promise<Evidence[]> {
+  return Promise.all(
+    evidences.map(async (evidence) => ({
+      ...evidence,
+      remoteUrl: await signLocalMediaUrl(evidence.remoteUrl, 'app'),
+    }))
+  );
+}
+
+async function signCertificationRequirementsForApp(
+  requirements: CertificationRequirement[]
+): Promise<CertificationRequirement[]> {
+  return Promise.all(
+    requirements.map(async (requirement) => ({
+      ...requirement,
+      evidenceAttachments: await Promise.all(
+        (requirement.evidenceAttachments || []).map(async (attachment) => ({
+          ...attachment,
+          remoteUrl: await signLocalMediaUrl(attachment.remoteUrl, 'app'),
+        }))
+      ),
+    }))
+  );
 }
 
 export async function buildSnapshot(
@@ -363,6 +389,11 @@ export async function buildSnapshot(
     // Si la tabla no existe aún, se asume PRUEBAS
   }
 
+  const signedEvidences = await signEvidencesForApp(evidences);
+  const signedCertificationRequirements = await signCertificationRequirementsForApp(
+    certificationRequirements
+  );
+
   return {
     serverTimeISO: new Date().toISOString(),
     todayKey: getTodayLimaKey(),
@@ -371,10 +402,10 @@ export async function buildSnapshot(
     parcels,
     lots,
     activities,
-    evidences,
+    evidences: signedEvidences,
     assessments,
     schedules,
-    certificationRequirements,
+    certificationRequirements: signedCertificationRequirements,
     buyerContacts,
     users,
     config: {

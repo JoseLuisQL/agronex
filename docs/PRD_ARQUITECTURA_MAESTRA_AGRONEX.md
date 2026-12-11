@@ -484,8 +484,12 @@ AGRONEX opera con dos arquitecturas de backend plenamente simétricas en endpoin
 ```typescript
 import { Pool, PoolClient } from 'pg';
 
+if (!process.env.DATABASE_URL) {
+  throw new Error('DATABASE_URL es obligatoria; no existen credenciales por defecto.');
+}
+
 export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgresql://agronex:agronex_pass@localhost:5432/agronex_db',
+  connectionString: process.env.DATABASE_URL,
   max: 20,
   idleTimeoutMillis: 30000,
 });
@@ -857,23 +861,22 @@ T-TEST PAIRS=VI_PRE VD_PRE WITH VI_POST VD_POST (PAIRED)
 Totalmente alineado con la infraestructura Traefik descrita en `ARQUITECTURA_Y_PLANTILLA_SISTEMA.md`:
 
 ```yaml
-version: '3.8'
-
 services:
   agronex-db:
     image: postgres:17-alpine
     container_name: agronex-db-prod
     restart: always
     environment:
-      POSTGRES_USER: ${DB_USER:-agronex}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME:-agronex_db}
+      POSTGRES_USER: ${POSTGRES_USER:-agronex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD_REQUERIDO}
+      POSTGRES_DB: ${POSTGRES_DB:-agronex_db}
     volumes:
       - pgdata_prod:/var/lib/postgresql/data
+      - ./server/src/schema.sql:/docker-entrypoint-initdb.d/init.sql
     networks:
       - internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-agronex} -d ${DB_NAME:-agronex_db}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agronex} -d ${POSTGRES_DB:-agronex_db}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -886,8 +889,14 @@ services:
     restart: always
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://${DB_USER:-agronex}:${DB_PASSWORD}@agronex-db:5432/${DB_NAME:-agronex_db}
-      PORT: 3000
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-agronex}:${POSTGRES_PASSWORD}@agronex-db:5432/${POSTGRES_DB:-agronex_db}}
+      PORT: ${PORT:-3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:8081}
+      UPLOADS_DIR: ${UPLOADS_DIR:-/app/uploads}
+      PUBLIC_TRACE_URL: ${PUBLIC_TRACE_URL:-http://localhost:8080/trace/}
+      MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET:?MEDIA_SIGNING_SECRET_REQUERIDO}
+    volumes:
+      - uploads_prod:/app/uploads
     depends_on:
       agronex-db:
         condition: service_healthy
@@ -920,6 +929,7 @@ services:
 
 volumes:
   pgdata_prod:
+  uploads_prod:
 
 networks:
   internal:

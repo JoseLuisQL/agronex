@@ -134,6 +134,21 @@ systemRouter.post('/mode', async (c) => {
     );
   }
 
+  if (
+    body?.adminPassword !== undefined &&
+    (typeof body.adminPassword !== 'string' ||
+      body.adminPassword.length < 8 ||
+      body.adminPassword.trim().length === 0)
+  ) {
+    return c.json(
+      {
+        ok: false,
+        error: 'La nueva contraseña de administrador debe tener al menos 8 caracteres no vacíos.',
+      },
+      400
+    );
+  }
+
   return withTx(async (client) => {
     await ensureAuditLogsTable(client);
 
@@ -150,6 +165,8 @@ systemRouter.post('/mode', async (c) => {
       const count = Number(prodCountRes.rows[0]?.count || 0);
       previousMode = count > 0 ? 'PRUEBAS' : 'PRODUCCION';
     }
+
+    let generatedProducerPassword: string | undefined;
 
     if (targetMode === 'PRODUCCION') {
       await seedProductionDatabase({
@@ -174,9 +191,10 @@ systemRouter.post('/mode', async (c) => {
         ]
       );
     } else {
-      await seedDatabase({
+      const seedResult = await seedDatabase({
         customClient: client,
       });
+      generatedProducerPassword = seedResult.generatedProducerPassword;
 
       const auditId = crypto.randomUUID();
       await client.query(
@@ -200,6 +218,7 @@ systemRouter.post('/mode', async (c) => {
       ok: true,
       mode: targetMode,
       snapshot,
+      generatedProducerPassword,
       message: `Modo cambiado exitosamente a ${targetMode}.`,
     });
   });
@@ -241,6 +260,8 @@ systemRouter.post('/reset', async (c) => {
       currentMode = count > 0 ? 'PRUEBAS' : 'PRODUCCION';
     }
 
+    let generatedProducerPassword: string | undefined;
+
     if (currentMode === 'PRODUCCION') {
       await seedProductionDatabase({
         customClient: client,
@@ -263,9 +284,10 @@ systemRouter.post('/reset', async (c) => {
         ]
       );
     } else {
-      await seedDatabase({
+      const seedResult = await seedDatabase({
         customClient: client,
       });
+      generatedProducerPassword = seedResult.generatedProducerPassword;
 
       const auditId = crypto.randomUUID();
       await client.query(
@@ -289,6 +311,7 @@ systemRouter.post('/reset', async (c) => {
       ok: true,
       mode: currentMode,
       snapshot,
+      generatedProducerPassword,
       message: `Datos restablecidos exitosamente al estado inicial de ${currentMode}.`,
     });
   });

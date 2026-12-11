@@ -29,6 +29,11 @@ def capture_screen(page, filename, description):
 
 def run():
     ensure_dir(OUTPUT_DIR)
+    admin_password = os.environ.get("AGRONEX_ADMIN_PASSWORD")
+    if not admin_password:
+        raise SystemExit(
+            "AGRONEX_ADMIN_PASSWORD es obligatorio para capturar el manual; no existen credenciales por defecto."
+        )
 
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=CHROME_PATH, headless=True)
@@ -50,7 +55,7 @@ def run():
         if dni_input.count() > 0:
             dni_input.fill("10000001")
         if pass_input.count() > 0:
-            pass_input.fill("Admin1234!")
+            pass_input.fill(admin_password)
 
         page.wait_for_timeout(600)
         capture_screen(page, "01-login.png", "Pantalla de inicio de sesión escritorio con credenciales administrativas")
@@ -59,12 +64,8 @@ def run():
         # 2. Login execution & Panel General
         # ---------------------------------------------------------
         print("\n=== STEP 2: PANEL GENERAL ===")
-        admin_quick = page.locator("[aria-label='Acceso directo Administrador']").first
-        if admin_quick.count() > 0:
-            admin_quick.click()
-        else:
-            login_btn = page.locator("[aria-label='Ingresar al Sistema']").first
-            login_btn.click()
+        login_btn = page.locator("[aria-label='Ingresar al Sistema']").first
+        login_btn.click()
 
         page.wait_for_timeout(3000)
         dismiss_onboarding(page)

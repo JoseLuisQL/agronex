@@ -9,6 +9,7 @@ import {
   LoginRequestSchema,
   SyncRequestSchema,
   errorMessage,
+  verifyMediaAccess,
   type ClientAction,
 } from '../../packages/contracts/src';
 
@@ -24,6 +25,9 @@ export interface DurableObjectNamespaceLike<T> {
 export interface Env {
   AGRONEX_STORE: DurableObjectNamespaceLike<AgronexStore>;
   CORS_ORIGINS?: string;
+  ENABLE_DEMO_SEED?: string;
+  DEMO_SEED_PASSWORD?: string;
+  MEDIA_SIGNING_SECRET?: string;
   EVIDENCE_BUCKET?: R2BucketLike;
 }
 
@@ -208,6 +212,8 @@ app.post('/api/sync', async (c) => {
 
 // GET /api/trace/:token en el Edge (Acceso 100% público)
 app.get('/api/trace/:token', async (c) => {
+  // La ficha pública y sus credenciales de evidencia son estado revocable.
+  c.header('Cache-Control', 'no-store');
   const token = c.req.param('token');
   const store = getStore(c.env);
   const trace = await store.getTrace(token);
@@ -222,8 +228,8 @@ app.get('/api/trace/:token', async (c) => {
   });
 });
 
-// GET /uploads/:directory/:file en el Edge. La ruta contiene identificadores UUID
-// no predecibles y permite descargar evidencias en web y Android sin bloquear la UI.
+// GET /uploads/:directory/:file en el Edge. Requiere URL firmada de corta duración;
+// la audiencia pública además se revalida contra el estado actual de publicación.
 app.get('/uploads/:directory/:file', async (c) => {
   const directory = c.req.param('directory');
   const file = c.req.param('file');
@@ -231,37 +237,73 @@ app.get('/uploads/:directory/:file', async (c) => {
   const certificationPrefix = 'cert-';
 
   let objectKey: string | null = null;
+  let objectFileId: string | null = null;
   if (directory.startsWith(certificationPrefix)) {
     const requirementId = directory.slice(certificationPrefix.length);
     const fileMatch = file.match(/^([0-9a-f-]{36})\.(jpg|jpeg|png|pdf|txt)$/i);
     if (uuidRegex.test(requirementId) && fileMatch && uuidRegex.test(fileMatch[1])) {
       const extension = fileMatch[2].toLowerCase() === 'jpeg' ? 'jpg' : fileMatch[2].toLowerCase();
       objectKey = `certification/${requirementId}/${fileMatch[1]}.${extension}`;
+      objectFileId = fileMatch[1];
     }
   } else if (uuidRegex.test(directory)) {
     const fileMatch = file.match(/^([0-9a-f-]{36})\.(jpg|jpeg|png)$/i);
     if (fileMatch && uuidRegex.test(fileMatch[1])) {
       const extension = fileMatch[2].toLowerCase() === 'jpeg' ? 'jpg' : fileMatch[2].toLowerCase();
       objectKey = `activities/${directory}/${fileMatch[1]}.${extension}`;
+      objectFileId = fileMatch[1];
     }
   }
 
-  if (!objectKey) {
+  if (!objectKey || !objectFileId) {
     return c.text('Ruta de archivo no válida', 400);
   }
 
+  const canonicalPath = `/uploads/${directory}/${file}`;
   const store = getStore(c.env);
+  const hasValidSignature = await verifyMediaAccess({
+    path: canonicalPath,
+    audience: c.req.query('maud'),
+    expiresAtEpochSeconds: c.req.query('mexp'),
+    signature: c.req.query('msig'),
+    secret: await store.getMediaSigningSecret(),
+  });
+  if (!hasValidSignature) {
+    return c.text('Evidencia no encontrada', 404);
+  }
+
+  const audience = c.req.query('maud');
+  const isCertificationFile = objectKey.startsWith('certification/');
+  if (isCertificationFile && audience !== 'app') {
+    return c.text('Evidencia no encontrada', 404);
+  }
+
+  if (!isCertificationFile && audience === 'public') {
+    const canServePublic = await store.canServePublicLotEvidence(
+      directory,
+      objectFileId,
+      canonicalPath
+    );
+    if (!canServePublic) {
+      return c.text('Evidencia no encontrada', 404);
+    }
+  }
+
   const storedFile = await store.readBinaryFile(objectKey);
   if (!storedFile) {
     return c.text('Evidencia no encontrada', 404);
   }
 
-  const isCertificationFile = objectKey.startsWith('certification/');
+  const cacheControl = isCertificationFile
+    ? 'private, max-age=3600'
+    : audience === 'public'
+    ? 'no-store'
+    : 'private, max-age=3600';
   return new Response(storedFile.body, {
     headers: {
       'Content-Type': storedFile.mimeType,
       'Content-Length': String(storedFile.sizeBytes),
-      'Cache-Control': isCertificationFile ? 'private, max-age=3600' : 'public, max-age=86400',
+      'Cache-Control': cacheControl,
       'X-Content-Type-Options': 'nosniff',
       'Access-Control-Allow-Origin': '*',
     },

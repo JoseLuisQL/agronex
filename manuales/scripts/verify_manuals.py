@@ -38,7 +38,8 @@ def check_text_cleanliness(doc_path: Path):
     secret_patterns = [
         re.compile(r"postgres://[^\s]+"),
         re.compile(r"JWT_SECRET"),
-        re.compile(r"Admin1234!"),
+        # Fragmentado para detectar la credencial prohibida sin reincrustarla en el repositorio.
+        re.compile(r"Admin" r"1234!"),
         re.compile(r"password\s*=\s*['\"][^'\"]+['\"]", re.IGNORECASE)
     ]
 

@@ -3,6 +3,7 @@
 // Proyecto AGRONEX - Distrito de Andarapa, Andahuaylas, Apurímac, Perú
 
 import * as readline from 'node:readline/promises';
+import { Writable } from 'node:stream';
 import { stdin as input, stdout as output } from 'node:process';
 import { withTx, type IDbClient } from '../src/db';
 import { hashPassword } from '../src/security/password';
@@ -194,11 +195,33 @@ export function resolveEnvVars(): Partial<SeedAdminInput> {
 export async function promptInteractive(
   current: Partial<SeedAdminInput>
 ): Promise<Partial<SeedAdminInput>> {
-  const rl = readline.createInterface({ input, output });
+  // readline no ofrece modo contraseña nativo: redirigimos su eco a un Writable
+  // mutable para que la contraseña nunca quede visible ni en el scrollback de terminal.
+  let passwordEchoMuted = false;
+  const mutableOutput = new Writable({
+    write(chunk, encoding, callback) {
+      if (!passwordEchoMuted) {
+        output.write(chunk, encoding);
+      }
+      callback();
+    },
+  });
+  const rl = readline.createInterface({ input, output: mutableOutput, terminal: true });
   try {
     const dni = current.dni || (await rl.question('Ingrese DNI del administrador (8 digitos): '));
     const name = current.name || (await rl.question('Ingrese nombre completo: '));
-    const password = current.password || (await rl.question('Ingrese contraseña (minimo 8 caracteres): '));
+    let password = current.password;
+    if (!password) {
+      output.write('Ingrese contraseña (minimo 8 caracteres): ');
+      passwordEchoMuted = true;
+      const passwordPromise = rl.question('');
+      try {
+        password = await passwordPromise;
+      } finally {
+        passwordEchoMuted = false;
+        output.write('\n');
+      }
+    }
     let phone = current.phone;
     if (phone === undefined) {
       const answer = await rl.question('Ingrese telefono (opcional, presione Enter para omitir): ');
@@ -251,10 +274,10 @@ if (import.meta.main) {
         '[SEED_ADMIN_INFO] Parametros requeridos: DNI (8 digitos), Nombre, Contraseña (min 8 car.)'
       );
       console.error(
-        '[SEED_ADMIN_INFO] Uso con variables de entorno:\n  ADMIN_DNI=10000001 ADMIN_NAME="Ing. Admin" ADMIN_PASSWORD="PasswordSeguro2026*" bun run seed:admin'
+        '[SEED_ADMIN_INFO] Uso con variables de entorno:\n  ADMIN_DNI=10000001 ADMIN_NAME="Ing. Admin" ADMIN_PASSWORD="<CONTRASEÑA_SEGURA>" bun run seed:admin'
       );
       console.error(
-        '[SEED_ADMIN_INFO] Uso con argumentos CLI:\n  bun run seed:admin -- --dni 10000001 --name "Ing. Admin" --password "PasswordSeguro2026*" --phone 987654321'
+        '[SEED_ADMIN_INFO] Uso interactivo o complementario con argumentos no secretos:\n  bun run seed:admin -- --dni 10000001 --name "Ing. Admin" --phone 987654321\n  Evite pasar contraseñas reales como argumentos CLI porque quedan en historial/procesos.'
       );
       process.exit(1);
     }

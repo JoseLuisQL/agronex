@@ -301,11 +301,13 @@ describe('Pipeline Backend de Evidencias Fotograficas (VAL-EVID-001, VAL-EVID-00
 
   describe('2. Flexibilizacion de Tipos MIME en /api/upload/:evidenceId (VAL-EVID-001, VAL-EVID-002)', () => {
     it('acepta subidas con image/jpeg, image/png, image/jpg e image/pjpeg', async () => {
+      const jpegBytes = [0xff, 0xd8, 0xff, 0xe0];
+      const pngBytes = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
       const mimeTypes = [
-        { mime: 'image/jpeg', name: 'foto1.jpeg' },
-        { mime: 'image/png', name: 'foto2.png' },
-        { mime: 'image/jpg', name: 'foto3.jpg' },
-        { mime: 'image/pjpeg', name: 'foto4.pjpeg' },
+        { mime: 'image/jpeg', name: 'foto1.jpeg', bytes: jpegBytes },
+        { mime: 'image/png', name: 'foto2.png', bytes: pngBytes },
+        { mime: 'image/jpg', name: 'foto3.jpg', bytes: jpegBytes },
+        { mime: 'image/pjpeg', name: 'foto4.pjpeg', bytes: jpegBytes },
       ];
 
       for (const item of mimeTypes) {
@@ -321,7 +323,7 @@ describe('Pipeline Backend de Evidencias Fotograficas (VAL-EVID-001, VAL-EVID-00
         const formData = new FormData();
         formData.append(
           'file',
-          new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], item.name, {
+          new File([new Uint8Array(item.bytes)], item.name, {
             type: item.mime,
           })
         );
@@ -366,6 +368,37 @@ describe('Pipeline Backend de Evidencias Fotograficas (VAL-EVID-001, VAL-EVID-00
       const json = await res.json();
       expect(json.ok).toBe(false);
       expect(json.error).toContain('Tipo de archivo no permitido');
+    });
+
+    it('rechaza un ejecutable renombrado como JPEG por firma binaria inválida', async () => {
+      const evidenceId = crypto.randomUUID();
+      mockDb.evidences.push({
+        id: evidenceId,
+        activity_id: crypto.randomUUID(),
+        lot_id: testLotId,
+        remote_url: null,
+        upload_status: 'PENDING',
+      });
+
+      const executableBytes = new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00]);
+      const formData = new FormData();
+      formData.append(
+        'file',
+        new File([executableBytes], 'foto-falsa.jpg', { type: 'image/jpeg' })
+      );
+
+      const res = await app.request(`/api/upload/${evidenceId}`, {
+        method: 'POST',
+        headers: { 'X-AGRO-Token': testToken },
+        body: formData,
+      });
+
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.ok).toBe(false);
+      expect(json.error).toContain('no coincide con una imagen JPEG o PNG válida');
+      const stored = mockDb.evidences.find((item) => item.id === evidenceId);
+      expect(stored?.upload_status).toBe('PENDING');
     });
   });
 

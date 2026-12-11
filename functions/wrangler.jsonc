@@ -4,6 +4,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2025-02-14",
   "compatibility_flags": ["nodejs_compat"],
+  // MEDIA_SIGNING_SECRET y DEMO_SEED_PASSWORD son secretos operativos.
+  // Configurarlos con `wrangler secret put`; nunca declararlos en `vars`.
   "vars": {
     "CORS_ORIGINS": "http://localhost:8080,http://localhost:8081",
     "ENABLE_DEMO_SEED": "0"

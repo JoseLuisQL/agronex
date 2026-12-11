@@ -49,6 +49,7 @@ import type {
   SwitchModeRequest,
   ResetDataRequest,
   MaintenanceModeRequest,
+  SystemMutationResponse,
 } from '../../../packages/contracts/src';
 
 interface HealthData {
@@ -91,12 +92,14 @@ export default function AdminSettingsScreen() {
   const [switchModeTarget, setSwitchModeTarget] = useState<SystemMode | null>(null);
   const [switchModeReason, setSwitchModeReason] = useState<string>('');
   const [switchModeConfirmInput, setSwitchModeConfirmInput] = useState<string>('');
+  const [switchModeAdminPassword, setSwitchModeAdminPassword] = useState<string>('');
   const [isSubmittingSwitchMode, setIsSubmittingSwitchMode] = useState<boolean>(false);
 
   const [showResetModal, setShowResetModal] = useState<boolean>(false);
   const [resetConfirmInput, setResetConfirmInput] = useState<string>('');
   const [resetReason, setResetReason] = useState<string>('');
   const [isSubmittingReset, setIsSubmittingReset] = useState<boolean>(false);
+  const [generatedProducerPassword, setGeneratedProducerPassword] = useState<string | null>(null);
 
   const [showOnboardingModal, setShowOnboardingModal] = useState<boolean>(false);
   const [onboardingModalRole, setOnboardingModalRole] = useState<'admin' | 'productor'>('admin');
@@ -283,6 +286,7 @@ export default function AdminSettingsScreen() {
     setSwitchModeTarget(targetMode);
     setSwitchModeReason('');
     setSwitchModeConfirmInput('');
+    setSwitchModeAdminPassword('');
     setShowSwitchModeModal(true);
   };
 
@@ -295,6 +299,17 @@ export default function AdminSettingsScreen() {
       toast.error('Confirmación Inválida', 'Escriba PRODUCCION_CONFIRM para activar Producción Limpia.');
       return;
     }
+    if (
+      switchModeTarget === 'PRODUCCION' &&
+      switchModeAdminPassword.length > 0 &&
+      (switchModeAdminPassword.length < 8 || switchModeAdminPassword.trim().length === 0)
+    ) {
+      toast.error(
+        'Contraseña inválida',
+        'La nueva contraseña de administrador debe tener al menos 8 caracteres no vacíos.'
+      );
+      return;
+    }
     setIsSubmittingSwitchMode(true);
     try {
       const payload: SwitchModeRequest = {
@@ -302,9 +317,13 @@ export default function AdminSettingsScreen() {
         reason: switchModeReason.trim() || `Cambio a ${switchModeTarget}`,
         confirmToken:
           switchModeTarget === 'PRODUCCION' ? switchModeConfirmInput.trim() : undefined,
+        adminPassword:
+          switchModeTarget === 'PRODUCCION' && switchModeAdminPassword.length > 0
+            ? switchModeAdminPassword
+            : undefined,
       };
 
-      const res = await apiRequest<{ ok: boolean; mode: SystemMode; snapshot?: any }>('/api/system/mode', {
+      const res = await apiRequest<SystemMutationResponse>('/api/system/mode', {
         method: 'POST',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: JSON.stringify(payload),
@@ -312,6 +331,7 @@ export default function AdminSettingsScreen() {
 
       if (res.ok) {
         await applySystemModeSnapshot(switchModeTarget, res.data?.snapshot);
+        setGeneratedProducerPassword(res.data?.generatedProducerPassword || null);
         setConfig((prev) =>
           prev
             ? { ...prev, mode: switchModeTarget }
@@ -328,6 +348,7 @@ export default function AdminSettingsScreen() {
             ? 'Producción Limpia activa. Datos de prueba eliminados.'
             : 'Modo Pruebas restaurado.'
         );
+        setSwitchModeAdminPassword('');
         setShowSwitchModeModal(false);
         await fetchSystemData();
       } else if (res.status === 0 || !isOnline) {
@@ -364,7 +385,7 @@ export default function AdminSettingsScreen() {
         reason: resetReason.trim() || 'Restablecimiento solicitado por administrador',
       };
 
-      const res = await apiRequest<{ ok: boolean; mode: SystemMode; snapshot?: any }>('/api/system/reset', {
+      const res = await apiRequest<SystemMutationResponse>('/api/system/reset', {
         method: 'POST',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: JSON.stringify(payload),
@@ -372,6 +393,7 @@ export default function AdminSettingsScreen() {
 
       if (res.ok) {
         await applySystemModeSnapshot(currentMode, res.data?.snapshot);
+        setGeneratedProducerPassword(res.data?.generatedProducerPassword || null);
         toast.success('Datos Restablecidos', 'Estado base restaurado.');
         setShowResetModal(false);
         await fetchSystemData();
@@ -524,6 +546,34 @@ export default function AdminSettingsScreen() {
                       />
                     </View>
                   </View>
+
+                  {generatedProducerPassword ? (
+                    <View
+                      style={{
+                        marginTop: Spacing.sm,
+                        padding: Spacing.sm,
+                        borderRadius: Radius.sm,
+                        borderWidth: 1,
+                        borderColor: colors.warning,
+                        backgroundColor: colors.warningSoft,
+                        gap: 4,
+                      }}
+                    >
+                      <Text variant="caption" weight="bold" style={{ color: colors.text }}>
+                        Contraseña demo generada para productores
+                      </Text>
+                      <Text
+                        variant="body"
+                        selectable
+                        style={{ color: colors.text, fontFamily: Fonts.mono }}
+                      >
+                        {generatedProducerPassword}
+                      </Text>
+                      <Text variant="caption" style={{ color: colors.textSecondary }}>
+                        Visible solo en esta respuesta y no guardada en almacenamiento persistente. Compártala únicamente con el equipo de pruebas.
+                      </Text>
+                    </View>
+                  ) : null}
                 </Card>
               </TourTarget>
 
@@ -999,14 +1049,28 @@ export default function AdminSettingsScreen() {
         <ModalBody>
           <View style={{ gap: Spacing.sm }}>
             {switchModeTarget === 'PRODUCCION' && (
-              <Input
-                label='Escriba "PRODUCCION_CONFIRM" para confirmar'
-                placeholder="PRODUCCION_CONFIRM"
-                value={switchModeConfirmInput}
-                onChangeText={setSwitchModeConfirmInput}
-                editable={!isSubmittingSwitchMode}
-                autoCapitalize="characters"
-              />
+              <>
+                <Input
+                  label='Escriba "PRODUCCION_CONFIRM" para confirmar'
+                  placeholder="PRODUCCION_CONFIRM"
+                  value={switchModeConfirmInput}
+                  onChangeText={setSwitchModeConfirmInput}
+                  editable={!isSubmittingSwitchMode}
+                  autoCapitalize="characters"
+                />
+                <Input
+                  label="Nueva contraseña de administrador (opcional)"
+                  placeholder="Rotar credencial al activar producción"
+                  value={switchModeAdminPassword}
+                  onChangeText={setSwitchModeAdminPassword}
+                  editable={!isSubmittingSwitchMode}
+                  secureTextEntry
+                  showPasswordToggle
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  helperText="Úsela para reemplazar credenciales heredadas de entornos de prueba. Si la deja vacía, se conserva la contraseña actual."
+                />
+              </>
             )}
             <Input
               label="Motivo (Opcional)"

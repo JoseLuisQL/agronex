@@ -21,6 +21,8 @@ import {
   getSpecificDataSchema,
   cosechaRn03Signal,
   getScheduleReprogramCancelReason,
+  canonicalUploadsPath,
+  isLocalUploadsPath,
 } from '../../../packages/contracts/src';
 import { hashPassword, generateTemporaryPassword } from '../security/password';
 
@@ -53,9 +55,15 @@ function sanitizeCertificationEvidenceAttachments(
   return (attachments || []).map((attachment) => {
     const { localUri, ...canonical } = attachment;
     const hasBinary = Boolean(localUri);
+    const canonicalRemoteUrl = canonical.remoteUrl
+      ? isLocalUploadsPath(canonical.remoteUrl)
+        ? canonicalUploadsPath(canonical.remoteUrl)
+        : canonical.remoteUrl
+      : undefined;
     return {
       ...canonical,
-      uploadStatus: canonical.remoteUrl
+      remoteUrl: canonicalRemoteUrl,
+      uploadStatus: canonicalRemoteUrl
         ? 'UPLOADED'
         : hasBinary || canonical.uploadStatus === 'PENDING'
         ? 'PENDING'

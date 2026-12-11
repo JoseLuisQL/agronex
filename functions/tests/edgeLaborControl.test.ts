@@ -4,6 +4,7 @@
 // Verifica la simetría dual-backend exigida por AGENTS.md sección 3 y 6.
 
 import { describe, expect, it, beforeEach } from 'bun:test';
+import bcrypt from 'bcryptjs';
 import { AgronexStore, type IDurableStorage, type UserRecord } from '../src/AgronexStore';
 import type {
   User,
@@ -15,6 +16,7 @@ import type {
   CertificationRequirement,
   BuyerContact,
 } from '../../packages/contracts/src';
+import { expectSignedMediaUrl } from './helpers/mediaAssertions';
 
 class MockDurableStorage implements IDurableStorage {
   private map = new Map<string, any>();
@@ -43,7 +45,7 @@ class MockDurableStorage implements IDurableStorage {
   }
 }
 
-const TEST_PASSWORD_HASH = '$2b$12$r9VqZA3hfCXyU2sau.5Fx.GYjyJo7nXzsK4oFYxHpr02/DfZS.Zlm';
+const TEST_PASSWORD_HASH = bcrypt.hashSync(`EdgeLabor-${crypto.randomUUID()}`, 10);
 
 describe('Paridad Edge: Control de Labores y Acceso a Mercados (AgronexStore Durable Object)', () => {
   let storage: MockDurableStorage;
@@ -664,6 +666,16 @@ describe('Paridad Edge: Control de Labores y Acceso a Mercados (AgronexStore Dur
             uploadStatus: 'PENDING',
             createdAt: new Date().toISOString(),
           },
+          {
+            id: 'cccc0000-0000-4000-8000-000000000031',
+            kind: 'DOCUMENTO',
+            fileName: 'plan-globalgap-firmado.pdf',
+            mimeType: 'application/pdf',
+            remoteUrl:
+              '/uploads/cert-cccc0000-0000-4000-8000-00000000000f/cccc0000-0000-4000-8000-000000000031.pdf?maud=app&mexp=1999999999&msig=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+            uploadStatus: 'UPLOADED',
+            createdAt: new Date().toISOString(),
+          },
         ],
       });
       const res = await store.sync([action], mockAdmin);
@@ -674,6 +686,11 @@ describe('Paridad Edge: Control de Labores y Acceso a Mercados (AgronexStore Dur
       );
       expect(stored?.evidenceAttachments?.[0].localUri).toBeUndefined();
       expect(stored?.evidenceAttachments?.[0].uploadStatus).toBe('PENDING');
+      expect(stored?.evidenceAttachments?.[1].remoteUrl).toBe(
+        '/uploads/cert-cccc0000-0000-4000-8000-00000000000f/cccc0000-0000-4000-8000-000000000031.pdf'
+      );
+      expect(stored?.evidenceAttachments?.[1].remoteUrl).not.toContain('msig=');
+      expect(stored?.evidenceAttachments?.[1].uploadStatus).toBe('UPLOADED');
     });
 
     it('uploadCertificationEvidence materializa PDF remoto y responde idempotentemente', async () => {
@@ -708,11 +725,18 @@ describe('Paridad Edge: Control de Labores y Acceso a Mercados (AgronexStore Dur
         mockAdmin
       );
       expect(uploaded.ok).toBe(true);
-      expect(uploaded.remoteUrl).toBe(`/uploads/cert-${requirementId}/${attachmentId}.pdf`);
+      const canonicalUrl = `/uploads/cert-${requirementId}/${attachmentId}.pdf`;
+      expectSignedMediaUrl(uploaded.remoteUrl, canonicalUrl, 'app');
 
       const stored = await storage.get<CertificationRequirement>(`certreq_${requirementId}`);
-      expect(stored?.evidenceAttachments?.[0].remoteUrl).toBe(uploaded.remoteUrl);
+      expect(stored?.evidenceAttachments?.[0].remoteUrl).toBe(canonicalUrl);
       expect(stored?.evidenceAttachments?.[0].uploadStatus).toBe('UPLOADED');
+
+      const snapshot = await store.buildSnapshot(mockAdmin as unknown as User);
+      const snapshotAttachment = snapshot.certificationRequirements
+        ?.find((item) => item.id === requirementId)
+        ?.evidenceAttachments?.find((item) => item.id === attachmentId);
+      expectSignedMediaUrl(snapshotAttachment?.remoteUrl, canonicalUrl, 'app');
 
       const downloaded = await store.readBinaryFile(`certification/${requirementId}/${attachmentId}.pdf`);
       expect(downloaded).not.toBeNull();
@@ -726,7 +750,7 @@ describe('Paridad Edge: Control de Labores y Acceso a Mercados (AgronexStore Dur
         mockAdmin
       );
       expect(repeated.ok).toBe(true);
-      expect(repeated.remoteUrl).toBe(uploaded.remoteUrl);
+      expectSignedMediaUrl(repeated.remoteUrl, canonicalUrl, 'app');
     });
 
     it('uploadCertificationEvidence rechaza MIME no permitido con error estructurado', async () => {

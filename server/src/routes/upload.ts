@@ -9,6 +9,7 @@ import fsPromises from 'fs/promises';
 import { authenticateToken } from './auth';
 import { withTx } from '../db';
 import { binaryMatchesEvidenceMimeType, errorMessage } from '../../../packages/contracts/src';
+import { signLocalMediaUrl } from '../security/mediaAccess';
 
 export const uploadRouter = new Hono();
 
@@ -31,6 +32,10 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+
+async function appSignedMediaUrl(remoteUrl: string): Promise<string> {
+  return (await signLocalMediaUrl(remoteUrl, 'app')) || remoteUrl;
+}
 
 /** Forma común de un archivo multipart en Bun/Hono (File de fetch API). */
 interface UploadedFileLike {
@@ -138,7 +143,7 @@ uploadRouter.post('/certification/:requirementId/:attachmentId', async (c) => {
           ok: true,
           requirementId,
           attachmentId,
-          remoteUrl: existing.remoteUrl,
+          remoteUrl: await appSignedMediaUrl(existing.remoteUrl),
           alreadyUploaded: true,
         });
       }
@@ -154,7 +159,7 @@ uploadRouter.post('/certification/:requirementId/:attachmentId', async (c) => {
 
       const fileBuffer = await file.arrayBuffer();
       const mimeType = (file.type || '').split(';')[0].trim().toLowerCase();
-      const size = file.size || fileBuffer.byteLength;
+      const size = Math.max(file.size || 0, fileBuffer.byteLength);
       const allowedMimes = [
         'image/jpeg',
         'image/png',
@@ -240,7 +245,7 @@ uploadRouter.post('/certification/:requirementId/:attachmentId', async (c) => {
         ok: true,
         requirementId,
         attachmentId,
-        remoteUrl,
+        remoteUrl: await appSignedMediaUrl(remoteUrl),
       });
     });
   } catch (err) {
@@ -301,6 +306,11 @@ uploadRouter.post('/:evidenceId', async (c) => {
             403
           );
         }
+      } else if (user.role !== 'admin') {
+        return c.json(
+          { ok: false, error: 'No autorizado para subir archivos en esta evidencia' },
+          403
+        );
       }
 
       // 3. Idempotencia Transaccional: Si ya está subida, responder 200 con la URL existente
@@ -309,7 +319,7 @@ uploadRouter.post('/:evidenceId', async (c) => {
           {
             ok: true,
             evidenceId,
-            remoteUrl: ev.remote_url,
+            remoteUrl: await appSignedMediaUrl(ev.remote_url),
             alreadyUploaded: true,
           },
           200
@@ -332,8 +342,7 @@ uploadRouter.post('/:evidenceId', async (c) => {
 
       fileBuffer = await file.arrayBuffer();
       mimeType = (file.type || '').split(';')[0].trim().toLowerCase();
-      size = file.size || 0;
-      if (!size) size = fileBuffer.byteLength;
+      size = Math.max(file.size || 0, fileBuffer.byteLength);
 
       const allowedMimes = [
         'image/jpeg',
@@ -362,6 +371,16 @@ uploadRouter.post('/:evidenceId', async (c) => {
         );
       }
 
+      if (!binaryMatchesEvidenceMimeType(mimeType, fileBuffer)) {
+        return c.json(
+          {
+            ok: false,
+            error: 'El contenido del archivo no coincide con una imagen JPEG o PNG válida.',
+          },
+          400
+        );
+      }
+
       // 5. Persistencia física en volumen/disco (uploads/{lotId}/{evidenceId}.jpg|.png)
       const ext = mimeType === 'image/png' ? '.png' : '.jpg';
       const lotDir = path.join(UPLOADS_BASE_DIR, ev.lot_id);
@@ -384,7 +403,7 @@ uploadRouter.post('/:evidenceId', async (c) => {
       return c.json({
         ok: true,
         evidenceId,
-        remoteUrl,
+        remoteUrl: await appSignedMediaUrl(remoteUrl),
       });
     });
   } catch (err) {
@@ -417,7 +436,7 @@ uploadRouter.post('/', async (c) => {
       return c.json({
         ok: true,
         photoId,
-        remoteUrl,
+        remoteUrl: await appSignedMediaUrl(remoteUrl),
       });
     }
 
@@ -430,7 +449,7 @@ uploadRouter.post('/', async (c) => {
     return c.json({
       ok: true,
       photoId,
-      remoteUrl,
+      remoteUrl: await appSignedMediaUrl(remoteUrl),
     });
   } catch (err) {
     return c.json({ ok: false, error: errorMessage(err) }, 500);
