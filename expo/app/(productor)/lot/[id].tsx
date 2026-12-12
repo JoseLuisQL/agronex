@@ -24,6 +24,7 @@ import {
   Header,
   EmptyState,
   TourTarget,
+  MotionFadeIn,
   CalligraphRNText as Text,
 } from '../../../src/components/ui';
 import { LaborThumbnail } from '../../../src/components/LaborThumbnail';
@@ -775,20 +776,20 @@ export default function LotDetailScreen() {
           {isDesktop ? (
             <View style={styles.desktopGrid}>
               <View style={styles.desktopColLeft}>
-                {renderIdentityAndPassportCard()}
-                {renderGpsMapCard()}
-                {renderQualityCard()}
+                <MotionFadeIn duration={170} distance={10}>{renderIdentityAndPassportCard()}</MotionFadeIn>
+                <MotionFadeIn duration={220} distance={12}>{renderGpsMapCard()}</MotionFadeIn>
+                <MotionFadeIn duration={270} distance={12}>{renderQualityCard()}</MotionFadeIn>
               </View>
               <View style={styles.desktopColRight}>
-                {renderActivitiesSection()}
+                <MotionFadeIn duration={310} distance={14}>{renderActivitiesSection()}</MotionFadeIn>
               </View>
             </View>
           ) : (
             <View style={styles.mobileStack}>
-              {renderIdentityAndPassportCard()}
-              {renderGpsMapCard()}
-              {renderQualityCard()}
-              {renderActivitiesSection()}
+              <MotionFadeIn duration={170} distance={10}>{renderIdentityAndPassportCard()}</MotionFadeIn>
+              <MotionFadeIn duration={220} distance={12}>{renderGpsMapCard()}</MotionFadeIn>
+              <MotionFadeIn duration={270} distance={12}>{renderQualityCard()}</MotionFadeIn>
+              <MotionFadeIn duration={310} distance={14}>{renderActivitiesSection()}</MotionFadeIn>
             </View>
           )}
         </View>

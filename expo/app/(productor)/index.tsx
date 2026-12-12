@@ -23,7 +23,7 @@ import { useToast } from '../../src/context/ToastContext';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useResponsive } from '../../src/theme/useResponsive';
 import { Radius, Spacing, Fonts, Shadows } from '../../src/theme/tokens';
-import { ScalePresets, getSpringConfig } from '../../src/theme/motion';
+import { ScalePresets, getSpringConfig, useReducedMotion } from '../../src/theme/motion';
 import { Icon, type SemanticIconName } from '../../src/theme/icons';
 import {
   Card,
@@ -36,6 +36,7 @@ import {
   SkeletonCircle,
   Header,
   TourTarget,
+  MotionFadeIn,
 } from '../../src/components/ui';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
@@ -431,6 +432,7 @@ function HeroRecordLaborButton({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
   const scale = useSharedValue<number>(ScalePresets.normal);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -438,12 +440,12 @@ function HeroRecordLaborButton({
   }));
 
   const handlePressIn = () => {
-    scale.value = withSpring(ScalePresets.cardPressed, getSpringConfig('press', false));
+    scale.value = withSpring(ScalePresets.cardPressed, getSpringConfig('press', reducedMotion));
     triggerLightHaptic();
   };
 
   const handlePressOut = () => {
-    scale.value = withSpring(ScalePresets.normal, getSpringConfig('press', false));
+    scale.value = withSpring(ScalePresets.normal, getSpringConfig('press', reducedMotion));
   };
 
   return (
@@ -857,8 +859,9 @@ export default function ProductorDashboard() {
           {/* COLUMNA IZQUIERDA: Lote Activo, CTA de Registro y Métricas */}
           <View style={[styles.columnWrapper, isWidescreen && styles.columnLeftDesktop]}>
             {/* Tarjeta de Parcela y Lote Activo */}
-            <TourTarget id="prod-lot-card" padding={6} radius={16}>
-              <Card
+            <MotionFadeIn duration={170} distance={10}>
+              <TourTarget id="prod-lot-card" padding={6} radius={16}>
+                <Card
                 variant="default"
                 padding={Spacing.md}
                 radius="lg"
@@ -915,10 +918,12 @@ export default function ProductorDashboard() {
                     </Text>
                   </Pressable>
                 </View>
-              </Card>
-            </TourTarget>
+                </Card>
+              </TourTarget>
+            </MotionFadeIn>
 
-            <TourTarget id="prod-cta-section" padding={4} radius={16}>
+            <MotionFadeIn duration={210} distance={12}>
+              <TourTarget id="prod-cta-section" padding={4} radius={16}>
               {/* BOTÓN PRINCIPAL HERO: REGISTRAR LABOR */}
               <HeroRecordLaborButton
                 onPress={() =>
@@ -928,9 +933,11 @@ export default function ProductorDashboard() {
                   } as any)
                 }
               />
-            </TourTarget>
+              </TourTarget>
+            </MotionFadeIn>
 
-            <Pressable
+            <MotionFadeIn duration={240} distance={12}>
+              <Pressable
               onPress={() => router.push('/(productor)/certifications' as Href)}
               style={({ pressed }) => [
                 styles.certificationShortcut,
@@ -955,10 +962,12 @@ export default function ProductorDashboard() {
                 </Text>
               </View>
               <Icon name="chevron-right" size={17} color={colors.textMuted} />
-            </Pressable>
+              </Pressable>
+            </MotionFadeIn>
 
             {/* Resumen de Producción del Lote Activo */}
-            <Card
+            <MotionFadeIn duration={270} distance={12}>
+              <Card
               variant="default"
               padding={Spacing.md}
               radius="lg"
@@ -1020,11 +1029,13 @@ export default function ProductorDashboard() {
                   </View>
                 </View>
               </Card>
+            </MotionFadeIn>
           </View>
 
           {/* COLUMNA DERECHA: Últimas Labores */}
           <View style={[styles.columnWrapper, isWidescreen && styles.columnRightDesktop]}>
-            <Card
+            <MotionFadeIn duration={300} distance={14}>
+              <Card
               variant="default"
               padding={Spacing.md}
               radius="lg"
@@ -1154,7 +1165,8 @@ export default function ProductorDashboard() {
                   })}
                 </View>
               )}
-            </Card>
+              </Card>
+            </MotionFadeIn>
           </View>
         </View>
       </ScrollView>

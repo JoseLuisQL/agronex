@@ -21,6 +21,8 @@ export * from './Switch';
 export * from './Modal';
 export * from './Form';
 export * from './AdminBottomNav';
+export * from './ProducerBottomNav';
+export * from './MotionFadeIn';
 export * from './GpsAccuracyChip';
 export * from './TourTarget';
 export * from './GuideSteps';
