@@ -13,7 +13,13 @@ import {
   Platform,
   Modal,
   TextInput,
+  type ViewStyle,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -22,6 +28,7 @@ import { useToast } from '../../src/context/ToastContext';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useResponsive } from '../../src/theme/useResponsive';
 import { Radius, Spacing, Fonts } from '../../src/theme/tokens';
+import { getTimingConfig, useReducedMotion } from '../../src/theme/motion';
 import { Icon } from '../../src/theme/icons';
 import { Header } from '../../src/components/ui/Header';
 import {
@@ -30,6 +37,7 @@ import {
   TourTarget,
   Input,
   CalendarDatePicker,
+  MotionFadeIn,
   CalligraphRNText as Text,
 } from '../../src/components/ui';
 import { subscribeTourWizardStep } from '../../src/services/onboardingService';
@@ -70,6 +78,9 @@ function triggerLightHaptic() {
 
 export { SIMPLE_LABORS, type SimpleLaborOption };
 
+type WebCursorStyle = ViewStyle & { cursor: 'pointer' };
+const webCursorPointerStyle: WebCursorStyle = { cursor: 'pointer' };
+
 type WizardStep = 1 | 2 | 3 | 4;
 
 const WIZARD_STEPS: { step: WizardStep; shortLabel: string }[] = [
@@ -78,6 +89,32 @@ const WIZARD_STEPS: { step: WizardStep; shortLabel: string }[] = [
   { step: 3, shortLabel: 'Detalles' },
   { step: 4, shortLabel: 'Guardar' },
 ];
+
+function WizardProgressConnector({ progress, color }: { progress: number; color: string }) {
+  const reducedMotion = useReducedMotion();
+  const animatedProgress = useSharedValue(progress);
+
+  useEffect(() => {
+    animatedProgress.value = withTiming(
+      progress,
+      getTimingConfig('fast', reducedMotion)
+    );
+  }, [animatedProgress, progress, reducedMotion]);
+
+  const animatedProgressStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleX: animatedProgress.value }],
+  }));
+
+  return (
+    <Animated.View
+      style={[
+        styles.wizardConnectorProgress,
+        { backgroundColor: color },
+        animatedProgressStyle,
+      ]}
+    />
+  );
+}
 
 const CLASSIFICATION_CALIBER_OPTIONS: FieldChipOption[] = [
   { key: 'Calibre 12', label: 'Calibre 12' },
@@ -107,7 +144,7 @@ function optionalText(value: string): string | undefined {
 
 export default function RegisterActivityScreen() {
   const router = useRouter();
-  const { lotId } = useLocalSearchParams<{ lotId?: string }>();
+  const { lotId, scheduleId } = useLocalSearchParams<{ lotId?: string; scheduleId?: string }>();
   const { snapshot, dispatch } = useApp();
   const toast = useToast();
   const { colors } = useTheme();
@@ -120,6 +157,15 @@ export default function RegisterActivityScreen() {
   // Paso activo del asistente secuencial (1 -> 2 -> 3 -> 4)
   const [currentStep, setCurrentStep] = useState<WizardStep>(1);
   const wizardScrollRef = useRef<ScrollView>(null);
+  const laborAdvanceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const appliedScheduleParamRef = useRef<string | null>(null);
+
+  const clearLaborAdvanceTimeout = () => {
+    if (laborAdvanceTimeoutRef.current) {
+      clearTimeout(laborAdvanceTimeoutRef.current);
+      laborAdvanceTimeoutRef.current = null;
+    }
+  };
 
   // Sincronización en tiempo real con el recorrido guiado Spotlight
   useEffect(() => {
@@ -131,7 +177,14 @@ export default function RegisterActivityScreen() {
 
   useEffect(() => {
     wizardScrollRef.current?.scrollTo({ y: 0, animated: true });
+    if (currentStep !== 2) {
+      clearLaborAdvanceTimeout();
+    }
   }, [currentStep]);
+
+  useEffect(() => {
+    return () => clearLaborAdvanceTimeout();
+  }, []);
 
   // Lote y Modales
   const [selectedLotId, setSelectedLotId] = useState(resolvedInitialLotId);
@@ -444,6 +497,23 @@ export default function RegisterActivityScreen() {
   const selectedSchedule = useMemo(() => {
     return pendingSchedulesForLot.find((s) => s.id === selectedScheduleId) || null;
   }, [pendingSchedulesForLot, selectedScheduleId]);
+
+  // Deep link desde recordatorios nativos: precargar la labor programada sin
+  // sobrescribir una edición manual posterior del agricultor.
+  useEffect(() => {
+    if (!scheduleId || appliedScheduleParamRef.current === scheduleId) return;
+    const linkedSchedule = (snapshot?.schedules || []).find(
+      (schedule) => schedule.id === scheduleId && schedule.status === 'PENDIENTE'
+    );
+    if (!linkedSchedule) return;
+
+    appliedScheduleParamRef.current = scheduleId;
+    setSelectedLotId((current) =>
+      lots.some((lot) => lot.id === linkedSchedule.lotId) ? linkedSchedule.lotId : current
+    );
+    setSelectedScheduleId(linkedSchedule.id);
+    setActivityType(linkedSchedule.activityType);
+  }, [lots, scheduleId, snapshot?.schedules]);
 
   // Labores anteriores del mismo lote y tipo para corrección o repetición
   const linkablePreviousActivities = useMemo(() => {
@@ -956,6 +1026,7 @@ export default function RegisterActivityScreen() {
     }
 
     if (currentStep === 2) {
+      clearLaborAdvanceTimeout();
       setCurrentStep(3);
       return;
     }
@@ -1529,6 +1600,9 @@ export default function RegisterActivityScreen() {
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
             Paso 2 de 4: ¿Qué trabajo hiciste hoy?
           </Text>
+          <Text style={[styles.sectionHint, { color: colors.textSecondary }]}>
+            Toca un trabajo y continuarás automáticamente.
+          </Text>
         </View>
       </View>
 
@@ -1549,6 +1623,12 @@ export default function RegisterActivityScreen() {
               onPress={() => {
                 triggerLightHaptic();
                 setActivityType(item.key);
+                clearLaborAdvanceTimeout();
+                laborAdvanceTimeoutRef.current = setTimeout(() => {
+                  laborAdvanceTimeoutRef.current = null;
+                  setErrorMsg(null);
+                  setCurrentStep(3);
+                }, 220);
               }}
               activeOpacity={0.8}
               accessibilityRole="radio"
@@ -3132,23 +3212,20 @@ export default function RegisterActivityScreen() {
               ]}
             >
               <View style={styles.wizardTabsRow}>
+                <View style={styles.wizardConnectorTrack} pointerEvents="none">
+                  <View style={[styles.wizardConnectorBase, { backgroundColor: colors.border }]} />
+                  <WizardProgressConnector
+                    progress={(currentStep - 1) / (WIZARD_STEPS.length - 1)}
+                    color={colors.primary}
+                  />
+                </View>
                 {WIZARD_STEPS.map((item) => {
                   const isActive = currentStep === item.step;
                   const isCompleted = currentStep > item.step;
                   return (
                     <TouchableOpacity
                       key={item.step}
-                      style={[
-                        styles.wizardTab,
-                        {
-                          backgroundColor: isActive
-                            ? colors.primary
-                            : isCompleted
-                            ? colors.primarySoft
-                            : colors.surfaceSubtle,
-                          borderColor: isActive || isCompleted ? colors.primary : colors.border,
-                        },
-                      ]}
+                      style={styles.wizardTab}
                       onPress={() => handleSelectStepTab(item.step)}
                       activeOpacity={0.8}
                       accessibilityRole="tab"
@@ -3160,21 +3237,22 @@ export default function RegisterActivityScreen() {
                           styles.wizardTabCircle,
                           {
                             backgroundColor: isActive
-                              ? colors.onPrimary
-                              : isCompleted
                               ? colors.primary
-                              : colors.surfaceSubtle,
+                              : isCompleted
+                              ? colors.primarySoft
+                              : colors.surface,
+                            borderColor: isActive || isCompleted ? colors.primary : colors.borderStrong,
                           },
                         ]}
                       >
                         {isCompleted ? (
-                          <Icon name="check" size={11} color={colors.onPrimary} />
+                          <Icon name="check" size={12} color={colors.primary} />
                         ) : (
                           <Text
                             style={[
                               styles.wizardTabNum,
                               {
-                                color: isActive ? colors.primary : colors.textSecondary,
+                                color: isActive ? colors.onPrimary : colors.textSecondary,
                               },
                             ]}
                           >
@@ -3186,11 +3264,7 @@ export default function RegisterActivityScreen() {
                         style={[
                           styles.wizardTabLabel,
                           {
-                            color: isActive
-                              ? colors.onPrimary
-                              : isCompleted
-                              ? colors.primary
-                              : colors.textSecondary,
+                            color: isActive || isCompleted ? colors.primary : colors.textSecondary,
                           },
                         ]}
                         numberOfLines={1}
@@ -3238,10 +3312,12 @@ export default function RegisterActivityScreen() {
 
           {/* Vista Secuencial: Solo el paso actual visible */}
           <TourTarget id="prod-active-step-card" padding={6} radius={16}>
-            {currentStep === 1 && renderStep1()}
-            {currentStep === 2 && renderStep2()}
-            {currentStep === 3 && renderStep3()}
-            {currentStep === 4 && renderStep4()}
+            <MotionFadeIn key={`wizard-step-${currentStep}`} duration={190} distance={9}>
+              {currentStep === 1 && renderStep1()}
+              {currentStep === 2 && renderStep2()}
+              {currentStep === 3 && renderStep3()}
+              {currentStep === 4 && renderStep4()}
+            </MotionFadeIn>
           </TourTarget>
         </View>
       </ScrollView>
@@ -3433,31 +3509,56 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   wizardStepperBar: {
-    borderRadius: Radius.lg,
-    borderWidth: 0,
-    padding: 8,
+    borderRadius: Radius.xl,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
   },
   wizardTabsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    alignItems: 'flex-start',
+    gap: 2,
+    position: 'relative',
+  },
+  wizardConnectorTrack: {
+    position: 'absolute',
+    left: '12.5%',
+    right: '12.5%',
+    top: 21,
+    height: 2,
+    zIndex: 0,
+  },
+  wizardConnectorBase: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: Radius.full,
+  },
+  wizardConnectorProgress: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: '100%',
+    transformOrigin: 'left center',
+    borderRadius: Radius.full,
   },
   wizardTab: {
     flex: 1,
-    minHeight: 52,
+    minHeight: 54,
     flexDirection: 'column',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     gap: 4,
     paddingHorizontal: 2,
-    paddingVertical: 8,
+    paddingVertical: 5,
     borderRadius: Radius.md,
-    borderWidth: 0,
+    zIndex: 1,
+    ...(Platform.OS === 'web' ? webCursorPointerStyle : {}),
   },
   wizardTabCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3536,6 +3637,12 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '700',
     lineHeight: 24,
+  },
+  sectionHint: {
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 2,
   },
   lotBox: {
     flexDirection: 'column',

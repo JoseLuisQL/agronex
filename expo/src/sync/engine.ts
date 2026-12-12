@@ -16,12 +16,14 @@ import {
   dequeueCertificationUpload,
   updateCertificationUploadAttempt,
 } from './outbox';
+import { notifyEvidenceUploadFailed } from '../services/nativeNotificationService';
 import {
   errorMessage,
   type User,
   type Snapshot,
   type SyncResponse,
   type ClientAction,
+  type ActionResult,
   type RejectedAction,
   type CertificationEvidenceAttachment,
 } from '../../../packages/contracts/src';
@@ -216,6 +218,7 @@ export async function syncNow(
   snapshot?: Snapshot;
   remainingOutbox?: ClientAction[];
   rejected?: RejectedAction[];
+  results?: ActionResult[];
   error?: string;
   status?: number;
 }> {
@@ -278,6 +281,7 @@ export async function syncNow(
     snapshot,
     remainingOutbox,
     rejected,
+    results,
     status: response.status,
   };
 }
@@ -405,6 +409,10 @@ export async function processUploadQueue(
     }
   }
 
+  if (user.role === 'productor' && failed.length > 0) {
+    void notifyEvidenceUploadFailed(user.dni, failed.length, failed);
+  }
+
   return { uploaded, failed };
 }
 
@@ -520,6 +528,10 @@ export async function processCertificationUploadQueue(
       await updateCertificationUploadAttempt(user.dni, item.attachmentId, errorMessage(err));
       failed.push(item.attachmentId);
     }
+  }
+
+  if (user.role === 'productor' && failed.length > 0) {
+    void notifyEvidenceUploadFailed(user.dni, failed.length, failed, 'certification');
   }
 
   return { uploaded, failed };

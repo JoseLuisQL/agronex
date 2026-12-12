@@ -1,15 +1,20 @@
 // expo/app/_layout.tsx
 // Layout Raíz de AGRONEX con Providers Globales (ThemeProvider, QueryClient, AppProvider)
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
-import { Slot } from 'expo-router';
+import { Slot, useRouter, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { queryClient } from '../src/sync/engine';
-import { AppProvider } from '../src/context/AppProvider';
+import { AppProvider, useApp } from '../src/context/AppProvider';
 import { ToastProvider } from '../src/context/ToastContext';
 import { ThemeProvider, useTheme } from '../src/theme';
+import {
+  consumeInitialNativeNotificationRoute,
+  subscribeToNativeNotificationResponses,
+} from '../src/services/nativeNotificationService';
 
 const WEB_FONT_LINK_ID = 'agronex-google-fonts';
 const WEB_FONT_HREF =
@@ -18,6 +23,41 @@ const WEB_SURFACE_STYLE_ID = 'agronex-web-surfaces';
 
 function ThemedRootContainer() {
   const { colors, isDark } = useTheme();
+  const router = useRouter();
+  const { user, isLoadingSession } = useApp();
+  const [pendingNotificationRoute, setPendingNotificationRoute] = useState<string | null>(null);
+
+  useEffect(() => {
+    const initialRoute = consumeInitialNativeNotificationRoute();
+    if (initialRoute) {
+      setPendingNotificationRoute(initialRoute);
+    }
+
+    return subscribeToNativeNotificationResponses((route) => {
+      setPendingNotificationRoute(route);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isLoadingSession && user && user.role !== 'productor') {
+      setPendingNotificationRoute(null);
+    }
+  }, [isLoadingSession, user?.role]);
+
+  useEffect(() => {
+    if (!pendingNotificationRoute || isLoadingSession || user?.role !== 'productor') return;
+
+    const route = pendingNotificationRoute;
+    setPendingNotificationRoute(null);
+    const isProducerRoute = route === '/(productor)' || route.startsWith('/(productor)/');
+    if (!isProducerRoute) return;
+
+    const timeout = setTimeout(() => {
+      router.push(route as Href);
+    }, 0);
+
+    return () => clearTimeout(timeout);
+  }, [isLoadingSession, pendingNotificationRoute, router, user?.role]);
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -86,15 +126,17 @@ function ThemedRootContainer() {
 
 export default function RootLayout() {
   return (
-    <ThemeProvider>
-      <ToastProvider>
-        <QueryClientProvider client={queryClient}>
-          <AppProvider>
-            <ThemedRootContainer />
-          </AppProvider>
-        </QueryClientProvider>
-      </ToastProvider>
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <ToastProvider>
+          <QueryClientProvider client={queryClient}>
+            <AppProvider>
+              <ThemedRootContainer />
+            </AppProvider>
+          </QueryClientProvider>
+        </ToastProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }
 
