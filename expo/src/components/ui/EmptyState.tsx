@@ -1,5 +1,5 @@
 // expo/src/components/ui/EmptyState.tsx
-// Componente de Estado Vacio (Empty State) - Andean Botanical Precision (Enterprise Agritech OS)
+// Componente de Estado Vacio (Empty State) - Andean Clarity System (Enterprise Agritech OS)
 // Cero emojis - Iconografia vectorial unificada con Lucide - Boton de llamada a la accion accesible
 
 import React from 'react';
@@ -11,8 +11,9 @@ import {
 } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Radius, Spacing } from '../../theme/tokens';
-import { Icon, isSemanticIconName, type SemanticIconName } from '../../theme/icons';
+import { isSemanticIconName, type SemanticIconName } from '../../theme/icons';
 import { Text } from './Text';
+import { IconPlate } from './IconPlate';
 import { Button, type ButtonVariant } from './Button';
 
 export interface EmptyStateProps {
@@ -65,10 +66,11 @@ export function EmptyState({
     if (iconNode) return iconNode;
 
     return (
-      <Icon
-        name={(isSemanticIconName(icon) ? icon : 'package') as SemanticIconName}
-        size={compact ? 20 : 24}
-        color={colors.textSecondary}
+      <IconPlate
+        iconName={(isSemanticIconName(icon) ? icon : 'package') as SemanticIconName}
+        tone="primary"
+        size={compact ? 'sm' : 'md'}
+        bordered={false}
       />
     );
   };
@@ -89,8 +91,8 @@ export function EmptyState({
           styles.iconBox,
           compact ? styles.iconBoxCompact : styles.iconBoxStandard,
           {
-            backgroundColor: colors.surfaceSubtle,
-            borderColor: colors.border,
+            backgroundColor: 'transparent',
+            borderColor: 'transparent',
           },
         ]}
       >
@@ -166,17 +168,17 @@ const styles = StyleSheet.create({
   iconBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1, // 1px hairline border
+    borderWidth: 0,
     borderRadius: Radius.md,
     marginBottom: Spacing.sm,
   },
   iconBoxStandard: {
-    width: 48,
-    height: 48,
+    width: 64,
+    height: 64,
   },
   iconBoxCompact: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
   },
   title: {
     marginBottom: Spacing.xs,

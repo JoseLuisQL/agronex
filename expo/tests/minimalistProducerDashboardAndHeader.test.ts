@@ -111,13 +111,13 @@ describe('VAL-MINIMAL-UI-002: Pantalla de Productor Minimalista, Sin Duplicidad 
     });
 
     it('utiliza tokens botánicos precisos para los chips de telemetría', () => {
-      expect(lightColors.altitudeChipBg).toBe('#0C3B24');
-      expect(lightColors.altitudeChipText).toBe('#E6F1EA');
-      expect(lightColors.weatherChipBg).toBe('#E6F1EA');
-      expect(lightColors.weatherChipText).toBe('#0C3B24');
+      expect(lightColors.altitudeChipBg).toBe('#164A2F');
+      expect(lightColors.altitudeChipText).toBe('#E3EEE6');
+      expect(lightColors.weatherChipBg).toBe('#E3EEE6');
+      expect(lightColors.weatherChipText).toBe('#164A2F');
 
-      expect(darkColors.altitudeChipBg).toBe('#1A3D28');
-      expect(darkColors.altitudeChipText).toBe('#BCE8D0');
+      expect(darkColors.altitudeChipBg).toBe('#1C3226');
+      expect(darkColors.altitudeChipText).toBe('#D3E9DD');
     });
   });
 
@@ -214,12 +214,12 @@ describe('VAL-MINIMAL-UI-002: Pantalla de Productor Minimalista, Sin Duplicidad 
     });
 
     it('verifica contraste accesible WCAG AA/AAA para textos principales sobre fondos botánicos', () => {
-      // Texto principal #141A15 sobre background #F8FAF8 (> 14:1 ratio)
-      expect(lightColors.text).toBe('#141A15');
-      expect(lightColors.background).toBe('#F8FAF8');
+      // Texto principal #15201A sobre background #F5F7F4 (> 14:1 ratio)
+      expect(lightColors.text).toBe('#15201A');
+      expect(lightColors.background).toBe('#F5F7F4');
 
       // Botón Hero verde institucional #1F6B43 con texto #FFFFFF
-      expect(lightColors.primary).toBe('#1F6B43');
+      expect(lightColors.primary).toBe('#1E5B3B');
       expect(lightColors.onPrimary).toBe('#FFFFFF');
     });
   });

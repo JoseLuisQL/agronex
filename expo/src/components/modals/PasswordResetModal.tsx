@@ -1,7 +1,7 @@
 // expo/src/components/modals/PasswordResetModal.tsx
 // Modal Profesional de Restablecimiento de Contraseña Institucional
 // Refactorizado sobre FormModal, Form, PasswordInput y validación onBlur/onSubmit
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Lucide Icons
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Lucide Icons
 
 import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';

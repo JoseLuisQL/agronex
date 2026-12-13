@@ -2,7 +2,7 @@
 // Componentes de Guía Secuencial para pantallas operativas complejas.
 // GuideStrip: orientación visual de "cómo usar esta pantalla" en pasos numerados.
 // StepHeader: encabezado numerado para secciones secuenciales (PASO 1, 2, 3).
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Lucide Icons
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Lucide Icons
 
 import React from 'react';
 import { View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';

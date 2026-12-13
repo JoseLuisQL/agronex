@@ -1,6 +1,6 @@
 // expo/src/services/weatherService.ts
 // Servicio de Integración Meteorológica en Tiempo Real con Open-Meteo y Caché Offline
-// Andean Botanical Precision • Coordenadas Andarapa (-13.5823, -73.3541)
+// Andean Clarity System • Coordenadas Andarapa (-13.5823, -73.3541)
 // Cero Emojis • Cero Em-Dashes • Persistencia en AsyncStorage (@agronex_weather_cache)
 
 import AsyncStorage from '@react-native-async-storage/async-storage';

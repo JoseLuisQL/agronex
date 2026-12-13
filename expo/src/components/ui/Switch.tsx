@@ -1,10 +1,10 @@
 // expo/src/components/ui/Switch.tsx
-// Primitiva de Interruptor Accesible (Switch) - Andean Botanical Precision (Enterprise Agritech OS)
+// Primitiva de Interruptor Accesible (Switch) - Andean Clarity System (Enterprise Agritech OS)
 // Borde hairline de 1px, transiciones de resorte en el hilo de UI con Reanimated (VAL-DS-003)
 // Retroalimentación táctil de campo (haptic en móvil, cursor pointer en web)
-// Área táctil mínima de 44x44px garantizada (WCAG 2.5.5) y respeto a useReducedMotion()
+// Área táctil mínima de 48x48px garantizada (WCAG 2.5.5) y respeto a useReducedMotion()
 
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect, useCallback, useState } from 'react';
 import {
   View,
   Pressable,
@@ -87,10 +87,10 @@ export function Switch({
 
   // Dimensiones según tamaño
   const isSm = size === 'sm';
-  const trackWidth = isSm ? 40 : 48;
-  const trackHeight = isSm ? 22 : 26;
-  const thumbSize = isSm ? 16 : 20;
-  const padding = 3;
+  const trackWidth = isSm ? 44 : 52;
+  const trackHeight = isSm ? 26 : 32;
+  const thumbSize = isSm ? 18 : 24;
+  const padding = 4;
   const travelDistance = trackWidth - thumbSize - padding * 2;
 
   // Valor animado: 0 = inactivo, 1 = activo
@@ -119,12 +119,18 @@ export function Switch({
     trackColor?.false || (isDark ? colors.surfaceSubtle : colors.borderStrong);
   const activeBorderColor = isDark ? colors.primaryBorder : colors.primaryDark;
   const inactiveBorderColor = colors.border;
-  const finalThumbColor = thumbColor || colors.onPrimary;
+  const inactiveThumbColor = thumbColor || (isDark ? colors.textSecondary : colors.surface);
+  const activeThumbColor = thumbColor || colors.onPrimary;
 
   // Animación del thumb (desplazamiento horizontal)
   const thumbAnimatedStyle = useAnimatedStyle(() => {
     return {
       transform: [{ translateX: progress.value * travelDistance }],
+      backgroundColor: interpolateColor(
+        progress.value,
+        [0, 1],
+        [inactiveThumbColor, activeThumbColor]
+      ),
     };
   });
 
@@ -146,6 +152,8 @@ export function Switch({
     };
   });
 
+  const [isFocused, setIsFocused] = useState(false);
+
   const switchControl = (
     <Pressable
       testID={testID}
@@ -156,6 +164,8 @@ export function Switch({
       accessibilityHint={accessibilityHint}
       disabled={disabled}
       onPress={handlePress}
+      onFocus={() => setIsFocused(true)}
+      onBlur={() => setIsFocused(false)}
       style={[
         styles.touchTarget,
         {
@@ -167,6 +177,11 @@ export function Switch({
               } as any)
             : {}),
         },
+        Platform.OS === 'web' && isFocused
+          ? ({
+              boxShadow: `0 0 0 3px ${colors.focusRing}`,
+            } as any)
+          : null,
       ]}
     >
       <Animated.View
@@ -188,7 +203,6 @@ export function Switch({
               width: thumbSize,
               height: thumbSize,
               borderRadius: thumbSize / 2,
-              backgroundColor: finalThumbColor,
               shadowColor: colors.text,
             },
             thumbAnimatedStyle,
@@ -249,10 +263,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   touchTarget: {
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: 48,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: Radius.pill,
   },
   track: {
     borderWidth: 1,

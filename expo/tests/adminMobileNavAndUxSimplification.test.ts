@@ -13,9 +13,11 @@ import { describe, expect, it, mock } from 'bun:test';
 import React from 'react';
 import fs from 'fs';
 import path from 'path';
+import { reactNativeTestMock } from './helpers/reactNativeTestMock';
 
 // Mock de React Native para el entorno headless
 mock.module('react-native', () => ({
+  ...reactNativeTestMock,
   Platform: {
     select: (obj: any) => obj?.web ?? obj?.default,
     OS: 'web',
@@ -297,10 +299,10 @@ describe('VAL-UX-001: Simplificación de Cuaderno de Campo y Catastro sin Tecnic
       'utf8'
     );
 
-    expect(activityCode).toContain('Paso 1 de 4: ¿Dónde y cuándo trabajaste?');
-    expect(activityCode).toContain('Paso 2 de 4: ¿Qué trabajo hiciste hoy?');
-    expect(activityCode).toContain('Paso 3 de 4: ¿Cuánto y cómo lo hiciste?');
-    expect(activityCode).toContain('Paso 4 de 4: Fotos del trabajo (opcional)');
+    expect(activityCode).toContain("shortLabel: 'Lugar'");
+    expect(activityCode).toContain("shortLabel: 'Trabajo'");
+    expect(activityCode).toContain("shortLabel: 'Detalles'");
+    expect(activityCode).toContain("shortLabel: 'Guardar'");
 
     // Flujo secuencial inteligente (1 paso a la vez con Atrás / Continuar)
     expect(activityCode).toContain('currentStep === 1 && renderStep1()');
@@ -331,7 +333,9 @@ describe('VAL-UX-001: Simplificación de Cuaderno de Campo y Catastro sin Tecnic
     expect(activityCode).toContain('¿Qué plaga o problema atacó?');
 
     // Indicadores legibles de reglas RN-02 y RN-03
-    expect(activityCode).toContain('Fecha conforme (RN-02:');
+    expect(activityCode).toContain('Fecha correcta');
+    expect(activityCode).toContain('No puedes usar una fecha futura');
+    expect(activityCode).toContain('RN-02');
     expect(activityCode).toContain('Para Exportar');
     expect(activityCode).toContain('Mercado Local');
     expect(activityCode).toContain('Procesamiento');

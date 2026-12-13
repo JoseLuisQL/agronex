@@ -1,5 +1,5 @@
 // expo/src/components/ui/Skeleton.tsx
-// Cargador Geométrico Reanimated (Skeleton Loader) - Andean Botanical Precision
+// Cargador Geométrico Reanimated (Skeleton Loader) - Andean Clarity System
 // Cumple VAL-DS-004: Efecto shimmer en el hilo de UI sin layout shift
 // Accesibilidad: Colapsa a fade estático bajo preferencia de movimiento reducido (useReducedMotion)
 

@@ -1,6 +1,6 @@
 // expo/app/(productor)/certifications.tsx
 // Autoevaluación inteligente de certificaciones agrícolas para productores.
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Offline First
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Offline First
 
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';

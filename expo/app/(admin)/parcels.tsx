@@ -1,6 +1,6 @@
 // expo/app/(admin)/parcels.tsx
 // Gestión y Catastro de Parcelas Georreferenciadas de Palto Hass - AGRONEX OS
-// Andean Botanical Precision • Cero Emojis • Cero Em-Dashes
+// Andean Clarity System • Cero Emojis • Cero Em-Dashes
 // Validación Altitudinal RN-04 (2,000 a 3,800 m s.n.m.) • Códigos QR Vectoriales (ISO/IEC 18004)
 
 import React, { useState, useMemo } from 'react';
@@ -28,6 +28,7 @@ import {
   Modal,
   ModalHeader,
   ModalBody,
+  AdminKpiTile,
   CalligraphRNText as Text,
 } from '../../src/components/ui';
 import { UserAvatar } from '../../src/components/UserAvatar';
@@ -280,38 +281,12 @@ export default function ParcelsScreen() {
         <View style={[styles.mainWrapper, isDesktop && styles.mainWrapperDesktop]}>
           {/* KPIs Ultra-Compactos (Consistente con Productores) */}
           <View style={styles.kpiRow}>
-            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Icon name="land-plot" size={14} color={colors.primary} />
-              <Text style={[styles.kpiValue, { color: colors.text }]}>{stats.totalCount}</Text>
-              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                Total ({stats.activeCount} act.)
-              </Text>
-            </View>
-
-            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Icon name="sprout" size={14} color={colors.primary} />
-              <Text style={[styles.kpiValue, { color: colors.text }]}>{stats.totalAreaHa} ha</Text>
-              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                Superficie
-              </Text>
-            </View>
-
-            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Icon name="mountain" size={14} color={colors.primary} />
-              <Text style={[styles.kpiValue, { color: colors.text }]}>{stats.avgAlt} m</Text>
-              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                Altitud Media
-              </Text>
-            </View>
-
-            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Icon name="qr-code" size={14} color={colors.primary} />
-              <Text style={[styles.kpiValue, { color: colors.text }]}>{stats.lotCount}</Text>
-              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                Lotes QR
-              </Text>
-            </View>
+            <AdminKpiTile iconName="parcela" tone="irrigation" value={stats.totalCount} label={`Total (${stats.activeCount} activas)`} />
+            <AdminKpiTile iconName="sprout" tone="primary" value={`${stats.totalAreaHa} ha`} label="Superficie" />
+            <AdminKpiTile iconName="mountain" tone="info" value={`${stats.avgAlt} m`} label="Altitud media" />
+            <AdminKpiTile iconName="lote_qr" tone="harvest" value={stats.lotCount} label="Lotes QR" />
           </View>
+
 
           {/* Buscador y Filtros Compactos (Consistente con Productores) */}
           <View

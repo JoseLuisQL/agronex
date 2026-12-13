@@ -1,12 +1,25 @@
 // server/tests/evidenceAccessIntegration.test.ts
 // Integración real con PostgreSQL de la revalidación dinámica de evidencias públicas.
 
-import { afterAll, describe, expect, it } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import bcrypt from 'bcryptjs';
-import { ensureSchemaMigrated, pool } from '../src/db';
+import { ensureSchemaMigrated, pool, setCustomWithTx } from '../src/db';
 import { canServePublicLotEvidence } from '../src/security/evidenceAccess';
+import { acquireDbTestMutex, type DbTestMutexRelease } from './helpers/dbTestMutex';
 
 describe('Revalidación dinámica SQL de evidencias públicas', () => {
+  let releaseDbTestMutex: DbTestMutexRelease | undefined;
+
+  beforeEach(async () => {
+    releaseDbTestMutex = await acquireDbTestMutex();
+    setCustomWithTx(null);
+  });
+
+  afterEach(async () => {
+    await releaseDbTestMutex?.();
+    releaseDbTestMutex = undefined;
+  });
+
   const userId = crypto.randomUUID();
   const producerId = crypto.randomUUID();
   const parcelId = crypto.randomUUID();
@@ -60,20 +73,20 @@ describe('Revalidación dinámica SQL de evidencias públicas', () => {
       [evidenceId, activityId, lotId, canonicalPath]
     );
 
-    await expect(canServePublicLotEvidence(lotId, evidenceId, canonicalPath)).resolves.toBe(true);
-    await expect(
-      canServePublicLotEvidence(lotId, evidenceId, `/uploads/${lotId}/${crypto.randomUUID()}.jpg`)
-    ).resolves.toBe(false);
+    expect(await canServePublicLotEvidence(lotId, evidenceId, canonicalPath)).toBe(true);
+    expect(
+      await canServePublicLotEvidence(lotId, evidenceId, `/uploads/${lotId}/${crypto.randomUUID()}.jpg`)
+    ).toBe(false);
 
     await pool.query('UPDATE lots SET is_public_trace_active = FALSE WHERE id = $1', [lotId]);
-    await expect(canServePublicLotEvidence(lotId, evidenceId, canonicalPath)).resolves.toBe(false);
+    expect(await canServePublicLotEvidence(lotId, evidenceId, canonicalPath)).toBe(false);
 
     await pool.query('UPDATE lots SET is_public_trace_active = TRUE WHERE id = $1', [lotId]);
     await pool.query("UPDATE evidences SET audit_status = 'RECHAZADO' WHERE id = $1", [evidenceId]);
-    await expect(canServePublicLotEvidence(lotId, evidenceId, canonicalPath)).resolves.toBe(false);
+    expect(await canServePublicLotEvidence(lotId, evidenceId, canonicalPath)).toBe(false);
 
     await pool.query("UPDATE evidences SET audit_status = 'APROBADO' WHERE id = $1", [evidenceId]);
     await pool.query('UPDATE activities SET deleted_at = NOW() WHERE id = $1', [activityId]);
-    await expect(canServePublicLotEvidence(lotId, evidenceId, canonicalPath)).resolves.toBe(false);
+    expect(await canServePublicLotEvidence(lotId, evidenceId, canonicalPath)).toBe(false);
   });
 });

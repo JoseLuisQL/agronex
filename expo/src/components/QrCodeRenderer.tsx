@@ -1,7 +1,7 @@
 // expo/src/components/QrCodeRenderer.tsx
 // Componente Oficial de Generación e Inspección de Códigos QR Vectoriales
 // Basado en react-native-qrcode-svg y react-native-svg • ISO/IEC 18004
-// Trazabilidad Oficial de Palto Hass Andarapa (RN-01 Tokens Inmutables) • Andean Botanical Precision • Cero Emojis
+// Trazabilidad Oficial de Palto Hass Andarapa (RN-01 Tokens Inmutables) • Andean Clarity System • Cero Emojis
 
 import React, { useState, useRef, useCallback } from 'react';
 import {
@@ -15,9 +15,14 @@ import {
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { useTheme } from '../theme/ThemeProvider';
+import { lightColors } from '../theme/colors';
 import { Radius, Spacing, Fonts } from '../theme/tokens';
 import { Icon } from '../theme/icons';
 import { Badge } from './ui/Badge';
+
+interface QrCodeRef {
+  toDataURL?: (callback: (dataUrl: string) => void) => void;
+}
 
 export interface QrCodeRendererProps {
   /** Token inmutable del lote o identificador de trazabilidad */
@@ -63,7 +68,7 @@ export function QrCodeRenderer({
   customHint,
 }: QrCodeRendererProps) {
   const { colors } = useTheme();
-  const qrSvgRef = useRef<any>(null);
+  const qrSvgRef = useRef<QrCodeRef | null>(null);
   const [copied, setCopied] = useState(false);
   const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
 
@@ -149,8 +154,8 @@ export function QrCodeRenderer({
           <QRCode
             value={resolvedUrl}
             size={size}
-            color="#0C100D"
-            backgroundColor="#FFFFFF"
+            color={lightColors.text}
+            backgroundColor={lightColors.surface}
             ecl={ecl}
             quietZone={8}
             getRef={(ref) => {
@@ -202,13 +207,13 @@ export function QrCodeRenderer({
               <Icon
                 name={copied ? 'check' : 'copy'}
                 size={14}
-                color={copied ? '#FFFFFF' : colors.primary}
+                color={copied ? colors.onPrimary : colors.primary}
               />
             </View>
             <Text
               style={[
                 styles.actionBtnText,
-                { color: copied ? '#FFFFFF' : colors.text },
+                { color: copied ? colors.onPrimary : colors.text },
               ]}
             >
               {copied ? 'Enlace Copiado' : 'Copiar URL'}
@@ -249,9 +254,9 @@ export function QrCodeRenderer({
               accessibilityLabel="Abrir pasaporte público de trazabilidad"
             >
               <View style={{ marginRight: 5 }}>
-                <Icon name="external_link" size={14} color="#FFFFFF" />
+                <Icon name="external_link" size={14} color={colors.onPrimary} />
               </View>
-              <Text style={[styles.actionBtnText, { color: '#FFFFFF' }]}>Ver Ficha</Text>
+              <Text style={[styles.actionBtnText, { color: colors.onPrimary }]}>Ver Ficha</Text>
             </Pressable>
           )}
         </View>
@@ -352,11 +357,11 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   qrPaper: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: lightColors.surface,
     padding: Spacing.xs,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#E2E8E4',
+    borderColor: lightColors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -392,7 +397,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 40,
+    minHeight: 48,
     paddingHorizontal: 12,
     borderWidth: 1,
     borderRadius: Radius.sm,

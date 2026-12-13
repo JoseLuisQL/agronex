@@ -1,6 +1,6 @@
 // expo/src/components/ProducerMaintenanceView.tsx
 // Vista Minimalista en Tiempo Real de Modo de Mantenimiento para Productores
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Iconografía Vectorial Lucide 1.5px
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Iconografía Vectorial Lucide 1.5px
 
 import React, { useState } from 'react';
 import {

@@ -1,7 +1,7 @@
 // expo/src/components/modals/UserFormModal.tsx
 // Modal Profesional de Creación y Edición de Usuarios del Sistema AGRONEX
 // Refactorizado con primitivas FormModal, Form, FormRow, FormSection, SegmentedControl y validación onBlur/onSubmit
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Lucide Icons
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Lucide Icons
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';

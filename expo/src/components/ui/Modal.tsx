@@ -1,5 +1,5 @@
 // expo/src/components/ui/Modal.tsx
-// Sistema Unificado de Modales y Diálogos - AGRONEX Enterprise Agritech OS (Andean Botanical Precision)
+// Sistema Unificado de Modales y Diálogos - AGRONEX Enterprise Agritech OS (Andean Clarity System)
 // Responsivo: Bottom-Sheet ergonómico en móvil (<768px) y Diálogo Centrado en tablet/desktop (>=768px)
 // Incluye: Backdrop tokenizado, cierre con Escape/backdrop, protección de cambios sin guardar (isDirty),
 // KeyboardAvoidingView, cabecera fija con IconButton 44x44px, cuerpo scrollable y pie fijo.

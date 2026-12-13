@@ -5,6 +5,7 @@
 
 import { describe, expect, it, mock, beforeEach } from 'bun:test';
 import React from 'react';
+import { reactNativeTestMock } from './helpers/reactNativeTestMock';
 
 // Estado mutable para controlar mocks dinámicos en tests
 let currentWindowWidth = 375;
@@ -12,6 +13,7 @@ let mockReducedMotion = false;
 
 // Mocks para el entorno headless de Bun
 mock.module('react-native', () => ({
+  ...reactNativeTestMock,
   Platform: {
     select: (obj: any) => obj?.web ?? obj?.default,
     OS: 'web',
@@ -232,9 +234,9 @@ describe('Primitivas UI: Text (Andean Botanical Precision)', () => {
       expect(config.lineHeight).toBeGreaterThanOrEqual(config.fontSize);
     });
 
-    expect(Typography.display.fontSize).toBe(32);
-    expect(Typography.h1.fontSize).toBe(24);
-    expect(Typography.h2.fontSize).toBe(20);
+    expect(Typography.display.fontSize).toBe(36);
+    expect(Typography.h1.fontSize).toBe(28);
+    expect(Typography.h2.fontSize).toBe(22);
     expect(Typography.h3.fontSize).toBe(18);
     expect(Typography.bodyLg.fontSize).toBe(16);
     expect(Typography.body.fontSize).toBe(14);
@@ -282,10 +284,10 @@ describe('Primitivas UI: Box & Stack (Espaciado y Layout)', () => {
 
   it('Box resuelve tokens de radios Radius de borde', () => {
     expect(Radius.none).toBe(0);
-    expect(Radius.xs).toBe(4);
-    expect(Radius.sm).toBe(8);
-    expect(Radius.md).toBe(12);
-    expect(Radius.lg).toBe(16);
+    expect(Radius.xs).toBe(6);
+    expect(Radius.sm).toBe(10);
+    expect(Radius.md).toBe(14);
+    expect(Radius.lg).toBe(18);
     expect(Radius.xl).toBe(24);
     expect(Radius.full).toBe(9999);
   });
@@ -464,11 +466,11 @@ describe('Primitivas UI: Card (1px Hairline Border y Elevación Táctil Sobria)'
 });
 
 describe('Primitivas UI: Badge (Insignias Técnicas de Alto Contraste)', () => {
-  it('garantiza 1px de micro-borde y forma de píldora por defecto', () => {
+  it('garantiza 1px de micro-borde y radio técnico de 6 px por defecto', () => {
     const badge = React.createElement(Badge, { label: 'ONLINE', variant: 'online' });
     expect(badge.props.label).toBe('ONLINE');
     expect(badge.props.variant).toBe('online');
-    expect(badge.props.radius).toBeUndefined(); // Por defecto usa 'pill'
+    expect(badge.props.radius).toBeUndefined(); // Por defecto usa Radius.xs (6 px) del sistema
   });
 
   it('soporta todas las variantes semánticas agronómicas requeridas', () => {

@@ -1,5 +1,5 @@
 // expo/src/components/ui/Card.tsx
-// Primitiva de Tarjeta Agronomica - Andean Botanical Precision (Enterprise Agritech OS)
+// Primitiva de Tarjeta Agronomica - Andean Clarity System (Enterprise Agritech OS)
 // Borde hairline de 1px constante y elevacion tactil sobria sin sombras pesadas o desenfocadas
 // Soporte de estados interactivos (hover en web, pulsacion de resorte Reanimated, accesibilidad)
 

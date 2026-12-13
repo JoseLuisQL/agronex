@@ -11,6 +11,7 @@ import { describe, expect, it, mock, beforeEach } from 'bun:test';
 import React from 'react';
 import fs from 'fs';
 import path from 'path';
+import { reactNativeTestMock } from './helpers/reactNativeTestMock';
 
 // Estado simulado para AsyncStorage
 const mockStorage: Record<string, string> = {};
@@ -33,6 +34,7 @@ mock.module('@react-native-async-storage/async-storage', () => ({
 let mockReducedMotion = false;
 
 mock.module('react-native', () => ({
+  ...reactNativeTestMock,
   Platform: {
     select: (obj: any) => obj?.web ?? obj?.default,
     OS: 'web',
@@ -371,9 +373,9 @@ describe('VAL-MOTION-001: Conmutador en Pantalla de Configuración (app/(admin)/
 describe('VAL-MOTION-001: Físicas de Resorte Reanimated y Respeto a useReducedMotion()', () => {
   it('1. motion.ts define duraciones estándar y presets de física de resorte calibrados', () => {
     expect(Durations.instant).toBe(0);
-    expect(Durations.fast).toBe(150);
-    expect(Durations.base).toBe(220);
-    expect(Durations.slow).toBe(320);
+    expect(Durations.fast).toBe(160);
+    expect(Durations.base).toBe(200);
+    expect(Durations.slow).toBe(260);
 
     expect(SpringPresets.press.damping).toBe(18);
     expect(SpringPresets.press.stiffness).toBe(240);
@@ -398,16 +400,16 @@ describe('VAL-MOTION-001: Físicas de Resorte Reanimated y Respeto a useReducedM
   });
 
   it('3. getTimingConfig y helpers de duración colapsan a 0 ms cuando reducedMotion es true', () => {
-    expect(getTimingConfig('base', false)).toEqual({ duration: 220 });
+    expect(getTimingConfig('base', false)).toEqual({ duration: 200 });
     expect(getTimingConfig('base', true)).toEqual({ duration: 0 });
 
-    expect(getMotionDuration('base', false)).toBe(220);
+    expect(getMotionDuration('base', false)).toBe(200);
     expect(getMotionDuration('base', true)).toBe(0);
 
-    expect(getTransitionDuration('fast', false)).toBe(150);
+    expect(getTransitionDuration('fast', false)).toBe(160);
     expect(getTransitionDuration('fast', true)).toBe(0);
 
-    expect(getOpacityTransition('fast', false)).toEqual({ duration: 150 });
+    expect(getOpacityTransition('fast', false)).toEqual({ duration: 160 });
     expect(getOpacityTransition('fast', true)).toEqual({ duration: 0 });
   });
 

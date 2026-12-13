@@ -1,6 +1,6 @@
 // expo/src/components/UserAvatar.tsx
 // Componente Oficial de Identidad de Usuario con Iconografía Vectorial e Insignia Institucional
-// Estándar Visual Enterprise Agritech (Andean Botanical Precision) - Cero Emojis - Sin círculos de iniciales genéricos
+// Estándar Visual Enterprise Agritech (Andean Clarity System) - Cero Emojis - Sin círculos de iniciales genéricos
 // Resiliente a modo offline y fallos de red en campo
 
 import React, { useState, useEffect } from 'react';

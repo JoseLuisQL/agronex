@@ -1,5 +1,5 @@
 // expo/src/components/ui/Text.tsx
-// Primitiva Tipográfica Accesible - Enterprise Agritech OS (Andean Botanical Precision)
+// Primitiva Tipográfica Accesible - Enterprise Agritech OS (Andean Clarity System)
 // Enforces modular scale (tokens.ts) and maxFontSizeMultiplier constraint (1.3)
 // Automatic accessibility role assignment and dynamic theme colors
 
@@ -13,7 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Typography, Fonts } from '../../theme/tokens';
+import { Typography, Fonts, NativeFontFamilies } from '../../theme/tokens';
 import type { ThemeColors } from '../../theme/colors';
 import {
   CalligraphInline,
@@ -50,7 +50,7 @@ export type TextSemanticColor =
   | 'info';
 
 export interface TextProps extends RNTextProps {
-  /** Variante tipográfica según escala modular oficial (Andean Botanical Precision) */
+  /** Variante tipográfica según escala modular oficial (Andean Clarity System) */
   variant?: TextVariant;
   /** Color semántico o string directo de color */
   color?: TextSemanticColor | (string & {});
@@ -130,6 +130,29 @@ function resolveTextColor(
   }
 }
 
+function resolveNativeFontFamily(
+  family: string | undefined,
+  weightValue: TextStyle['fontWeight']
+): string | undefined {
+  if (Platform.OS === 'web' || !family) return family;
+
+  if (family === Fonts.body) {
+    const numericWeight = typeof weightValue === 'string' ? parseInt(weightValue, 10) : weightValue;
+    if ((numericWeight || 400) >= 700) return NativeFontFamilies.bodyBold;
+    if ((numericWeight || 400) >= 600) return NativeFontFamilies.bodySemiBold;
+    return NativeFontFamilies.body;
+  }
+
+  if (family === Fonts.mono) {
+    const numericWeight = typeof weightValue === 'string' ? parseInt(weightValue, 10) : weightValue;
+    return (numericWeight || 500) >= 600
+      ? NativeFontFamilies.monoSemiBold
+      : NativeFontFamilies.mono;
+  }
+
+  return family;
+}
+
 function resolveAccessibilityRole(
   variant: TextVariant,
   explicitRole?: AccessibilityRole
@@ -173,10 +196,14 @@ export const Text = forwardRef<RNText, TextProps>(function Text(
     ? ['tabular-nums']
     : undefined;
 
+  const effectiveWeight = weight ? WEIGHT_MAP[weight] : variantStyle.fontWeight;
+  const baseFontFamily = mono ? Fonts.mono : variantStyle.fontFamily;
+  const resolvedFontFamily = resolveNativeFontFamily(baseFontFamily, effectiveWeight);
+
   const textStyles: TextStyle = {
     ...variantStyle,
     color: resolvedColor,
-    ...(mono ? { fontFamily: Fonts.mono } : {}),
+    ...(resolvedFontFamily ? { fontFamily: resolvedFontFamily } : {}),
     ...(weight ? { fontWeight: WEIGHT_MAP[weight] } : {}),
     ...(align ? { textAlign: align } : {}),
     ...(fontVariantArray ? { fontVariant: fontVariantArray } : {}),

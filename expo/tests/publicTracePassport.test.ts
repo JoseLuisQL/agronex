@@ -281,12 +281,12 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx)', () => {
     });
 
     it('posee tokens de alto contraste en modo claro y oscuro', () => {
-      expect(lightColors.background).toBe('#F8FAF8');
+      expect(lightColors.background).toBe('#F5F7F4');
       expect(lightColors.surface).toBe('#FFFFFF');
-      expect(lightColors.primary).toBe('#1F6B43');
-      expect(darkColors.background).toBe('#0C100D');
-      expect(darkColors.surface).toBe('#141A15');
-      expect(darkColors.text).toBe('#F8FAF8');
+      expect(lightColors.primary).toBe('#1E5B3B');
+      expect(darkColors.background).toBe('#0E1411');
+      expect(darkColors.surface).toBe('#151D18');
+      expect(darkColors.text).toBe('#E8EDE9');
     });
   });
 
@@ -303,13 +303,15 @@ describe('Pasaporte Público de Trazabilidad (app/trace/[token].tsx)', () => {
       expect(code).not.toContain('ev.id ||');
       expect(code).not.toContain('ev.capturedAt || new Date().toISOString()');
       expect(code).toContain('QRCode');
+      expect(code).toContain("variant={isDesktop ? 'horizontal' : 'symbol'}");
+      expect(code).not.toContain('variant="horizontal"');
       expect(code).not.toContain('—');
       expect(code).not.toContain('getCanonicalTraceData');
       expect(code).not.toContain('SAMPLE_AVOCADO_IMG');
       expect(code).not.toContain('DON_FORTUNATO_AVATAR');
       expect(code).toContain('Aún no hay evidencias públicas aprobadas para este lote');
       expect(code).toContain('Constancia de Trazabilidad');
-      expect(code).toContain('Productor ${producer.nameInitials}');
+      expect(code).toContain('Productor asociado ${producer.nameInitials}');
       expect(code).toContain('Sin cosecha registrada');
       expect(code).not.toContain('Constancia PDF');
       expect(code).not.toContain('producer?.fullName');

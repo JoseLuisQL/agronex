@@ -2,34 +2,28 @@
 // Layout Raíz de AGRONEX con Providers Globales (ThemeProvider, QueryClient, AppProvider)
 
 import React, { useEffect } from 'react';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet, Platform, ActivityIndicator } from 'react-native';
 import { Slot } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../src/sync/engine';
 import { AppProvider } from '../src/context/AppProvider';
 import { ToastProvider } from '../src/context/ToastContext';
 import { ThemeProvider, useTheme } from '../src/theme';
 
-const WEB_FONT_LINK_ID = 'agronex-google-fonts';
-const WEB_FONT_HREF =
-  'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';
 const WEB_SURFACE_STYLE_ID = 'agronex-web-surfaces';
 
 function ThemedRootContainer() {
   const { colors, isDark } = useTheme();
-
-  useEffect(() => {
-    if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      if (!document.getElementById(WEB_FONT_LINK_ID)) {
-        const link = document.createElement('link');
-        link.id = WEB_FONT_LINK_ID;
-        link.rel = 'stylesheet';
-        link.href = WEB_FONT_HREF;
-        document.head.appendChild(link);
-      }
-    }
-  }, []);
+  const [fontsLoaded, fontError] = useFonts({
+    Chivo: require('../assets/fonts/Chivo-Bold.ttf'),
+    SourceSans3: require('../assets/fonts/SourceSans3-Regular.ttf'),
+    'SourceSans3-SemiBold': require('../assets/fonts/SourceSans3-SemiBold.ttf'),
+    'SourceSans3-Bold': require('../assets/fonts/SourceSans3-Bold.ttf'),
+    JetBrainsMono: require('../assets/fonts/JetBrainsMono-Regular.ttf'),
+    'JetBrainsMono-SemiBold': require('../assets/fonts/JetBrainsMono-SemiBold.ttf'),
+  });
 
   // Superficies del navegador integradas al sistema: selección, anillo de foco y scrollbars
   useEffect(() => {
@@ -76,6 +70,14 @@ function ThemedRootContainer() {
     `;
   }, [colors, isDark]);
 
+  if (!fontsLoaded && !fontError) {
+    return (
+      <View style={[styles.container, styles.fontLoadingContainer, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="small" color={colors.primary} />
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -101,5 +103,9 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  fontLoadingContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

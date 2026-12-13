@@ -6,9 +6,11 @@
 
 import { describe, expect, it, mock } from 'bun:test';
 import React from 'react';
+import { reactNativeTestMock } from './helpers/reactNativeTestMock';
 
 // Mocks para el entorno headless de Bun
 mock.module('react-native', () => ({
+  ...reactNativeTestMock,
   Platform: {
     select: (obj: any) => obj?.web ?? obj?.default,
     OS: 'web',
@@ -108,6 +110,7 @@ mock.module('lucide-react-native', () => {
   LandPlot: makeIcon('LandPlot'),
   LayoutDashboard: makeIcon('LayoutDashboard'),
   LayoutGrid: makeIcon('LayoutGrid'),
+  Leaf: makeIcon('Leaf'),
   ListFilter: makeIcon('ListFilter'),
   LocateFixed: makeIcon('LocateFixed'),
   Lock: makeIcon('Lock'),
@@ -131,10 +134,13 @@ mock.module('lucide-react-native', () => {
   Share2: makeIcon('Share2'),
   Shield: makeIcon('Shield'),
   ShieldCheck: makeIcon('ShieldCheck'),
+  Shrub: makeIcon('Shrub'),
   Sparkles: makeIcon('Sparkles'),
+  SprayCan: makeIcon('SprayCan'),
   Sprout: makeIcon('Sprout'),
   Sun: makeIcon('Sun'),
   Thermometer: makeIcon('Thermometer'),
+  Tractor: makeIcon('Tractor'),
   Trash: makeIcon('Trash'),
   Trash2: makeIcon('Trash2'),
   Trees: makeIcon('Trees'),
@@ -226,11 +232,33 @@ describe('Cuaderno Digital de Labores (app/(productor)/register-activity.tsx - V
         expect(emojiRegex.test(labor.sub)).toBe(false);
       }
     });
+
+    it('prioriza seis labores frecuentes y avanza automáticamente al tocar el pictograma', async () => {
+      const source = await Bun.file('expo/app/(productor)/register-activity.tsx').text();
+      const primaryOrder = [
+        'COSECHA',
+        'RIEGO',
+        'PODA',
+        'SANIDAD',
+        'FERTILIZACION',
+        'SELECCION',
+      ];
+      const positions = primaryOrder.map((key) => source.indexOf(`'${key}'`));
+      expect(positions.every((position) => position >= 0)).toBe(true);
+      expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+      expect(source).toContain('SECONDARY_LABOR_OPTIONS');
+      expect(source).toContain('Ver otros trabajos');
+      expect(source).toContain('handleSelectLabor');
+      expect(source).toContain('setCurrentStep(3);');
+      expect(source).toContain('}, 140);');
+      expect(source).not.toContain('accessibilityLabel="Continuar al paso 3"');
+    });
+
   });
 
   describe('Controles Numéricos FieldStepper con Objetivos Táctiles (min 48px)', () => {
     it('garantiza botones con dimensiones táctiles superiores a 48px para uso con guantes', () => {
-      const stepBtnDimensions = { width: 68, minHeight: 64 };
+      const stepBtnDimensions = { width: 72, minHeight: 72 };
       const quickChipDimensions = { minWidth: 48, minHeight: 48 };
 
       expect(stepBtnDimensions.width).toBeGreaterThanOrEqual(48);

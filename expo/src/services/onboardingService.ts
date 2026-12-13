@@ -1,6 +1,6 @@
 // expo/src/services/onboardingService.ts
 // Servicio de Guía Interactiva Vista por Vista con Spotlight Coachmark (@edwardloopez/react-native-coachmark)
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes
 // Conforme a VAL-ONBOARD-001 y persistencia particionada en AsyncStorage
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -225,7 +225,7 @@ export const PRODUCER_ONBOARDING_STEPS: OnboardingStep[] = [
         viewTag: '3. Cuaderno',
         title: 'Paso 2: Elegir Trabajo',
         detail:
-          'Toca la tarjeta de la labor realizada: Cosechar, Regar, Abonar, Podar o Sanidad.',
+          'Toca la tarjeta de la labor realizada. Al elegir el dibujo, el cuaderno avanza solo.',
         route: '/(productor)/register-activity',
         wizardStep: 2,
       },

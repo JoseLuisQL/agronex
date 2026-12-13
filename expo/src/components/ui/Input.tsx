@@ -1,5 +1,5 @@
 // expo/src/components/ui/Input.tsx
-// Primitiva de Entrada de Texto Accesible - Enterprise Agritech OS (Andean Botanical Precision)
+// Primitiva de Entrada de Texto Accesible - Enterprise Agritech OS (Andean Clarity System)
 // Ergonomía: Etiqueta superior, texto de ayuda inferior, estado de error semántico
 // Cero Salto de Diseño: Anillo de foco visible en web (boxShadow) preservando 1px de borde (VAL-DS-005)
 // Altura mínima ergonómica de 44px (WCAG 2.5.5)
@@ -487,9 +487,9 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: Radius.sm, // 8px estándar para inputs
+    borderRadius: Radius.md, // 14px Andean Clarity para inputs
     borderWidth: 1, // Borde hairline estricto de 1px en todo momento
-    minHeight: 44, // 44px ergonómico de campo y accesibilidad táctil
+    minHeight: 48, // 48px ergonómico de campo y accesibilidad táctil
     paddingHorizontal: Spacing.md,
   },
   multilineWrapper: {
@@ -526,9 +526,9 @@ const styles = StyleSheet.create({
   nativeInput: {
     flex: 1,
     height: '100%',
-    minHeight: 42,
+    minHeight: 46,
     fontFamily: Fonts.body,
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '400',
     paddingVertical: Spacing.xs + 2,
     paddingHorizontal: 0,

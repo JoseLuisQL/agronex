@@ -1,7 +1,7 @@
 // expo/src/components/modals/UserProfileModal.tsx
 // Modal Profesional de Perfil de Usuario con Acceso Directo a la Guía Interactiva
 // Refactorizado con Modal, ModalHeader, ModalBody y ModalFooter
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Auto-ajuste sin truncamiento
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Auto-ajuste sin truncamiento
 
 import React from 'react';
 import { View, StyleSheet } from 'react-native';

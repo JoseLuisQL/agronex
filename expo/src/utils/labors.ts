@@ -1,6 +1,6 @@
 // expo/src/utils/labors.ts
 // Definiciones y Opciones de Labores Agronómicas para el Cuaderno Digital de Campo
-// Andean Botanical Precision (Enterprise Agritech OS) • Cero Emojis
+// Andean Clarity System (Enterprise Agritech OS) • Cero Emojis
 
 import type { ActivityType } from '../../../packages/contracts/src';
 import type { SemanticIconName } from '../theme/icons';
@@ -17,56 +17,56 @@ export const SIMPLE_LABORS: SimpleLaborOption[] = [
   {
     key: 'PREPARACION_TERRENO',
     title: 'Preparar Terreno',
-    sub: 'Limpieza, arado, rastra o nivelación',
+    sub: 'Limpiar, arar o nivelar el suelo',
     iconName: 'agriculture',
     accentKey: 'primaryDark',
   },
   {
     key: 'SIEMBRA',
     title: 'Sembrar',
-    sub: 'Plantillas, trasplante o replante',
+    sub: 'Poner plantas nuevas o reemplazar plantas',
     iconName: 'sprout',
     accentKey: 'primary',
   },
   {
     key: 'RIEGO',
     title: 'Regar',
-    sub: 'Goteo, gravedad, aspersión u otro método',
+    sub: 'Dar agua al cultivo',
     iconName: 'irrigation',
     accentKey: 'irrigation',
   },
   {
     key: 'FERTILIZACION',
     title: 'Abonar / Biol',
-    sub: 'Orgánico, químico, foliar o biol',
+    sub: 'Dar comida o biol a las plantas',
     iconName: 'fertilizacion',
     accentKey: 'primary',
   },
   {
     key: 'SANIDAD',
     title: 'Control de Plagas',
-    sub: 'Controlar insectos, hongos o enfermedades',
+    sub: 'Quitar insectos, hongos o enfermedades',
     iconName: 'sanidad',
     accentKey: 'danger',
   },
   {
     key: 'PODA',
     title: 'Podar',
-    sub: 'Formación, mantenimiento o sanitaria',
+    sub: 'Cortar ramas para ordenar el árbol',
     iconName: 'pruning',
     accentKey: 'pruning',
   },
   {
     key: 'DESHIERBO',
     title: 'Deshierbar',
-    sub: 'Manual, mecánico, cobertura o control químico',
-    iconName: 'tree',
+    sub: 'Quitar malezas del terreno',
+    iconName: 'shrub',
     accentKey: 'warning',
   },
   {
     key: 'MANTENIMIENTO_CULTIVO',
     title: 'Mantener Cultivo',
-    sub: 'Tutorado, aclareo, cobertura o infraestructura',
+    sub: 'Cuidar ramas, fruta o cobertura',
     iconName: 'maintenance',
     accentKey: 'primaryDark',
   },
@@ -80,28 +80,28 @@ export const SIMPLE_LABORS: SimpleLaborOption[] = [
   {
     key: 'SELECCION',
     title: 'Seleccionar Fruta',
-    sub: 'Separar fruta apta y descarte',
-    iconName: 'check_circle',
-    accentKey: 'warning',
+    sub: 'Separar fruta buena y descarte',
+    iconName: 'palta',
+    accentKey: 'harvest',
   },
   {
     key: 'CLASIFICACION',
     title: 'Clasificar por Calibre',
-    sub: 'Ordenar palta por tamaño o categoría',
-    iconName: 'package',
+    sub: 'Ordenar palta por tamaño',
+    iconName: 'list_filter',
     accentKey: 'primaryDark',
   },
   {
     key: 'POSTCOSECHA',
     title: 'Poscosecha',
-    sub: 'Lavado, desinfección, empaque o almacenamiento',
+    sub: 'Lavar, empacar o guardar la fruta',
     iconName: 'postcosecha',
     accentKey: 'warning',
   },
   {
     key: 'APLICACION_INSUMOS',
     title: 'Echar Insumo',
-    sub: 'Bioestimulantes, enmiendas o reguladores',
+    sub: 'Aplicar productos permitidos',
     iconName: 'insumos',
     accentKey: 'primaryDark',
   },

@@ -1,6 +1,6 @@
 // expo/app/(admin)/lots.tsx
 // Gestión de Lotes de Palto Hass y Emisión de Pasaportes QR - AGRONEX OS
-// Andean Botanical Precision • Cero Emojis • Cero Em-Dashes
+// Andean Clarity System • Cero Emojis • Cero Em-Dashes
 // Reglas Agronómicas: RN-01 (Códigos y Tokens Inmutables), RN-05 (Baja Lógica Preservando Auditoría)
 
 import React, { useState, useMemo } from 'react';
@@ -29,6 +29,7 @@ import {
   Modal,
   ModalHeader,
   ModalBody,
+  AdminKpiTile,
   CalligraphRNText as Text,
 } from '../../src/components/ui';
 import { QrCodeRenderer } from '../../src/components/QrCodeRenderer';
@@ -187,40 +188,12 @@ export default function LotsScreen() {
           {/* 4 KPIs Ultra-Compactos (Consistente con Productores y Parcelas) */}
           <TourTarget id="admin-lots-kpis" padding={4} radius={12}>
             <View style={styles.kpiRow}>
-              <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Icon name="lote_qr" size={14} color={colors.primary} />
-                <Text style={[styles.kpiValue, { color: colors.text }]}>{stats.totalCount}</Text>
-                <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                  Total ({stats.activeCount} act.)
-                </Text>
-              </View>
-
-              <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Icon name="parcela" size={14} color={colors.primary} />
-                <Text style={[styles.kpiValue, { color: colors.text }]}>{stats.totalAreaHa} ha</Text>
-                <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                  Superficie
-                </Text>
-              </View>
-
-              <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Icon name="arbol_palto" size={14} color={colors.primary} />
-                <Text style={[styles.kpiValue, { color: colors.text }]}>
-                  {stats.totalTrees.toLocaleString()}
-                </Text>
-                <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                  Árboles Hass
-                </Text>
-              </View>
-
-              <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Icon name="verified" size={14} color={colors.primary} />
-                <Text style={[styles.kpiValue, { color: colors.text }]}>100%</Text>
-                <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                  QR RN-01
-                </Text>
-              </View>
+              <AdminKpiTile iconName="lote_qr" tone="primary" value={stats.totalCount} label={`Total (${stats.activeCount} activos)`} />
+              <AdminKpiTile iconName="parcela" tone="irrigation" value={`${stats.totalAreaHa} ha`} label="Superficie" />
+              <AdminKpiTile iconName="arbol_palto" tone="fertilizacion" value={stats.totalTrees.toLocaleString()} label="Árboles Hass" />
+              <AdminKpiTile iconName="verified" tone="success" value="100%" label="QR RN-01" />
             </View>
+
           </TourTarget>
 
           {/* Barra de Búsqueda y Filtros Compacta */}

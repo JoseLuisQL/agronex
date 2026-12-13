@@ -24,7 +24,7 @@ export function DripIrrigationIcon({ size = 24, color = 'irrigation', strokeWidt
   return <Icon name="riego" size={size} color={color} strokeWidth={strokeWidth} style={style} />;
 }
 
-export function BiolFertilizerIcon({ size = 24, color = 'primary', strokeWidth = 1.5, style }: IconProps) {
+export function BiolFertilizerIcon({ size = 24, color = 'fertilizacion', strokeWidth = 1.5, style }: IconProps) {
   return <Icon name="fertilizacion" size={size} color={color} strokeWidth={strokeWidth} style={style} />;
 }
 
@@ -44,11 +44,11 @@ export function QrPassportIcon({ size = 24, color = 'primary', strokeWidth = 1.5
   return <Icon name="lote_qr" size={size} color={color} strokeWidth={strokeWidth} style={style} />;
 }
 
-export function PostcosechaIcon({ size = 24, color = 'harvest', strokeWidth = 1.5, style }: IconProps) {
+export function PostcosechaIcon({ size = 24, color = 'postcosecha', strokeWidth = 1.5, style }: IconProps) {
   return <Icon name="postcosecha" size={size} color={color} strokeWidth={strokeWidth} style={style} />;
 }
 
-export function InsumosIcon({ size = 24, color = 'secondary', strokeWidth = 1.5, style }: IconProps) {
+export function InsumosIcon({ size = 24, color = 'fertilizacion', strokeWidth = 1.5, style }: IconProps) {
   return <Icon name="insumos" size={size} color={color} strokeWidth={strokeWidth} style={style} />;
 }
 

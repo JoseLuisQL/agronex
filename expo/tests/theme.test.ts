@@ -3,9 +3,11 @@
 // Validación de tokens, paleta de colores, WCAG contrastes, motion presets y ThemeProvider
 
 import { describe, expect, it, mock, beforeAll } from 'bun:test';
+import { reactNativeTestMock } from './helpers/reactNativeTestMock';
 
 // Mock de react-native y reanimated antes de la carga de módulos para entorno headless Bun
 mock.module('react-native', () => ({
+  ...reactNativeTestMock,
   Platform: {
     select: (obj: any) => obj?.web ?? obj?.default,
     OS: 'web',
@@ -174,11 +176,11 @@ describe('Design System: Tokens Estructurales (tokens.ts)', () => {
 
   it('define la escala de radios de curvatura', () => {
     expect(Radius.none).toBe(0);
-    expect(Radius.xs).toBe(4);
-    expect(Radius.sm).toBe(8);
-    expect(Radius.md).toBe(12);
-    expect(Radius.DEFAULT).toBe(12);
-    expect(Radius.lg).toBe(16);
+    expect(Radius.xs).toBe(6);
+    expect(Radius.sm).toBe(10);
+    expect(Radius.md).toBe(14);
+    expect(Radius.DEFAULT).toBe(14);
+    expect(Radius.lg).toBe(18);
     expect(Radius.xl).toBe(24);
     expect(Radius.full).toBe(9999);
     expect(Radius.pill).toBe(9999);
@@ -192,14 +194,14 @@ describe('Design System: Tokens Estructurales (tokens.ts)', () => {
   });
 
   it('define la escala tipográfica modular oficial', () => {
-    expect(Typography.display.fontSize).toBe(32);
-    expect(Typography.display.lineHeight).toBe(38);
+    expect(Typography.display.fontSize).toBe(36);
+    expect(Typography.display.lineHeight).toBe(41);
 
-    expect(Typography.h1.fontSize).toBe(24);
-    expect(Typography.h1.lineHeight).toBe(30);
+    expect(Typography.h1.fontSize).toBe(28);
+    expect(Typography.h1.lineHeight).toBe(32);
 
-    expect(Typography.h2.fontSize).toBe(20);
-    expect(Typography.h2.lineHeight).toBe(26);
+    expect(Typography.h2.fontSize).toBe(22);
+    expect(Typography.h2.lineHeight).toBe(27);
 
     expect(Typography.h3.fontSize).toBe(18);
     expect(Typography.h3.lineHeight).toBe(24);
@@ -225,42 +227,42 @@ describe('Design System: Paleta de Colores y Accesibilidad WCAG (colors.ts)', ()
   it('define la paleta neutra de 11 pasos (50 a 950)', () => {
     const keys = Object.keys(NeutralPalette);
     expect(keys.length).toBe(11);
-    expect(NeutralPalette[50]).toBe('#F8FAF8');
-    expect(NeutralPalette[100]).toBe('#F1F4F1');
-    expect(NeutralPalette[200]).toBe('#E4E8E4');
-    expect(NeutralPalette[300]).toBe('#D2D8D2');
-    expect(NeutralPalette[400]).toBe('#B5C2B7');
-    expect(NeutralPalette[500]).toBe('#909E92');
-    expect(NeutralPalette[600]).toBe('#6F7D71');
-    expect(NeutralPalette[700]).toBe('#515E53');
-    expect(NeutralPalette[800]).toBe('#252E27');
-    expect(NeutralPalette[900]).toBe('#141A15');
-    expect(NeutralPalette[950]).toBe('#0C100D');
+    expect(NeutralPalette[50]).toBe('#F5F7F4');
+    expect(NeutralPalette[100]).toBe('#F9FAF8');
+    expect(NeutralPalette[200]).toBe('#E0E5DE');
+    expect(NeutralPalette[300]).toBe('#C7D0C6');
+    expect(NeutralPalette[400]).toBe('#C8D1CB');
+    expect(NeutralPalette[500]).toBe('#9AA69F');
+    expect(NeutralPalette[600]).toBe('#5B675F');
+    expect(NeutralPalette[700]).toBe('#34413A');
+    expect(NeutralPalette[800]).toBe('#26312B');
+    expect(NeutralPalette[900]).toBe('#15201A');
+    expect(NeutralPalette[950]).toBe('#0E1411');
     expect(Neutrals).toBe(NeutralPalette);
   });
 
-  it('define el color primario botánico institucional #1F6B43', () => {
-    expect(lightColors.primary).toBe('#1F6B43');
-    expect(darkColors.primary).toBe('#1F6B43');
-    expect(Colors.primary).toBe('#1F6B43');
+  it('define los primarios botánicos Andean Clarity en modo claro y oscuro', () => {
+    expect(lightColors.primary).toBe('#1E5B3B');
+    expect(darkColors.primary).toBe('#6CC394');
+    expect(Colors.primary).toBe('#1E5B3B');
   });
 
   it('define los colores semánticos agronómicos en modos Light y Dark', () => {
     // Modo Light
-    expect(lightColors.harvest).toBe('#A25700');
-    expect(lightColors.irrigation).toBe('#1D5C7A');
-    expect(lightColors.pruning).toBe('#6B3FA0');
-    expect(lightColors.danger).toBe('#B42318');
-    expect(lightColors.warning).toBe('#8A5A12');
-    expect(lightColors.success).toBe('#1F6B43');
+    expect(lightColors.harvest).toBe('#8F5B00');
+    expect(lightColors.irrigation).toBe('#1A6193');
+    expect(lightColors.pruning).toBe('#66469A');
+    expect(lightColors.danger).toBe('#A6322A');
+    expect(lightColors.warning).toBe('#875700');
+    expect(lightColors.success).toBe('#1D7543');
 
     // Modo Dark
-    expect(darkColors.harvest).toBe('#D97706');
-    expect(darkColors.irrigation).toBe('#38BDF8');
-    expect(darkColors.pruning).toBe('#A855F7');
-    expect(darkColors.danger).toBe('#EF4444');
-    expect(darkColors.warning).toBe('#F59E0B');
-    expect(darkColors.success).toBe('#22C55E');
+    expect(darkColors.harvest).toBe('#E9B45A');
+    expect(darkColors.irrigation).toBe('#79B7E6');
+    expect(darkColors.pruning).toBe('#B9A1E6');
+    expect(darkColors.danger).toBe('#F09B90');
+    expect(darkColors.warning).toBe('#EBBE62');
+    expect(darkColors.success).toBe('#7FD3A0');
   });
 
   it('VAL-CROSS-003: verifica ratios de contraste WCAG AA/AAA en Modo Claro', () => {
@@ -330,9 +332,9 @@ describe('Design System: Motion Presets (motion.ts)', () => {
   });
 
   it('define duraciones estándar y escala de pulsación 0.97', () => {
-    expect(Durations.fast).toBe(150);
-    expect(Durations.base).toBe(220);
-    expect(Durations.slow).toBe(320);
+    expect(Durations.fast).toBe(160);
+    expect(Durations.base).toBe(200);
+    expect(Durations.slow).toBe(260);
     expect(ScalePresets.pressed).toBe(0.97);
   });
 

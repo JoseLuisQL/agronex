@@ -1,6 +1,6 @@
 // expo/app/trace/[token].tsx
 // Pasaporte Público de Trazabilidad Agrícola - Palto Hass Andarapa
-// Andean Botanical Precision (Impeccable Distill) - Cero Emojis - Cero Em-Dashes - Cero Sobrecarga
+// Andean Clarity System (Impeccable Distill) - Cero Emojis - Cero Em-Dashes - Cero Sobrecarga
 
 import React, { useEffect, useState, useMemo } from 'react';
 import {
@@ -11,16 +11,15 @@ import {
   TextInput,
   Platform,
 } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import QRCode from 'react-native-qrcode-svg';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useResponsive } from '../../src/theme/useResponsive';
 import { Radius, Spacing, Shadows, Fonts } from '../../src/theme/tokens';
-import { Icon, type SemanticIconName } from '../../src/theme/icons';
+import { Icon } from '../../src/theme/icons';
 import { apiRequest, getBaseApiUrl } from '../../src/api/client';
 import { resolveMediaUrl } from '../../src/utils/mediaUrl';
-import { getLaborIcon } from '../../src/utils/labors';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
 import { LotGpsMapCard } from '../../src/components/LotGpsMapCard';
 import {
@@ -29,7 +28,7 @@ import {
   Badge,
   Skeleton,
 } from '../../src/components';
-import { CalligraphRNText as Text } from '../../src/components/ui';
+import { CalligraphRNText as Text, LaborPictogram, IconPlate } from '../../src/components/ui';
 import { useToast } from '../../src/context/ToastContext';
 import type { ActivityType, Evidence } from '../../../packages/contracts/src';
 
@@ -39,7 +38,7 @@ interface TraceActivity {
   type?: string;
   date?: string;
   summary?: string;
-  publicData?: Record<string, any>;
+  publicData?: Record<string, unknown>;
 }
 
 interface TraceEvidence {
@@ -96,10 +95,6 @@ interface TraceData {
   evidences?: TraceEvidence[];
 }
 
-function getLaborIconName(type?: string): SemanticIconName {
-  return type ? getLaborIcon(type as ActivityType) : 'activity';
-}
-
 function formatShortDate(dateStr?: string): string {
   if (!dateStr) return 'Sin fecha';
   const clean = dateStr.includes('T') ? dateStr : `${dateStr}T12:00:00Z`;
@@ -124,8 +119,18 @@ function formatCleanText(raw?: string, fallback = MISSING_VALUE): string {
     .join(' ');
 }
 
+function formatPublicTraceError(rawError?: string | null): string {
+  const fallback = 'No pudimos abrir este pasaporte. Revisa el código o tu conexión e inténtalo otra vez.';
+  if (!rawError || !rawError.trim()) return fallback;
+  if (/failed to fetch|networkerror|load failed|fetch|timeout|conexión/i.test(rawError)) {
+    return fallback;
+  }
+  return rawError;
+}
+
 export default function PublicTraceScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
+  const router = useRouter();
   const toast = useToast();
   const { colors, isDark, toggleTheme } = useTheme();
   const { isDesktop } = useResponsive();
@@ -140,6 +145,7 @@ export default function PublicTraceScreen() {
   const [sendingFeedback, setSendingFeedback] = useState(false);
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [manualToken, setManualToken] = useState('');
 
   useEffect(() => {
     if (!token) return;
@@ -158,14 +164,14 @@ export default function PublicTraceScreen() {
             setLoadError(null);
           } else {
             setTraceData(null);
-            setLoadError(res.error || 'Ficha de trazabilidad no encontrada o inactiva');
+            setLoadError(formatPublicTraceError(res.error));
           }
         }
       } catch {
         if (isMounted) {
           setLoading(false);
           setTraceData(null);
-          setLoadError('No se pudo consultar la trazabilidad del lote');
+          setLoadError(formatPublicTraceError());
         }
       }
     })();
@@ -196,6 +202,9 @@ export default function PublicTraceScreen() {
 
   const hasDryMatter = dryMatter !== null;
   const isExportReady = hasDryMatter && dryMatter >= 21.5;
+  const dryMatterScalePosition = hasDryMatter
+    ? Math.max(0, Math.min(100, ((dryMatter - 15) / (29 - 15)) * 100))
+    : 0;
   const areaHa = typeof lot?.areaM2 === 'number' ? (lot.areaM2 / 10000).toFixed(2) : null;
   const onPrimaryText = colors.onPrimary || colors.textInverse;
 
@@ -216,7 +225,7 @@ export default function PublicTraceScreen() {
   const lotCode = lot?.code || MISSING_VALUE;
   const parcelName = parcel?.name || MISSING_VALUE;
   const producerDisplayName = producer?.nameInitials
-    ? `Productor ${producer.nameInitials}`
+    ? `Productor asociado ${producer.nameInitials}`
     : 'Productor no registrado';
   const totalHarvestKg = typeof metrics?.totalKg === 'number' ? metrics.totalKg : 0;
   const totalCrates = typeof metrics?.cratesCount === 'number' ? metrics.cratesCount : 0;
@@ -357,9 +366,9 @@ export default function PublicTraceScreen() {
         >
           <View style={styles.mainHeaderInner}>
             <AgronexLogo
-              variant="horizontal"
+              variant={isDesktop ? 'horizontal' : 'symbol'}
               theme={isDark ? 'dark' : 'light'}
-              height={24}
+              height={isDesktop ? 24 : 30}
               showTagline={false}
             />
           </View>
@@ -372,13 +381,55 @@ export default function PublicTraceScreen() {
               { backgroundColor: colors.surface, borderColor: colors.border },
             ]}
           >
-            <Icon name="shield" size={30} color={colors.warning} />
+            <IconPlate iconName="shield" tone="warning" size="lg" bordered={false} />
             <Text style={[styles.errorTitle, { color: colors.text }]}>
               Ficha de trazabilidad no disponible
             </Text>
             <Text style={[styles.errorMessage, { color: colors.textSecondary }]}>
               {loadError || 'El código QR no corresponde a un lote público activo.'}
             </Text>
+            <View style={styles.manualTokenBlock}>
+              <Text style={[styles.manualTokenLabel, { color: colors.textMuted }]}>
+                Ingresa el código del pasaporte
+              </Text>
+              <TextInput
+                value={manualToken}
+                onChangeText={setManualToken}
+                placeholder="Ej. código QR o token del lote"
+                placeholderTextColor={colors.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={[
+                  styles.manualTokenInput,
+                  {
+                    backgroundColor: colors.surfaceSubtle,
+                    borderColor: colors.border,
+                    color: colors.text,
+                  },
+                ]}
+                accessibilityLabel="Código manual de trazabilidad"
+              />
+              <Pressable
+                onPress={() => {
+                  const clean = manualToken.trim();
+                  if (clean) router.replace({ pathname: '/trace/[token]', params: { token: clean } });
+                }}
+                disabled={!manualToken.trim()}
+                style={({ pressed }) => [
+                  styles.manualTokenButton,
+                  {
+                    backgroundColor: manualToken.trim() ? colors.primary : colors.surfaceSubtle,
+                    opacity: pressed ? 0.88 : 1,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Buscar pasaporte por código manual"
+              >
+                <Text style={[styles.manualTokenButtonText, { color: manualToken.trim() ? colors.onPrimary : colors.textMuted }]}>
+                  Buscar pasaporte
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </View>
@@ -400,9 +451,9 @@ export default function PublicTraceScreen() {
         <View style={styles.mainHeaderInner}>
           <View style={styles.headerLeftGroup}>
             <AgronexLogo
-              variant="horizontal"
+              variant={isDesktop ? 'horizontal' : 'symbol'}
               theme={isDark ? 'dark' : 'light'}
-              height={24}
+              height={isDesktop ? 24 : 30}
               showTagline={false}
             />
             <View style={[styles.headerDivider, { backgroundColor: colors.border }]} />
@@ -590,6 +641,46 @@ export default function PublicTraceScreen() {
                     <Text style={[styles.kpiMicroSub, { color: colors.textSecondary }]}>
                       {metrics?.totalEvidences ?? displayEvidences.length} evidencias
                     </Text>
+                  </View>
+                </View>
+
+                {/* Escala editorial de materia seca: rango 15% a 29% con mínimo exportable 21.5% */}
+                <View style={styles.dryMatterScaleBlock}>
+                  <View style={styles.dryMatterScaleHeader}>
+                    <Text style={[styles.dryMatterScaleTitle, { color: colors.text }]}>
+                      Materia seca medida
+                    </Text>
+                    <Text
+                      style={[
+                        styles.dryMatterScaleValue,
+                        { color: !hasDryMatter ? colors.textMuted : isExportReady ? colors.success : colors.warning },
+                      ]}
+                    >
+                      {hasDryMatter ? `${dryMatter}%` : 'Sin datos'}
+                    </Text>
+                  </View>
+                  <View style={styles.dryMatterScaleTrackWrap}>
+                    <View style={[styles.dryMatterScaleTrack, { backgroundColor: colors.warningSoft }]}>
+                      <View style={[styles.dryMatterScaleGoodZone, { backgroundColor: colors.successSoft }]} />
+                      <View style={[styles.dryMatterScaleMinimum, { backgroundColor: colors.warning }]} />
+                      {hasDryMatter ? (
+                        <View
+                          style={[
+                            styles.dryMatterScaleMarker,
+                            {
+                              left: `${dryMatterScalePosition}%`,
+                              backgroundColor: isExportReady ? colors.success : colors.warning,
+                              borderColor: colors.surface,
+                            },
+                          ]}
+                        />
+                      ) : null}
+                    </View>
+                    <View style={styles.dryMatterScaleLabelsRow}>
+                      <Text style={[styles.dryMatterScaleTick, { color: colors.textMuted }]}>15%</Text>
+                      <Text style={[styles.dryMatterScaleTick, { color: colors.warning }]}>mínimo 21.5%</Text>
+                      <Text style={[styles.dryMatterScaleTick, { color: colors.textMuted }]}>29%</Text>
+                    </View>
                   </View>
                 </View>
 
@@ -1063,9 +1154,7 @@ export default function PublicTraceScreen() {
                 {(activities || []).length > 0 ? (
                 <View style={[styles.cleanTimelineList, { borderTopColor: colors.border }]}>
                   {(activities || []).map((act: TraceActivity, idx: number) => {
-                    const isHarvest = act.type === 'COSECHA';
                     const isLast = idx === (activities || []).length - 1;
-                    const iconName = getLaborIconName(act.type);
 
                     return (
                       <View
@@ -1078,25 +1167,11 @@ export default function PublicTraceScreen() {
                           },
                         ]}
                       >
-                        <View
-                          style={[
-                            styles.cleanTimelineIconWrap,
-                            {
-                              backgroundColor: isHarvest
-                                ? colors.primarySoft
-                                : colors.surfaceSubtle,
-                              borderColor: isHarvest
-                                ? colors.primaryBorder
-                                : colors.border,
-                            },
-                          ]}
-                        >
-                          <Icon
-                            name={iconName}
-                            size={14}
-                            color={isHarvest ? colors.primary : colors.textSecondary}
-                          />
-                        </View>
+                        <LaborPictogram
+                          type={(act.type || 'COSECHA') as ActivityType}
+                          size={32}
+                          bordered={false}
+                        />
 
                         <View style={styles.cleanTimelineCenter}>
                           <Text style={[styles.cleanTimelineTitle, { color: colors.text }]}>
@@ -1135,6 +1210,13 @@ export default function PublicTraceScreen() {
               </View>
             </View>
           </View>
+
+          <View style={styles.privacyFooter}>
+            <Icon name="shield_check" size={15} color={colors.primary} />
+            <Text style={[styles.privacyFooterText, { color: colors.textMuted }]}>
+              Portal público de trazabilidad. No publica DNI, teléfono, dirección privada ni datos personales del productor.
+            </Text>
+          </View>
         </View>
       </ScrollView>
 
@@ -1151,6 +1233,111 @@ export default function PublicTraceScreen() {
 }
 
 const styles = StyleSheet.create({
+  manualTokenBlock: {
+    width: '100%',
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+  },
+  manualTokenLabel: {
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  manualTokenInput: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    fontFamily: Fonts.mono,
+    fontSize: 14,
+  },
+  manualTokenButton: {
+    minHeight: 48,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  manualTokenButtonText: {
+    fontFamily: Fonts.heading,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  dryMatterScaleBlock: {
+    paddingVertical: Spacing.md,
+    gap: Spacing.sm,
+  },
+  dryMatterScaleHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+  },
+  dryMatterScaleTitle: {
+    fontFamily: Fonts.heading,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  dryMatterScaleValue: {
+    fontFamily: Fonts.heading,
+    fontSize: 26,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  dryMatterScaleTrackWrap: {
+    gap: 6,
+  },
+  dryMatterScaleTrack: {
+    height: 12,
+    borderRadius: Radius.full,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  dryMatterScaleGoodZone: {
+    position: 'absolute',
+    left: '46.4%',
+    right: 0,
+    top: 0,
+    bottom: 0,
+  },
+  dryMatterScaleMinimum: {
+    position: 'absolute',
+    left: '46.4%',
+    top: 0,
+    bottom: 0,
+    width: 2,
+  },
+  dryMatterScaleMarker: {
+    position: 'absolute',
+    top: -2,
+    width: 16,
+    height: 16,
+    marginLeft: -8,
+    borderRadius: Radius.full,
+    borderWidth: 2,
+  },
+  dryMatterScaleLabelsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  dryMatterScaleTick: {
+    fontFamily: Fonts.mono,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  privacyFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
+    paddingVertical: Spacing.lg,
+    paddingHorizontal: Spacing.md,
+  },
+  privacyFooterText: {
+    flexShrink: 1,
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    lineHeight: 17,
+    textAlign: 'center',
+  },
   errorPageCenter: {
     flex: 1,
     alignItems: 'center',

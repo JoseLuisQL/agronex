@@ -1,7 +1,7 @@
 // expo/src/components/modals/SelectLotModal.tsx
 // Modal Profesional de Selección de Lote Activo para el Cuaderno de Campo
 // Refactorizado con Modal, ModalHeader, ModalBody, ModalFooter y Button
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Iconografía Vectorial Unificada (Lucide)
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Iconografía Vectorial Unificada (Lucide)
 
 import React from 'react';
 import { View, StyleSheet, Pressable, Platform } from 'react-native';

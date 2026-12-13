@@ -531,23 +531,23 @@ describe('Consola Ejecutiva Territorial (app/(admin)/index.tsx - VAL-ADMIN-001)'
 
   describe('Tokens y Soporte Dual Light/Dark (VAL-CROSS-003)', () => {
     it('posee tokens de color de alto contraste en modo claro', () => {
-      expect(lightColors.background).toBe('#F8FAF8');
+      expect(lightColors.background).toBe('#F5F7F4');
       expect(lightColors.surface).toBe('#FFFFFF');
-      expect(lightColors.primary).toBe('#1F6B43');
-      expect(lightColors.harvest).toBe('#A25700');
-      expect(lightColors.irrigation).toBe('#1D5C7A');
-      expect(lightColors.pruning).toBe('#6B3FA0');
-      expect(lightColors.danger).toBe('#B42318');
+      expect(lightColors.primary).toBe('#1E5B3B');
+      expect(lightColors.harvest).toBe('#8F5B00');
+      expect(lightColors.irrigation).toBe('#1A6193');
+      expect(lightColors.pruning).toBe('#66469A');
+      expect(lightColors.danger).toBe('#A6322A');
     });
 
     it('posee tokens de color de alto contraste en modo oscuro', () => {
-      expect(darkColors.background).toBe('#0C100D');
-      expect(darkColors.surface).toBe('#141A15');
-      expect(darkColors.primary).toBe('#1F6B43');
-      expect(darkColors.harvest).toBe('#D97706');
-      expect(darkColors.irrigation).toBe('#38BDF8');
-      expect(darkColors.pruning).toBe('#A855F7');
-      expect(darkColors.danger).toBe('#EF4444');
+      expect(darkColors.background).toBe('#0E1411');
+      expect(darkColors.surface).toBe('#151D18');
+      expect(darkColors.primary).toBe('#6CC394');
+      expect(darkColors.harvest).toBe('#E9B45A');
+      expect(darkColors.irrigation).toBe('#79B7E6');
+      expect(darkColors.pruning).toBe('#B9A1E6');
+      expect(darkColors.danger).toBe('#F09B90');
     });
   });
 });

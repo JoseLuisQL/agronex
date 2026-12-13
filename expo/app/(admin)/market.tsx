@@ -1,7 +1,7 @@
 // expo/app/(admin)/market.tsx
 // Módulo de Acceso a Mercados: Requisitos de Certificación, Compradores Contactados
 // y Oportunidades Atribuibles al Código QR Público de Trazabilidad
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Lucide Icons
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Lucide Icons
 
 import React, { useMemo, useState } from 'react';
 import {

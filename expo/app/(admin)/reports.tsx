@@ -1,7 +1,7 @@
 // expo/app/(admin)/reports.tsx
 // Módulo de Reportes por Productor, Parcela y Lote con Exportación Excel (.xlsx)
 // Incluye matriz Pretest/Postest para la investigación de tesis - Andarapa
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Lucide Icons
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Lucide Icons
 //
 import React, { useMemo, useState } from 'react';
 import {

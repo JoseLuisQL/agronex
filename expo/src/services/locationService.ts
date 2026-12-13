@@ -1,6 +1,6 @@
 // expo/src/services/locationService.ts
 // Servicio de Geolocalización GPS y Catastro Satelital WGS84
-// Andean Botanical Precision • Cero Emojis • Cero Em-Dashes
+// Andean Clarity System • Cero Emojis • Cero Em-Dashes
 // Enforzamiento Altitudinal RN-04 (2,000 a 3,800 m s.n.m.) para el Valle de Andarapa
 
 import * as Location from 'expo-location';

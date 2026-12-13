@@ -11,9 +11,11 @@ import { describe, expect, it, mock } from 'bun:test';
 import React from 'react';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { reactNativeTestMock } from './helpers/reactNativeTestMock';
 
 // Mocks para el entorno headless de Bun
 mock.module('react-native', () => ({
+  ...reactNativeTestMock,
   Platform: {
     select: (obj: any) => obj?.web ?? obj?.default,
     OS: 'web',
@@ -386,7 +388,7 @@ describe('Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offl
 
   describe('6. Tokens de Diseño y Soporte de Temas Claro/Oscuro (VAL-CROSS-003)', () => {
     it('garantiza que los colores primarios botánicos y de fondo existen en modo claro', () => {
-      expect(lightColors.primary).toBe('#1F6B43');
+      expect(lightColors.primary).toBe('#1E5B3B');
       expect(lightColors.background).toBeDefined();
       expect(lightColors.surface).toBeDefined();
       expect(lightColors.danger).toBeDefined();
@@ -402,10 +404,10 @@ describe('Bandeja de Sincronización Offline y Cola Outbox (app/(productor)/offl
     });
 
     it('utiliza radios de curvatura consistentes de tokens.ts', () => {
-      expect(Radius.xs).toBe(4);
-      expect(Radius.sm).toBe(8);
-      expect(Radius.md).toBe(12);
-      expect(Radius.lg).toBe(16);
+      expect(Radius.xs).toBe(6);
+      expect(Radius.sm).toBe(10);
+      expect(Radius.md).toBe(14);
+      expect(Radius.lg).toBe(18);
       expect(Radius.pill).toBe(9999);
     });
 

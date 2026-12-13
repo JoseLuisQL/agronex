@@ -1,5 +1,5 @@
 // expo/app/(productor)/offline-queue.tsx
-// Centro de Sincronización Offline y Cola Outbox - AGRONEX OS (Andean Botanical Precision)
+// Centro de Sincronización Offline y Cola Outbox - AGRONEX OS (Andean Clarity System)
 // Diseñado para agricultores en Andarapa: estética minimalista con divisores de 1px,
 // simetría estricta móvil/escritorio, pestañas proporcionadas (Pendientes, Rechazados, Evidencias),
 // reintento y descarte de registros, cero emojis, cero em-dashes, cero colores hardcodeados.
@@ -32,6 +32,9 @@ import {
   Text,
   TourTarget,
   CalendarDatePicker,
+  IconPlate,
+  LaborPictogram,
+  SyncStatusPill,
 } from '../../src/components/ui';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
 import { getLaborIcon } from '../../src/utils/labors';
@@ -446,20 +449,20 @@ export default function OfflineQueueScreen() {
   }> = [
     {
       key: 'pending',
-      label: 'Pendientes',
+      label: 'Por enviar',
       count: pendingCount,
       icon: 'clock',
     },
     {
       key: 'rejected',
-      label: 'Rechazados',
+      label: 'Revisar',
       count: rejectedCount,
       icon: 'alert-circle',
       alert: rejectedCount > 0,
     },
     {
       key: 'uploads',
-      label: 'Evidencias',
+      label: 'Fotos',
       count: totalUploadsCount,
       icon: 'camera',
     },
@@ -469,11 +472,11 @@ export default function OfflineQueueScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {/* 1. Cabecera Unificada */}
       <Header
-        title="Sincronización"
+        title="Enviar trabajos"
         subtitle={
           pendingCount === 0
-            ? `Cola al día • ${isOnline ? 'En línea' : 'Sin señal'}`
-            : `${pendingCount} registro(s) por enviar`
+            ? `Todo enviado • ${isOnline ? 'Hay señal' : 'Sin señal'}`
+            : `${pendingCount} por enviar`
         }
         showBack
         showHelpTour={true}
@@ -515,7 +518,7 @@ export default function OfflineQueueScreen() {
                       style={[styles.telemetryTitleText, { color: colors.text }]}
                       numberOfLines={1}
                     >
-                      {isOnline ? 'Dispositivo Conectado a la Red' : 'Modo Sin Cobertura (Offline)'}
+                      {isOnline ? 'Hay señal' : 'No hay señal'}
                     </Text>
                     <Text
                       variant="caption"
@@ -523,8 +526,8 @@ export default function OfflineQueueScreen() {
                       numberOfLines={1}
                     >
                       {isOnline
-                        ? 'Enlace activo con el servidor central.'
-                        : 'Tus registros se guardan en el celular y se envían al volver la señal.'}
+                        ? 'Puedes enviar tus trabajos ahora.'
+                        : 'Tus trabajos están guardados en este teléfono. Se enviarán cuando vuelva la señal.'}
                     </Text>
                   </View>
                 </View>
@@ -539,12 +542,12 @@ export default function OfflineQueueScreen() {
                     <Button
                       variant="primary"
                       size="sm"
-                      title={isSyncing ? 'Sincronizando...' : 'Sincronizar Ahora'}
+                      title={isSyncing ? 'Enviando...' : 'Enviar ahora'}
                       iconName="sync"
                       loading={isSyncing}
                       disabled={isSyncing}
                       onPress={handleManualSync}
-                      accessibilityLabel="Sincronizar acciones pendientes con el servidor"
+                      accessibilityLabel="Enviar trabajos guardados al servidor"
                     />
                   </View>
                 ) : (
@@ -708,12 +711,12 @@ export default function OfflineQueueScreen() {
                       style={[styles.cardSectionTitle, { color: colors.text }]}
                       numberOfLines={1}
                     >
-                      Trabajos en Cola de Envío
+                      Trabajos guardados
                     </Text>
                   </View>
                   <Badge
                     variant={pendingCount === 0 ? 'online' : 'syncing'}
-                    label={pendingCount === 0 ? 'Cola al día' : `${pendingCount} en cola`}
+                    label={pendingCount === 0 ? 'Todo enviado' : `${pendingCount} por enviar`}
                     size="sm"
                   />
                 </View>
@@ -722,8 +725,8 @@ export default function OfflineQueueScreen() {
                   <EmptyState
                     compact={!isDesktop}
                     icon="check-circle"
-                    title="Bandeja de Salida Limpia"
-                    description="Todas las labores, parcelas y lotes han sido recibidos y respaldados en el servidor central."
+                    title="Todo enviado"
+                    description="No tienes trabajos esperando. Cuando anotes uno sin señal, aparecerá aquí."
                   />
                 ) : (
                   <View style={styles.queueList}>
@@ -743,20 +746,16 @@ export default function OfflineQueueScreen() {
                         >
                           <View style={styles.queueItemTop}>
                             <View style={styles.queueItemIdentity}>
-                              <View
-                                style={[
-                                  styles.queueIconBox,
-                                  {
-                                    backgroundColor: colors.primarySoft,
-                                  },
-                                ]}
-                              >
-                                <Icon
-                                  name={getActionSemanticIcon(item)}
-                                  size={16}
-                                  color={colors.primary}
+                              {item.type === 'ACTIVITY_CREATE' ? (
+                                <LaborPictogram type={item.payload.type} size="sm" bordered={false} />
+                              ) : (
+                                <IconPlate
+                                  iconName={getActionSemanticIcon(item)}
+                                  tone="primary"
+                                  size="sm"
+                                  bordered={false}
                                 />
-                              </View>
+                              )}
                               <View style={styles.queueTitleBox}>
                                 <Text
                                   variant="body"
@@ -775,10 +774,10 @@ export default function OfflineQueueScreen() {
                               </View>
                             </View>
 
-                            <Badge
-                              variant="syncing"
-                              label="Pendiente"
-                              size="sm"
+                            <SyncStatusPill
+                              compact
+                              state={isOnline ? 'pending' : 'local'}
+                              label={isOnline ? 'Por enviar' : 'En el teléfono'}
                             />
                           </View>
 

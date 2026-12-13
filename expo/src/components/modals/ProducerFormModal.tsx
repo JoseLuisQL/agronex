@@ -1,7 +1,7 @@
 // expo/src/components/modals/ProducerFormModal.tsx
 // Modal Profesional de Alta y Edición de Productores en el Padrón Oficial de Andarapa
 // Refactorizado con primitivas FormModal, Form, FormRow, FormSection, SegmentedControl y validación onBlur/onSubmit
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Lucide Icons
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Lucide Icons
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';

@@ -392,17 +392,17 @@ describe('Catastro de Parcelas y Validación Altitudinal (app/(admin)/parcels.ts
 
   describe('Tokens y Soporte Dual Light/Dark (VAL-CROSS-003)', () => {
     it('posee tokens de color de alto contraste en modo claro', () => {
-      expect(lightColors.background).toBe('#F8FAF8');
+      expect(lightColors.background).toBe('#F5F7F4');
       expect(lightColors.surface).toBe('#FFFFFF');
-      expect(lightColors.text).toBe('#141A15');
-      expect(lightColors.primary).toBe('#1F6B43');
+      expect(lightColors.text).toBe('#15201A');
+      expect(lightColors.primary).toBe('#1E5B3B');
     });
 
     it('posee tokens de color de alto contraste en modo oscuro', () => {
-      expect(darkColors.background).toBe('#0C100D');
-      expect(darkColors.surface).toBe('#141A15');
-      expect(darkColors.text).toBe('#F8FAF8');
-      expect(darkColors.primary).toBe('#1F6B43');
+      expect(darkColors.background).toBe('#0E1411');
+      expect(darkColors.surface).toBe('#151D18');
+      expect(darkColors.text).toBe('#E8EDE9');
+      expect(darkColors.primary).toBe('#6CC394');
     });
   });
 });

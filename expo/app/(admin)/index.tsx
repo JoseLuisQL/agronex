@@ -1,5 +1,5 @@
 // expo/app/(admin)/index.tsx
-// Consola Ejecutiva Territorial & Auditoría Cooperativa - AGRONEX OS (Andean Botanical Precision)
+// Consola Ejecutiva Territorial & Auditoría Cooperativa - AGRONEX OS (Andean Clarity System)
 // Vista Ejecutiva Responsiva para Escritorio (Desktop max-w-7xl) y Dispositivos Móviles
 // REGLAS: Cero emojis. Cero em-dashes ni en-dashes. Iconografía vectorial unificada (Lucide).
 // Datos 100% reales conectados al Snapshot y Contratos de AGRONEX.
@@ -31,6 +31,8 @@ import {
   Header,
   TourTarget,
   CalligraphRNText as Text,
+  IconPlate,
+  LaborPictogram,
 } from '../../src/components/ui';
 import { WeatherCard } from '../../src/components/WeatherCard';
 import { UserAvatar } from '../../src/components/UserAvatar';
@@ -118,7 +120,7 @@ const getLaborTagMeta = (type: ActivityType | string, colors: ThemeColors): Labo
     case 'CLASIFICACION':
       return {
         title: 'Clasificación',
-        iconName: 'package',
+        iconName: 'list_filter',
         color: colors.harvest,
         bgColor: colors.harvestSoft,
         borderColor: colors.harvest,
@@ -228,6 +230,11 @@ const formatAuditTimestamp = (dateStr?: string, createdAt?: string) => {
   }
 };
 
+const humanizeEnumLabel = (value?: string | null): string | null => {
+  if (!value) return null;
+  return value.toLowerCase().replace(/_/g, ' ');
+};
+
 /**
  * Resumen agronómico específico según el tipo de labor
  */
@@ -238,8 +245,8 @@ const renderSpecificLaborSummary = (act: Activity) => {
   switch (act.type) {
     case 'PREPARACION_TERRENO': {
       const prep = spec as PreparacionTerrenoData;
-      const work = prep.workType ? `Trabajo ${prep.workType.toLowerCase()}` : null;
-      const method = prep.method ? `Método ${prep.method.toLowerCase()}` : null;
+      const work = prep.workType ? `Trabajo ${humanizeEnumLabel(prep.workType)}` : null;
+      const method = prep.method ? `Método ${humanizeEnumLabel(prep.method)}` : null;
       const depth = prep.depthCm ? `${prep.depthCm} cm` : null;
       return [work, method, depth].filter(Boolean).join(' - ');
     }
@@ -247,17 +254,17 @@ const renderSpecificLaborSummary = (act: Activity) => {
       const siembra = spec as SiembraData;
       const plants = siembra.plantsCount ? `${siembra.plantsCount} plantas` : null;
       const variety = siembra.variety ? `Variedad ${siembra.variety}` : null;
-      return [plants, variety, siembra.plantingMethod].filter(Boolean).join(' - ');
+      return [plants, variety, humanizeEnumLabel(siembra.plantingMethod)].filter(Boolean).join(' - ');
     }
     case 'DESHIERBO': {
       const deshierbo = spec as DeshierboData;
-      const method = deshierbo.method ? `Método ${deshierbo.method.toLowerCase()}` : null;
-      const area = deshierbo.areaWorkedM2 ? `${deshierbo.areaWorkedM2} m2` : null;
+      const method = deshierbo.method ? `Método ${humanizeEnumLabel(deshierbo.method)}` : null;
+      const area = deshierbo.areaWorkedM2 ? `${deshierbo.areaWorkedM2} m²` : null;
       return [method, area, deshierbo.herbicideName].filter(Boolean).join(' - ');
     }
     case 'MANTENIMIENTO_CULTIVO': {
       const mantenimiento = spec as MantenimientoCultivoData;
-      const type = mantenimiento.maintenanceType ? mantenimiento.maintenanceType.toLowerCase() : null;
+      const type = humanizeEnumLabel(mantenimiento.maintenanceType);
       const trees = mantenimiento.affectedTrees ? `${mantenimiento.affectedTrees} árboles` : null;
       return [type, trees].filter(Boolean).join(' - ');
     }
@@ -287,20 +294,20 @@ const renderSpecificLaborSummary = (act: Activity) => {
     case 'RIEGO': {
       const riego = spec as RiegoData;
       const dur = riego.durationHours ? `${riego.durationHours} h` : null;
-      const vol = riego.volumeM3 ? `${riego.volumeM3} m3` : null;
-      const metodo = riego.method ? `Sistema ${riego.method}` : null;
+      const vol = riego.volumeM3 ? `${riego.volumeM3} m³` : null;
+      const metodo = riego.method ? `Sistema ${humanizeEnumLabel(riego.method)}` : null;
       return [metodo, dur, vol].filter(Boolean).join(' - ');
     }
     case 'FERTILIZACION': {
       const fert = spec as FertilizacionData;
       const name = fert.fertilizerName;
       const dose = fert.doseKg ? `${fert.doseKg} kg` : null;
-      const method = fert.applicationMethod ? fert.applicationMethod : null;
+      const method = fert.applicationMethod ? `Método ${humanizeEnumLabel(fert.applicationMethod)}` : null;
       return [name, dose, method].filter(Boolean).join(' - ');
     }
     case 'PODA': {
       const poda = spec as PodaData;
-      return poda.pruningType ? `Poda ${poda.pruningType}` : null;
+      return poda.pruningType ? `Poda ${humanizeEnumLabel(poda.pruningType)}` : null;
     }
     case 'SANIDAD': {
       const sanidad = spec as SanidadData;
@@ -409,7 +416,7 @@ export default function AdminDashboard() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const { isDesktop, isTablet } = useResponsive();
-  const { user, snapshot, systemMode, isOnline, syncNow, isSyncing, dispatch, isLoadingSession, logout } = useApp();
+  const { user, snapshot, systemMode, isOnline, syncNow, isSyncing, dispatch, isLoadingSession, logout, outbox } = useApp();
   const { activeBranch, activeBranchBadge } = useBranches();
   const toast = useToast();
 
@@ -530,6 +537,50 @@ export default function AdminDashboard() {
     });
     return sorted.slice(0, 3);
   }, [activities]);
+
+  // Serie operativa real de los últimos 7 días para el gráfico de labores
+  const weeklyActivitySeries = useMemo(() => {
+    const days: Array<{ key: string; label: string; count: number }> = [];
+    const now = new Date();
+
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const label = d.toLocaleDateString('es-PE', { weekday: 'short' }).replace('.', '').slice(0, 2);
+      const count = activities.filter((act) => {
+        const rawDate = act.date || act.createdAt || '';
+        return !act.deletedAt && rawDate.startsWith(key);
+      }).length;
+      days.push({ key, label, count });
+    }
+
+    const maxCount = Math.max(1, ...days.map((day) => day.count));
+    return { days, maxCount, total: days.reduce((sum, day) => sum + day.count, 0) };
+  }, [activities]);
+
+  // Indicadores de revisión técnica y salud operativa calculados desde el Snapshot real
+  const operationalHealth = useMemo(() => {
+    const pendingEvidenceAudit = evidences.filter((evidence) => !evidence.auditStatus).length;
+    const approvedEvidence = evidences.filter((evidence) => evidence.auditStatus === 'APROBADO').length;
+    const uploadedEvidence = evidences.filter(
+      (evidence) => evidence.uploadStatus === 'UPLOADED' || Boolean(evidence.remoteUrl)
+    ).length;
+    const lowDryMatterHarvests = activities.filter((act) => {
+      if (act.type !== 'COSECHA' || act.deletedAt) return false;
+      const dryMatter = Number((act.specificData as CosechaData | undefined)?.dryMatterPercentage);
+      return Number.isFinite(dryMatter) && dryMatter > 0 && dryMatter < 21.5;
+    }).length;
+
+    return {
+      pendingEvidenceAudit,
+      approvedEvidence,
+      uploadedEvidence,
+      totalEvidence: evidences.length,
+      lowDryMatterHarvests,
+      pendingOutbox: outbox.length,
+      alertCount: pendingEvidenceAudit + lowDryMatterHarvests + outbox.length,
+    };
+  }, [activities, evidences, outbox.length]);
 
   // Apertura de modal para inspección de evidencias de campo
   const handleOpenAuditModal = (evidenceItem?: Evidence, fallbackLotId?: string, fallbackLotCode?: string) => {
@@ -657,14 +708,7 @@ export default function AdminDashboard() {
                   <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
                     PRODUCTORES
                   </Text>
-                  <View
-                    style={[
-                      styles.kpiIconWrapper,
-                      { backgroundColor: colors.primarySoft },
-                    ]}
-                  >
-                    <Icon name="productor" size={16} color={colors.primary} />
-                  </View>
+                  <IconPlate iconName="productor" tone="primary" size="sm" bordered={false} />
                 </View>
                 <Text style={[styles.kpiValuePrimary, { color: colors.primary }]} numberOfLines={1}>
                   {metrics.totalProd}
@@ -693,14 +737,7 @@ export default function AdminDashboard() {
                   <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
                     PARCELAS
                   </Text>
-                  <View
-                    style={[
-                      styles.kpiIconWrapper,
-                      { backgroundColor: colors.primarySoft },
-                    ]}
-                  >
-                    <Icon name="parcela" size={16} color={colors.primary} />
-                  </View>
+                  <IconPlate iconName="parcela" tone="primary" size="sm" bordered={false} />
                 </View>
                 <Text style={[styles.kpiValue, { color: colors.text }]} numberOfLines={1}>
                   {metrics.totalParcels}
@@ -729,14 +766,7 @@ export default function AdminDashboard() {
                   <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
                     ÁRBOLES HASS
                   </Text>
-                  <View
-                    style={[
-                      styles.kpiIconWrapper,
-                      { backgroundColor: colors.primarySoft },
-                    ]}
-                  >
-                    <Icon name="arbol" size={16} color={colors.primary} />
-                  </View>
+                  <IconPlate iconName="arbol" tone="primary" size="sm" bordered={false} />
                 </View>
                 <Text style={[styles.kpiValuePrimary, { color: colors.primary }]} numberOfLines={1}>
                   {metrics.totalTrees.toLocaleString()}
@@ -761,14 +791,7 @@ export default function AdminDashboard() {
                   <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
                     MATERIA SECA
                   </Text>
-                  <View
-                    style={[
-                      styles.kpiIconWrapper,
-                      { backgroundColor: colors.harvestSoft },
-                    ]}
-                  >
-                    <Icon name="harvest" size={16} color={colors.harvest} />
-                  </View>
+                  <IconPlate iconName="harvest" tone="harvest" size="sm" bordered={false} />
                 </View>
                 <View style={styles.kpiValueRow}>
                   <Text style={[styles.kpiValue, { color: colors.harvest }]} numberOfLines={1}>
@@ -782,7 +805,141 @@ export default function AdminDashboard() {
             </View>
           </TourTarget>
 
-          {/* 3. CUERPO PRINCIPAL: 2 COLUMNAS EQUILIBRADAS EN ESCRITORIO */}
+          {/* 3. Analítica Operativa: ritmo semanal y alertas de revisión técnica */}
+          <View style={[styles.analyticsRow, isDesktop && styles.analyticsRowDesktop]}>
+            <View
+              style={[
+                styles.card,
+                styles.analyticsChartCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <View style={styles.cardHeaderRow}>
+                <View style={styles.flexRow}>
+                  <IconPlate iconName="stats" tone="primary" size="sm" bordered={false} />
+                  <View style={styles.analyticsTitleCol}>
+                    <Text style={[styles.cardTitle, { color: colors.text }]}>
+                      Labores de la semana
+                    </Text>
+                    <Text style={[styles.cardSubCaption, { color: colors.textMuted }]}>
+                      Registro operativo real por día
+                    </Text>
+                  </View>
+                </View>
+                <Badge variant="brand" size="sm" label={`${weeklyActivitySeries.total} labores`} />
+              </View>
+
+              <View style={styles.weeklyChartRow} accessibilityLabel="Gráfico de labores de los últimos siete días">
+                {weeklyActivitySeries.days.map((day) => {
+                  const height = day.count === 0 ? 5 : Math.max(14, (day.count / weeklyActivitySeries.maxCount) * 88);
+                  return (
+                    <View key={day.key} style={styles.weeklyChartItem}>
+                      <Text style={[styles.weeklyChartCount, { color: day.count > 0 ? colors.text : colors.textMuted }]}>
+                        {day.count}
+                      </Text>
+                      <View style={[styles.weeklyChartTrack, { backgroundColor: colors.surfaceSubtle }]}>
+                        <View
+                          style={[
+                            styles.weeklyChartFill,
+                            {
+                              height,
+                              backgroundColor: day.count > 0 ? colors.primary : colors.borderStrong,
+                            },
+                          ]}
+                        />
+                      </View>
+                      <Text style={[styles.weeklyChartLabel, { color: colors.textMuted }]}>
+                        {day.label}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View
+              style={[
+                styles.card,
+                styles.analyticsAlertsCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: operationalHealth.alertCount > 0 ? colors.warningBorder : colors.border,
+                },
+              ]}
+            >
+              <View style={styles.cardHeaderRow}>
+                <View style={styles.flexRow}>
+                  <IconPlate
+                    iconName={operationalHealth.alertCount > 0 ? 'alert_triangle' : 'check_circle'}
+                    tone={operationalHealth.alertCount > 0 ? 'warning' : 'success'}
+                    size="sm"
+                    bordered={false}
+                  />
+                  <View style={styles.analyticsTitleCol}>
+                    <Text style={[styles.cardTitle, { color: colors.text }]}>
+                      Revisión técnica
+                    </Text>
+                    <Text style={[styles.cardSubCaption, { color: colors.textMuted }]}>
+                      Alertas operativas prioritarias
+                    </Text>
+                  </View>
+                </View>
+                <Badge
+                  variant={operationalHealth.alertCount > 0 ? 'warning' : 'success'}
+                  size="sm"
+                  label={operationalHealth.alertCount > 0 ? `${operationalHealth.alertCount} pendientes` : 'Al día'}
+                />
+              </View>
+
+              <View style={styles.alertRowsWrap}>
+                {operationalHealth.pendingEvidenceAudit > 0 ? (
+                  <View style={[styles.alertRow, { backgroundColor: colors.warningSoft }]}>
+                    <Icon name="camera" size={17} color={colors.warning} />
+                    <Text style={[styles.alertRowText, { color: colors.text }]}>
+                      {operationalHealth.pendingEvidenceAudit === 1
+                        ? '1 evidencia espera auditoría técnica'
+                        : `${operationalHealth.pendingEvidenceAudit} evidencias esperan auditoría técnica`}
+                    </Text>
+                  </View>
+                ) : null}
+                {operationalHealth.lowDryMatterHarvests > 0 ? (
+                  <View style={[styles.alertRow, { backgroundColor: colors.dangerSoft }]}>
+                    <Icon name="harvest" size={17} color={colors.danger} />
+                    <Text style={[styles.alertRowText, { color: colors.text }]}>
+                      {operationalHealth.lowDryMatterHarvests} cosecha(s) bajo 21.5% de materia seca
+                    </Text>
+                  </View>
+                ) : null}
+                {operationalHealth.pendingOutbox > 0 ? (
+                  <View style={[styles.alertRow, { backgroundColor: colors.syncSoft }]}>
+                    <Icon name="sync" size={17} color={colors.sync} />
+                    <Text style={[styles.alertRowText, { color: colors.text }]}>
+                      {operationalHealth.pendingOutbox} acción(es) esperan sincronización
+                    </Text>
+                  </View>
+                ) : null}
+                {operationalHealth.alertCount === 0 ? (
+                  <View style={[styles.alertRow, { backgroundColor: colors.successSoft }]}>
+                    <Icon name="check_circle" size={17} color={colors.success} />
+                    <Text style={[styles.alertRowText, { color: colors.text }]}>
+                      No hay alertas críticas. La operación está al día.
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <View style={[styles.healthStrip, { borderTopColor: colors.border }]}>
+                <Text style={[styles.healthStripText, { color: colors.textMuted }]}>
+                  Evidencias subidas {operationalHealth.uploadedEvidence}/{operationalHealth.totalEvidence} · aprobadas {operationalHealth.approvedEvidence}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* 4. CUERPO PRINCIPAL: 2 COLUMNAS EQUILIBRADAS EN ESCRITORIO */}
           <TourTarget id="admin-audit-section" padding={6} radius={16}>
             <View style={[styles.mainLayout, isDesktop && styles.mainLayoutDesktop]}>
 
@@ -968,32 +1125,25 @@ export default function AdminDashboard() {
                           ]}
                         >
                           <View style={styles.activityAuditHeader}>
-                            <View style={[styles.flexRow, { flex: 1, minWidth: 0 }]}>
-                              <View
-                                style={[
-                                  styles.laborTagBadge,
-                                  {
-                                    backgroundColor: tagMeta.bgColor,
-                                    borderColor: tagMeta.borderColor,
-                                  },
-                                ]}
-                              >
-                                <Icon
-                                  name={tagMeta.iconName}
-                                  size={11}
-                                  color={tagMeta.color}
-                                  style={{ marginRight: 4 }}
-                                />
-                                <Text style={[styles.laborTagText, { color: tagMeta.color }]}>
+                            <LaborPictogram type={act.type} size="sm" bordered={false} />
+                            <View style={styles.auditItemTextCol}>
+                              <View style={styles.auditItemTitleRow}>
+                                <Text style={[styles.auditItemTitle, { color: colors.text }]} numberOfLines={1}>
                                   {tagMeta.title}
                                 </Text>
+                                <Text
+                                  style={[styles.auditTimestampInline, { color: colors.textMuted }]}
+                                  numberOfLines={1}
+                                >
+                                  {lot?.code || 'LOTE-AND-001'} · {timestamp.datePart}
+                                </Text>
                               </View>
-
                               <Text
-                                style={[styles.auditTimestampInline, { color: colors.textMuted }]}
-                                numberOfLines={1}
+                                style={[styles.activityDescText, { color: colors.textSecondary }]}
+                                numberOfLines={2}
                               >
-                                {lot?.code || 'LOTE-AND-001'} · {timestamp.datePart}
+                                {specificSummary || act.description || tagMeta.title}
+                                {prod?.fullName ? ` · ${prod.fullName.split(' ').slice(0, 2).join(' ')}` : ''}
                               </Text>
                             </View>
 
@@ -1011,25 +1161,17 @@ export default function AdminDashboard() {
                                 accessibilityLabel={`Auditar evidencia de ${tagMeta.title}`}
                                 accessibilityRole="button"
                               >
-                                <Icon name="camera" size={12} color={colors.primary} style={{ marginRight: 4 }} />
+                                <Icon name="camera" size={15} color={colors.primary} style={{ marginRight: 5 }} />
                                 <Text style={[styles.auditEvidenceBtnText, { color: colors.primary }]}>
                                   Auditar
                                 </Text>
                               </Pressable>
                             ) : (
                               <View style={styles.auditStatusPlaceholder}>
-                                <Icon name="check" size={11} color={colors.primary} />
+                                <Icon name="check" size={16} color={colors.success} />
                               </View>
                             )}
                           </View>
-
-                          <Text
-                            style={[styles.activityDescText, { color: colors.textSecondary }]}
-                            numberOfLines={1}
-                          >
-                            {specificSummary || act.description || tagMeta.title}
-                            {prod?.fullName ? ` · ${prod.fullName.split(' ').slice(0, 2).join(' ')}` : ''}
-                          </Text>
                         </View>
                       );
                     })}
@@ -1159,7 +1301,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   syncActionButtonText: {
-    fontSize: 12,
+    fontSize: 14,
     fontFamily: Fonts.heading,
     fontWeight: '700',
   },
@@ -1235,8 +1377,9 @@ const styles = StyleSheet.create({
     minWidth: '47%',
     borderWidth: 1,
     borderRadius: Radius.md,
-    padding: 12,
-    gap: 2,
+    padding: Spacing.md,
+    gap: 4,
+    minHeight: 126,
   },
   kpiCardDesktop: {
     minWidth: 0,
@@ -1263,13 +1406,13 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   kpiValuePrimary: {
-    fontSize: 22,
+    fontSize: 32,
     fontFamily: Fonts.heading,
     fontWeight: '800',
     letterSpacing: -0.5,
   },
   kpiValue: {
-    fontSize: 22,
+    fontSize: 32,
     fontFamily: Fonts.heading,
     fontWeight: '800',
     letterSpacing: -0.5,
@@ -1280,8 +1423,95 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   kpiSubtext: {
-    fontSize: 11,
+    fontSize: 13,
     fontFamily: Fonts.body,
+  },
+
+  // Analítica operativa semanal y alertas
+  analyticsRow: {
+    width: '100%',
+    gap: Spacing.md,
+  },
+  analyticsRowDesktop: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: Spacing.lg,
+  },
+  analyticsChartCard: {
+    flex: 1.45,
+  },
+  analyticsAlertsCard: {
+    flex: 1,
+  },
+  analyticsTitleCol: {
+    marginLeft: Spacing.sm,
+    gap: 1,
+  },
+  weeklyChartRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: Spacing.xs,
+    minHeight: 132,
+    paddingTop: Spacing.sm,
+  },
+  weeklyChartItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+  },
+  weeklyChartCount: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  weeklyChartTrack: {
+    width: '100%',
+    maxWidth: 34,
+    height: 92,
+    borderRadius: Radius.sm,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  weeklyChartFill: {
+    width: '100%',
+    borderRadius: Radius.sm,
+  },
+  weeklyChartLabel: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    fontWeight: '600',
+    textTransform: 'capitalize',
+  },
+  alertRowsWrap: {
+    gap: Spacing.xs,
+  },
+  alertRow: {
+    minHeight: 44,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  alertRowText: {
+    flex: 1,
+    fontFamily: Fonts.body,
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 17,
+  },
+  healthStrip: {
+    borderTopWidth: 1,
+    paddingTop: Spacing.sm,
+    marginTop: Spacing.xs,
+  },
+  healthStripText: {
+    fontFamily: Fonts.body,
+    fontSize: 12,
+    fontWeight: '600',
   },
 
   // Layout Principal en 2 Columnas
@@ -1389,7 +1619,8 @@ const styles = StyleSheet.create({
   producerCompactRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 9,
+    paddingVertical: 11,
+    minHeight: 58,
     paddingHorizontal: 4,
     gap: Spacing.sm,
   },
@@ -1404,8 +1635,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   producerMetaText: {
-    fontSize: 10,
-    fontFamily: Fonts.mono,
+    fontSize: 12,
+    fontFamily: Fonts.body,
   },
 
   // Acciones en pie de tarjeta
@@ -1437,15 +1668,30 @@ const styles = StyleSheet.create({
     gap: 0,
   },
   activityAuditItem: {
-    paddingVertical: 9,
+    paddingVertical: 12,
     paddingHorizontal: 4,
-    gap: 4,
+    gap: 6,
   },
   activityAuditHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 6,
+    gap: Spacing.sm,
+  },
+  auditItemTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  auditItemTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 8,
+  },
+  auditItemTitle: {
+    fontSize: 14,
+    fontFamily: Fonts.heading,
+    fontWeight: '700',
+    flexShrink: 0,
   },
   laborTagBadge: {
     flexDirection: 'row',
@@ -1461,10 +1707,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   auditTimestampInline: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Fonts.mono,
     fontWeight: '600',
     marginLeft: 8,
+    flexShrink: 1,
   },
   auditTimestampBadge: {
     flexDirection: 'row',
@@ -1485,14 +1732,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    minHeight: 26,
+    paddingVertical: 8,
+    minHeight: 44,
     borderRadius: Radius.xs,
   },
   auditEvidenceBtnText: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: Fonts.heading,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   auditStatusPlaceholder: {
     flexDirection: 'row',
@@ -1509,9 +1756,9 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   activityDescText: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: Fonts.body,
-    lineHeight: 16,
+    lineHeight: 18,
   },
   activityTelemetryText: {
     fontSize: 11,

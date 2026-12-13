@@ -1,7 +1,7 @@
 // expo/src/components/modals/OnboardingGuideModal.tsx
 // Sistema Profesional y Minimalista de Tour Guiado Multi-Módulo con Spotlight & Coachmark
 // Impulsado por @edwardloopez/react-native-coachmark + @floating-ui/react-native + SVG Spotlight Cutout
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Soporte Reduced Motion
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Soporte Reduced Motion
 // Cumple con VAL-ONBOARD-001 y persistencia en AsyncStorage (@agronex_onboarding_completed_{role})
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';

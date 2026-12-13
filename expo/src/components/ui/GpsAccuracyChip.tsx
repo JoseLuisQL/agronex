@@ -1,6 +1,6 @@
 // expo/src/components/ui/GpsAccuracyChip.tsx
 // Chip de Telemetría de Precisión Satelital GPS en Metros
-// Andean Botanical Precision • Cero Emojis • Cero Em-Dashes
+// Andean Clarity System • Cero Emojis • Cero Em-Dashes
 // Telemetría de Campo conforme a VAL-GPS-001
 
 import React from 'react';

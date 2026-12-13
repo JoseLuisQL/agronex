@@ -1,6 +1,6 @@
 // expo/src/utils/mediaUrl.ts
 // Resolucion Canonica de URLs de Medios y Evidencias Fotograficas
-// Andean Botanical Precision • Compatible con Web y Movil
+// Andean Clarity System • Compatible con Web y Movil
 
 import { getBaseApiUrl } from '../api/client';
 

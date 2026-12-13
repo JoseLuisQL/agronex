@@ -18,4 +18,4 @@ __pycache__/
 temp_*/
 *.tmp
 CLAUDE-SECURITY-*/
-
+dist-test/

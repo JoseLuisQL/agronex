@@ -1,6 +1,6 @@
 // expo/app/(admin)/_layout.tsx
 // Layout para el Módulo de Administrador Agrícola e Investigación (Andean Agritech Field OS)
-// Andean Botanical Precision - Cero emojis - Iconografía vectorial estricta
+// Andean Clarity System - Cero emojis - Iconografía vectorial estricta
 // Cumple con VAL-ADMIN-NAV-001 (barra inferior 64px, 5 destinos y panel Más) y simetría Desktop max-w-7xl
 
 import React, { useState, useEffect } from 'react';
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: '100%',
     width: '100%',
-    maxWidth: 1280, // max-w-7xl oficial de Andean Botanical Precision
+    maxWidth: 1280, // max-w-7xl oficial de Andean Clarity System
   },
   container: {
     flex: 1,

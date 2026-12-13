@@ -1,7 +1,7 @@
 // expo/src/utils/researchData.ts
 // Módulo de Investigación Científica: evaluaciones reales Pretest/Postest y SUS
 // Tesis Andarapa. RN-14: los datos faltantes no se convierten en respuestas.
-// Andean Botanical Precision: Cero emojis. Cero em-dashes. Tipado estricto.
+// Andean Clarity System: Cero emojis. Cero em-dashes. Tipado estricto.
 
 import type { Producer, ResearchAssessment } from '../../../packages/contracts/src';
 import { computePairedT, pairedTVerdict, type PairedTResult } from './statistics';

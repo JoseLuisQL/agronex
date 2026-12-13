@@ -1,6 +1,6 @@
 // expo/src/theme/icons.ts
 // AGRONEX Enterprise Agritech OS - Sistema Unificado de Iconografia Vectorial
-// Andean Botanical Precision - Lucide React Native - Trazo Constante 1.5 - Cero Emojis
+// Andean Clarity System - Lucide React Native - Trazo Constante 1.5 - Cero Emojis
 // Conforme a las reglas de diseno institucional y directivas de AGENTS.md
 
 import React, { forwardRef } from 'react';
@@ -114,6 +114,9 @@ import {
   type LucideIcon,
   type LucideProps,
 } from 'lucide-react-native';
+import Leaf from 'lucide-react-native/icons/leaf';
+import Tractor from 'lucide-react-native/icons/tractor';
+import SprayCan from 'lucide-react-native/icons/spray-can';
 import { IconSizes, type IconSizeKey } from './tokens';
 import { type ThemeColors, lightColors } from './colors';
 import { useTheme, defaultThemeValue, type ThemeContextValue } from './ThemeProvider';
@@ -159,6 +162,7 @@ export type AgronomicIconName =
   | 'arbol'
   | 'arbol_palto'
   | 'tree'
+  | 'shrub'
   | 'palta'
   | 'palta_fruto'
   | 'fruit'
@@ -413,21 +417,22 @@ export const SEMANTIC_ICON_MAP: Record<string, LucideIcon> = {
   sanidad: Bug,
   fitosanitario: Bug,
   'pest-control': Bug,
-  fertilizacion: Sprout,
+  fertilizacion: Leaf,
   fertilizer: Sprout,
   abono: Sprout,
-  agriculture: Sprout,
+  agriculture: Tractor,
   sprout: Sprout,
   eco: Sprout,
   postcosecha: Package,
   postharvest: Package,
   package: Package,
   'inventory-2': Package,
-  insumos: Boxes,
+  insumos: SprayCan,
   supplies: Boxes,
   arbol: Trees,
   arbol_palto: Trees,
   tree: Trees,
+  shrub: Leaf,
   palta: Apple,
   palta_fruto: Apple,
   fruit: Apple,
@@ -831,7 +836,7 @@ export interface IconProps extends Omit<LucideProps, 'size' | 'color' | 'strokeW
 }
 
 /**
- * Componente Unificado de Iconografia Vectorial de AGRONEX (Andean Botanical Precision)
+ * Componente Unificado de Iconografia Vectorial de AGRONEX (Andean Clarity System)
  *
  * Caracteristicas:
  * - Trazo uniforme constante de 1.5px (strokeWidth).

@@ -1,6 +1,6 @@
 // expo/src/components/modals/BranchManagementModal.tsx
 // Gestor Minimalista Multi-Sede / Sucursales - AGRONEX OS
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Cero Colores Hardcodeados
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Cero Colores Hardcodeados
 
 import React, { useState } from 'react';
 import {

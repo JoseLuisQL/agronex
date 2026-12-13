@@ -1,5 +1,5 @@
 // expo/src/components/ui/Header.tsx
-// Cabecera Unificada y Minimalista (Header) - Andean Botanical Precision (Enterprise Agritech OS)
+// Cabecera Unificada y Minimalista (Header) - Andean Clarity System (Enterprise Agritech OS)
 // Borde hairline inferior de 1px constante, adaptabilidad a móvil y escritorio (VAL-CROSS-001)
 // Cero emojis - Iconografía vectorial unificada (Lucide) - Ergonomía táctil de campo (WCAG 2.5.5)
 
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
     zIndex: 40,
   },
   topAppBar: {
-    height: 58,
+    height: 64,
     paddingHorizontal: Spacing.base,
     flexDirection: 'row',
     alignItems: 'center',
@@ -282,15 +282,15 @@ const styles = StyleSheet.create({
   },
   brandTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '700',
     lineHeight: 20,
     letterSpacing: -0.25,
   },
   brandSubtext: {
     fontFamily: Fonts.body,
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
     marginTop: 1,
   },
   trailingGroup: {
@@ -299,10 +299,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   themeToggleButton: {
-    width: 36,
-    height: 36,
-    minWidth: 36,
-    minHeight: 36,
+    width: 44,
+    height: 44,
+    minWidth: 44,
+    minHeight: 44,
     borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
@@ -311,10 +311,10 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
   iconButton: {
-    width: 36,
-    height: 36,
-    minWidth: 36,
-    minHeight: 36,
+    width: 44,
+    height: 44,
+    minWidth: 44,
+    minHeight: 44,
     borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',

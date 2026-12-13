@@ -1,6 +1,6 @@
 // expo/src/components/LotGpsMapCard.tsx
 // Visor Cartográfico Agronómico y Catastral GPS del Lote (Online Satelital + Offline Catastral)
-// Andean Botanical Precision - Minimalismo Puro - Cero Emojis - Cero Em-Dashes
+// Andean Clarity System - Minimalismo Puro - Cero Emojis - Cero Em-Dashes
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {

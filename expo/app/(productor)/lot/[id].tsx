@@ -1,6 +1,6 @@
 // expo/app/(productor)/lot/[id].tsx
 // Ficha Técnica y Pasaporte QR del Productor - Palto Hass Andarapa
-// Andean Botanical Precision (Impeccable Distill) - Cero Emojis - Cero Em-Dashes - Cero Datos Repetitivos
+// Andean Clarity System (Impeccable Distill) - Cero Emojis - Cero Em-Dashes - Cero Datos Repetitivos
 
 import React, { useState, useMemo } from 'react';
 import {
@@ -25,6 +25,8 @@ import {
   EmptyState,
   TourTarget,
   CalligraphRNText as Text,
+  IconPlate,
+  LaborPictogram,
 } from '../../../src/components/ui';
 import { LaborThumbnail } from '../../../src/components/LaborThumbnail';
 import { LotGpsMapCard } from '../../../src/components/LotGpsMapCard';
@@ -329,7 +331,7 @@ export default function LotDetailScreen() {
             >
               <QRCode
                 value={traceUrl}
-                size={84}
+                size={108}
                 color={colors.primaryDark}
                 backgroundColor={colors.onPrimary}
                 ecl="H"
@@ -603,11 +605,20 @@ export default function LotDetailScreen() {
               accessibilityRole="button"
               accessibilityLabel={`Filtrar por ${opt.label}`}
             >
-              <Icon
-                name={opt.icon}
-                size={12}
-                color={isSelected ? colors.primary : colors.textSecondary}
-              />
+              {opt.key === 'TODAS' ? (
+                <IconPlate
+                  iconName={opt.icon}
+                  tone={isSelected ? 'primary' : 'neutral'}
+                  size={28}
+                  bordered={false}
+                />
+              ) : (
+                <LaborPictogram
+                  type={opt.key}
+                  size={28}
+                  bordered={false}
+                />
+              )}
               <Text
                 style={[
                   styles.filterChipText,
@@ -664,7 +675,7 @@ export default function LotDetailScreen() {
                 <LaborThumbnail
                   photoUri={photoUri}
                   type={act.type}
-                  size={38}
+                  size={48}
                   borderRadius={Radius.sm}
                   style={{ marginRight: 10 }}
                 />
@@ -1153,7 +1164,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   primaryActionBtnText: {
-    fontSize: 11.5,
+    fontSize: 14,
     fontFamily: Fonts.heading,
     fontWeight: '700',
   },
@@ -1169,7 +1180,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   secondaryActionBtnText: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontFamily: Fonts.heading,
     fontWeight: '600',
   },
@@ -1215,7 +1226,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
-    minHeight: 32,
+    minHeight: 44,
     borderRadius: Radius.sm,
     borderWidth: 1,
     flexShrink: 0,
@@ -1238,7 +1249,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
-    minHeight: 30,
+    minHeight: 44,
     borderRadius: Radius.full,
     borderWidth: 1,
   },
@@ -1256,7 +1267,8 @@ const styles = StyleSheet.create({
   activityRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 9,
+    paddingVertical: 12,
+    minHeight: 72,
   },
   activityRowContent: {
     flex: 1,
@@ -1278,7 +1290,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   activityNameText: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: Fonts.heading,
     fontWeight: '700',
   },
@@ -1308,8 +1320,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   deleteActivityBtn: {
-    width: 26,
-    height: 26,
+    width: 44,
+    height: 44,
     borderRadius: Radius.xs,
     alignItems: 'center',
     justifyContent: 'center',

@@ -422,71 +422,83 @@ traceRouter.get('/:token/certificate', async (c) => {
   <meta charset="UTF-8">
   <title>Constancia de Trazabilidad - ${lotCodeHtml}</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 40px; color: #1C1B1F; background: #FFF; }
-    .header { border-bottom: 3px solid #00522B; padding-bottom: 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-start; }
-    .logo-title { font-size: 20px; font-weight: 900; color: #00522B; letter-spacing: 0.5px; margin: 0; }
-    .subtitle { font-size: 12px; color: #444746; margin-top: 4px; text-transform: uppercase; letter-spacing: 1px; }
-    .badge { background: #E8F5E9; color: #00522B; font-size: 11px; font-weight: 700; padding: 6px 12px; border-radius: 4px; border: 1px solid #C8E6C9; }
-    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
-    .meta-box { border: 1px solid #E0E2EC; border-radius: 6px; padding: 12px 16px; background: #FBFDF8; }
-    .meta-label { font-size: 10px; font-weight: 700; color: #72796F; text-transform: uppercase; margin-bottom: 4px; }
-    .meta-val { font-size: 14px; font-weight: 600; color: #1A1C19; }
-    .seal-box { background: #F0FBF4; border: 1px dashed #00522B; border-radius: 6px; padding: 16px; margin-top: 24px; text-align: center; }
-    .seal-title { font-size: 12px; font-weight: 800; color: #00522B; text-transform: uppercase; margin-bottom: 6px; }
-    .seal-hash { font-family: monospace; font-size: 11px; color: #2E6C45; word-break: break-all; }
-    .print-btn { background: #00522B; color: #FFF; border: none; padding: 10px 20px; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; margin-bottom: 20px; }
-    @media print { .print-btn { display: none; } body { margin: 0; } }
+    * { box-sizing: border-box; }
+    body { font-family: "Source Sans 3", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 40px 24px; color: #15201A; background: #F5F7F4; }
+    .document { max-width: 920px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E0E5DE; border-radius: 18px; padding: 32px; box-shadow: 0 18px 45px rgba(21, 32, 26, 0.08); }
+    .header { border-bottom: 1px solid #E0E5DE; padding-bottom: 20px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+    .brand-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .brand-mark { width: 38px; height: 38px; border-radius: 12px; background: #1E5B3B; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; }
+    .brand-name { font-size: 18px; font-weight: 900; letter-spacing: 0.8px; color: #164A2F; }
+    .logo-title { font-size: 28px; line-height: 1.15; font-weight: 800; color: #15201A; letter-spacing: -0.4px; margin: 0; }
+    .subtitle { font-size: 12px; color: #59665C; margin-top: 6px; text-transform: uppercase; letter-spacing: 0.9px; font-weight: 700; }
+    .badge { background: #E3EEE6; color: #1E5B3B; font-size: 11px; font-weight: 800; padding: 8px 12px; border-radius: 6px; border: 1px solid #C8DACD; white-space: nowrap; }
+    .meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+    .meta-box { border: 1px solid #E0E5DE; border-radius: 12px; padding: 14px 16px; background: #F9FAF8; min-height: 78px; }
+    .meta-label { font-size: 10px; font-weight: 800; color: #758077; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
+    .meta-val { font-size: 15px; line-height: 1.35; font-weight: 700; color: #15201A; }
+    .seal-box { background: #E3EEE6; border: 1px solid #9FBCA8; border-radius: 14px; padding: 18px; margin-top: 24px; text-align: center; }
+    .seal-title { font-size: 12px; font-weight: 900; color: #1E5B3B; text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 8px; }
+    .seal-hash { font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; color: #405047; word-break: break-all; }
+    .print-bar { max-width: 920px; margin: 0 auto 20px; display: flex; justify-content: flex-end; }
+    .print-btn { background: #1E5B3B; color: #FFFFFF; border: none; min-height: 48px; padding: 0 22px; border-radius: 10px; font-size: 14px; font-weight: 800; cursor: pointer; box-shadow: 0 8px 20px rgba(30, 91, 59, 0.18); }
+    .print-btn:hover { background: #164A2F; }
+    .print-btn:focus-visible { outline: 3px solid #78A98D; outline-offset: 3px; }
+    @media (max-width: 680px) { body { padding: 20px 12px; } .document { padding: 22px 16px; border-radius: 14px; } .header { flex-direction: column; } .meta-grid { grid-template-columns: 1fr; } .logo-title { font-size: 24px; } }
+    @media print { .print-bar { display: none; } body { margin: 0; padding: 0; background: #FFFFFF; } .document { border: none; border-radius: 0; box-shadow: none; max-width: none; padding: 0; } }
   </style>
 </head>
 <body>
-  <button class="print-btn" onclick="window.print()">Imprimir o Guardar como PDF</button>
+  <div class="print-bar"><button class="print-btn" onclick="window.print()">Imprimir o Guardar como PDF</button></div>
+  <main class="document">
   <div class="header">
     <div>
-      <h1 class="logo-title">AGRONEX TRACE • CONSTANCIA DE TRAZABILIDAD</h1>
+      <div class="brand-row"><span class="brand-mark">A</span><span class="brand-name">AGRONEX TRACE</span></div>
+      <h1 class="logo-title">Constancia de trazabilidad</h1>
       <div class="subtitle">Distrito de Andarapa, Andahuaylas, Apurímac • Perú</div>
-      <div style="font-size: 11px; color: #555; margin-top: 4px;">Pasaporte operativo de Palto Hass basado en registros sincronizados</div>
+      <div style="font-size: 11px; color: #555; margin-top: 4px;">Constancia operativa de palto Hass basada en registros sincronizados</div>
     </div>
     <div class="badge">TRAZABILIDAD REGISTRADA</div>
   </div>
 
   <div class="meta-grid">
     <div class="meta-box">
-      <div class="meta-label">Identificador de Lote Inmutable</div>
+      <div class="meta-label">Identificador de lote inmutable</div>
       <div class="meta-val">${lotCodeHtml}</div>
     </div>
     <div class="meta-box">
-      <div class="meta-label">Variedad & Portainjerto</div>
+      <div class="meta-label">Variedad y portainjerto</div>
       <div class="meta-val">${varietyText}</div>
     </div>
     <div class="meta-box">
-      <div class="meta-label">Titular de Manejo Agronómico</div>
+      <div class="meta-label">Titular de manejo agronómico</div>
       <div class="meta-val">${escapeHtml(producerPublicText)}</div>
     </div>
     <div class="meta-box">
-      <div class="meta-label">Ubicación & Microclima (RN-04)</div>
+      <div class="meta-label">Ubicación y microclima (RN-04)</div>
       <div class="meta-val">${locationText}</div>
     </div>
     <div class="meta-box">
-      <div class="meta-label">Materia Seca Registrada (RN-03)</div>
+      <div class="meta-label">Materia seca registrada (RN-03)</div>
       <div class="meta-val">${dryMatterText}</div>
     </div>
     <div class="meta-box">
-      <div class="meta-label">Producción Registrada</div>
+      <div class="meta-label">Producción registrada</div>
       <div class="meta-val">${harvestText}</div>
     </div>
     <div class="meta-box">
-      <div class="meta-label">Superficie & Densidad</div>
+      <div class="meta-label">Superficie y densidad</div>
       <div class="meta-val">${areaText} • ${treeText}</div>
     </div>
   </div>
 
   <div class="seal-box">
-    <div class="seal-title">Identificador Público Permanente del Pasaporte QR</div>
+    <div class="seal-title">Identificador público permanente del pasaporte QR</div>
     <div class="seal-hash">UUID V4: ${escapeHtml(token)}</div>
     <div style="font-size: 11px; color: #444; margin-top: 6px;">
       Emitido el ${new Date().toLocaleDateString('es-PE')} • Documento operativo de trazabilidad; no reemplaza certificaciones oficiales
     </div>
   </div>
+  </main>
 </body>
 </html>`;
 

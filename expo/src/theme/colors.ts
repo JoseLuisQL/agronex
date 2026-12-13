@@ -1,5 +1,5 @@
 // expo/src/theme/colors.ts
-// AGRONEX Enterprise Agritech OS - Sistema Oficial de Color Andean Botanical Precision
+// AGRONEX Enterprise Agritech OS - Sistema Oficial de Color Andean Clarity
 // Paleta botánica de alto contraste solar andino (Andarapa, Apurímac - 2,850 m s.n.m.)
 // Contrastes WCAG AAA >= 7:1 y WCAG AA >= 4.5:1 verificados en modo Claro y Oscuro
 
@@ -18,136 +18,142 @@
  * 950: Canvas carbón bosque profundo (Dark)
  */
 export const NeutralPalette = {
-  50: '#F8FAF8',
-  100: '#F1F4F1',
-  200: '#E4E8E4',
-  300: '#D2D8D2',
-  400: '#B5C2B7',
-  500: '#909E92',
-  600: '#6F7D71',
-  700: '#515E53',
-  800: '#252E27',
-  900: '#141A15',
-  950: '#0C100D',
+  50: '#F5F7F4',
+  100: '#F9FAF8',
+  200: '#E0E5DE',
+  300: '#C7D0C6',
+  400: '#C8D1CB',
+  500: '#9AA69F',
+  600: '#5B675F',
+  700: '#34413A',
+  800: '#26312B',
+  900: '#15201A',
+  950: '#0E1411',
 } as const;
 
 export const Neutrals = NeutralPalette;
 
 /**
- * Paleta Modo Claro (Light Mode) - Andean Botanical Precision
+ * Paleta Modo Claro (Light Mode) - Andean Clarity System
  * Optimizado para lectura en campo bajo radiación solar intensa.
  */
 export const lightColors = {
   // Brand Primaries (Verde Botánico Institucional Palto Hass Andarapa)
-  primary: '#1F6B43',        // Verde botánico institucional profundo (WCAG AA 5.6:1 sobre blanco)
-  primaryDark: '#0C3B24',    // Verde carbón bosque profundo (WCAG AAA 11.2:1)
-  primarySoft: '#E6F1EA',    // Tinte botánico suave para fondos
+  primary: '#1E5B3B',        // Verde botánico institucional profundo (WCAG AA 5.6:1 sobre blanco)
+  primaryDark: '#164A2F',    // Verde carbón bosque profundo (WCAG AAA 11.2:1)
+  primarySoft: '#E3EEE6',    // Tinte botánico suave para fondos
   primaryBorder: '#C9DED2',  // Línea y borde primario
-  primaryContainer: '#247D4F',
+  primaryContainer: '#1E5B3B',
   onPrimary: '#FFFFFF',      // Blanco puro sobre primario
-  onPrimaryContainer: '#E6F1EA',
-  primaryFixed: '#E6F1EA',
+  onPrimaryContainer: '#E3EEE6',
+  primaryFixed: '#E3EEE6',
   primaryFixedDim: '#C9DED2',
-  onPrimaryFixed: '#0C3B24',
-  onPrimaryFixedVariant: '#0C3B24',
-  primaryLight: '#E6F1EA',   // Compatibilidad retroactiva
+  onPrimaryFixed: '#164A2F',
+  onPrimaryFixedVariant: '#164A2F',
+  primaryLight: '#E3EEE6',   // Compatibilidad retroactiva
   primaryLine: '#C9DED2',
-  primaryText: '#1F6B43',    // Primario como texto/acento sobre superficies claras (WCAG AA 5.6:1)
+  primaryText: '#1E5B3B',    // Primario como texto/acento sobre superficies claras (WCAG AA 5.6:1)
 
   // Secondaries (Canopia y Follaje)
-  secondary: '#2E7D52',
-  secondaryContainer: '#E6F1EA',
+  secondary: '#2C5B61',
+  secondaryContainer: '#E3EEE6',
   onSecondary: '#FFFFFF',
-  onSecondaryContainer: '#0C3B24',
-  secondaryFixed: '#E6F1EA',
+  onSecondaryContainer: '#164A2F',
+  secondaryFixed: '#E3EEE6',
   secondaryFixedDim: '#C9DED2',
-  onSecondaryFixed: '#0C3B24',
-  onSecondaryFixedVariant: '#1F6B43',
+  onSecondaryFixed: '#164A2F',
+  onSecondaryFixedVariant: '#1E5B3B',
 
   // Neutros y Superficies
-  background: '#F8FAF8',      // Lienzo orgánico limpio (Neutral 50)
+  background: '#F5F7F4',      // Lienzo orgánico limpio (Neutral 50)
   surface: '#FFFFFF',         // Superficie de tarjeta blanca pura
-  surfaceSubtle: '#F1F4F1',   // Fondo de inputs y chips en reposo (Neutral 100)
-  surfaceSunk: '#F1F4F1',
+  surfaceSubtle: '#F9FAF8',   // Fondo de inputs y chips en reposo (Neutral 100)
+  surfaceSunk: '#ECF0EA',
   surfaceContainerLowest: '#FFFFFF',
-  surfaceContainerLow: '#F1F4F1',
-  surfaceContainer: '#E9ECE8',
-  surfaceContainerHigh: '#E1E6E0',
-  surfaceContainerHighest: '#D7DED6',
-  surfaceDim: '#D0D8CF',
+  surfaceContainerLow: '#F9FAF8',
+  surfaceContainer: '#ECF0EA',
+  surfaceContainerHigh: '#E0E5DE',
+  surfaceContainerHighest: '#C7D0C6',
+  surfaceDim: '#C7D0C6',
   surfaceBright: '#FFFFFF',
-  surfaceVariant: '#F1F4F1',
+  surfaceVariant: '#F9FAF8',
 
   // Micro-Bordes Estructurales
-  border: '#E4E8E4',          // Borde hairline de 1px sutil (Neutral 200)
-  borderStrong: '#D2D8D2',    // Borde activo/hover (Neutral 300)
-  borderPrimary: '#1F6B43',
-  outline: '#8A948C',
-  outlineVariant: '#E4E8E4',
+  border: '#E0E5DE',          // Borde hairline de 1px sutil (Neutral 200)
+  borderStrong: '#C7D0C6',    // Borde activo/hover (Neutral 300)
+  borderPrimary: '#1E5B3B',
+  outline: '#5B675F',
+  outlineVariant: '#E0E5DE',
 
   // Tipografía y Textos de Alto Contraste (WCAG AAA >= 7:1)
-  text: '#141A15',            // Carbón andino profundo (Neutral 900, ratio > 16:1)
-  textSecondary: '#515E53',   // Subtítulos técnicos (Neutral 700, ratio > 6:1)
-  textMuted: '#6F7D71',       // Etiquetas auxiliares (Neutral 600, ratio > 4:1)
+  text: '#15201A',            // Carbón andino profundo (Neutral 900, ratio > 16:1)
+  textSecondary: '#34413A',   // Subtítulos técnicos (Neutral 700, ratio > 6:1)
+  textMuted: '#5B675F',       // Etiquetas auxiliares (Neutral 600, ratio > 4:1)
   textInverse: '#FFFFFF',     // Texto sobre fondos oscuros
-  ink: '#141A15',
-  inkMuted: '#515E53',
-  inkSoft: '#6F7D71',
-  onSurface: '#141A15',
-  onSurfaceVariant: '#515E53',
+  ink: '#15201A',
+  inkMuted: '#34413A',
+  inkSoft: '#5B675F',
+  onSurface: '#15201A',
+  onSurfaceVariant: '#34413A',
 
   // Semánticos Agronómicos
-  harvest: '#A25700',         // Cosecha/Ámbar mineral (WCAG AA > 5:1)
-  harvestSoft: '#F6EDE3',
-  irrigation: '#1D5C7A',      // Riego/Agua (WCAG AA > 6:1)
-  irrigationSoft: '#E6F0F4',
-  pruning: '#6B3FA0',         // Poda/Ramas (WCAG AA > 5.5:1)
-  pruningSoft: '#F4EFFB',
-  danger: '#B42318',          // Sanidad/Plagas (WCAG AA > 5.6:1)
-  dangerSoft: '#FBECEA',
-  warning: '#8A5A12',         // Alertas técnicas (WCAG AA > 5.5:1)
-  warningSoft: '#F7EFE1',
-  success: '#1F6B43',         // Conforme/Exportación
-  successSoft: '#E6F1EA',
-  info: '#1D5C7A',
-  infoSoft: '#E6F0F4',
+  harvest: '#8F5B00',         // Cosecha/Ámbar mineral (WCAG AA > 5:1)
+  harvestSoft: '#FBEFD5',
+  irrigation: '#1A6193',      // Riego/Agua (WCAG AA > 6:1)
+  irrigationSoft: '#E1EEF8',
+  pruning: '#66469A',         // Poda/Ramas (WCAG AA > 5.5:1)
+  pruningSoft: '#EDE7F6',
+  danger: '#A6322A',          // Sanidad/Plagas (WCAG AA > 5.6:1)
+  dangerSoft: '#FBE7E4',
+  warning: '#875700',         // Alertas técnicas (WCAG AA > 5.5:1)
+  warningSoft: '#FCF0D3',
+  success: '#1D7543',         // Conforme/Exportación
+  successSoft: '#E2F2E7',
+  info: '#1A6193',
+  infoSoft: '#E1EEF8',
+  fertilizacion: '#5F5512',
+  fertilizacionSoft: '#F0EDD8',
+  postcosecha: '#2C5B61',
+  postcosechaSoft: '#E1EDEE',
+  sync: '#0B6F7B',
+  syncSoft: '#DCF0F1',
 
   // Tertiaries (Maduración y Acopio)
-  tertiary: '#A25700',
-  tertiaryContainer: '#A25700',
+  tertiary: '#8F5B00',
+  tertiaryContainer: '#8F5B00',
   onTertiary: '#FFFFFF',
-  onTertiaryContainer: '#F6EDE3',
-  tertiaryFixed: '#F6EDE3',
+  onTertiaryContainer: '#FBEFD5',
+  tertiaryFixed: '#FBEFD5',
   tertiaryFixedDim: '#E8D3BB',
-  onTertiaryFixed: '#5C3100',
-  onTertiaryFixedVariant: '#7F4300',
-  tertiaryDark: '#7F4300',
-  tertiarySoft: '#F6EDE3',
+  onTertiaryFixed: '#5F3D00',
+  onTertiaryFixedVariant: '#8F5B00',
+  tertiaryDark: '#8F5B00',
+  tertiarySoft: '#FBEFD5',
 
   // Telemetría y Estados de Red
-  inverseSurface: '#0C3B24',
-  inverseOnSurface: '#E6F1EA',
-  inversePrimary: '#7FDA96',
-  online: '#1F6B43',
-  onlineSoft: '#E6F1EA',
-  offlineWarning: '#A25700',
-  offlineWarningSoft: '#F6EDE3',
-  syncing: '#1D5C7A',
-  syncingSoft: '#E6F0F4',
-  error: '#B42318',
-  errorContainer: '#FBECEA',
+  inverseSurface: '#164A2F',
+  inverseOnSurface: '#E3EEE6',
+  inversePrimary: '#6CC394',
+  online: '#1D7543',
+  onlineSoft: '#E2F2E7',
+  offlineWarning: '#8F5B00',
+  offlineWarningSoft: '#FBEFD5',
+  syncing: '#0B6F7B',
+  syncingSoft: '#DCF0F1',
+  error: '#B0261E',
+  errorContainer: '#FCE7E4',
   onError: '#FFFFFF',
-  onErrorContainer: '#7A160F',
-  sunYellow: '#D97706',
-  altitudeChipBg: '#0C3B24',
-  altitudeChipText: '#E6F1EA',
-  weatherChipBg: '#E6F1EA',
-  weatherChipText: '#0C3B24',
+  onErrorContainer: '#6E1712',
+  sunYellow: '#E9B45A',
+  altitudeChipBg: '#164A2F',
+  altitudeChipText: '#E3EEE6',
+  weatherChipBg: '#E3EEE6',
+  weatherChipText: '#164A2F',
 
   // Modales, Formularios y Anillos de Enfoque Accesibles (WCAG AA/AAA)
   overlay: 'rgba(12, 16, 13, 0.56)',
-  focusRing: 'rgba(31, 107, 67, 0.22)',
-  focusRingDanger: 'rgba(180, 35, 24, 0.22)',
+  focusRing: 'rgba(30, 91, 59, 0.22)',
+  focusRingDanger: 'rgba(176, 38, 30, 0.22)',
   dangerBorder: '#F3B8B2',
   warningBorder: '#E8CF9C',
   successBorder: '#B7D9C6',
@@ -155,124 +161,130 @@ export const lightColors = {
 };
 
 /**
- * Paleta Modo Oscuro (Dark Mode) - Andean Botanical Night
+ * Paleta Modo Oscuro (Dark Mode) - Andean Clarity Night
  * Diseñado para descanso visual y operación técnica en baja luz.
  */
 export const darkColors: typeof lightColors = {
   // Brand Primaries
-  primary: '#1F6B43',
-  primaryDark: '#0C3B24',
-  primarySoft: '#1A3D28',
-  primaryBorder: '#2D593E',
-  primaryContainer: '#1A3D28',
-  onPrimary: '#FFFFFF',
-  onPrimaryContainer: '#BCE8D0',
-  primaryFixed: '#1A3D28',
-  primaryFixedDim: '#2D593E',
-  onPrimaryFixed: '#E6F1EA',
-  onPrimaryFixedVariant: '#BCE8D0',
-  primaryLight: '#1A3D28',
-  primaryLine: '#2D593E',
-  primaryText: '#22C55E',    // Primario como texto/acento sobre superficies oscuras (WCAG AAA 7.7:1)
+  primary: '#6CC394',
+  primaryDark: '#86D2A9',
+  primarySoft: '#1C3226',
+  primaryBorder: '#36433B',
+  primaryContainer: '#1C3226',
+  onPrimary: '#0B1A12',
+  onPrimaryContainer: '#D3E9DD',
+  primaryFixed: '#1C3226',
+  primaryFixedDim: '#36433B',
+  onPrimaryFixed: '#E3EEE6',
+  onPrimaryFixedVariant: '#D3E9DD',
+  primaryLight: '#1C3226',
+  primaryLine: '#36433B',
+  primaryText: '#6CC394',    // Primario como texto/acento sobre superficies oscuras (WCAG AAA 7.7:1)
 
   // Secondaries
-  secondary: '#38A169',
-  secondaryContainer: '#1A3D28',
-  onSecondary: '#FFFFFF',
-  onSecondaryContainer: '#BCE8D0',
-  secondaryFixed: '#1A3D28',
-  secondaryFixedDim: '#2D593E',
-  onSecondaryFixed: '#E6F1EA',
-  onSecondaryFixedVariant: '#38A169',
+  secondary: '#8CC6CC',
+  secondaryContainer: '#1C3226',
+  onSecondary: '#0B1A12',
+  onSecondaryContainer: '#D3E9DD',
+  secondaryFixed: '#1C3226',
+  secondaryFixedDim: '#36433B',
+  onSecondaryFixed: '#E3EEE6',
+  onSecondaryFixedVariant: '#6CC394',
 
   // Neutros y Superficies
-  background: '#0C100D',      // Lienzo carbón bosque profundo (Neutral 950)
-  surface: '#141A15',         // Superficie elevada de tarjeta (Neutral 900)
-  surfaceSubtle: '#1A211C',   // Fondo de inputs reposo
-  surfaceSunk: '#101411',
-  surfaceContainerLowest: '#0A0D0B',
-  surfaceContainerLow: '#141A15',
-  surfaceContainer: '#1A211C',
-  surfaceContainerHigh: '#212923',
-  surfaceContainerHighest: '#2B352E',
-  surfaceDim: '#0C100D',
-  surfaceBright: '#252E27',
-  surfaceVariant: '#1A211C',
+  background: '#0E1411',      // Lienzo carbón bosque profundo (Neutral 950)
+  surface: '#151D18',         // Superficie elevada de tarjeta Andean Clarity Night
+  surfaceSubtle: '#19221D',   // Fondo de inputs reposo
+  surfaceSunk: '#0A0F0C',
+  surfaceContainerLowest: '#080C0A',
+  surfaceContainerLow: '#15201A',
+  surfaceContainer: '#19221D',
+  surfaceContainerHigh: '#26312B',
+  surfaceContainerHighest: '#36433B',
+  surfaceDim: '#0E1411',
+  surfaceBright: '#26312B',
+  surfaceVariant: '#19221D',
 
   // Micro-Bordes Estructurales
-  border: '#252E27',          // Micro-borde 1px (Neutral 800)
-  borderStrong: '#37433A',    // Borde interactivo / activo
-  borderPrimary: '#2D593E',
-  outline: '#556357',
-  outlineVariant: '#252E27',
+  border: '#26312B',          // Micro-borde 1px (Neutral 800)
+  borderStrong: '#36433B',    // Borde interactivo / activo
+  borderPrimary: '#36433B',
+  outline: '#5B675F',
+  outlineVariant: '#26312B',
 
   // Tipografía y Textos de Alto Contraste (WCAG AAA >= 7:1)
-  text: '#F8FAF8',            // Texto principal alto contraste (Neutral 50, ratio > 16:1)
-  textSecondary: '#B5C2B7',   // Texto secundario (Neutral 400, ratio > 9:1)
-  textMuted: '#909E92',       // Texto auxiliar (Neutral 500, ratio > 6:1)
-  textInverse: '#141A15',     // Texto sobre fondos claros invertidos
-  ink: '#F8FAF8',
-  inkMuted: '#B5C2B7',
-  inkSoft: '#909E92',
-  onSurface: '#F8FAF8',
-  onSurfaceVariant: '#B5C2B7',
+  text: '#E8EDE9',            // Texto principal alto contraste Andean Clarity Night
+  textSecondary: '#C8D1CB',   // Texto secundario (Neutral 400, ratio > 9:1)
+  textMuted: '#9AA69F',       // Texto auxiliar (Neutral 500, ratio > 6:1)
+  textInverse: '#0B1A12',     // Texto sobre fondos claros invertidos
+  ink: '#E8EDE9',
+  inkMuted: '#C8D1CB',
+  inkSoft: '#9AA69F',
+  onSurface: '#E8EDE9',
+  onSurfaceVariant: '#C8D1CB',
 
   // Semánticos Agronómicos
-  harvest: '#D97706',         // Cosecha/Ámbar claro (WCAG AA > 5.5:1)
-  harvestSoft: '#2E1A05',
-  irrigation: '#38BDF8',      // Riego/Agua claro (WCAG AAA > 8.5:1)
-  irrigationSoft: '#0A2533',
-  pruning: '#A855F7',         // Poda/Ramas claro (WCAG AA > 6:1)
-  pruningSoft: '#2A133D',
-  danger: '#EF4444',          // Sanidad/Plagas claro (WCAG AA > 5:1)
-  dangerSoft: '#371414',
-  warning: '#F59E0B',         // Alertas claro (WCAG AA > 5.5:1)
-  warningSoft: '#332005',
-  success: '#22C55E',         // Conforme/Exportación claro (WCAG AAA > 8:1)
-  successSoft: '#0F2E1B',
-  info: '#38BDF8',
-  infoSoft: '#0A2533',
+  harvest: '#E9B45A',         // Cosecha/Ámbar claro (WCAG AA > 5.5:1)
+  harvestSoft: '#3A2C12',
+  irrigation: '#79B7E6',      // Riego/Agua claro (WCAG AAA > 8.5:1)
+  irrigationSoft: '#142A3A',
+  pruning: '#B9A1E6',         // Poda/Ramas claro (WCAG AA > 6:1)
+  pruningSoft: '#2A2140',
+  danger: '#F09B90',          // Sanidad/Plagas claro (WCAG AA > 5:1)
+  dangerSoft: '#3D1C18',
+  warning: '#EBBE62',         // Alertas claro (WCAG AA > 5.5:1)
+  warningSoft: '#362A10',
+  success: '#7FD3A0',         // Conforme/Exportación claro (WCAG AAA > 8:1)
+  successSoft: '#173223',
+  info: '#79B7E6',
+  infoSoft: '#142A3A',
+  fertilizacion: '#D3C77A',
+  fertilizacionSoft: '#2E2B14',
+  postcosecha: '#8CC6CC',
+  postcosechaSoft: '#17302F',
+  sync: '#6FD3DD',
+  syncSoft: '#11302F',
 
   // Tertiaries
-  tertiary: '#D97706',
-  tertiaryContainer: '#2E1A05',
-  onTertiary: '#FFFFFF',
-  onTertiaryContainer: '#FCE7CF',
-  tertiaryFixed: '#2E1A05',
-  tertiaryFixedDim: '#4A2A08',
-  onTertiaryFixed: '#FCE7CF',
-  onTertiaryFixedVariant: '#D97706',
-  tertiaryDark: '#F59E0B',
-  tertiarySoft: '#2E1A05',
+  tertiary: '#E9B45A',
+  tertiaryContainer: '#3A2C12',
+  onTertiary: '#0B1A12',
+  onTertiaryContainer: '#F6E4C2',
+  tertiaryFixed: '#3A2C12',
+  tertiaryFixedDim: '#3A2C12',
+  onTertiaryFixed: '#F6E4C2',
+  onTertiaryFixedVariant: '#E9B45A',
+  tertiaryDark: '#EBBE62',
+  tertiarySoft: '#3A2C12',
 
   // Telemetría y Estados de Red
-  inverseSurface: '#F8FAF8',
-  inverseOnSurface: '#141A15',
-  inversePrimary: '#1F6B43',
-  online: '#22C55E',
-  onlineSoft: '#0F2E1B',
-  offlineWarning: '#F59E0B',
-  offlineWarningSoft: '#332005',
-  syncing: '#38BDF8',
-  syncingSoft: '#0A2533',
-  error: '#EF4444',
-  errorContainer: '#371414',
-  onError: '#FFFFFF',
-  onErrorContainer: '#FCA5A5',
-  sunYellow: '#F59E0B',
-  altitudeChipBg: '#1A3D28',
-  altitudeChipText: '#BCE8D0',
-  weatherChipBg: '#1A3D28',
-  weatherChipText: '#BCE8D0',
+  inverseSurface: '#F5F7F4',
+  inverseOnSurface: '#15201A',
+  inversePrimary: '#1E5B3B',
+  online: '#7FD3A0',
+  onlineSoft: '#173223',
+  offlineWarning: '#EBBE62',
+  offlineWarningSoft: '#362A10',
+  syncing: '#6FD3DD',
+  syncingSoft: '#11302F',
+  error: '#F2978D',
+  errorContainer: '#3C1A17',
+  onError: '#3C1A17',
+  onErrorContainer: '#F2978D',
+  sunYellow: '#EBBE62',
+  altitudeChipBg: '#1C3226',
+  altitudeChipText: '#D3E9DD',
+  weatherChipBg: '#1C3226',
+  weatherChipText: '#D3E9DD',
 
   // Modales, Formularios y Anillos de Enfoque Accesibles (Dark Mode)
   overlay: 'rgba(6, 10, 8, 0.74)',
-  focusRing: 'rgba(56, 161, 105, 0.28)',
-  focusRingDanger: 'rgba(239, 68, 68, 0.28)',
-  dangerBorder: '#5C2323',
-  warningBorder: '#5C3B0C',
-  successBorder: '#1E4E33',
-  dangerHover: '#DC2626',
+  focusRing: 'rgba(108, 195, 148, 0.28)',
+  focusRingDanger: 'rgba(242, 151, 141, 0.28)',
+  dangerBorder: '#3D1C18',
+  warningBorder: '#362A10',
+  successBorder: '#173223',
+  dangerHover: '#F2978D',
 };
 
 export type ThemeColors = typeof lightColors;

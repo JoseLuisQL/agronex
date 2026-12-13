@@ -1,5 +1,5 @@
 // expo/src/components/FieldStepper.tsx
-// Control Numérico Minimalista de Campo - AGRONEX OS (Andean Botanical Precision)
+// Control Numérico Minimalista de Campo - AGRONEX OS (Andean Clarity System)
 // Diseñado para agricultores: una sola barra limpia [-] Valor + Unidad [+], objetivos táctiles >= 48px, cero ruido visual.
 
 import React from 'react';
@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { Radius, Spacing, Fonts } from '../theme/tokens';
-import { Icon } from '../theme/icons';
+import { Icon, type SemanticIconName } from '../theme/icons';
 import { CalligraphInline } from './ui/CalligraphText';
 
 function triggerLightHaptic() {
@@ -36,6 +36,7 @@ export interface FieldStepperProps {
   max?: number;
   step?: number;
   quickIncrements?: number[];
+  visualUnitIcon?: SemanticIconName;
   helperText?: string;
   style?: ViewStyle;
 }
@@ -48,6 +49,8 @@ export function FieldStepper({
   min = 0,
   max = 9999,
   step = 1,
+  quickIncrements,
+  visualUnitIcon,
   helperText,
   style,
 }: FieldStepperProps) {
@@ -99,8 +102,8 @@ export function FieldStepper({
             styles.stepBtn,
             styles.stepBtnLeft,
             {
-              backgroundColor: colors.surfaceSubtle,
-              borderRightColor: colors.border,
+              backgroundColor: colors.surface,
+              borderColor: colors.borderStrong,
             },
             isMin && styles.stepBtnDisabled,
           ]}
@@ -112,7 +115,7 @@ export function FieldStepper({
         >
           <Icon
             name="minus"
-            size={18}
+            size={30}
             color={isMin ? colors.textMuted : colors.text}
           />
         </TouchableOpacity>
@@ -121,10 +124,20 @@ export function FieldStepper({
           <Text
             style={[styles.valueNumber, { color: colors.text }]}
             numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.55}
+            maxFontSizeMultiplier={1.15}
           >
             <CalligraphInline variant="number" animation="snappy">
-              {`${value} ${formatUnitLabel(value, unit)}`}
+              {String(value)}
             </CalligraphInline>
+          </Text>
+          <Text
+            style={[styles.unitLabel, { color: colors.textSecondary }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.2}
+          >
+            {formatUnitLabel(value, unit)}
           </Text>
           {helperText ? (
             <Text
@@ -141,8 +154,8 @@ export function FieldStepper({
             styles.stepBtn,
             styles.stepBtnRight,
             {
-              backgroundColor: colors.surfaceSubtle,
-              borderLeftColor: colors.border,
+              backgroundColor: colors.surface,
+              borderColor: colors.borderStrong,
             },
             isMax && styles.stepBtnDisabled,
           ]}
@@ -154,11 +167,68 @@ export function FieldStepper({
         >
           <Icon
             name="plus"
-            size={18}
+            size={30}
             color={isMax ? colors.textMuted : colors.text}
           />
         </TouchableOpacity>
       </View>
+
+      {visualUnitIcon && Number.isInteger(value) && value > 0 && value <= 20 ? (
+        <View style={styles.visualUnitRow} accessibilityElementsHidden importantForAccessibility="no">
+          {Array.from({ length: value }, (_, index) => (
+            <View
+              key={index}
+              style={[
+                styles.visualUnitItem,
+                {
+                  backgroundColor: colors.harvestSoft,
+                  borderColor: colors.warningBorder,
+                },
+              ]}
+            >
+              <Icon name={visualUnitIcon} size={16} color={colors.harvest} />
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {quickIncrements && quickIncrements.length > 0 ? (
+        <View style={styles.quickRow} accessibilityLabel="Cantidades rápidas">
+          {quickIncrements.map((quickValue) => {
+            const boundedValue = Math.min(max, Math.max(min, quickValue));
+            const selected = value === boundedValue;
+            return (
+              <TouchableOpacity
+                key={quickValue}
+                style={[
+                  styles.quickBtn,
+                  {
+                    backgroundColor: selected ? colors.primarySoft : colors.surface,
+                    borderColor: selected ? colors.primary : colors.border,
+                  },
+                ]}
+                onPress={() => {
+                  triggerLightHaptic();
+                  onChange(boundedValue);
+                }}
+                activeOpacity={0.78}
+                accessibilityRole="button"
+                accessibilityLabel={`Usar cantidad ${boundedValue} ${formatUnitLabel(boundedValue, unit)}`}
+              >
+                <Text
+                  style={[
+                    styles.quickBtnText,
+                    { color: selected ? colors.primaryText : colors.text },
+                  ]}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  {quickValue}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -169,28 +239,27 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: Fonts.heading,
-    fontSize: 13,
+    fontSize: 16,
     fontWeight: '700',
+    textAlign: 'center',
   },
   stepperBox: {
     flexDirection: 'row',
-    alignItems: 'stretch',
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    overflow: 'hidden',
-    minHeight: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.md,
+    minHeight: 82,
   },
   stepBtn: {
-    width: 64,
+    width: 72,
+    height: 72,
+    borderRadius: Radius.lg,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepBtnLeft: {
-    borderRightWidth: 1,
-  },
-  stepBtnRight: {
-    borderLeftWidth: 1,
-  },
+  stepBtnLeft: {},
+  stepBtnRight: {},
   stepBtnDisabled: {
     opacity: 0.35,
   },
@@ -199,19 +268,62 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 1,
-    paddingHorizontal: 4,
-    paddingVertical: 4,
+    gap: 0,
+    paddingHorizontal: 2,
+    paddingVertical: 0,
   },
   valueNumber: {
-    fontFamily: Fonts.mono,
-    fontSize: 17,
+    fontFamily: Fonts.heading,
+    fontSize: 52,
+    lineHeight: 54,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
+  },
+  unitLabel: {
+    fontFamily: Fonts.body,
+    fontSize: 14,
+    fontWeight: '700',
+    lineHeight: 18,
   },
   helperInline: {
     fontFamily: Fonts.body,
     fontSize: 12,
     fontWeight: '500',
+    lineHeight: 16,
+  },
+  visualUnitRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: Spacing.xs,
+  },
+  visualUnitItem: {
+    width: 26,
+    height: 26,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+  quickBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+  },
+  quickBtnText: {
+    fontFamily: Fonts.mono,
+    fontSize: 15,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });

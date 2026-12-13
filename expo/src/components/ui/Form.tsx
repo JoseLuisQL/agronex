@@ -1,5 +1,5 @@
 // expo/src/components/ui/Form.tsx
-// Sistema Unificado de Formularios Profesionales - AGRONEX Enterprise Agritech OS (Andean Botanical Precision)
+// Sistema Unificado de Formularios Profesionales - AGRONEX Enterprise Agritech OS (Andean Clarity System)
 // Incluye: Form, FormSection, FormRow (responsivo 1 col móvil / 2 cols tablet-web),
 // FormField, FormErrorSummary, FormActions, Select, SegmentedControl, RadioGroup y Checkbox.
 // Cero emojis, cero em-dashes, 100% tokens de tema Light/Dark, áreas táctiles >= 44x44px.

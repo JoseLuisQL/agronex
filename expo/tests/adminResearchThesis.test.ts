@@ -321,17 +321,17 @@ describe('Modulo de Investigacion Cientifica y Matriz SPSS (app/(admin)/research
 
   describe('Tokens y Soporte Dual Light/Dark (VAL-CROSS-003)', () => {
     it('posee tokens de color y contraste optimos en Modo Claro', () => {
-      expect(lightColors.background).toBe('#F8FAF8');
+      expect(lightColors.background).toBe('#F5F7F4');
       expect(lightColors.surface).toBe('#FFFFFF');
-      expect(lightColors.primary).toBe('#1F6B43');
-      expect(lightColors.border).toBe('#E4E8E4');
+      expect(lightColors.primary).toBe('#1E5B3B');
+      expect(lightColors.border).toBe('#E0E5DE');
     });
 
     it('posee tokens de color y contraste optimos en Modo Oscuro', () => {
-      expect(darkColors.background).toBe('#0C100D');
-      expect(darkColors.surface).toBe('#141A15');
-      expect(darkColors.primary).toBe('#1F6B43');
-      expect(darkColors.border).toBe('#252E27');
+      expect(darkColors.background).toBe('#0E1411');
+      expect(darkColors.surface).toBe('#151D18');
+      expect(darkColors.primary).toBe('#6CC394');
+      expect(darkColors.border).toBe('#26312B');
     });
   });
 });

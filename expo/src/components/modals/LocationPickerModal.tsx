@@ -1,7 +1,7 @@
 // expo/src/components/modals/LocationPickerModal.tsx
 // Selector Interactivo de Ubicación con Mapa para Parcelas y Lotes
 // Refactorizado con tokens semánticos de overlay (colors.overlay) y ModalFooter
-// Andean Botanical Precision • Cero Emojis • Cero Em-Dashes
+// Andean Clarity System • Cero Emojis • Cero Em-Dashes
 // Cumplimiento de Norma Técnica Agronómica RN-04 (2,000 a 3,800 m s.n.m.)
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -14,6 +14,7 @@ import {
   TextInput,
 } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
+import { NeutralPalette } from '../../theme/colors';
 import { Radius, Spacing, Fonts } from '../../theme/tokens';
 import { Icon } from '../../theme/icons';
 import {
@@ -170,7 +171,7 @@ export function LocationPickerModal({
       padding: 0;
       width: 100%;
       height: 100%;
-      background: ${isDark ? '#0C100D' : '#EEF3EE'};
+      background: ${isDark ? colors.background : colors.surfaceSubtle};
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       overflow: hidden;
     }
@@ -183,7 +184,7 @@ export function LocationPickerModal({
     }
     .leaflet-control-zoom a {
       background: rgba(15, 22, 17, 0.86) !important;
-      color: #F4F7F4 !important;
+      color: ${NeutralPalette[50]} !important;
       width: 30px !important;
       height: 30px !important;
       line-height: 30px !important;
@@ -193,7 +194,7 @@ export function LocationPickerModal({
       border: 1px solid rgba(255,255,255,0.22) !important;
       border-radius: 10px !important;
       background: rgba(15, 22, 17, 0.88) !important;
-      color: #F4F7F4 !important;
+      color: ${NeutralPalette[50]} !important;
       box-shadow: 0 4px 12px rgba(0,0,0,0.25) !important;
       font-size: 11px !important;
       padding: 4px 8px !important;
@@ -202,8 +203,8 @@ export function LocationPickerModal({
       width: 24px;
       height: 24px;
       border-radius: 50%;
-      background: #1F6B43;
-      border: 3px solid #FFFFFF;
+      background: ${colors.primary};
+      border: 3px solid ${NeutralPalette[50]};
       box-shadow: 0 4px 12px rgba(0,0,0,0.45);
       position: relative;
     }
@@ -213,7 +214,7 @@ export function LocationPickerModal({
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: #FFFFFF;
+      background: ${NeutralPalette[50]};
       top: 6px;
       left: 6px;
     }
@@ -259,9 +260,9 @@ export function LocationPickerModal({
         L.control.layers({ 'Satelital': satLayer, 'Terreno': osmLayer }, null, { position: 'topright' }).addTo(map);
 
         parcelPoly = L.polygon(buildPoly(initialLat, initialLng), {
-          color: '#34D399',
+          color: '${colors.success}',
           weight: 2,
-          fillColor: '#1F6B43',
+          fillColor: '${colors.primary}',
           fillOpacity: 0.28
         }).addTo(map);
 
@@ -301,12 +302,12 @@ export function LocationPickerModal({
 
     function renderOfflineFallback(lat, lng) {
       var mapDiv = document.getElementById('map');
-      mapDiv.style.background = '#141B16';
+      mapDiv.style.background = '${colors.surfaceSunk}';
       mapDiv.style.display = 'flex';
       mapDiv.style.alignItems = 'center';
       mapDiv.style.justifyContent = 'center';
       mapDiv.style.cursor = 'crosshair';
-      mapDiv.innerHTML = '<div style="color:#A1ACA2;font-size:12px;text-align:center;">Catastro Offline Andarapa<br/><span style="color:#34D399;font-size:14px;font-weight:700;">' + lat.toFixed(5) + ', ' + lng.toFixed(5) + '</span></div>';
+      mapDiv.innerHTML = '<div style="color:${colors.textMuted};font-size:12px;text-align:center;">Catastro Offline Andarapa<br/><span style="color:${colors.success};font-size:14px;font-weight:700;">' + lat.toFixed(5) + ', ' + lng.toFixed(5) + '</span></div>';
       mapDiv.onclick = function(e) {
         var rect = mapDiv.getBoundingClientRect();
         var x = (e.clientX - rect.left) / rect.width - 0.5;

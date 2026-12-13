@@ -1,6 +1,6 @@
 // expo/src/context/ToastContext.tsx
 // Sistema Minimalista de Notificaciones Toast y Diálogos de Confirmación (Impeccable Distill)
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Simetría Móvil y Escritorio
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Simetría Móvil y Escritorio
 
 import React, {
   createContext,
@@ -70,7 +70,7 @@ function resolveConfirmIconName(rawIcon?: string, isDanger?: boolean): SemanticI
   return normalized as SemanticIconName;
 }
 
-// Cápsula Flotante de Precisión (Toast Minimalista - Andean Botanical Precision)
+// Cápsula Flotante de Precisión (Toast Minimalista - Andean Clarity System)
 // Sin franja lateral genérica, ancho autoajustado al contenido, jerarquía tipográfica limpia
 function ToastCard({
   item,

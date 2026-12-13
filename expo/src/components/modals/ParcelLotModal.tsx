@@ -1,6 +1,6 @@
 // expo/src/components/modals/ParcelLotModal.tsx
 // Modal Minimalista de Alta de Parcela y Emisión de Lote con Pasaporte QR
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes
 
 import React, { useState, useEffect, useMemo } from 'react';
 import {
@@ -784,7 +784,7 @@ export function ParcelLotModal({
                     Parcela Asociada <Text style={{ color: colors.danger }}>*</Text>
                   </Text>
                   <Text style={[styles.helperHint, { color: colors.textMuted }]}>
-                    {parcels.length} predios
+                    {parcels.length} parcelas
                   </Text>
                 </View>
 

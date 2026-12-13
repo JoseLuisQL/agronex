@@ -7,9 +7,11 @@ import { describe, it, expect, mock } from 'bun:test';
 import React from 'react';
 import { readFileSync, existsSync } from 'fs';
 import { resolve } from 'path';
+import { reactNativeTestMock } from './helpers/reactNativeTestMock';
 
 // Mock de React Native para el entorno headless
 mock.module('react-native', () => ({
+  ...reactNativeTestMock,
   Platform: {
     select: (obj: any) => obj?.web ?? obj?.default,
     OS: 'web',

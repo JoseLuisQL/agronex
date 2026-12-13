@@ -1,5 +1,5 @@
 // expo/src/components/ui/index.ts
-// AGRONEX Enterprise Agritech OS - Primitivas UI Accesibles (Andean Botanical Precision)
+// AGRONEX Enterprise Agritech OS - Primitivas UI Accesibles (Andean Clarity System)
 // Exportaciones centralizadas de Text, Box, Stack, Button, IconButton, Input,
 // Card, Badge, Skeleton, EmptyState, DesktopSidebar y Header
 
@@ -13,6 +13,11 @@ export * from './Input';
 export * from './CalendarDatePicker';
 export * from './Card';
 export * from './Badge';
+export * from './IconPlate';
+export * from './AdminKpiTile';
+export * from './ActionTile';
+export * from './LaborPictogram';
+export * from './SyncStatusPill';
 export * from './Skeleton';
 export * from './EmptyState';
 export * from './DesktopSidebar';

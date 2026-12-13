@@ -1,6 +1,6 @@
 // expo/app/(productor)/register-activity.tsx
 // Cuaderno Digital de Campo - Registro Secuencial de Labores (Wizard 4 Pasos)
-// Andean Botanical Precision (Enterprise Agritech OS) • Cero Emojis • Cero Em-Dashes
+// Andean Clarity System (Enterprise Agritech OS) • Cero Emojis • Cero Em-Dashes
 // Conexión reactiva instantánea (0 ms de latencia visual) con Snapshot y Outbox offline-first.
 // Cumple con reglas agronómicas: RN-02 (fecha válida en America/Lima), RN-03 (materia seca >= 21.5% exportación).
 
@@ -31,6 +31,9 @@ import {
   Input,
   CalendarDatePicker,
   CalligraphRNText as Text,
+  LaborPictogram,
+  IconPlate,
+  SyncStatusPill,
 } from '../../src/components/ui';
 import { subscribeTourWizardStep } from '../../src/services/onboardingService';
 import { FieldStepper } from '../../src/components/FieldStepper';
@@ -72,11 +75,11 @@ export { SIMPLE_LABORS, type SimpleLaborOption };
 
 type WizardStep = 1 | 2 | 3 | 4;
 
-const WIZARD_STEPS: { step: WizardStep; shortLabel: string }[] = [
-  { step: 1, shortLabel: 'Lugar' },
-  { step: 2, shortLabel: 'Trabajo' },
-  { step: 3, shortLabel: 'Detalles' },
-  { step: 4, shortLabel: 'Guardar' },
+const WIZARD_STEPS: { step: WizardStep; shortLabel: string; iconName: string }[] = [
+  { step: 1, shortLabel: 'Lugar', iconName: 'parcela' },
+  { step: 2, shortLabel: 'Trabajo', iconName: 'grid_view' },
+  { step: 3, shortLabel: 'Detalles', iconName: 'clipboard_check' },
+  { step: 4, shortLabel: 'Guardar', iconName: 'camera' },
 ];
 
 const CLASSIFICATION_CALIBER_OPTIONS: FieldChipOption[] = [
@@ -92,6 +95,25 @@ interface ClassificationCaliberRow {
   caliber: string;
   kg: string;
 }
+
+// El prototipo aprobado prioriza seis trabajos frecuentes en una grilla 2 x 3.
+// Las labores estacionales o administrativas quedan disponibles, pero fuera del primer vistazo.
+const PRIMARY_LABOR_KEYS: ActivityType[] = [
+  'COSECHA',
+  'RIEGO',
+  'PODA',
+  'SANIDAD',
+  'FERTILIZACION',
+  'SELECCION',
+];
+
+const PRIMARY_LABOR_OPTIONS = PRIMARY_LABOR_KEYS
+  .map((key) => SIMPLE_LABORS.find((labor) => labor.key === key))
+  .filter((labor): labor is SimpleLaborOption => Boolean(labor));
+
+const SECONDARY_LABOR_OPTIONS = SIMPLE_LABORS.filter(
+  (labor) => !PRIMARY_LABOR_KEYS.includes(labor.key)
+);
 
 function parseOptionalNumber(value: string): number | undefined {
   const normalized = value.trim().replace(',', '.');
@@ -120,6 +142,7 @@ export default function RegisterActivityScreen() {
   // Paso activo del asistente secuencial (1 -> 2 -> 3 -> 4)
   const [currentStep, setCurrentStep] = useState<WizardStep>(1);
   const wizardScrollRef = useRef<ScrollView>(null);
+  const laborAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Sincronización en tiempo real con el recorrido guiado Spotlight
   useEffect(() => {
@@ -133,14 +156,32 @@ export default function RegisterActivityScreen() {
     wizardScrollRef.current?.scrollTo({ y: 0, animated: true });
   }, [currentStep]);
 
+  useEffect(() => {
+    return () => {
+      if (laborAdvanceTimerRef.current) {
+        clearTimeout(laborAdvanceTimerRef.current);
+      }
+    };
+  }, []);
+
   // Lote y Modales
   const [selectedLotId, setSelectedLotId] = useState(resolvedInitialLotId);
   const [isLotModalVisible, setIsLotModalVisible] = useState(false);
   const [inspectModalVisible, setInspectModalVisible] = useState(false);
   const [isOnboardingVisible, setIsOnboardingVisible] = useState(false);
+  const [showStep1Advanced, setShowStep1Advanced] = useState(false);
+  const [showMoreLaborTypes, setShowMoreLaborTypes] = useState(false);
 
   // Tipo de Labor Activa
   const [activityType, setActivityType] = useState<ActivityType>('COSECHA');
+  const [laborWasChosen, setLaborWasChosen] = useState(false);
+
+  useEffect(() => {
+    if (SECONDARY_LABOR_OPTIONS.some((labor) => labor.key === activityType)) {
+      setShowMoreLaborTypes(true);
+    }
+  }, [activityType]);
+
   const [photos, setPhotos] = useState<LocalEvidenceInput[]>([]);
   const [inspectIndex, setInspectIndex] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -313,6 +354,7 @@ export default function RegisterActivityScreen() {
     setDate(getTodayLimaKey());
     setIsCustomDateMode(false);
     setActivityType('COSECHA');
+    setLaborWasChosen(false);
     setResponsibleName('');
     setSelectedScheduleId(null);
     setControlMode('NORMAL');
@@ -424,6 +466,21 @@ export default function RegisterActivityScreen() {
     setClasificacionPackaging('');
     setClasificacionNotes('');
     setClasificacionDestination('EXPORTACION');
+  };
+
+  // Igual que en el prototipo Andean Clarity: elegir el pictograma ya es la acción.
+  // El sistema confirma visualmente la tarjeta y avanza solo; no exige buscar un botón al final.
+  const handleSelectLabor = (type: ActivityType) => {
+    triggerLightHaptic();
+    setActivityType(type);
+    setLaborWasChosen(true);
+    if (laborAdvanceTimerRef.current) {
+      clearTimeout(laborAdvanceTimerRef.current);
+    }
+    laborAdvanceTimerRef.current = setTimeout(() => {
+      laborAdvanceTimerRef.current = null;
+      setCurrentStep(3);
+    }, 140);
   };
 
   const activeLot = lots.find((l) => l.id === selectedLotId) || lots[0];
@@ -976,6 +1033,10 @@ export default function RegisterActivityScreen() {
 
   const handlePrevStep = () => {
     triggerLightHaptic();
+    if (laborAdvanceTimerRef.current) {
+      clearTimeout(laborAdvanceTimerRef.current);
+      laborAdvanceTimerRef.current = null;
+    }
     setErrorMsg(null);
     if (currentStep > 1) {
       setCurrentStep((prev) => (prev - 1) as WizardStep);
@@ -1139,7 +1200,7 @@ export default function RegisterActivityScreen() {
         </View>
         <View style={styles.sectionHeaderCol}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Paso 1 de 4: ¿Dónde y cuándo trabajaste?
+            ¿Dónde y cuándo trabajaste?
           </Text>
         </View>
       </View>
@@ -1147,7 +1208,7 @@ export default function RegisterActivityScreen() {
       {/* Selector de Lote */}
       <TourTarget id="prod-step1-lot-date" padding={4} radius={12}>
       <Text style={[styles.fieldSubTitle, { color: colors.textSecondary }]}>
-        Chacra o lote:
+        Lote donde trabajaste:
       </Text>
       <View
         style={[
@@ -1159,9 +1220,7 @@ export default function RegisterActivityScreen() {
         ]}
       >
         <View style={styles.lotLeft}>
-          <View style={[styles.lotIconCircle, { backgroundColor: colors.primarySoft }]}>
-            <Icon name="lot" size={18} color={colors.primary} />
-          </View>
+          <IconPlate iconName="parcela" tone="primary" size="md" bordered={false} />
           <View style={styles.lotMetaCol}>
             <View style={styles.lotCodeRow}>
               <Text
@@ -1234,7 +1293,7 @@ export default function RegisterActivityScreen() {
               maxDate={todayLima}
               required
               helperText="Toque el campo para abrir el calendario y seleccionar día, mes y año."
-              error={!isCurrentDateValid ? 'No se permiten fechas futuras (RN-02)' : undefined}
+              error={!isCurrentDateValid ? 'No puedes usar una fecha futura' : undefined}
             />
           </View>
         )}
@@ -1245,20 +1304,71 @@ export default function RegisterActivityScreen() {
             <View style={styles.validationBadgeOk}>
               <Icon name="check" size={14} color={colors.primary} />
               <Text style={[styles.validationTextOk, { color: colors.primary }]}>
-                Fecha conforme (RN-02: {date})
+                Fecha correcta: {date}
               </Text>
             </View>
           ) : (
             <View style={styles.validationBadgeErr}>
               <Icon name="alert" size={14} color={colors.danger} />
               <Text style={[styles.validationTextErr, { color: colors.danger }]}>
-                No se permiten fechas futuras (RN-02)
+                No puedes usar una fecha futura
               </Text>
             </View>
           )}
         </View>
       </View>
 
+      {/* Datos operativos opcionales bajo demanda: responsable, programación y correcciones */}
+      {!showStep1Advanced ? (
+        <TouchableOpacity
+          style={[
+            styles.advancedToggle,
+            {
+              backgroundColor: colors.surfaceSubtle,
+              borderColor: colors.border,
+            },
+          ]}
+          onPress={() => {
+            triggerLightHaptic();
+            setShowStep1Advanced(true);
+          }}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel="Mostrar más datos opcionales de la labor"
+        >
+          <Icon name="settings" size={17} color={colors.primaryText} />
+          <Text style={[styles.advancedToggleText, { color: colors.primaryText }]}>
+            Más datos opcionales
+          </Text>
+          <Icon name="chevron_down" size={16} color={colors.textMuted} />
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity
+          style={[
+            styles.advancedToggle,
+            {
+              backgroundColor: colors.primarySoft,
+              borderColor: colors.primaryBorder,
+            },
+          ]}
+          onPress={() => {
+            triggerLightHaptic();
+            setShowStep1Advanced(false);
+          }}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel="Ocultar datos opcionales de la labor"
+        >
+          <Icon name="settings" size={17} color={colors.primaryText} />
+          <Text style={[styles.advancedToggleText, { color: colors.primaryText }]}>
+            Ocultar datos opcionales
+          </Text>
+          <Icon name="chevron_up" size={16} color={colors.textMuted} />
+        </TouchableOpacity>
+      )}
+
+      {showStep1Advanced ? (
+      <>
       {/* Control de labores: responsable de campo */}
       <View style={styles.controlSection}>
         <Text style={[styles.fieldSubTitle, { color: colors.textSecondary }]}>
@@ -1481,6 +1591,8 @@ export default function RegisterActivityScreen() {
           )}
         </View>
       )}
+      </>
+      ) : null}
       </TourTarget>
 
       {/* Pie de Navegación del Paso 1 */}
@@ -1519,129 +1631,143 @@ export default function RegisterActivityScreen() {
   );
 
   // PASO 2: QUÉ TRABAJO HICISTE HOY
-  const renderStep2 = () => (
-    <Card style={styles.sectionCard} variant="flat">
-      <View style={styles.sectionHeaderRow}>
-        <View style={[styles.stepBadge, { backgroundColor: colors.primary }]}>
-          <Text style={[styles.stepBadgeText, { color: colors.onPrimary }]}>2</Text>
-        </View>
-        <View style={styles.sectionHeaderCol}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Paso 2 de 4: ¿Qué trabajo hiciste hoy?
-          </Text>
-        </View>
-      </View>
+  const renderStep2 = () => {
+    const renderLaborCard = (item: SimpleLaborOption) => {
+      const isSelected = laborWasChosen && activityType === item.key;
+      return (
+        <TouchableOpacity
+          key={item.key}
+          style={[
+            styles.laborBtn,
+            isDesktop && styles.laborBtnDesktop,
+            {
+              backgroundColor: isSelected ? colors.primarySoft : colors.surface,
+              borderColor: isSelected ? colors.primary : colors.border,
+            },
+          ]}
+          onPress={() => handleSelectLabor(item.key)}
+          activeOpacity={0.8}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: isSelected }}
+          accessibilityLabel={`${item.title}, ${item.sub}`}
+        >
+          <LaborPictogram type={item.key} size="lg" bordered={false} />
 
-      <TourTarget id="prod-step2-labor-grid" padding={4} radius={12}>
-      <View style={styles.laborsGrid}>
-        {SIMPLE_LABORS.map((item) => {
-          const isSelected = activityType === item.key;
-          return (
-            <TouchableOpacity
-              key={item.key}
+          <View style={styles.laborTextCol}>
+            <Text
               style={[
-                styles.laborBtn,
-                {
-                  backgroundColor: isSelected ? colors.primarySoft : colors.surface,
-                  borderColor: isSelected ? colors.primary : colors.border,
-                },
+                styles.laborTitle,
+                { color: isSelected ? colors.primaryText : colors.text },
               ]}
-              onPress={() => {
-                triggerLightHaptic();
-                setActivityType(item.key);
-              }}
-              activeOpacity={0.8}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={`${item.title}, ${item.sub}`}
+              numberOfLines={2}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
             >
-              <View
-                style={[
-                  styles.laborIconWrap,
-                  {
-                    backgroundColor: isSelected ? colors.primary : colors.surfaceSubtle,
-                  },
-                ]}
-              >
-                <Icon
-                  name={item.iconName}
-                  size={22}
-                  color={isSelected ? colors.onPrimary : colors.textSecondary}
-                />
-              </View>
+              {item.title}
+            </Text>
+            <Text
+              style={[
+                styles.laborSub,
+                { color: colors.textMuted },
+              ]}
+              numberOfLines={2}
+            >
+              {item.sub}
+            </Text>
+          </View>
 
-              <View style={styles.laborTextCol}>
-                <Text
-                  style={[
-                    styles.laborTitle,
-                    { color: isSelected ? colors.primary : colors.text },
-                  ]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}
-                >
-                  {item.title}
-                </Text>
-                <Text
-                  style={[
-                    styles.laborSub,
-                    { color: colors.textMuted },
-                  ]}
-                  numberOfLines={2}
-                >
-                  {item.sub}
-                </Text>
-              </View>
+          {isSelected ? (
+            <View style={[styles.laborSelectedBadge, { backgroundColor: colors.primary }]}>
+              <Icon name="check" size={14} color={colors.onPrimary} />
+            </View>
+          ) : null}
+        </TouchableOpacity>
+      );
+    };
 
-              {isSelected ? (
-                <Icon name="check" size={15} color={colors.primary} />
-              ) : null}
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-      </TourTarget>
+    return (
+      <Card style={styles.sectionCard} variant="flat">
+        <View style={styles.sectionHeaderRow}>
+          <View style={[styles.stepBadge, { backgroundColor: colors.primary }]}>
+            <Text style={[styles.stepBadgeText, { color: colors.onPrimary }]}>2</Text>
+          </View>
+          <View style={styles.sectionHeaderCol}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              ¿Qué hiciste hoy?
+            </Text>
+          </View>
+        </View>
+        <Text style={[styles.fieldSubTitle, { color: colors.textSecondary }]}>
+          Toca el dibujo de tu trabajo. La pantalla avanza sola.
+        </Text>
 
-      {/* Pie de Navegación del Paso 2 */}
-      <View style={[styles.wizardFooter, { borderTopColor: colors.border }]}>
+        <TourTarget id="prod-step2-labor-grid" padding={4} radius={12}>
+          <View style={styles.laborsGrid}>
+            {PRIMARY_LABOR_OPTIONS.map(renderLaborCard)}
+          </View>
+        </TourTarget>
+
         <TouchableOpacity
           style={[
-            styles.backBtn,
+            styles.moreLaborTypesBtn,
             {
-              backgroundColor: colors.surface,
+              backgroundColor: colors.surfaceSubtle,
               borderColor: colors.border,
             },
           ]}
-          onPress={handlePrevStep}
-          activeOpacity={0.8}
+          onPress={() => {
+            triggerLightHaptic();
+            setShowMoreLaborTypes((current) => !current);
+          }}
+          activeOpacity={0.82}
           accessibilityRole="button"
-          accessibilityLabel="Volver al paso 1"
+          accessibilityState={{ expanded: showMoreLaborTypes }}
+          accessibilityLabel={showMoreLaborTypes ? 'Ocultar otros trabajos' : 'Ver otros trabajos'}
         >
-          <Icon name="arrow_left" size={16} color={colors.text} />
-          <Text style={[styles.backBtnText, { color: colors.text }]}>Atrás</Text>
+          <IconPlate iconName="grid_view" tone="neutral" size="sm" bordered={false} />
+          <View style={styles.moreLaborTypesTextCol}>
+            <Text style={[styles.moreLaborTypesTitle, { color: colors.text }]}>
+              {showMoreLaborTypes ? 'Ocultar otros trabajos' : 'Ver otros trabajos'}
+            </Text>
+            <Text style={[styles.moreLaborTypesSub, { color: colors.textMuted }]} numberOfLines={1}>
+              Preparar, sembrar, clasificar o empacar
+            </Text>
+          </View>
+          <Icon
+            name={showMoreLaborTypes ? 'chevron_up' : 'chevron_down'}
+            size={20}
+            color={colors.textSecondary}
+          />
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[
-            styles.nextBtn,
-            {
-              backgroundColor: colors.primary,
-              borderColor: colors.primaryDark,
-            },
-          ]}
-          onPress={handleNextStep}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel="Continuar al paso 3"
-        >
-          <Text style={[styles.nextBtnText, { color: colors.onPrimary }]}>
-            Continuar
-          </Text>
-          <Icon name="arrow_right" size={18} color={colors.onPrimary} />
-        </TouchableOpacity>
-      </View>
-    </Card>
-  );
+        {showMoreLaborTypes ? (
+          <View style={[styles.laborsGrid, styles.secondaryLaborsGrid]}>
+            {SECONDARY_LABOR_OPTIONS.map(renderLaborCard)}
+          </View>
+        ) : null}
+
+        {/* Regreso discreto: no hay botón Continuar porque la elección misma avanza. */}
+        <View style={[styles.wizardFooter, styles.wizardFooterCenter, { borderTopColor: colors.border }]}>
+          <TouchableOpacity
+            style={[
+              styles.backBtn,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+            ]}
+            onPress={handlePrevStep}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Volver al paso 1"
+          >
+            <Icon name="arrow_left" size={16} color={colors.text} />
+            <Text style={[styles.backBtnText, { color: colors.text }]}>Atrás</Text>
+          </TouchableOpacity>
+        </View>
+      </Card>
+    );
+  };
 
   // PASO 3: CUÁNTO Y CÓMO LO HICISTE
   const renderStep3 = () => (
@@ -1652,10 +1778,13 @@ export default function RegisterActivityScreen() {
         </View>
         <View style={styles.sectionHeaderCol}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Paso 3 de 4: ¿Cuánto y cómo lo hiciste?
+            ¿Cuánto hiciste?
           </Text>
         </View>
       </View>
+      <Text style={[styles.fieldSubTitle, { color: colors.textSecondary }]}>
+        Usa los botones grandes o toca una cantidad rápida
+      </Text>
 
       {/* DETALLES DE COSECHA */}
       {activityType === 'COSECHA' && (
@@ -1669,6 +1798,8 @@ export default function RegisterActivityScreen() {
               min={1}
               max={500}
               step={1}
+              quickIncrements={[5, 10, 20]}
+              visualUnitIcon="package"
               helperText={`${estimatedKg} kg aprox.`}
             />
           </TourTarget>
@@ -1694,7 +1825,7 @@ export default function RegisterActivityScreen() {
               min={18.0}
               max={32.0}
               step={0.1}
-              helperText={isDryMatterExportPass ? 'Apta RN-03' : 'Mín. 21.5% RN-03'}
+              helperText={isDryMatterExportPass ? 'Llega al mínimo para exportar' : 'Todavía no llega al mínimo 21.5%'}
             />
           )}
 
@@ -1762,6 +1893,7 @@ export default function RegisterActivityScreen() {
             min={0.5}
             max={24}
             step={0.5}
+            quickIncrements={[1, 2, 4]}
           />
 
           <FieldChipGroup
@@ -1864,6 +1996,7 @@ export default function RegisterActivityScreen() {
             min={1}
             max={500}
             step={5}
+            quickIncrements={[10, 25, 50]}
           />
 
           <FieldChipGroup
@@ -2087,6 +2220,7 @@ export default function RegisterActivityScreen() {
             min={0}
             max={60}
             step={1}
+            quickIncrements={[3, 7, 14]}
           />
         </View>
       )}
@@ -2102,6 +2236,7 @@ export default function RegisterActivityScreen() {
             min={1}
             max={30}
             step={1}
+            quickIncrements={[3, 7, 14]}
           />
 
           <FieldChipGroup
@@ -2789,7 +2924,7 @@ export default function RegisterActivityScreen() {
         </View>
         <View style={styles.sectionHeaderCol}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Paso 4 de 4: Fotos del trabajo (opcional)
+            Fotos y revisión
           </Text>
         </View>
       </View>
@@ -2807,17 +2942,7 @@ export default function RegisterActivityScreen() {
       >
         <View style={styles.liveSummaryTopRow}>
           <View style={styles.liveSummaryTopLeft}>
-            <View
-              style={[
-                styles.liveSummaryIconBadge,
-                {
-                  backgroundColor: colors.primarySoft,
-                  borderColor: colors.primaryBorder,
-                },
-              ]}
-            >
-              <Icon name={activeLaborOption.iconName} size={18} color={colors.primary} />
-            </View>
+            <LaborPictogram type={activityType} size="md" bordered={false} />
             <View style={styles.liveSummaryMetaCol}>
               <Text style={[styles.liveSummaryTitle, { color: colors.text }]}>
                 {activeLaborOption.title}
@@ -3142,11 +3267,11 @@ export default function RegisterActivityScreen() {
                         styles.wizardTab,
                         {
                           backgroundColor: isActive
-                            ? colors.primary
-                            : isCompleted
                             ? colors.primarySoft
+                            : isCompleted
+                            ? colors.successSoft
                             : colors.surfaceSubtle,
-                          borderColor: isActive || isCompleted ? colors.primary : colors.border,
+                          borderColor: isActive ? colors.primary : isCompleted ? colors.success : colors.border,
                         },
                       ]}
                       onPress={() => handleSelectStepTab(item.step)}
@@ -3160,36 +3285,27 @@ export default function RegisterActivityScreen() {
                           styles.wizardTabCircle,
                           {
                             backgroundColor: isActive
-                              ? colors.onPrimary
-                              : isCompleted
                               ? colors.primary
-                              : colors.surfaceSubtle,
+                              : isCompleted
+                              ? colors.success
+                              : colors.surfaceSunk,
                           },
                         ]}
                       >
-                        {isCompleted ? (
-                          <Icon name="check" size={11} color={colors.onPrimary} />
-                        ) : (
-                          <Text
-                            style={[
-                              styles.wizardTabNum,
-                              {
-                                color: isActive ? colors.primary : colors.textSecondary,
-                              },
-                            ]}
-                          >
-                            {item.step}
-                          </Text>
-                        )}
+                        <Icon
+                          name={isCompleted ? 'check' : item.iconName}
+                          size={17}
+                          color={isActive || isCompleted ? colors.onPrimary : colors.textSecondary}
+                        />
                       </View>
                       <Text
                         style={[
                           styles.wizardTabLabel,
                           {
                             color: isActive
-                              ? colors.onPrimary
+                              ? colors.primaryText
                               : isCompleted
-                              ? colors.primary
+                              ? colors.success
                               : colors.textSecondary,
                           },
                         ]}
@@ -3305,11 +3421,15 @@ export default function RegisterActivityScreen() {
             </View>
 
             <Text style={[styles.successModalTitle, { color: colors.primary }]}>
-              Trabajo Guardado
+              Trabajo guardado
             </Text>
             <Text style={[styles.successModalSubtitle, { color: colors.textSecondary }]}>
-              El registro se guardó correctamente en el cuaderno del lote.
+              Está guardado en este teléfono. Se enviará cuando tengas señal.
             </Text>
+
+            <View style={styles.successStatusWrap}>
+              <SyncStatusPill state="local" label="En el teléfono" />
+            </View>
 
             {/* Resumen del Trabajo */}
             <View
@@ -3353,7 +3473,7 @@ export default function RegisterActivityScreen() {
               >
                 <Icon name="book_open" size={20} color={colors.onPrimary} />
                 <Text style={[styles.successPrimaryBtnText, { color: colors.onPrimary }]}>
-                  VER MI CUADERNO
+                  Ver mi cuaderno
                 </Text>
               </TouchableOpacity>
 
@@ -3376,7 +3496,7 @@ export default function RegisterActivityScreen() {
               >
                 <Icon name="plus" size={18} color={colors.primary} />
                 <Text style={[styles.successSecondaryBtnText, { color: colors.primary }]}>
-                  Anotar Otro Trabajo
+                  Anotar otro trabajo
                 </Text>
               </TouchableOpacity>
             </View>
@@ -3388,6 +3508,23 @@ export default function RegisterActivityScreen() {
 }
 
 const styles = StyleSheet.create({
+  advancedToggle: {
+    minHeight: 52,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    marginTop: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+  },
+  advancedToggleText: {
+    flex: 1,
+    fontFamily: Fonts.heading,
+    fontSize: 14,
+    fontWeight: '700',
+  },
   controlSection: {
     marginTop: 10,
     gap: 6,
@@ -3440,11 +3577,11 @@ const styles = StyleSheet.create({
   wizardTabsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
   },
   wizardTab: {
     flex: 1,
-    minHeight: 52,
+    minHeight: 64,
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
@@ -3452,12 +3589,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
     paddingVertical: 8,
     borderRadius: Radius.md,
-    borderWidth: 0,
+    borderWidth: 1,
   },
   wizardTabCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 34,
+    height: 34,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3469,7 +3606,7 @@ const styles = StyleSheet.create({
   },
   wizardTabLabel: {
     fontFamily: Fonts.heading,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     textAlign: 'center',
   },
@@ -3645,19 +3782,64 @@ const styles = StyleSheet.create({
 
   // Cuadrícula de labores en 2 columnas limpias
   laborsGrid: {
-    flexDirection: 'column',
-    gap: 10,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
   },
-  laborBtn: {
-    alignSelf: 'stretch',
+  secondaryLaborsGrid: {
+    marginTop: Spacing.sm,
+  },
+  moreLaborTypesBtn: {
+    minHeight: 64,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    marginTop: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  moreLaborTypesTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  moreLaborTypesTitle: {
+    fontFamily: Fonts.heading,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  moreLaborTypesSub: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+  },
+  laborBtn: {
+    width: '48%',
+    flexGrow: 1,
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1.5,
     borderRadius: Radius.lg,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    gap: 12,
-    minHeight: 64,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.md,
+    gap: Spacing.sm,
+    minHeight: 142,
+    position: 'relative',
+  },
+  laborBtnDesktop: {
+    width: '31%',
+    minHeight: 136,
+  },
+  laborSelectedBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 24,
+    height: 24,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   laborIconWrap: {
     width: 44,
@@ -3667,20 +3849,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   laborTextCol: {
-    flex: 1,
+    alignItems: 'center',
     flexShrink: 1,
   },
   laborTitle: {
     fontFamily: Fonts.heading,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
+    lineHeight: 20,
+    textAlign: 'center',
     flexShrink: 1,
   },
   laborSub: {
     fontFamily: Fonts.body,
     fontSize: 12,
     marginTop: 2,
-    lineHeight: 16,
+    lineHeight: 15,
+    textAlign: 'center',
   },
 
   detailsGap: {
@@ -3813,7 +3998,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
+    minHeight: 56,
     borderRadius: Radius.md,
     borderWidth: 1,
     gap: 8,
@@ -3835,6 +4020,9 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
     paddingTop: Spacing.sm,
     borderTopWidth: 1,
+  },
+  wizardFooterCenter: {
+    justifyContent: 'center',
   },
   wizardFooterCol: {
     gap: Spacing.xs,
@@ -3867,7 +4055,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 52,
+    minHeight: 64,
     paddingHorizontal: 20,
     borderRadius: Radius.pill,
     borderWidth: 0,
@@ -3878,7 +4066,7 @@ const styles = StyleSheet.create({
   },
   nextBtnText: {
     fontFamily: Fonts.heading,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
   },
 
@@ -3958,15 +4146,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 52,
-    paddingHorizontal: 12,
-    borderRadius: Radius.pill,
+    minHeight: 64,
+    paddingHorizontal: 18,
+    borderRadius: Radius.lg,
     borderWidth: 0,
     gap: 8,
   },
   saveHeroBtnText: {
     fontFamily: Fonts.heading,
-    fontSize: 14,
+    fontSize: 18,
     fontWeight: '700',
     flexShrink: 1,
     textAlign: 'center',
@@ -4022,6 +4210,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 4,
     lineHeight: 18,
+  },
+  successStatusWrap: {
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
   successSummaryBox: {
     width: '100%',

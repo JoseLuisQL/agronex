@@ -1,6 +1,6 @@
 // expo/app/(admin)/users.tsx
 // Gestión Integral de Usuarios, Roles RBAC y Credenciales de Acceso - AGRONEX OS
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Lucide Icons
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Lucide Icons
 
 import React, { useState, useMemo } from 'react';
 import {
@@ -22,6 +22,7 @@ import {
   Button,
   Header,
   EmptyState,
+  AdminKpiTile,
   CalligraphRNText as Text,
 } from '../../src/components/ui';
 import { UserFormModal, PasswordResetModal } from '../../src/components/modals';
@@ -175,37 +176,10 @@ export default function UsersManagementScreen() {
         <View style={[styles.mainWrapper, isDesktop && styles.mainWrapperDesktop]}>
           {/* 4 KPIs Ultra-Compactos */}
           <View style={styles.kpiRow}>
-            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Icon name="users" size={14} color={colors.primary} />
-              <Text style={[styles.kpiValue, { color: colors.text }]}>{totalCount}</Text>
-              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                Cuentas
-              </Text>
-            </View>
-
-            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Icon name="shield" size={14} color={colors.info} />
-              <Text style={[styles.kpiValue, { color: colors.info }]}>{adminCount}</Text>
-              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                Admins
-              </Text>
-            </View>
-
-            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Icon name="sprout" size={14} color={colors.primary} />
-              <Text style={[styles.kpiValue, { color: colors.primary }]}>{prodCount}</Text>
-              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                Productores
-              </Text>
-            </View>
-
-            <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Icon name="shield-check" size={14} color={colors.primary} />
-              <Text style={[styles.kpiValue, { color: colors.text }]}>{activeCount}</Text>
-              <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                Activos ({inactiveCount} inact.)
-              </Text>
-            </View>
+            <AdminKpiTile iconName="users" tone="primary" value={totalCount} label="Cuentas" />
+            <AdminKpiTile iconName="shield" tone="info" value={adminCount} label="Administradores" />
+            <AdminKpiTile iconName="productor" tone="fertilizacion" value={prodCount} label="Productores" />
+            <AdminKpiTile iconName="verified" tone="success" value={activeCount} label={`Activos (${inactiveCount} inactivos)`} />
           </View>
 
           {/* Barra de Búsqueda y Filtros */}

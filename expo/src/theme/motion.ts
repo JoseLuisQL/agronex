@@ -1,5 +1,5 @@
 // expo/src/theme/motion.ts
-// AGRONEX Enterprise Agritech OS - Presets de Animación y Resorte (Andean Botanical Precision)
+// AGRONEX Enterprise Agritech OS - Presets de Animación y Resorte (Andean Clarity System)
 // Micro-interacciones táctiles ligeras ejecutadas exclusivamente en el hilo de UI (worklets)
 // Respeto estricto de la accesibilidad del sistema (useReducedMotion)
 
@@ -10,9 +10,9 @@ import { useReducedMotion as useReanimatedReducedMotion } from 'react-native-rea
  */
 export const Durations = {
   instant: 0,
-  fast: 150,
-  base: 220,
-  slow: 320,
+  fast: 160,
+  base: 200,
+  slow: 260,
 } as const;
 
 export type DurationKey = keyof typeof Durations;

@@ -1,5 +1,5 @@
 // expo/app/(admin)/settings.tsx
-// Panel Minimalista de Configuración del Sistema - AGRONEX OS (Andean Botanical Precision)
+// Panel Minimalista de Configuración del Sistema - AGRONEX OS (Andean Clarity System)
 // Secciones oficiales:
 // - Modo de Entorno: Pruebas (N=14) vs Producción Limpia, Cambiar a Producción Limpia, Restablecer Datos Iniciales
 // - Modo de Mantenimiento: Mantenimiento Activo, Operación Normal, Impacto en Productores y Campo, Mensaje para Productores

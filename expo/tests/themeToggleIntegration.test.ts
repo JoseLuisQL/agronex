@@ -5,9 +5,11 @@
 
 import { describe, expect, it, mock } from 'bun:test';
 import React from 'react';
+import { reactNativeTestMock } from './helpers/reactNativeTestMock';
 
 // Mock de React Native para el entorno headless
 mock.module('react-native', () => ({
+  ...reactNativeTestMock,
   Platform: {
     select: (obj: any) => obj?.web ?? obj?.default,
     OS: 'web',
@@ -195,14 +197,14 @@ describe('VAL-THEME-001: Integración de Conmutador de Tema y Light Mode por Def
   });
 
   it('3. Resuelve paleta de modo oscuro y claro de forma simétrica', () => {
-    expect(lightColors.background).toBe('#F8FAF8');
-    expect(darkColors.background).toBe('#0C100D');
+    expect(lightColors.background).toBe('#F5F7F4');
+    expect(darkColors.background).toBe('#0E1411');
     expect(lightColors.surface).toBe('#FFFFFF');
-    expect(darkColors.surface).toBe('#141A15');
-    expect(lightColors.text).toBe('#141A15');
-    expect(darkColors.text).toBe('#F8FAF8');
-    expect(lightColors.primary).toBe('#1F6B43');
-    expect(darkColors.primary).toBe('#1F6B43');
+    expect(darkColors.surface).toBe('#151D18');
+    expect(lightColors.text).toBe('#15201A');
+    expect(darkColors.text).toBe('#E8EDE9');
+    expect(lightColors.primary).toBe('#1E5B3B');
+    expect(darkColors.primary).toBe('#6CC394');
   });
 
   it('4. Header y DesktopSidebar se pueden instanciar sin errores con el tema', () => {

@@ -1,7 +1,7 @@
 // expo/src/components/modals/EvidenceInspectModal.tsx
 // Modal Profesional de Inspección y Auditoría de Evidencias Fotográficas
 // Refactorizado con Modal, ModalHeader, ModalBody, ModalFooter y Button
-// Andean Botanical Precision • Lucide Iconography • Cero Emojis • Cero Em-Dashes
+// Andean Clarity System • Lucide Iconography • Cero Emojis • Cero Em-Dashes
 
 import React, { useState, useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';

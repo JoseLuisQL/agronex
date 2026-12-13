@@ -30,10 +30,10 @@ describe('Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001
       expect(altitudeTelemetry).toBe('2,850 m s.n.m.');
 
       // Verifica que los tokens de color del chip de altitud están definidos
-      expect(lightColors.altitudeChipBg).toBe('#0C3B24');
-      expect(lightColors.altitudeChipText).toBe('#E6F1EA');
-      expect(darkColors.altitudeChipBg).toBe('#1A3D28');
-      expect(darkColors.altitudeChipText).toBe('#BCE8D0');
+      expect(lightColors.altitudeChipBg).toBe('#164A2F');
+      expect(lightColors.altitudeChipText).toBe('#E3EEE6');
+      expect(darkColors.altitudeChipBg).toBe('#1C3226');
+      expect(darkColors.altitudeChipText).toBe('#D3E9DD');
     });
 
     it('valida el chip de telemetría meteorológica con tokens de clima', () => {
@@ -42,10 +42,10 @@ describe('Panel de Campo del Productor (app/(productor)/index.tsx - VAL-PROD-001
       expect(weatherTelemetry).toContain('Soleado');
 
       // Verifica los tokens de color de clima
-      expect(lightColors.weatherChipBg).toBe('#E6F1EA');
-      expect(lightColors.weatherChipText).toBe('#0C3B24');
-      expect(darkColors.weatherChipBg).toBe('#1A3D28');
-      expect(darkColors.weatherChipText).toBe('#BCE8D0');
+      expect(lightColors.weatherChipBg).toBe('#E3EEE6');
+      expect(lightColors.weatherChipText).toBe('#164A2F');
+      expect(darkColors.weatherChipBg).toBe('#1C3226');
+      expect(darkColors.weatherChipText).toBe('#D3E9DD');
     });
 
     it('resuelve el estado de conectividad offline/online para el badge de telemetría', () => {

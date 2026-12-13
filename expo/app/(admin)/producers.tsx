@@ -1,6 +1,6 @@
 // expo/app/(admin)/producers.tsx
 // Padrón Oficial de Productores de Palto Hass de Andarapa
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Lucide Icons
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Lucide Icons
 
 import React, { useState, useMemo } from 'react';
 import {
@@ -24,6 +24,7 @@ import {
   Header,
   EmptyState,
   TourTarget,
+  AdminKpiTile,
   CalligraphRNText as Text,
 } from '../../src/components/ui';
 import { UserAvatar } from '../../src/components/UserAvatar';
@@ -230,38 +231,12 @@ export default function ProducersScreen() {
           {/* KPIs Ultra-Compactos */}
           <TourTarget id="admin-producers-summary" padding={4} radius={12}>
             <View style={styles.kpiRow}>
-              <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Icon name="users" size={14} color={colors.primary} />
-                <Text style={[styles.kpiValue, { color: colors.text }]}>{fullList.length}</Text>
-                <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                  Total ({activeCount} act.)
-                </Text>
-              </View>
-
-              <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Icon name="map-pin" size={14} color={colors.primary} />
-                <Text style={[styles.kpiValue, { color: colors.text }]}>{activeBranch.communities.length}</Text>
-                <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                  Comunidades
-                </Text>
-              </View>
-
-              <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Icon name="land-plot" size={14} color={colors.primary} />
-                <Text style={[styles.kpiValue, { color: colors.text }]}>{totalParcelsCount}</Text>
-                <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                  Parcelas
-                </Text>
-              </View>
-
-              <View style={[styles.kpiItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Icon name="qr-code" size={14} color={colors.primary} />
-                <Text style={[styles.kpiValue, { color: colors.text }]}>{lots.length}</Text>
-                <Text style={[styles.kpiLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                  Lotes QR
-                </Text>
-              </View>
+              <AdminKpiTile iconName="productor" tone="primary" value={fullList.length} label={`Total (${activeCount} activos)`} />
+              <AdminKpiTile iconName="map_pin" tone="info" value={activeBranch.communities.length} label="Comunidades sede" />
+              <AdminKpiTile iconName="parcela" tone="irrigation" value={totalParcelsCount} label="Parcelas" />
+              <AdminKpiTile iconName="lote_qr" tone="harvest" value={lots.length} label="Lotes QR" />
             </View>
+
           </TourTarget>
 
           {/* Buscador y Filtros Compactos */}
@@ -521,7 +496,7 @@ export default function ProducersScreen() {
                           <Badge
                             size="sm"
                             variant="neutral"
-                            label={`${prod.totalParcels} ${prod.totalParcels === 1 ? 'predio' : 'predios'}`}
+                            label={`${prod.totalParcels} ${prod.totalParcels === 1 ? 'parcela' : 'parcelas'}`}
                           />
                         </View>
 
@@ -553,7 +528,7 @@ export default function ProducersScreen() {
                               } as any)
                             }
                             accessibilityRole="button"
-                            accessibilityLabel={`Ver predios de ${prod.fullName}`}
+                            accessibilityLabel={`Ver parcelas de ${prod.fullName}`}
                           >
                             <Icon name="map" size={13} color={colors.textSecondary} />
                           </Pressable>
@@ -665,7 +640,7 @@ export default function ProducersScreen() {
                         </Text>
                         <Text style={[styles.cardSubMeta, { color: colors.textSecondary }]} numberOfLines={1}>
                           DNI {prod.dni} · {prod.community} ({prod.sector}) · {prod.totalParcels}{' '}
-                          {prod.totalParcels === 1 ? 'predio' : 'predios'}
+                          {prod.totalParcels === 1 ? 'parcela' : 'parcelas'}
                         </Text>
                       </View>
 
@@ -695,11 +670,11 @@ export default function ProducersScreen() {
                             } as any)
                           }
                           accessibilityRole="button"
-                          accessibilityLabel={`Ver predios de ${prod.fullName}`}
+                          accessibilityLabel={`Ver parcelas de ${prod.fullName}`}
                         >
                           <Icon name="map" size={12} color={colors.textSecondary} />
                           <Text style={[styles.mobilePillBtnText, { color: colors.textSecondary }]}>
-                            Predios
+                            Parcelas
                           </Text>
                         </Pressable>
                       </View>

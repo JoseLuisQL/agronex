@@ -1,6 +1,6 @@
 // expo/app/(admin)/schedules.tsx
 // Módulo de Programación y Control de Labores Agrícolas (Retrasos, Repeticiones y Correcciones)
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Lucide Icons
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Lucide Icons
 
 import React, { useMemo, useState } from 'react';
 import {
@@ -24,7 +24,7 @@ import {
   GuideStrip,
   useToast,
 } from '../../src/components';
-import { CalendarDatePicker, CalligraphRNText as Text } from '../../src/components/ui';
+import { CalendarDatePicker, CalligraphRNText as Text, LaborPictogram } from '../../src/components/ui';
 import {
   computeScheduleDelayDays,
   getScheduleControlState,
@@ -468,6 +468,7 @@ export default function SchedulesScreen() {
                 style={[styles.scheduleCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
               >
                 <View style={styles.scheduleHeaderRow}>
+                  <LaborPictogram type={schedule.activityType} size="sm" bordered={false} />
                   <View style={styles.scheduleTitleCol}>
                     <View style={styles.scheduleTitleRow}>
                       <Text style={[styles.scheduleType, { color: colors.text }]}>
@@ -748,7 +749,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
-  scheduleTitleCol: { flex: 1, gap: 2 },
+  scheduleTitleCol: { flex: 1, gap: 2, marginLeft: Spacing.sm },
   scheduleTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',

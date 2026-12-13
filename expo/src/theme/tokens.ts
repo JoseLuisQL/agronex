@@ -1,6 +1,6 @@
 // expo/src/theme/tokens.ts
 // AGRONEX Enterprise Agritech OS - Tokens Estructurales y Tipográficos
-// Sistema Andean Botanical Precision (Inspirado en la rigurosidad de Linear y Things 3)
+// Sistema Andean Clarity (folleto operativo botánico de alto contraste)
 
 import { Platform, StyleSheet } from 'react-native';
 
@@ -46,15 +46,15 @@ export type SpacingKey = keyof typeof Spacing;
 
 /**
  * Escala de Radios de Borde:
- * none (0), xs (4), sm (8), md (12), lg (16), xl (24), full (9999)
+ * none (0), xs (6), sm (10), md (14), lg (18), xl (24), full (9999)
  */
 export const Radius = {
   none: 0,
-  xs: 4,       // 4px - chips micro, badges compactos
-  sm: 8,       // 8px - inputs, botones secundarios
-  md: 12,      // 12px - tarjetas estándar, botones principales
-  DEFAULT: 12, // 12px - radio por defecto
-  lg: 16,      // 16px - modales, tarjetas destacadas
+  xs: 6,       // 6px - chips micro, badges compactos
+  sm: 10,      // 10px - inputs, botones secundarios
+  md: 14,      // 14px - tarjetas estándar, botones principales
+  DEFAULT: 14, // 14px - radio por defecto
+  lg: 18,      // 18px - modales, tarjetas destacadas
   xl: 24,      // 24px - contenedores amplios
   full: 9999,  // 9999px - avatares y pills
   pill: 9999,
@@ -63,7 +63,7 @@ export const Radius = {
 export type RadiusKey = keyof typeof Radius;
 
 /**
- * Escala Oficial de Tamaños de Iconos (Andean Botanical Precision):
+ * Escala Oficial de Tamaños de Iconos (Andean Clarity):
  * xs (14), sm (16), md (20), base (24 - estándar), lg (28), xl (32), 2xl (40)
  */
 export const IconSizes = {
@@ -112,19 +112,34 @@ export const ZIndex = {
 export type ZIndexKey = keyof typeof ZIndex;
 
 const fontDisplay = Platform.select({
-  web: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-  default: 'sans-serif',
+  web: '"Chivo", "Archivo", "Helvetica Neue", Arial, sans-serif',
+  ios: 'Chivo',
+  android: 'Chivo',
+  default: 'Chivo',
 });
 
 const fontBody = Platform.select({
-  web: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-  default: 'sans-serif',
+  web: '"Source Sans 3", "Source Sans Pro", "Segoe UI", system-ui, sans-serif',
+  ios: 'SourceSans3',
+  android: 'SourceSans3',
+  default: 'SourceSans3',
 });
 
 const fontMono = Platform.select({
   web: '"JetBrains Mono", "Fira Code", Menlo, Monaco, Consolas, monospace',
-  default: 'monospace',
+  ios: 'JetBrainsMono',
+  android: 'JetBrainsMono',
+  default: 'JetBrainsMono',
 });
+
+export const NativeFontFamilies = {
+  heading: 'Chivo',
+  body: 'SourceSans3',
+  bodySemiBold: 'SourceSans3-SemiBold',
+  bodyBold: 'SourceSans3-Bold',
+  mono: 'JetBrainsMono',
+  monoSemiBold: 'JetBrainsMono-SemiBold',
+} as const;
 
 export const Fonts = {
   heading: fontDisplay,
@@ -139,26 +154,26 @@ export const Typography = {
     body: fontBody,
     mono: fontMono,
   },
-  // Escala Modular Oficial (Andean Botanical Precision)
+  // Escala Modular Oficial (Andean Clarity System)
   display: {
     fontFamily: fontDisplay,
-    fontSize: 32,
+    fontSize: 36,
     fontWeight: '700' as const,
-    lineHeight: 38,
+    lineHeight: 41,
     letterSpacing: -0.5,
   },
   h1: {
     fontFamily: fontDisplay,
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: '700' as const,
-    lineHeight: 30,
+    lineHeight: 32,
     letterSpacing: -0.3,
   },
   h2: {
     fontFamily: fontDisplay,
-    fontSize: 20,
-    fontWeight: '600' as const,
-    lineHeight: 26,
+    fontSize: 22,
+    fontWeight: '700' as const,
+    lineHeight: 27,
     letterSpacing: -0.2,
   },
   h3: {
@@ -337,10 +352,10 @@ export const Shadows = StyleSheet.create({
   tactile1: {
     ...Platform.select({
       web: {
-        boxShadow: '0 1px 2px 0 rgba(22, 32, 26, 0.05)',
+        boxShadow: '0 1px 2px 0 rgba(21, 32, 26, 0.05)',
       } as any,
       default: {
-        shadowColor: '#16201A',
+        shadowColor: '#15201A',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.05,
         shadowRadius: 2,
@@ -351,10 +366,10 @@ export const Shadows = StyleSheet.create({
   tactile2: {
     ...Platform.select({
       web: {
-        boxShadow: '0 3px 6px -1px rgba(22, 32, 26, 0.08), 0 2px 4px -2px rgba(22, 32, 26, 0.04)',
+        boxShadow: '0 3px 6px -1px rgba(21, 32, 26, 0.08), 0 2px 4px -2px rgba(21, 32, 26, 0.04)',
       } as any,
       default: {
-        shadowColor: '#16201A',
+        shadowColor: '#15201A',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.08,
         shadowRadius: 4,
@@ -365,10 +380,10 @@ export const Shadows = StyleSheet.create({
   activeCard: {
     ...Platform.select({
       web: {
-        boxShadow: '0 4px 14px -2px rgba(31, 107, 67, 0.12), 0 2px 6px -2px rgba(31, 107, 67, 0.06)',
+        boxShadow: '0 4px 14px -2px rgba(30, 91, 59, 0.12), 0 2px 6px -2px rgba(30, 91, 59, 0.06)',
       } as any,
       default: {
-        shadowColor: '#1F6B43',
+        shadowColor: '#1E5B3B',
         shadowOffset: { width: 0, height: 3 },
         shadowOpacity: 0.12,
         shadowRadius: 6,
@@ -379,10 +394,10 @@ export const Shadows = StyleSheet.create({
   card: {
     ...Platform.select({
       web: {
-        boxShadow: '0 1px 3px 0 rgba(22, 32, 26, 0.04), 0 1px 2px -1px rgba(22, 32, 26, 0.04)',
+        boxShadow: '0 1px 3px 0 rgba(21, 32, 26, 0.04), 0 1px 2px -1px rgba(21, 32, 26, 0.04)',
       } as any,
       default: {
-        shadowColor: '#16201A',
+        shadowColor: '#15201A',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.04,
         shadowRadius: 3,
@@ -393,10 +408,10 @@ export const Shadows = StyleSheet.create({
   dialog: {
     ...Platform.select({
       web: {
-        boxShadow: '0 20px 25px -5px rgba(22, 32, 26, 0.2), 0 8px 10px -6px rgba(22, 32, 26, 0.1)',
+        boxShadow: '0 20px 25px -5px rgba(21, 32, 26, 0.2), 0 8px 10px -6px rgba(21, 32, 26, 0.1)',
       } as any,
       default: {
-        shadowColor: '#16201A',
+        shadowColor: '#15201A',
         shadowOffset: { width: 0, height: 10 },
         shadowOpacity: 0.2,
         shadowRadius: 15,
@@ -407,10 +422,10 @@ export const Shadows = StyleSheet.create({
   sm: {
     ...Platform.select({
       web: {
-        boxShadow: '0 1px 2px 0 rgba(22, 32, 26, 0.05)',
+        boxShadow: '0 1px 2px 0 rgba(21, 32, 26, 0.05)',
       } as any,
       default: {
-        shadowColor: '#16201A',
+        shadowColor: '#15201A',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.05,
         shadowRadius: 2,
@@ -421,10 +436,10 @@ export const Shadows = StyleSheet.create({
   md: {
     ...Platform.select({
       web: {
-        boxShadow: '0 3px 6px -1px rgba(22, 32, 26, 0.08), 0 2px 4px -2px rgba(22, 32, 26, 0.04)',
+        boxShadow: '0 3px 6px -1px rgba(21, 32, 26, 0.08), 0 2px 4px -2px rgba(21, 32, 26, 0.04)',
       } as any,
       default: {
-        shadowColor: '#16201A',
+        shadowColor: '#15201A',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.08,
         shadowRadius: 4,
@@ -435,10 +450,10 @@ export const Shadows = StyleSheet.create({
   lg: {
     ...Platform.select({
       web: {
-        boxShadow: '0 10px 15px -3px rgba(22, 32, 26, 0.14), 0 4px 6px -4px rgba(22, 32, 26, 0.08)',
+        boxShadow: '0 10px 15px -3px rgba(21, 32, 26, 0.14), 0 4px 6px -4px rgba(21, 32, 26, 0.08)',
       } as any,
       default: {
-        shadowColor: '#16201A',
+        shadowColor: '#15201A',
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.14,
         shadowRadius: 10,
@@ -449,10 +464,10 @@ export const Shadows = StyleSheet.create({
   xl: {
     ...Platform.select({
       web: {
-        boxShadow: '0 20px 25px -5px rgba(22, 32, 26, 0.2), 0 8px 10px -6px rgba(22, 32, 26, 0.1)',
+        boxShadow: '0 20px 25px -5px rgba(21, 32, 26, 0.2), 0 8px 10px -6px rgba(21, 32, 26, 0.1)',
       } as any,
       default: {
-        shadowColor: '#16201A',
+        shadowColor: '#15201A',
         shadowOffset: { width: 0, height: 10 },
         shadowOpacity: 0.2,
         shadowRadius: 15,
@@ -463,10 +478,10 @@ export const Shadows = StyleSheet.create({
   modal: {
     ...Platform.select({
       web: {
-        boxShadow: '0 20px 25px -5px rgba(22, 32, 26, 0.2), 0 8px 10px -6px rgba(22, 32, 26, 0.1)',
+        boxShadow: '0 20px 25px -5px rgba(21, 32, 26, 0.2), 0 8px 10px -6px rgba(21, 32, 26, 0.1)',
       } as any,
       default: {
-        shadowColor: '#16201A',
+        shadowColor: '#15201A',
         shadowOffset: { width: 0, height: 10 },
         shadowOpacity: 0.2,
         shadowRadius: 15,

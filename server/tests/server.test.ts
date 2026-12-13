@@ -2932,6 +2932,8 @@ describe('FASE 2: Backend VPS y Base de Datos (Bun + Hono + PostgreSQL 17)', () 
       expect(html).not.toContain('Don Fortunato Quispe');
       expect(html).toContain('Productor D. F. Q.');
       expect(html).toContain('TRAZABILIDAD REGISTRADA');
+      expect(html).toContain('<main class="document">');
+      expect(html).toContain('class="print-bar"');
       expect(html).not.toContain('TRAZABILIDAD VERIFICABLE');
     });
 

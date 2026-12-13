@@ -1,5 +1,5 @@
 // expo/src/components/OfflineBanner.tsx
-// Banner Persistente de Conectividad y Cola Outbox (Offline-First Radical) - Andean Botanical Precision
+// Banner Persistente de Conectividad y Cola Outbox (Offline-First Radical) - Andean Clarity System
 // Cero emojis - Iconografía vectorial con Lucide - Indicador sereno y calmado (VAL-MINIMAL-UI-002)
 
 import React, { useState } from 'react';

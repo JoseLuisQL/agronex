@@ -320,7 +320,7 @@ describe('Tokens y Soporte Dual Light/Dark (VAL-CROSS-003)', () => {
     expect(lightColors.surface).toBeDefined();
     expect(lightColors.border).toBeDefined();
     expect(lightColors.text).toBeDefined();
-    expect(lightColors.primary).toBe('#1F6B43');
+    expect(lightColors.primary).toBe('#1E5B3B');
   });
 
   it('la paleta oscura posee fondo, superficie, bordes y texto accesibles', () => {
@@ -328,6 +328,6 @@ describe('Tokens y Soporte Dual Light/Dark (VAL-CROSS-003)', () => {
     expect(darkColors.surface).toBeDefined();
     expect(darkColors.border).toBeDefined();
     expect(darkColors.text).toBeDefined();
-    expect(darkColors.primary).toBe('#1F6B43');
+    expect(darkColors.primary).toBe('#6CC394');
   });
 });

@@ -25,6 +25,7 @@ import {
   PestInspectionIcon,
 } from './icons';
 import { AgroIcon } from './AgroIcon';
+import { LaborPictogram } from './ui/LaborPictogram';
 import { resolveMediaUrl } from '../utils/mediaUrl';
 
 export interface LaborVisualConfig {
@@ -200,6 +201,23 @@ export function LaborThumbnail({
         return <Icon name={cfg.icon} size={Math.round(calculatedIconSize * 0.75)} color={colors.primary} />;
     }
   };
+
+  if (!hasValidPhoto) {
+    return (
+      <LaborPictogram
+        type={type as ActivityType}
+        size={numericHeight}
+        bordered={false}
+        style={[
+          width !== undefined || height !== undefined
+            ? { width: finalWidth as DimensionValue, height: finalHeight as DimensionValue }
+            : undefined,
+          style,
+        ]}
+        accessibilityLabel={`Evidencia de labor ${cfg.title}`}
+      />
+    );
+  }
 
   return (
     <View

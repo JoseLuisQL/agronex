@@ -1,5 +1,5 @@
 // expo/src/components/ui/IconButton.tsx
-// Primitiva de Botón de Icono Accesible - Enterprise Agritech OS (Andean Botanical Precision)
+// Primitiva de Botón de Icono Accesible - Enterprise Agritech OS (Andean Clarity System)
 // Micro-interacción: Resorte Reanimated escala 0.97 (VAL-DS-003)
 // Retroalimentación: Haptic ligero en nativo, cursor pointer y hover en web
 // Ergonomía: Área táctil mínima de 44x44px garantizada (WCAG 2.5.5) y accessibilityLabel obligatorio
@@ -91,8 +91,7 @@ interface VariantColors {
 
 function getVariantColors(
   variant: IconButtonVariant,
-  colors: ThemeColors,
-  isDark: boolean
+  colors: ThemeColors
 ): VariantColors {
   switch (variant) {
     case 'primary':
@@ -125,9 +124,9 @@ function getVariantColors(
     case 'danger':
       return {
         bg: colors.danger,
-        hoverBg: isDark ? '#DC2626' : '#991B1B',
-        border: isDark ? '#DC2626' : '#991B1B',
-        hoverBorder: isDark ? '#DC2626' : '#991B1B',
+        hoverBg: colors.dangerHover,
+        border: colors.dangerHover,
+        hoverBorder: colors.dangerHover,
         iconColor: colors.onPrimary,
         borderWidth: 1,
       };
@@ -184,7 +183,7 @@ export const IconButton = forwardRef<any, IconButtonProps>(function IconButton(
   },
   ref
 ) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
 
   const [isHovered, setIsHovered] = useState(false);
@@ -203,7 +202,7 @@ export const IconButton = forwardRef<any, IconButtonProps>(function IconButton(
   });
 
   const isDisabled = disabled || loading;
-  const variantConfig = getVariantColors(variant, colors, isDark);
+  const variantConfig = getVariantColors(variant, colors);
   const sizeConfig = SIZE_CONFIG[size];
 
   const handlePressIn = useCallback(
@@ -290,9 +289,7 @@ export const IconButton = forwardRef<any, IconButtonProps>(function IconButton(
     Platform.OS === 'web' && isFocused
       ? {
           outline: 'none',
-          boxShadow: isDark
-            ? '0 0 0 2px #0C100D, 0 0 0 4px #1F6B43'
-            : '0 0 0 2px #FFFFFF, 0 0 0 4px #1F6B43',
+          boxShadow: `0 0 0 2px ${colors.surface}, 0 0 0 4px ${colors.primary}`,
         }
       : {};
 

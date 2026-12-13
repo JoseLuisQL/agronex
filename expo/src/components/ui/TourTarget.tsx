@@ -1,7 +1,7 @@
 // expo/src/components/ui/TourTarget.tsx
 // Ancla de Spotlight y Medición en Vivo para el Recorrido Guiado Vista por Vista
 // Integra @edwardloopez/react-native-coachmark con medición multiplataforma (Web DOM + Native measureInWindow)
-// Andean Botanical Precision • Cero Emojis • Cero Em-Dashes
+// Andean Clarity System • Cero Emojis • Cero Em-Dashes
 
 import React, { useEffect, useRef } from 'react';
 import {

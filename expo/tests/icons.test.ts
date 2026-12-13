@@ -4,9 +4,11 @@
 
 import { describe, expect, it, mock } from 'bun:test';
 import React from 'react';
+import { reactNativeTestMock } from './helpers/reactNativeTestMock';
 
 // Mocks para el entorno headless de Bun
 mock.module('react-native', () => ({
+  ...reactNativeTestMock,
   Platform: {
     select: (obj: any) => obj?.web ?? obj?.default,
     OS: 'web',
@@ -317,10 +319,10 @@ describe('Compatibilidad Retroactiva y Reemplazo de Bitmaps PNG (AgroIcon y Cole
   it('asigna colores semánticos agronómicos por defecto en AgroIcon', () => {
     expect(AGRO_DEFAULT_COLORS.cosecha).toBe('harvest');
     expect(AGRO_DEFAULT_COLORS.riego).toBe('irrigation');
-    expect(AGRO_DEFAULT_COLORS.fertilizacion).toBe('primary');
+    expect(AGRO_DEFAULT_COLORS.fertilizacion).toBe('fertilizacion');
     expect(AGRO_DEFAULT_COLORS.poda).toBe('pruning');
     expect(AGRO_DEFAULT_COLORS.sanidad).toBe('danger');
-    expect(AGRO_DEFAULT_COLORS.postcosecha).toBe('harvest');
+    expect(AGRO_DEFAULT_COLORS.postcosecha).toBe('postcosecha');
     expect(AGRO_DEFAULT_COLORS.arbol_palto).toBe('primary');
     expect(AGRO_DEFAULT_COLORS.palta_fruto).toBe('primary');
     expect(AGRO_DEFAULT_COLORS.parcela).toBe('primary');
@@ -333,9 +335,9 @@ describe('Compatibilidad Retroactiva y Reemplazo de Bitmaps PNG (AgroIcon y Cole
       { comp: IconsCollection.DripIrrigationIcon, expectedName: 'riego', expectedColor: 'irrigation' },
       { comp: IconsCollection.PruningShearsIcon, expectedName: 'poda', expectedColor: 'pruning' },
       { comp: IconsCollection.PestInspectionIcon, expectedName: 'sanidad', expectedColor: 'danger' },
-      { comp: IconsCollection.BiolFertilizerIcon, expectedName: 'fertilizacion', expectedColor: 'primary' },
-      { comp: IconsCollection.PostcosechaIcon, expectedName: 'postcosecha', expectedColor: 'harvest' },
-      { comp: IconsCollection.InsumosIcon, expectedName: 'insumos', expectedColor: 'secondary' },
+      { comp: IconsCollection.BiolFertilizerIcon, expectedName: 'fertilizacion', expectedColor: 'fertilizacion' },
+      { comp: IconsCollection.PostcosechaIcon, expectedName: 'postcosecha', expectedColor: 'postcosecha' },
+      { comp: IconsCollection.InsumosIcon, expectedName: 'insumos', expectedColor: 'fertilizacion' },
       { comp: IconsCollection.AvocadoTreeIcon, expectedName: 'arbol_palto', expectedColor: 'primary' },
       { comp: IconsCollection.AvocadoFruitIcon, expectedName: 'palta_fruto', expectedColor: 'primary' },
       { comp: IconsCollection.ParcelaIcon, expectedName: 'parcela', expectedColor: 'primary' },

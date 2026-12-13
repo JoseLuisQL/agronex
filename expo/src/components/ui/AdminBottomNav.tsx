@@ -1,6 +1,6 @@
 // expo/src/components/ui/AdminBottomNav.tsx
 // Barra de Navegación Inferior Ergonómica de 64px para Administrador (<1024px)
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Iconografía Vectorial Unificada (Lucide)
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Iconografía Vectorial Unificada (Lucide)
 // Cumple con VAL-ADMIN-NAV-001 y objetivos táctiles mínimos de 44x44px (WCAG 2.5.5)
 
 import React, { useState } from 'react';
@@ -249,26 +249,18 @@ export function AdminBottomNav({ style }: AdminBottomNavProps) {
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               style={({ pressed }) => [
                 styles.navTabButton,
-                active && {
-                  backgroundColor: colors.primarySoft,
-                },
                 pressed && {
                   opacity: 0.85,
                   transform: [{ scale: 0.97 }],
                 },
               ]}
             >
-              {/* Indicador superior de estado activo */}
               <View
                 style={[
-                  styles.topIndicator,
-                  {
-                    backgroundColor: active ? colors.primary : 'transparent',
-                  },
+                  styles.iconContainer,
+                  { backgroundColor: active ? colors.primarySoft : 'transparent' },
                 ]}
-              />
-
-              <View style={styles.iconContainer}>
+              >
                 <Icon
                   name={item.iconName}
                   size={19}
@@ -678,12 +670,14 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   iconContainer: {
+    width: 52,
+    height: 28,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    height: 22,
   },
   tabLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Fonts.body,
     marginTop: 2,
   },

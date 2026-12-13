@@ -6,7 +6,7 @@ import React from 'react';
 import { View, Text, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Card } from './Card';
 import { useTheme } from '../theme/ThemeProvider';
-import { Fonts } from '../theme/tokens';
+import { Fonts, Radius } from '../theme/tokens';
 import { Icon, type SemanticIconName } from '../theme/icons';
 import { CalligraphInline } from './ui/CalligraphText';
 
@@ -49,15 +49,35 @@ export function StatCard({
             {label}
           </CalligraphInline>
         </Text>
-        {iconName ? (
-          <Icon
-            name={iconName as SemanticIconName}
-            size={15}
-            color={iconColor}
-          />
-        ) : (
-          icon
-        )}
+        <View
+          style={[
+            styles.iconPlate,
+            {
+              backgroundColor:
+                variant === 'warning'
+                  ? colors.warningSoft
+                  : variant === 'highlight'
+                  ? colors.primarySoft
+                  : colors.surfaceSubtle,
+              borderColor:
+                variant === 'warning'
+                  ? colors.warningBorder
+                  : variant === 'highlight'
+                  ? colors.primaryBorder
+                  : colors.border,
+            },
+          ]}
+        >
+          {iconName ? (
+            <Icon
+              name={iconName as SemanticIconName}
+              size={16}
+              color={iconColor}
+            />
+          ) : (
+            icon
+          )}
+        </View>
       </View>
       <Text
         style={[styles.value, { color: colors.text }]}
@@ -87,13 +107,21 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 160,
     padding: 14,
-    gap: 4,
+    gap: 6,
     justifyContent: 'space-between',
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  iconPlate: {
+    width: 34,
+    height: 34,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   label: {
     fontFamily: Fonts.mono,
@@ -106,7 +134,7 @@ const styles = StyleSheet.create({
   },
   value: {
     fontFamily: Fonts.mono,
-    fontSize: 18,
+    fontSize: 24,
     fontWeight: '800',
     letterSpacing: -0.3,
     marginTop: 2,

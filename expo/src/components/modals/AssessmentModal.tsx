@@ -1,6 +1,6 @@
 // expo/src/components/modals/AssessmentModal.tsx
 // Modal Minimalista de Evaluación Científica Cuantitativa SPSS (Pretest / Posttest)
-// Andean Botanical Precision - Cero emojis - Cero em-dashes - Iconografía vectorial Lucide
+// Andean Clarity System - Cero emojis - Cero em-dashes - Iconografía vectorial Lucide
 
 import React, { useState, useEffect, useMemo } from 'react';
 import {

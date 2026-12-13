@@ -1,6 +1,6 @@
 // expo/src/components/WeatherCard.tsx
 // Barra Minimalista de Telemetría Meteorológica en Tiempo Real y Resiliencia Offline
-// Andean Botanical Precision • Open-Meteo API • AsyncStorage (@agronex_weather_cache)
+// Andean Clarity System • Open-Meteo API • AsyncStorage (@agronex_weather_cache)
 // Cumple con VAL-WEATHER-001 y VAL-WEATHER-002
 // REGLAS: Cero emojis. Cero em-dashes. Iconografía vectorial unificada (Lucide).
 
@@ -12,6 +12,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   Platform,
+  useWindowDimensions,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -62,6 +63,8 @@ export function WeatherCard({
   onLocationPress,
 }: WeatherCardProps) {
   const { colors } = useTheme();
+  const { width: viewportWidth } = useWindowDimensions();
+  const isCompactWidth = viewportWidth < 560;
   const { activeBranch, activeBranchBadge } = useBranches();
   const [branchModalOpen, setBranchModalOpen] = useState(false);
 
@@ -132,8 +135,9 @@ export function WeatherCard({
             style={({ pressed }) => [
               styles.altitudeBadge,
               {
+                maxWidth: isCompactWidth ? 168 : undefined,
                 backgroundColor: colors.primarySoft,
-                borderColor: colors.primary + '30',
+                borderColor: colors.primaryBorder,
                 opacity: pressed ? 0.85 : 1,
                 ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
               },
@@ -155,11 +159,13 @@ export function WeatherCard({
                 {`${Math.round(currentData.temperature)}°C`}
               </CalligraphInline>
             </Text>
-            <Text style={[styles.condText, { color: colors.textSecondary }]} numberOfLines={1}>
-              <CalligraphInline variant="text" animation="smooth">
-                {`· ${shortCondition} · ${currentData.humidity}% H`}
-              </CalligraphInline>
-            </Text>
+            {!isCompactWidth ? (
+              <Text style={[styles.condText, { color: colors.textSecondary }]} numberOfLines={1}>
+                <CalligraphInline variant="text" animation="smooth">
+                  {`· ${shortCondition} · ${currentData.humidity}% H`}
+                </CalligraphInline>
+              </Text>
+            ) : null}
           </View>
         </View>
 
@@ -239,6 +245,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   locationText: {
+    flexShrink: 1,
+    minWidth: 0,
     fontFamily: Fonts.body,
     fontWeight: '600',
     fontSize: 11,

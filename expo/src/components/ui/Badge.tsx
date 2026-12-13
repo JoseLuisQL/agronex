@@ -1,5 +1,5 @@
 // expo/src/components/ui/Badge.tsx
-// Insignias y Chips Tecnicos de Alto Contraste - Enterprise Agritech OS (Andean Botanical Precision)
+// Insignias y Chips Tecnicos de Alto Contraste - Enterprise Agritech OS (Andean Clarity System)
 // Cero emojis - Iconografia vectorial unificada con Lucide - Borde hairline 1px
 
 import React from 'react';
@@ -52,11 +52,11 @@ export interface BadgeProps {
   iconColor?: string;
   /** Mostrar punto indicador de estado (6x6px) */
   dot?: boolean;
-  /** Usar radio pill por defecto */
+  /** Activar forma de píldora cuando un contexto operativo lo requiera */
   pill?: boolean;
   /** Tamano del chip */
   size?: BadgeSize;
-  /** Radio de curvatura (por defecto 'pill' / 9999) */
+  /** Radio de curvatura (por defecto 'xs' / 6 px; 'pill' solo bajo demanda) */
   radius?: RadiusKey | number;
   /** Estilos personalizados para el contenedor */
   style?: StyleProp<ViewStyle>;
@@ -73,6 +73,21 @@ interface BadgeColorTheme {
   border: string;
   text: string;
 }
+
+const DEFAULT_VARIANT_ICONS: Partial<Record<BadgeVariant, SemanticIconName>> = {
+  online: 'check_circle',
+  success: 'check_circle',
+  offline: 'wifi_off',
+  syncing: 'sync',
+  altitude: 'mountain',
+  warning: 'alert_triangle',
+  warn: 'alert_triangle',
+  danger: 'alert_triangle',
+  harvest: 'harvest',
+  pruning: 'pruning',
+  irrigation: 'irrigation',
+  info: 'info',
+};
 
 function getBadgeColors(variant: BadgeVariant, colors: ThemeColors, isDark: boolean): BadgeColorTheme {
   switch (variant) {
@@ -168,7 +183,7 @@ export function Badge({
   icon,
   iconColor,
   dot = false,
-  pill = true,
+  pill = false,
   size = 'md',
   radius,
   style,
@@ -210,7 +225,7 @@ export function Badge({
   }[size];
 
   const renderIcon = () => {
-    const effectiveIconName = typeof icon === 'string' ? icon : iconName;
+    const effectiveIconName = typeof icon === 'string' ? icon : iconName || DEFAULT_VARIANT_ICONS[variant];
     if (icon && typeof icon !== 'string') {
       return <View style={styles.iconMargin}>{icon}</View>;
     }
@@ -228,7 +243,7 @@ export function Badge({
     return (
       <View style={styles.iconMargin}>
         <Icon
-          name={effectiveIconName as SemanticIconName}
+          name={effectiveIconName}
           size={sizeMetrics.iconSize}
           color={effectiveColor}
         />

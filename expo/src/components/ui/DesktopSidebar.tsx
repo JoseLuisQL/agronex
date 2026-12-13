@@ -1,5 +1,5 @@
 // expo/src/components/ui/DesktopSidebar.tsx
-// Barra Lateral de Escritorio (Desktop Sidebar) - Andean Botanical Precision (Enterprise Agritech OS)
+// Barra Lateral de Escritorio (Desktop Sidebar) - Andean Clarity System (Enterprise Agritech OS)
 // Activación automática en pantallas >= 1024px (VAL-CROSS-001)
 // Borde hairline de 1px, estética minimalista Linear/Things-3 con indicador lateral de 2px
 // REGLA INMUTABLE: Cero emojis - Iconografía vectorial unificada (Lucide)
@@ -198,7 +198,7 @@ export function DesktopSidebar({
 
   const adminCoreNavItems: NavItem[] = [
     {
-      label: 'Panel General',
+      label: 'Resumen',
       subtitle: 'Resumen y métricas',
       iconName: 'layout_dashboard',
       materialIcon: 'dashboard',
@@ -222,7 +222,7 @@ export function DesktopSidebar({
       isActive: pathname.includes('parcels'),
     },
     {
-      label: 'Lotes y Códigos QR',
+      label: 'Lotes',
       subtitle: 'Trazabilidad por lote',
       iconName: 'lote_qr',
       materialIcon: 'qr-code-2',
@@ -254,7 +254,7 @@ export function DesktopSidebar({
       isActive: pathname.includes('reports'),
     },
     {
-      label: 'Usuarios y Accesos',
+      label: 'Usuarios',
       subtitle: 'Roles y credenciales',
       iconName: 'user',
       materialIcon: 'manage-accounts',
@@ -273,7 +273,7 @@ export function DesktopSidebar({
 
   const adminThesisNavItems: NavItem[] = [
     {
-      label: 'Módulo de Tesis (SPSS)',
+      label: 'Investigación',
       subtitle: 'Evaluaciones Pre/Postest N=14',
       iconName: 'research',
       materialIcon: 'science',
@@ -327,13 +327,23 @@ export function DesktopSidebar({
   ];
 
   const navItems = role === 'admin' ? adminCoreNavItems : productorNavItems;
+  const adminOperationNavItems = adminCoreNavItems.filter((item) =>
+    ['Resumen', 'Productores', 'Parcelas', 'Lotes', 'Programación', 'Mercados'].includes(item.label)
+  );
+  const adminAnalysisNavItems = [
+    ...adminCoreNavItems.filter((item) => item.label === 'Reportes'),
+    ...adminThesisNavItems,
+  ];
+  const adminSystemNavItems = adminCoreNavItems.filter((item) =>
+    ['Usuarios', 'Configuración'].includes(item.label)
+  );
 
   return (
     <View
       style={[
         styles.sidebar,
         {
-          backgroundColor: colors.surface,
+          backgroundColor: colors.surfaceSubtle,
           borderRightColor: colors.border,
         },
         style,
@@ -380,32 +390,53 @@ export function DesktopSidebar({
       {/* 3. Navegación Principal */}
       <View style={styles.navSection}>
         <ScrollView style={styles.navList} showsVerticalScrollIndicator={false}>
-          {role === 'admin' && (
-            <Text style={[styles.navGroupHeader, { color: colors.textMuted }]}>
-              OPERACIÓN AGRÍCOLA
-            </Text>
-          )}
-          {navItems.map((item) => (
-            <NavItemButton
-              key={item.label}
-              item={item}
-              onPress={() => router.push(item.route)}
-            />
-          ))}
-
-          {role === 'admin' && (
-            <View style={[styles.thesisGroupSection, { borderTopColor: colors.border }]}>
+          {role === 'admin' ? (
+            <>
               <Text style={[styles.navGroupHeader, { color: colors.textMuted }]}>
-                INVESTIGACIÓN ACADÉMICA
+                OPERACIÓN
               </Text>
-              {adminThesisNavItems.map((item) => (
+              {adminOperationNavItems.map((item) => (
                 <NavItemButton
                   key={item.label}
                   item={item}
                   onPress={() => router.push(item.route)}
                 />
               ))}
-            </View>
+
+              <View style={[styles.thesisGroupSection, { borderTopColor: colors.border }]}>
+                <Text style={[styles.navGroupHeader, { color: colors.textMuted }]}>
+                  ANÁLISIS
+                </Text>
+                {adminAnalysisNavItems.map((item) => (
+                  <NavItemButton
+                    key={item.label}
+                    item={item}
+                    onPress={() => router.push(item.route)}
+                  />
+                ))}
+              </View>
+
+              <View style={[styles.thesisGroupSection, { borderTopColor: colors.border }]}>
+                <Text style={[styles.navGroupHeader, { color: colors.textMuted }]}>
+                  SISTEMA
+                </Text>
+                {adminSystemNavItems.map((item) => (
+                  <NavItemButton
+                    key={item.label}
+                    item={item}
+                    onPress={() => router.push(item.route)}
+                  />
+                ))}
+              </View>
+            </>
+          ) : (
+            navItems.map((item) => (
+              <NavItemButton
+                key={item.label}
+                item={item}
+                onPress={() => router.push(item.route)}
+              />
+            ))
           )}
 
           {role === 'admin' && onNewParcelLotPress && (
@@ -583,7 +614,7 @@ export function DesktopSidebar({
 
 const styles = StyleSheet.create({
   sidebar: {
-    width: 260,
+    width: 248,
     borderRightWidth: 1,
     flexDirection: 'column',
     justifyContent: 'space-between',
@@ -653,7 +684,7 @@ const styles = StyleSheet.create({
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 38,
+    minHeight: 44,
     paddingVertical: 8,
     paddingHorizontal: Spacing.sm + 2,
     borderRadius: Radius.sm,
@@ -669,7 +700,7 @@ const styles = StyleSheet.create({
   navItemLabel: {
     flex: 1,
     fontFamily: Fonts.body,
-    fontSize: 13,
+    fontSize: 14,
     letterSpacing: -0.1,
   },
   activeIndicatorBar: {

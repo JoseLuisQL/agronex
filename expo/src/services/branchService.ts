@@ -1,6 +1,6 @@
 // expo/src/services/branchService.ts
 // Servicio y Estado Reactivo Multi-Sede / Multi-Sucursal Territorial - AGRONEX OS
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Persistencia en AsyncStorage
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Persistencia en AsyncStorage
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';

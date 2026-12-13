@@ -4,7 +4,7 @@ This file provides key developer guidance and architectural constraints for work
 
 ---
 
-## UI Rules (Andean Botanical Precision Design System)
+## UI Rules (Andean Clarity System)
 
 All frontend modifications in `expo/` must adhere to these non-negotiable rules:
 

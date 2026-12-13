@@ -1,7 +1,7 @@
 // expo/src/components/modals/DeleteActivityModal.tsx
 // Modal Profesional de Anulación Lógica de Labores Agronómicas (RN-05)
 // Refactorizado con ConfirmDialog / FormModal, TextArea y validación en tiempo real + onBlur
-// Andean Botanical Precision • Cero Emojis • Cero Em-Dashes
+// Andean Clarity System • Cero Emojis • Cero Em-Dashes
 
 import React, { useState, useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';

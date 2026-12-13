@@ -2,7 +2,7 @@
 // Pruebas automatizadas para Conmutacion de Modo Produccion y Despliegue Docker Compose
 // Fulfills: VAL-PRODMODE-001 y VAL-PRODMODE-002
 
-import { describe, expect, it, beforeEach } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import fs from 'fs';
 import path from 'path';
 import { app } from '../src/index';
@@ -10,8 +10,21 @@ import { pool, withTx, setCustomWithTx } from '../src/db';
 import { seedProductionDatabase } from '../src/seedProduction';
 import { seedDatabase } from '../src/seedAll';
 import { ensureAuditLogsTable } from '../src/routes/system';
+import { acquireDbTestMutex, type DbTestMutexRelease } from './helpers/dbTestMutex';
 
 const TEST_ADMIN_PASSWORD = `TestAdmin-${crypto.randomUUID()}`;
+
+async function expectRejectsWithMessage(promise: Promise<unknown>, message: string) {
+  let caught: unknown;
+  try {
+    await promise;
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeDefined();
+  const errorMessage = caught instanceof Error ? caught.message : String(caught);
+  expect(errorMessage).toContain(message);
+}
 
 async function provisionTestAdmin() {
   return seedProductionDatabase({
@@ -22,8 +35,17 @@ async function provisionTestAdmin() {
 }
 
 describe('VAL-PRODMODE-001: Conmutacion a Produccion Limpia sin fallos SQL ni colisiones de claves primarias', () => {
-  beforeEach(() => {
+  let releaseDbTestMutex: DbTestMutexRelease | undefined;
+
+  beforeEach(async () => {
+    releaseDbTestMutex = await acquireDbTestMutex();
     setCustomWithTx(null);
+  });
+
+  afterEach(async () => {
+    setCustomWithTx(null);
+    await releaseDbTestMutex?.();
+    releaseDbTestMutex = undefined;
   });
 
   it('1.1. seedProduction.ts no referencia tabla inexistente evidence_uploads y elimina de evidences antes de activities', () => {
@@ -101,12 +123,13 @@ describe('VAL-PRODMODE-001: Conmutacion a Produccion Limpia sin fallos SQL ni co
     const previousAdminPassword = process.env.ADMIN_PASSWORD;
     delete process.env.ADMIN_PASSWORD;
     try {
-      await expect(
+      await expectRejectsWithMessage(
         seedProductionDatabase({
           adminDni: unusedDni,
           adminName: 'Administrador Sin Provision',
-        })
-      ).rejects.toThrow('ADMIN_PASSWORD o adminPassword es obligatorio');
+        }),
+        'ADMIN_PASSWORD o adminPassword es obligatorio'
+      );
     } finally {
       if (previousAdminPassword !== undefined) {
         process.env.ADMIN_PASSWORD = previousAdminPassword;
@@ -115,33 +138,37 @@ describe('VAL-PRODMODE-001: Conmutacion a Produccion Limpia sin fallos SQL ni co
   });
 
   it('1.3c. sembrados rechazan contraseñas explícitas débiles antes de mutar datos', async () => {
-    await expect(
+    await expectRejectsWithMessage(
       seedProductionDatabase({
         adminDni: '10000001',
         adminName: 'Ing. Administrador Andarapa',
         adminPassword: 'corta',
-      })
-    ).rejects.toThrow('al menos 8 caracteres');
+      }),
+      'al menos 8 caracteres'
+    );
 
-    await expect(
+    await expectRejectsWithMessage(
       seedDatabase({
         producerPassword: 'corta',
-      })
-    ).rejects.toThrow('al menos 8 caracteres');
+      }),
+      'al menos 8 caracteres'
+    );
 
-    await expect(
+    await expectRejectsWithMessage(
       seedProductionDatabase({
         adminDni: '10000001',
         adminName: 'Ing. Administrador Andarapa',
         adminPassword: '',
-      })
-    ).rejects.toThrow('al menos 8 caracteres');
+      }),
+      'al menos 8 caracteres'
+    );
 
-    await expect(
+    await expectRejectsWithMessage(
       seedDatabase({
         producerPassword: '',
-      })
-    ).rejects.toThrow('al menos 8 caracteres');
+      }),
+      'al menos 8 caracteres'
+    );
   });
 
   it('1.3d. un administrador heredado con hash no bcrypt exige rotación explícita', async () => {
@@ -154,14 +181,20 @@ describe('VAL-PRODMODE-001: Conmutacion a Produccion Limpia sin fallos SQL ni co
       [crypto.randomUUID(), legacyDni, legacyPlaintext]
     );
 
+    const previousAdminPassword = process.env.ADMIN_PASSWORD;
+    delete process.env.ADMIN_PASSWORD;
     try {
-      await expect(
+      await expectRejectsWithMessage(
         seedProductionDatabase({
           adminDni: legacyDni,
           adminName: 'Admin Legado',
-        })
-      ).rejects.toThrow('hash bcrypt válido');
+        }),
+        'hash bcrypt válido'
+      );
     } finally {
+      if (previousAdminPassword !== undefined) {
+        process.env.ADMIN_PASSWORD = previousAdminPassword;
+      }
       await pool.query('DELETE FROM users WHERE dni = $1', [legacyDni]);
     }
   });

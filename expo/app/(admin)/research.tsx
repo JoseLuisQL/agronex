@@ -1,6 +1,6 @@
 // expo/app/(admin)/research.tsx
 // Módulo Aislado de Investigación Científica (Tesis Andarapa: Pretest/Posttest y SPSS)
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - Lucide Icons
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - Lucide Icons
 
 import React, { useState, useMemo } from 'react';
 import {

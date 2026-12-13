@@ -1,6 +1,6 @@
 // expo/app/(auth)/login.tsx
 // Portal Minimalista de Inicio de Sesión - AGRONEX OS
-// Andean Botanical Precision - Cero Emojis - Cero Em-Dashes - WCAG AA/AAA
+// Andean Clarity System - Cero Emojis - Cero Em-Dashes - WCAG AA/AAA
 
 import React, { useState, useEffect } from 'react';
 import {

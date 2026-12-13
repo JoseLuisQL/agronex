@@ -1,6 +1,6 @@
 // expo/src/hooks/useWeather.ts
 // Hook de React para Telemetría Meteorológica en Tiempo Real y Resiliencia Offline/Online
-// Andean Botanical Precision - Open-Meteo API - AsyncStorage (@agronex_weather_cache)
+// Andean Clarity System - Open-Meteo API - AsyncStorage (@agronex_weather_cache)
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Platform } from 'react-native';

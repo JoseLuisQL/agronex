@@ -1,6 +1,6 @@
 // expo/src/components/modals/GpsPermissionModal.tsx
 // Modal Profesional de Solicitud de Permisos GPS con Contexto Agrícola Andino
-// Refactorizado con FormModal (Andean Botanical Precision • Cero Emojis • Cero Em-Dashes)
+// Refactorizado con FormModal (Andean Clarity System • Cero Emojis • Cero Em-Dashes)
 // Conforme a VAL-GPS-001 y Regla Agronómica RN-04
 
 import React, { useState } from 'react';

@@ -1,8 +1,8 @@
 // expo/src/components/ui/Button.tsx
-// Primitiva de Boton Accesible - Enterprise Agritech OS (Andean Botanical Precision)
+// Primitiva de Boton Accesible - Enterprise Agritech OS (Andean Clarity System)
 // Micro-interaccion: Resorte Reanimated escala 0.97 (VAL-DS-003)
 // Retroalimentacion: Haptic ligero en nativo, cursor pointer y hover en web
-// Ergonomia: Area tactil minima de 44x44px garantizada (WCAG 2.5.5)
+// Ergonomia: Area tactil minima de 48x48px en acciones operativas (WCAG 2.5.5)
 
 import React, { useState, forwardRef, useCallback } from 'react';
 import {
@@ -172,7 +172,7 @@ function getVariantColors(
   }
 }
 
-export const Button = forwardRef<any, ButtonProps>(function Button(
+export const Button = forwardRef<View, ButtonProps>(function Button(
   {
     title,
     variant = 'primary',
@@ -346,7 +346,7 @@ export const Button = forwardRef<any, ButtonProps>(function Button(
     icon ||
     (iconName ? (
       <Icon
-        name={iconName as any}
+        name={iconName}
         size={iconDimension}
         color={labelColor}
       />
@@ -445,10 +445,10 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   lg: {
-    minHeight: 52,
-    minWidth: 52,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md + 2,
+    minHeight: 64,
+    minWidth: 64,
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.base,
     gap: Spacing.md,
   },
   fullWidth: {
@@ -479,8 +479,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   text_lg: {
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '600',
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '700',
   },
 });

@@ -1,6 +1,6 @@
 // expo/app/(productor)/_layout.tsx
 // Layout Oficial del Productor Agrícola - Andean Agritech Field OS
-// Incluye barra de navegación inferior de 5 pestañas de 64px con iconografía Lucide de 1.5px
+// Incluye navegación inferior de 4 destinos con cápsulas pictográficas Andean Clarity
 
 import React, { useState, useEffect } from 'react';
 import {
@@ -93,6 +93,61 @@ export default function ProductorLayout() {
     setIsProfileModalVisible(true);
   };
 
+  const renderMobileTab = ({
+    label,
+    iconName,
+    active,
+    onPress,
+    badgeCount = 0,
+  }: {
+    label: string;
+    iconName: string;
+    active: boolean;
+    onPress: () => void;
+    badgeCount?: number;
+  }) => (
+    <TouchableOpacity
+      activeOpacity={0.72}
+      style={styles.tabButton}
+      onPress={onPress}
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+    >
+      <View
+        style={[
+          styles.tabIconCapsule,
+          { backgroundColor: active ? colors.primarySoft : 'transparent' },
+        ]}
+      >
+        <Icon
+          name={iconName}
+          size={22}
+          color={active ? colors.primary : colors.textMuted}
+        />
+        {badgeCount > 0 ? (
+          <View style={[styles.alertCounterBadge, { backgroundColor: colors.sync }]}>
+            <Text style={[styles.alertCounterText, { color: colors.onPrimary }]}>
+              {badgeCount}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      <Text
+        style={[
+          styles.tabLabel,
+          {
+            color: active ? colors.primary : colors.textMuted,
+            fontWeight: active ? '700' : '600',
+          },
+        ]}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
+
   // 1. Guardián de Carga de Sesión
   if (isLoadingSession) {
     return (
@@ -144,154 +199,37 @@ export default function ProductorLayout() {
         <Slot />
       </View>
 
-      {/* Barra de Navegación Inferior de 64px */}
+      {/* Barra de Navegación Inferior de 4 destinos pictográficos */}
       <TourTarget id="prod-nav-bar" padding={4} radius={16}>
         <View style={[styles.bottomNav, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-        {/* Tab 1: Inicio */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={styles.tabButton}
-          onPress={() => router.push('/(productor)')}
-          accessibilityLabel="Inicio"
-        >
-          <View
-            style={[
-              styles.tabIndicator,
-              { backgroundColor: isInicio ? colors.primary : 'transparent' },
-            ]}
-          />
-          <Icon name="home" size={20} color={isInicio ? colors.primary : colors.textMuted} />
-          <Text
-            style={[
-              styles.tabLabel,
-              {
-                color: isInicio ? colors.primary : colors.textMuted,
-                fontWeight: isInicio ? '600' : '500',
-              },
-            ]}
-          >
-            Inicio
-          </Text>
-        </TouchableOpacity>
+        {renderMobileTab({
+          label: 'Inicio',
+          iconName: 'home',
+          active: isInicio,
+          onPress: () => router.push('/(productor)'),
+        })}
 
-        {/* Tab 2: Mi Lote */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={styles.tabButton}
-          onPress={() => router.push(`/(productor)/lot/${firstLotId}` as Href)}
-          accessibilityLabel="Mi Lote"
-        >
-          <View
-            style={[
-              styles.tabIndicator,
-              { backgroundColor: isParcelas ? colors.primary : 'transparent' },
-            ]}
-          />
-          <Icon name="qr" size={20} color={isParcelas ? colors.primary : colors.textMuted} />
-          <Text
-            style={[
-              styles.tabLabel,
-              {
-                color: isParcelas ? colors.primary : colors.textMuted,
-                fontWeight: isParcelas ? '600' : '500',
-              },
-            ]}
-          >
-            Mi Lote
-          </Text>
-        </TouchableOpacity>
+        {renderMobileTab({
+          label: 'Registrar',
+          iconName: 'plus',
+          active: isCuaderno,
+          onPress: () => router.push('/(productor)/register-activity'),
+        })}
 
-        {/* Tab 3: Cuaderno */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={styles.tabButton}
-          onPress={() => router.push('/(productor)/register-activity')}
-          accessibilityLabel="Cuaderno"
-        >
-          <View
-            style={[
-              styles.tabIndicator,
-              { backgroundColor: isCuaderno ? colors.primary : 'transparent' },
-            ]}
-          />
-          <Icon name="book_open" size={20} color={isCuaderno ? colors.primary : colors.textMuted} />
-          <Text
-            style={[
-              styles.tabLabel,
-              {
-                color: isCuaderno ? colors.primary : colors.textMuted,
-                fontWeight: isCuaderno ? '600' : '500',
-              },
-            ]}
-          >
-            Cuaderno
-          </Text>
-        </TouchableOpacity>
+        {renderMobileTab({
+          label: 'Enviar',
+          iconName: 'sync',
+          active: isAlertas,
+          onPress: () => router.push('/(productor)/offline-queue'),
+          badgeCount: pendingCount,
+        })}
 
-        {/* Tab 4: Sincronizar (Cola Offline) */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={styles.tabButton}
-          onPress={() => {
-            router.push('/(productor)/offline-queue');
-          }}
-          accessibilityLabel="Sincronización de Campo"
-        >
-          <View
-            style={[
-              styles.tabIndicator,
-              { backgroundColor: isAlertas ? colors.primary : 'transparent' },
-            ]}
-          />
-          <View style={styles.alertIconWrapper}>
-            <Icon name="sync" size={20} color={isAlertas ? colors.primary : colors.textMuted} />
-            {pendingCount > 0 ? (
-              <View style={[styles.alertCounterBadge, { backgroundColor: colors.warning }]}>
-                <Text style={[styles.alertCounterText, { color: colors.onPrimary }]}>
-                  {pendingCount}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-          <Text
-            style={[
-              styles.tabLabel,
-              {
-                color: isAlertas ? colors.primary : colors.textMuted,
-                fontWeight: isAlertas ? '600' : '500',
-              },
-            ]}
-          >
-            Sincronizar
-          </Text>
-        </TouchableOpacity>
-
-        {/* Tab 5: Perfil y Sesión */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={styles.tabButton}
-          onPress={handleProfilePress}
-          accessibilityLabel="Cerrar Sesión"
-        >
-          <View
-            style={[
-              styles.tabIndicator,
-              { backgroundColor: isProfileModalVisible ? colors.primary : 'transparent' },
-            ]}
-          />
-          <Icon name="user" size={20} color={isProfileModalVisible ? colors.primary : colors.textMuted} />
-          <Text
-            style={[
-              styles.tabLabel,
-              {
-                color: isProfileModalVisible ? colors.primary : colors.textMuted,
-                fontWeight: isProfileModalVisible ? '600' : '500',
-              },
-            ]}
-          >
-            Perfil
-          </Text>
-        </TouchableOpacity>
+        {renderMobileTab({
+          label: 'Mi lote',
+          iconName: 'qr',
+          active: isParcelas,
+          onPress: () => router.push(`/(productor)/lot/${firstLotId}` as Href),
+        })}
         </View>
       </TourTarget>
 
@@ -369,8 +307,8 @@ const styles = StyleSheet.create({
   },
   tabButton: {
     flex: 1,
-    minWidth: 56,
-    minHeight: 48,
+    minWidth: 64,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
@@ -378,34 +316,36 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
   },
-  tabIndicator: {
-    width: 20,
-    height: 2,
+  tabIconCapsule: {
+    width: 52,
+    height: 28,
     borderRadius: Radius.full,
-    marginBottom: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
   },
   tabLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: Fonts.body,
     fontWeight: '500',
-    marginTop: 3,
+    marginTop: 2,
   },
   alertIconWrapper: {
     position: 'relative',
   },
   alertCounterBadge: {
     position: 'absolute',
-    top: -3,
-    right: -6,
-    minWidth: 16,
-    height: 16,
+    top: -5,
+    right: -8,
+    minWidth: 20,
+    height: 20,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
   alertCounterText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Fonts.mono,
     fontWeight: '700',
   },

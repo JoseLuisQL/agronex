@@ -1,5 +1,5 @@
 // expo/src/components/FieldChipGroup.tsx
-// Selector Visual de Opciones de Campo - AGRONEX OS (Andean Botanical Precision)
+// Selector Visual de Opciones de Campo - AGRONEX OS (Andean Clarity System)
 // Diseñado para agricultores: botones de un solo toque con iconos claros y texto comprensible.
 // Adaptado dinámicamente al tema activo (Light/Dark) - Altura táctil mínima de 48px - Cero emojis.
 
