@@ -10,8 +10,19 @@ import {
   Text as BaseRNText,
   type TextProps as RNTextProps,
 } from 'react-native';
-import { Calligraph, type CalligraphProps } from 'calligraph';
+import type { CalligraphProps } from 'calligraph';
 import { useReducedMotion } from '../../theme/motion';
+
+// `calligraph` es una librería exclusivamente Web (DOM + Motion) y evalúa
+// `new Intl.Segmenter()` a nivel de módulo. Hermes (Android/iOS) no implementa
+// `Intl.Segmenter`, por lo que un import estático tumba la app completa al arrancar
+// antes de renderizar nada. Se carga de forma diferida únicamente en Web, donde el
+// componente realmente se utiliza; en Native nunca se evalúa el módulo.
+type CalligraphModule = typeof import('calligraph');
+const Calligraph: React.ComponentType<CalligraphProps> | null =
+  Platform.OS === 'web'
+    ? (require('calligraph') as CalligraphModule).Calligraph
+    : null;
 
 export { Calligraph };
 export type { CalligraphProps };
@@ -164,7 +175,8 @@ export const CalligraphInline: React.FC<CalligraphInlineProps> = ({
     reducedMotion ||
     plainText === null ||
     plainText.length === 0 ||
-    plainText.includes('\n')
+    plainText.includes('\n') ||
+    !Calligraph
   ) {
     return <>{children}</>;
   }

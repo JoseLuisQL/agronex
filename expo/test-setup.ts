@@ -179,6 +179,16 @@ mock.module('react-native-safe-area-context', () => ({
   },
 }));
 
+// react-native: nucleo inutilizable en Bun (index.js contiene sintaxis TS sin transpilar).
+// Mock base global para cualquier import transitivo incidental (Platform, StyleSheet, etc.);
+// los mock.module por archivo registrados despues prevalecen sobre este.
+try {
+  const { reactNativeTestMock } = require('./tests/helpers/reactNativeTestMock');
+  mock.module('react-native', () => reactNativeTestMock);
+} catch {
+  // react-native ya esta mockeado por el archivo de prueba.
+}
+
 // @react-native-community/netinfo: deteccion de red en nativo
 mock.module('@react-native-community/netinfo', () => ({
   default: {
