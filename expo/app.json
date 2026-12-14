@@ -57,6 +57,13 @@
         }
       ],
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "8d9d68bf-dd42-49fd-aac9-190aac390a38"
+      }
+    },
+    "owner": "luisdkbbb"
   }
 }
