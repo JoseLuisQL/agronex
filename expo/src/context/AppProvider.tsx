@@ -37,6 +37,15 @@ import {
 import { useToast } from './ToastContext';
 import { getInitialSeedSnapshot } from '../sync/initialSeed';
 import { playSoundFeedback } from '../utils/soundFeedback';
+import {
+  cancelAgronomicScheduleReminders,
+  cancelOutboxReminder,
+  initializeNativeNotifications,
+  notifyOutboxSaved,
+  notifyRejectedActions,
+  notifySyncCompleted,
+  syncAgronomicScheduleReminders,
+} from '../services/nativeNotificationService';
 import type {
   User,
   Snapshot,
@@ -569,6 +578,13 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
         }
         if (localOutbox) setOutbox(localOutbox);
         if (localRejected) setRejectedActions(localRejected);
+        if (
+          user.role === 'productor' &&
+          localOutbox.length > 0 &&
+          !isOnlineRef.current
+        ) {
+          void notifyOutboxSaved(user.dni, localOutbox.length);
+        }
       }
     })();
 
@@ -582,6 +598,21 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
     if (!cachedSnapshot || !user) return cachedSnapshot;
     return applyOutbox(cachedSnapshot, outbox, user);
   }, [cachedSnapshot, outbox, user]);
+
+  // Inicializar notificaciones nativas solo cuando existe una identidad
+  // autenticada y sincronizar recordatorios locales de labores programadas.
+  // En web o entornos sin modulo nativo el servicio degrada sin efectos.
+  useEffect(() => {
+    if (!user?.dni || user.role !== 'productor') return;
+    void (async () => {
+      await initializeNativeNotifications(user.dni, { restoreScheduleReminders: false });
+      await syncAgronomicScheduleReminders(
+        user.dni,
+        snapshot?.schedules || [],
+        snapshot?.lots || []
+      );
+    })();
+  }, [user?.dni, user?.role, snapshot?.schedules, snapshot?.lots]);
 
   const systemMode: SystemMode = useMemo(() => {
     if (
@@ -623,8 +654,12 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
       isSyncingRef.current = true;
       setIsSyncing(true);
       try {
-        const initialOutbox = await loadOutbox(currentUser.dni);
+        const [initialOutbox, initialRejected] = await Promise.all([
+          loadOutbox(currentUser.dni),
+          loadRejected(currentUser.dni),
+        ]);
         const initialOutboxIds = new Set(initialOutbox.map((action) => action.id));
+        const initialRejectedIds = new Set(initialRejected.map((entry) => entry.action.id));
         const result = await runEngineSync(currentUser, undefined, {
           force: options?.force ?? false,
         });
@@ -650,6 +685,24 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
             setRejectedActions(result.rejected);
           }
           setLastSyncTime(new Date().toISOString());
+
+          const newlyRejected = (result.rejected || []).filter(
+            (entry) => !initialRejectedIds.has(entry.action.id)
+          );
+          const confirmedCount = (result.results || []).filter(
+            (actionResult) => actionResult.ok && initialOutboxIds.has(actionResult.id)
+          ).length;
+
+          if ((result.remainingOutbox || []).length === 0) {
+            void cancelOutboxReminder();
+          }
+          if (currentUser.role === 'productor' && confirmedCount > 0) {
+            void notifySyncCompleted(currentUser.dni, confirmedCount);
+          }
+          if (currentUser.role === 'productor' && newlyRejected.length > 0) {
+            void notifyRejectedActions(currentUser.dni, newlyRejected.length);
+          }
+
           // Si nuevas acciones entraron a la outbox mientras este lote viajaba,
           // ejecutar un ciclo de drenaje posterior. No se reagendan acciones
           // RETRYABLE antiguas para evitar bucles calientes contra el servidor.
@@ -743,6 +796,11 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
       // certificaciones no se duplican en el outbox estructural: permanecen solo
       // en la cola multipart y el reductor mantiene los metadatos del adjunto.
       await enqueueAction(user.dni, prepareActionForTransport(action));
+
+      if (!isOnlineRef.current && user.role === 'productor') {
+        const queuedActions = await loadOutbox(user.dni);
+        void notifyOutboxSaved(user.dni, queuedActions.length);
+      }
 
       // VAL-MOTION-001: Retroalimentación acústica opcional en guardado offline exitoso
       playSoundFeedback('outbox_save').catch(() => {});
@@ -970,6 +1028,8 @@ export const [AppProvider, useApp] = createContextHook((): AppContextValue => {
 
   // 7. Cierre de Sesión
   const logout = useCallback(async () => {
+    void cancelOutboxReminder();
+    void cancelAgronomicScheduleReminders(user?.dni);
     try {
       await clearAuthSession();
     } catch (e) {

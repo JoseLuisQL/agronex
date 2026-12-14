@@ -138,10 +138,45 @@ mock.module('expo-clipboard', () => ({
   getStringAsync: async () => '',
 }));
 
+// expo-notifications: notificaciones locales nativas degradadas en pruebas headless
+mock.module('expo-notifications', () => ({
+  DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
+  setNotificationHandler: () => {},
+  setNotificationChannelAsync: async () => ({}),
+  getPermissionsAsync: async () => ({ granted: true, status: 'granted', canAskAgain: true }),
+  requestPermissionsAsync: async () => ({ granted: true, status: 'granted', canAskAgain: true }),
+  scheduleNotificationAsync: async () => 'mock-notification-id',
+  cancelScheduledNotificationAsync: async () => {},
+  getAllScheduledNotificationsAsync: async () => [],
+  addNotificationResponseReceivedListener: () => ({ remove: () => {} }),
+  getLastNotificationResponse: () => null,
+  clearLastNotificationResponse: () => {},
+  AndroidNotificationPriority: { DEFAULT: 'default', HIGH: 'high', MAX: 'max', LOW: 'low', MIN: 'min' },
+  AndroidImportance: { DEFAULT: 3, HIGH: 4, MAX: 5, LOW: 2, MIN: 1, NONE: 0, UNSPECIFIED: -1000 },
+  SchedulableTriggerInputTypes: {
+    TIME_INTERVAL: 'timeInterval',
+    DAILY: 'daily',
+    WEEKLY: 'weekly',
+    CALENDAR: 'calendar',
+    DATE: 'date',
+  },
+}));
+
 // expo-network: telemetria de conectividad
 mock.module('expo-network', () => ({
   getNetworkStateAsync: async () => ({ isConnected: true, isInternetReachable: true }),
   NetworkStateType: { WIFI: 'WIFI', CELLULAR: 'CELLULAR' },
+}));
+
+// react-native-safe-area-context: insets seguros degradados en pruebas headless
+mock.module('react-native-safe-area-context', () => ({
+  SafeAreaProvider: el('safe-area-provider'),
+  SafeAreaView: el('safe-area-view'),
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+  initialWindowMetrics: {
+    frame: { x: 0, y: 0, width: 390, height: 844 },
+    insets: { top: 0, right: 0, bottom: 0, left: 0 },
+  },
 }));
 
 // @react-native-community/netinfo: deteccion de red en nativo

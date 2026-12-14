@@ -8,7 +8,7 @@ import { useApp } from '../../src/context/AppProvider';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useResponsive } from '../../src/theme/useResponsive';
 import { Spacing } from '../../src/theme/tokens';
-import { Header, GuideStrip, SkeletonCard } from '../../src/components/ui';
+import { Header, GuideStrip, SkeletonCard, MotionFadeIn } from '../../src/components/ui';
 import CertificationEvaluationModule from '../../src/components/CertificationEvaluationModule';
 
 export default function ProducerCertificationsScreen() {
@@ -29,27 +29,31 @@ export default function ProducerCertificationsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.wrapper, isDesktop && styles.wrapperDesktop]}>
-          <GuideStrip
-            steps={[
-              {
-                icon: 'shield-check',
-                title: 'Elija la certificación',
-                description: 'Seleccione institución y producto para cargar el catálogo vigente.',
-              },
-              {
-                icon: 'clipboard-check',
-                title: 'Marque su cumplimiento',
-                description: 'Deje pendientes los requisitos que aún no cumple.',
-              },
-              {
-                icon: 'file',
-                title: 'Adjunte evidencias',
-                description: 'Documentos, fotos y registros quedan guardados offline y se sincronizan.',
-              },
-            ]}
-          />
+          <MotionFadeIn duration={170} distance={10}>
+            <GuideStrip
+              steps={[
+                {
+                  icon: 'shield-check',
+                  title: 'Elija la certificación',
+                  description: 'Seleccione institución y producto para cargar el catálogo vigente.',
+                },
+                {
+                  icon: 'clipboard-check',
+                  title: 'Marque su cumplimiento',
+                  description: 'Deje pendientes los requisitos que aún no cumple.',
+                },
+                {
+                  icon: 'file',
+                  title: 'Adjunte evidencias',
+                  description: 'Documentos, fotos y registros quedan guardados offline y se sincronizan.',
+                },
+              ]}
+            />
+          </MotionFadeIn>
           {snapshot ? (
-            <CertificationEvaluationModule />
+            <MotionFadeIn duration={230} distance={12}>
+              <CertificationEvaluationModule />
+            </MotionFadeIn>
           ) : (
             <>
               <SkeletonCard height={150} />

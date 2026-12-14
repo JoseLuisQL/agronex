@@ -3,8 +3,8 @@
 // Refactorizado con Modal, ModalHeader, ModalBody y ModalFooter
 // Andean Clarity System - Cero Emojis - Cero Em-Dashes - Auto-ajuste sin truncamiento
 
-import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Radius, Spacing, Fonts } from '../../theme/tokens';
 import { Icon } from '../../theme/icons';
@@ -14,9 +14,19 @@ import {
   ModalBody,
   ModalFooter,
   Button,
+  Switch,
   CalligraphRNText as Text,
 } from '../ui';
 import { UserAvatar } from '../UserAvatar';
+import {
+  cancelAgronomicScheduleReminders,
+  cancelOutboxReminder,
+  getNativeNotificationPermissionState,
+  getNativeNotificationsPreference,
+  initializeNativeNotifications,
+  setNativeNotificationsPreference,
+  type NativeNotificationPermissionState,
+} from '../../services/nativeNotificationService';
 import type { User } from '../../../../packages/contracts/src';
 
 export interface UserProfileModalProps {
@@ -35,8 +45,63 @@ export function UserProfileModal({
   onLogout,
 }: UserProfileModalProps) {
   const { colors } = useTheme();
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [notificationPermission, setNotificationPermission] =
+    useState<NativeNotificationPermissionState>('undetermined');
+  const [notificationsBusy, setNotificationsBusy] = useState(false);
+
+  const notificationsFeatureVisible = user?.role === 'productor';
+  const nativeNotificationsSupported =
+    notificationsFeatureVisible && (Platform.OS === 'android' || Platform.OS === 'ios');
+
+  useEffect(() => {
+    if (!visible || !user?.dni || !notificationsFeatureVisible || !nativeNotificationsSupported) return;
+    let mounted = true;
+    void (async () => {
+      const [enabled, permission] = await Promise.all([
+        getNativeNotificationsPreference(user.dni),
+        getNativeNotificationPermissionState(),
+      ]);
+      if (!mounted) return;
+      setNotificationsEnabled(enabled);
+      setNotificationPermission(permission);
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [visible, user?.dni, notificationsFeatureVisible, nativeNotificationsSupported]);
 
   if (!user) return null;
+
+  const handleNotificationsChange = async (nextEnabled: boolean) => {
+    if (!nativeNotificationsSupported || notificationsBusy) return;
+    setNotificationsBusy(true);
+    setNotificationsEnabled(nextEnabled);
+    try {
+      await setNativeNotificationsPreference(user.dni, nextEnabled);
+      if (nextEnabled) {
+        const status = await initializeNativeNotifications(user.dni, { forcePermissionPrompt: true });
+        setNotificationPermission(status.permission);
+      } else {
+        await Promise.all([
+          cancelOutboxReminder(),
+          cancelAgronomicScheduleReminders(user.dni),
+        ]);
+        setNotificationPermission(await getNativeNotificationPermissionState());
+      }
+    } finally {
+      setNotificationsBusy(false);
+    }
+  };
+
+  const notificationDescription = !nativeNotificationsSupported
+    ? 'Disponible en la aplicación móvil instalada'
+    : notificationPermission === 'granted'
+      ? 'Avisos de labores, sincronización, rechazos y evidencias'
+      : notificationPermission === 'denied'
+        ? 'Permiso bloqueado por el sistema operativo'
+        : 'Se solicitará permiso al activar el servicio';
+  const effectiveNotificationsEnabled = nativeNotificationsSupported && notificationsEnabled;
 
   const roleLabel = user.role === 'admin' ? 'Administrador' : 'Productor Agrícola';
   const roleBadgeBg = user.role === 'admin' ? colors.primarySoft : colors.harvestSoft;
@@ -113,6 +178,71 @@ export function UserProfileModal({
             </View>
           </View>
         </View>
+
+        {/* Centro compacto de notificaciones nativas del productor */}
+        {notificationsFeatureVisible ? (
+        <View
+          style={[
+            styles.tourRowCard,
+            {
+              backgroundColor: colors.surfaceSubtle,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          <View style={styles.tourRowLeft}>
+            <View
+              style={[
+                styles.tourIconBadge,
+                {
+                  backgroundColor: effectiveNotificationsEnabled ? colors.primarySoft : colors.surface,
+                  borderColor: effectiveNotificationsEnabled ? colors.primaryBorder : colors.border,
+                },
+              ]}
+            >
+              <Icon
+                name="bell"
+                size={16}
+                color={effectiveNotificationsEnabled ? colors.primary : colors.textMuted}
+              />
+            </View>
+            <View style={styles.tourTextCol}>
+              <Text style={[styles.tourTitle, { color: colors.text }]}>
+                Notificaciones móviles
+              </Text>
+              <Text style={[styles.tourDescription, { color: colors.textSecondary }]}>
+                {notificationDescription}
+              </Text>
+              {nativeNotificationsSupported && notificationPermission === 'denied' ? (
+                <Pressable
+                  onPress={() => {
+                    void Linking.openSettings().catch(() => undefined);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Abrir ajustes de notificaciones del sistema"
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  style={styles.settingsLinkTarget}
+                >
+                  <Text style={[styles.settingsLinkText, { color: colors.primaryText }]}>
+                    Abrir ajustes del sistema
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+
+          <Switch
+            value={effectiveNotificationsEnabled}
+            onValueChange={(next) => {
+              void handleNotificationsChange(next);
+            }}
+            disabled={!nativeNotificationsSupported || notificationsBusy}
+            size="sm"
+            accessibilityLabel="Activar o desactivar notificaciones móviles"
+            testID="profile-native-notifications-switch"
+          />
+        </View>
+        ) : null}
 
         {/* Fila Horizontal de Guía Interactiva */}
         <View
@@ -284,6 +414,19 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.body,
     fontSize: 11.5,
     lineHeight: 15,
+  },
+  settingsLinkTarget: {
+    alignSelf: 'flex-start',
+    minHeight: 28,
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  settingsLinkText: {
+    fontFamily: Fonts.body,
+    fontSize: 11.5,
+    lineHeight: 15,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
   },
   tourButton: {
     minHeight: 38,

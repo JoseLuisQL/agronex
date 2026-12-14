@@ -1,24 +1,21 @@
 // expo/app/(productor)/_layout.tsx
 // Layout Oficial del Productor Agrícola - Andean Agritech Field OS
-// Incluye navegación inferior de 4 destinos con cápsulas pictográficas Andean Clarity
+// Incluye navegación inferior flotante de 5 destinos con acción principal de campo
 
 import React, { useState, useEffect } from 'react';
 import {
   View,
-  TouchableOpacity,
   StyleSheet,
   Platform,
   useWindowDimensions,
   ActivityIndicator,
 } from 'react-native';
-import { Slot, useRouter, usePathname, Redirect, type Href } from 'expo-router';
+import { Slot, useRouter, Redirect } from 'expo-router';
 import { useApp } from '../../src/context/AppProvider';
 import { useToast } from '../../src/context/ToastContext';
 import { useTheme } from '../../src/theme';
-import { Radius, Spacing, Fonts } from '../../src/theme/tokens';
-import { Icon } from '../../src/theme/icons';
 import { TourTarget } from '../../src/components/ui/TourTarget';
-import { CalligraphRNText as Text } from '../../src/components/ui';
+import { ProducerBottomNav } from '../../src/components/ui/ProducerBottomNav';
 import { DesktopSidebar } from '../../src/components/DesktopSidebar';
 import { ProducerMaintenanceView } from '../../src/components/ProducerMaintenanceView';
 import { UserProfileModal } from '../../src/components/modals/UserProfileModal';
@@ -32,7 +29,6 @@ import {
 
 export default function ProductorLayout() {
   const router = useRouter();
-  const pathname = usePathname();
   const {
     user,
     isLoadingSession,
@@ -49,11 +45,6 @@ export default function ProductorLayout() {
 
   const pendingCount = outbox.length;
   const firstLotId = snapshot?.lots[0]?.id || '1';
-
-  const isInicio = pathname === '/(productor)' || pathname === '/';
-  const isParcelas = pathname.includes('/lot/');
-  const isCuaderno = pathname.includes('register-activity');
-  const isAlertas = pathname.includes('offline-queue');
 
   const [isProfileModalVisible, setIsProfileModalVisible] = useState(false);
   const [isOnboardingVisible, setIsOnboardingVisible] = useState(
@@ -92,61 +83,6 @@ export default function ProductorLayout() {
   const handleProfilePress = () => {
     setIsProfileModalVisible(true);
   };
-
-  const renderMobileTab = ({
-    label,
-    iconName,
-    active,
-    onPress,
-    badgeCount = 0,
-  }: {
-    label: string;
-    iconName: string;
-    active: boolean;
-    onPress: () => void;
-    badgeCount?: number;
-  }) => (
-    <TouchableOpacity
-      activeOpacity={0.72}
-      style={styles.tabButton}
-      onPress={onPress}
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-    >
-      <View
-        style={[
-          styles.tabIconCapsule,
-          { backgroundColor: active ? colors.primarySoft : 'transparent' },
-        ]}
-      >
-        <Icon
-          name={iconName}
-          size={22}
-          color={active ? colors.primary : colors.textMuted}
-        />
-        {badgeCount > 0 ? (
-          <View style={[styles.alertCounterBadge, { backgroundColor: colors.sync }]}>
-            <Text style={[styles.alertCounterText, { color: colors.onPrimary }]}>
-              {badgeCount}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-      <Text
-        style={[
-          styles.tabLabel,
-          {
-            color: active ? colors.primary : colors.textMuted,
-            fontWeight: active ? '700' : '600',
-          },
-        ]}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
-    </TouchableOpacity>
-  );
 
   // 1. Guardián de Carga de Sesión
   if (isLoadingSession) {
@@ -199,38 +135,14 @@ export default function ProductorLayout() {
         <Slot />
       </View>
 
-      {/* Barra de Navegación Inferior de 4 destinos pictográficos */}
-      <TourTarget id="prod-nav-bar" padding={4} radius={16}>
-        <View style={[styles.bottomNav, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-        {renderMobileTab({
-          label: 'Inicio',
-          iconName: 'home',
-          active: isInicio,
-          onPress: () => router.push('/(productor)'),
-        })}
-
-        {renderMobileTab({
-          label: 'Registrar',
-          iconName: 'plus',
-          active: isCuaderno,
-          onPress: () => router.push('/(productor)/register-activity'),
-        })}
-
-        {renderMobileTab({
-          label: 'Enviar',
-          iconName: 'sync',
-          active: isAlertas,
-          onPress: () => router.push('/(productor)/offline-queue'),
-          badgeCount: pendingCount,
-        })}
-
-        {renderMobileTab({
-          label: 'Mi lote',
-          iconName: 'qr',
-          active: isParcelas,
-          onPress: () => router.push(`/(productor)/lot/${firstLotId}` as Href),
-        })}
-        </View>
+      {/* Navegación inferior flotante orientada a la acción principal de campo */}
+      <TourTarget id="prod-nav-bar" padding={5} radius={28}>
+        <ProducerBottomNav
+          firstLotId={firstLotId}
+          pendingCount={pendingCount}
+          isProfileActive={isProfileModalVisible}
+          onProfilePress={handleProfilePress}
+        />
       </TourTarget>
 
       {/* Modal de Perfil de Usuario con Acceso a Guía */}
@@ -287,66 +199,5 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-  },
-  bottomNav: {
-    height: 64,
-    borderTopWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingHorizontal: Spacing.xs,
-    paddingBottom: Platform.OS === 'web' ? 0 : 4,
-    ...Platform.select({
-      web: {
-        position: 'sticky',
-        bottom: 0,
-        zIndex: 50,
-        width: '100%',
-      } as any,
-    }),
-  },
-  tabButton: {
-    flex: 1,
-    minWidth: 64,
-    minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-    borderRadius: Radius.sm,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
-  },
-  tabIconCapsule: {
-    width: 52,
-    height: 28,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  tabLabel: {
-    fontSize: 12,
-    fontFamily: Fonts.body,
-    fontWeight: '500',
-    marginTop: 2,
-  },
-  alertIconWrapper: {
-    position: 'relative',
-  },
-  alertCounterBadge: {
-    position: 'absolute',
-    top: -5,
-    right: -8,
-    minWidth: 20,
-    height: 20,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-  },
-  alertCounterText: {
-    fontSize: 11,
-    fontFamily: Fonts.mono,
-    fontWeight: '700',
   },
 });

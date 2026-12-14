@@ -35,6 +35,7 @@ import {
   IconPlate,
   LaborPictogram,
   SyncStatusPill,
+  MotionFadeIn,
 } from '../../src/components/ui';
 import { LaborThumbnail } from '../../src/components/LaborThumbnail';
 import { getLaborIcon } from '../../src/utils/labors';
@@ -81,6 +82,13 @@ export default function OfflineQueueScreen() {
   const [activeTab, setActiveTab] = useState<TabKey>(
     tab === 'rejected' ? 'rejected' : tab === 'uploads' ? 'uploads' : 'pending'
   );
+
+  useEffect(() => {
+    if (tab === 'rejected' || tab === 'uploads' || tab === 'pending') {
+      setActiveTab(tab);
+    }
+  }, [tab]);
+
   const [inspectModalVisible, setInspectModalVisible] = useState<boolean>(false);
   const [inspectEvidence, setInspectEvidence] = useState<Evidence | null>(null);
 
@@ -489,8 +497,9 @@ export default function OfflineQueueScreen() {
       >
         <View style={[styles.canvas, isDesktop && styles.canvasDesktop]}>
           {/* 2. Tarjeta Simétrica de Estado de Red y Sincronización Manual */}
-          <TourTarget id="prod-offline-status" padding={4} radius={16}>
-            <Card variant="outlined" style={styles.telemetryCard} padding="md">
+          <MotionFadeIn duration={170} distance={10}>
+            <TourTarget id="prod-offline-status" padding={4} radius={16}>
+              <Card variant="outlined" style={styles.telemetryCard} padding="md">
               {/* Fila Superior: Icono + Título/Subtítulo a la izquierda, Estado a la derecha */}
               <View style={styles.telemetryTopRow}>
                 <View style={styles.telemetryIdentityRow}>
@@ -602,11 +611,13 @@ export default function OfflineQueueScreen() {
                   />
                 </View>
               )}
-            </Card>
-          </TourTarget>
+              </Card>
+            </TourTarget>
+          </MotionFadeIn>
 
           {/* 3. Selector Simétrico de 3 Pestañas (3 columnas iguales) */}
-          <View
+          <MotionFadeIn duration={210} distance={10}>
+            <View
             style={[
               styles.tabsContainer,
               {
@@ -691,10 +702,12 @@ export default function OfflineQueueScreen() {
                 </TouchableOpacity>
               );
             })}
-          </View>
+            </View>
+          </MotionFadeIn>
 
           {/* 4. Contenido de la Pestaña Activa */}
-          {activeTab === 'pending' ? (
+          <MotionFadeIn key={`offline-tab-${activeTab}`} duration={180} distance={8}>
+            {activeTab === 'pending' ? (
             /* TAB: PENDIENTES */
             <View style={styles.tabContentColumn}>
               <Card variant="outlined" padding="md">
@@ -1229,7 +1242,8 @@ export default function OfflineQueueScreen() {
                 )}
               </Card>
             </View>
-          )}
+            )}
+          </MotionFadeIn>
         </View>
       </ScrollView>
 
