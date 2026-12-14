@@ -20,6 +20,7 @@ import { Radius, Spacing, Shadows, Fonts } from '../../src/theme/tokens';
 import { Icon } from '../../src/theme/icons';
 import { apiRequest, getBaseApiUrl } from '../../src/api/client';
 import { resolveMediaUrl } from '../../src/utils/mediaUrl';
+import { buildPublicTraceUrl } from '../../src/utils/publicUrl';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
 import { LotGpsMapCard } from '../../src/components/LotGpsMapCard';
 import {
@@ -209,12 +210,7 @@ export default function PublicTraceScreen() {
   const onPrimaryText = colors.onPrimary || colors.textInverse;
 
   const qrTokenResolved = lot?.qrToken || String(token || '');
-  const traceUrl = useMemo(() => {
-    if (typeof window !== 'undefined' && window.location?.origin) {
-      return `${window.location.origin}/trace/${qrTokenResolved}`;
-    }
-    return `https://agronex.pe/trace/${qrTokenResolved}`;
-  }, [qrTokenResolved]);
+  const traceUrl = useMemo(() => buildPublicTraceUrl(qrTokenResolved), [qrTokenResolved]);
 
   const harvestDate = useMemo(() => {
     const harvestAct = [...(activities || [])].reverse().find((a) => a.type === 'COSECHA');
@@ -261,7 +257,7 @@ export default function PublicTraceScreen() {
     const url =
       typeof window !== 'undefined'
         ? window.location.href
-        : `https://agronex.pe/trace/${token}`;
+        : buildPublicTraceUrl(String(token || ''));
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard) {
         await navigator.clipboard.writeText(url);

@@ -1,22 +1,27 @@
 # docker-compose.prod.yml
-# Despliegue de Producción con Traefik SSL Reverse Proxy y Let's Encrypt
+# Base de producción AGRONEX: PostgreSQL 17 + API Bun/Hono + Web SPA Expo/Nginx.
+# Este archivo no expone puertos públicos directamente. Combinar con:
+#   docker-compose.caddy.yml   para HTTPS automático auto-contenido
+#   docker-compose.traefik.yml para un Traefik ya existente en el VPS
 
 services:
   agronex-db:
     image: postgres:17-alpine
-    container_name: agronex-db-prod
-    restart: always
+    container_name: agronex-db
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-agronex}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD_REQUERIDO}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Se requiere POSTGRES_PASSWORD segura para producción}
       POSTGRES_DB: ${POSTGRES_DB:-agronex_db}
     volumes:
       - pgdata_prod:/var/lib/postgresql/data
-      - ./server/src/schema.sql:/docker-entrypoint-initdb.d/init.sql
+      # Solo se ejecuta en la primera inicialización de un volumen vacío. La API además
+      # aplica ensureSchemaMigrated() de forma idempotente en cada arranque.
+      - ./server/src/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     networks:
       - internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agronex} -d ${POSTGRES_DB:-agronex_db}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -25,47 +30,51 @@ services:
     build:
       context: .
       dockerfile: server/Dockerfile
-    container_name: agronex-api-prod
-    restart: always
+    container_name: agronex-api
+    restart: unless-stopped
     environment:
       NODE_ENV: production
+      TZ: America/Lima
+      PORT: 3000
+      UPLOADS_DIR: /app/uploads
       DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-agronex}:${POSTGRES_PASSWORD}@agronex-db:5432/${POSTGRES_DB:-agronex_db}}
-      PORT: ${PORT:-3000}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:8081}
-      UPLOADS_DIR: ${UPLOADS_DIR:-/app/uploads}
-      PUBLIC_TRACE_URL: ${PUBLIC_TRACE_URL:-http://localhost:8080/trace/}
-      MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET:?MEDIA_SIGNING_SECRET_REQUERIDO}
-    volumes:
-      - uploads_prod:/app/uploads
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://agronex.luisdkb.tech}
+      PUBLIC_TRACE_URL: ${PUBLIC_TRACE_URL:-https://agronex.luisdkb.tech/trace/}
+      MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET:?Se requiere MEDIA_SIGNING_SECRET segura para producción}
     depends_on:
       agronex-db:
         condition: service_healthy
+    volumes:
+      - uploads_prod:/app/uploads
     networks:
       - internal
-      - sivac_net
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=sivac_net"
-      - "traefik.http.routers.agronex-api.rule=Host(`${API_DOMAIN}`)"
-      - "traefik.http.routers.agronex-api.entrypoints=websecure"
-      - "traefik.http.routers.agronex-api.tls.certresolver=letsencrypt"
-      - "traefik.http.services.agronex-api.loadbalancer.server.port=3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
   agronex-web:
     build:
       context: .
       dockerfile: expo/Dockerfile.web
-    container_name: agronex-web-prod
-    restart: always
+      args:
+        EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-https://agronex.luisdkb.tech}
+        EXPO_PUBLIC_APP_URL: ${EXPO_PUBLIC_APP_URL:-https://agronex.luisdkb.tech}
+    container_name: agronex-web
+    restart: unless-stopped
+    depends_on:
+      agronex-api:
+        condition: service_started
     networks:
-      - sivac_net
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=sivac_net"
-      - "traefik.http.routers.agronex-web.rule=Host(`${WEB_DOMAIN}`)"
-      - "traefik.http.routers.agronex-web.entrypoints=websecure"
-      - "traefik.http.routers.agronex-web.tls.certresolver=letsencrypt"
-      - "traefik.http.services.agronex-web.loadbalancer.server.port=80"
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 volumes:
   pgdata_prod:
@@ -74,5 +83,3 @@ volumes:
 networks:
   internal:
     internal: true
-  sivac_net:
-    external: true

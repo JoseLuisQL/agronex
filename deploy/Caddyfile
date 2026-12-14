@@ -1,0 +1,30 @@
+# deploy/Caddyfile
+# HTTPS automático para AGRONEX en un solo dominio público.
+
+{$DOMAIN:agronex.luisdkb.tech} {
+	encode zstd gzip
+
+	# La API y las evidencias firmadas se proxyan directamente al backend Bun/Hono.
+	# No se reescribe el path porque el backend espera /api/... y /uploads/...
+	@api path /api /api/*
+	handle @api {
+		reverse_proxy agronex-api:3000
+	}
+
+	@uploads path /uploads /uploads/*
+	handle @uploads {
+		reverse_proxy agronex-api:3000
+	}
+
+	# El resto corresponde a la SPA Expo exportada y servida por Nginx.
+	handle {
+		reverse_proxy agronex-web:80
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		-Server
+	}
+}

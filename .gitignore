@@ -19,3 +19,9 @@ temp_*/
 *.tmp
 CLAUDE-SECURITY-*/
 dist-test/
+
+# Paquetes comprimidos de arte fuente ya integrados y optimizados
+descarga*.zip
+
+# Inspección local del archivo subido a EAS Build
+expo/eas-archive/

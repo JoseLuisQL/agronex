@@ -1,0 +1,42 @@
+# docker-compose.caddy.yml
+# Overlay de producción auto-contenido: expone AGRONEX en HTTPS con Caddy y Let's Encrypt.
+# Usar junto con docker-compose.prod.yml cuando el VPS no tenga otro reverse proxy ocupando 80/443.
+
+services:
+  agronex-api:
+    networks:
+      - internal
+      - edge
+
+  agronex-web:
+    networks:
+      - internal
+      - edge
+
+  agronex-caddy:
+    image: caddy:2.11.9-alpine
+    container_name: agronex-caddy
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-agronex.luisdkb.tech}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      agronex-api:
+        condition: service_healthy
+      agronex-web:
+        condition: service_healthy
+    networks:
+      - edge
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  edge:

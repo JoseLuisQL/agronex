@@ -1,0 +1,28 @@
+{
+  "cli": {
+    "version": ">= 27.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "production-base": {
+      "bun": "1.3.6",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://agronex.luisdkb.tech",
+        "EXPO_PUBLIC_APP_URL": "https://agronex.luisdkb.tech",
+        "EXPO_PUBLIC_ENABLE_DEMO_ACCESS": "0"
+      }
+    },
+    "production-apk": {
+      "extends": "production-base",
+      "distribution": "internal",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "extends": "production-base",
+      "autoIncrement": true
+    }
+  }
+}

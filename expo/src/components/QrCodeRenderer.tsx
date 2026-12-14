@@ -19,6 +19,7 @@ import { lightColors } from '../theme/colors';
 import { Radius, Spacing, Fonts } from '../theme/tokens';
 import { Icon } from '../theme/icons';
 import { Badge } from './ui/Badge';
+import { buildPublicTraceUrl } from '../utils/publicUrl';
 
 interface QrCodeRef {
   toDataURL?: (callback: (dataUrl: string) => void) => void;
@@ -75,10 +76,7 @@ export function QrCodeRenderer({
   // Resolver la URL pública de trazabilidad
   const resolvedUrl = React.useMemo(() => {
     if (traceUrl) return traceUrl;
-    if (typeof window !== 'undefined' && window.location?.origin) {
-      return `${window.location.origin}/trace/${token}`;
-    }
-    return `https://agronex.pe/trace/${token}`;
+    return buildPublicTraceUrl(token);
   }, [traceUrl, token]);
 
   // Copiar URL al portapapeles

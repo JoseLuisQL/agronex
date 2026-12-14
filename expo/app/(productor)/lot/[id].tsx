@@ -32,6 +32,7 @@ import {
 import { LaborThumbnail } from '../../../src/components/LaborThumbnail';
 import { LotGpsMapCard } from '../../../src/components/LotGpsMapCard';
 import { DeleteActivityModal } from '../../../src/components/modals/DeleteActivityModal';
+import { buildPublicTraceUrl } from '../../../src/utils/publicUrl';
 import type {
   Activity,
   ActivityType,
@@ -169,12 +170,7 @@ export default function LotDetailScreen() {
   const qrToken = lot?.qrToken || '00000000-0000-0000-0000-000000000000';
   const isTracePublic = Boolean(lot?.isPublicTraceActive);
 
-  const traceUrl = useMemo(() => {
-    if (typeof window !== 'undefined' && window.location?.origin) {
-      return `${window.location.origin}/trace/${qrToken}`;
-    }
-    return `https://agronex.pe/trace/${qrToken}`;
-  }, [qrToken]);
+  const traceUrl = useMemo(() => buildPublicTraceUrl(qrToken), [qrToken]);
 
   const navigateToRegisterActivity = () => {
     if (lot?.id) {

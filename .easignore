@@ -1,0 +1,51 @@
+# .easignore
+# Controla exactamente qué archivos sube EAS Build desde la raíz del monorepo.
+# Si este archivo existe, EAS lo usa en lugar de todos los .gitignore.
+
+.git
+node_modules/
+**/node_modules
+.expo/
+**/.expo
+dist/
+**/dist
+build/
+**/build
+dist-test/
+**/dist-test
+
+# Secretos y configuración local
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!.env.*.example
+
+# Datos operativos y artefactos locales
+uploads/
+**/uploads
+*.log
+.DS_Store
+__pycache__/
+**/__pycache__
+*.pyc
+temp_*/
+**/temp_*/
+*.tmp
+.zcode/
+.freebuff/
+.playwright-mcp/
+CLAUDE-SECURITY-*/
+
+# Paquetes fuente de arte ya integrados y optimizados
+/descarga.zip
+/descarga_ilustracionesmodooscuri.zip
+
+# Documentación y salidas académicas no necesarias para compilar el APK
+/docs
+*.docx
+*.pdf
+
+# Salida local opcional de eas build:inspect
+/expo/eas-archive

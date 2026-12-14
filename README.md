@@ -37,11 +37,12 @@
 7. [Padron Territorial y Cuentas de Demostracion](#padron-territorial-y-cuentas-de-demostracion)
 8. [Puesta en Marcha Local](#puesta-en-marcha-local)
 9. [Variables de Entorno](#variables-de-entorno)
-10. [Bateria de Pruebas y Aseguramiento de Calidad](#bateria-de-pruebas-y-aseguramiento-de-calidad)
-11. [Documentacion de Ingenieria XP (Tesis UNAJMA)](#documentacion-de-ingenieria-xp-tesis-unajma)
-12. [Manuales de Usuario Oficiales](#manuales-de-usuario-oficiales)
-13. [Flujo de Contribucion y Estandares](#flujo-de-contribucion-y-estandares)
-14. [Licencia y Propiedad Intelectual](#licencia-y-propiedad-intelectual)
+10. [Despliegue de Produccion VPS y APK](#despliegue-de-produccion-vps-y-apk)
+11. [Bateria de Pruebas y Aseguramiento de Calidad](#bateria-de-pruebas-y-aseguramiento-de-calidad)
+12. [Documentacion de Ingenieria XP (Tesis UNAJMA)](#documentacion-de-ingenieria-xp-tesis-unajma)
+13. [Manuales de Usuario Oficiales](#manuales-de-usuario-oficiales)
+14. [Flujo de Contribucion y Estandares](#flujo-de-contribucion-y-estandares)
+15. [Licencia y Propiedad Intelectual](#licencia-y-propiedad-intelectual)
 
 ---
 
@@ -416,6 +417,41 @@ El archivo `.env.example` en la raiz define la configuracion de referencia. Cada
 Para el backend Edge, `functions/wrangler.jsonc` declara el binding `EVIDENCE_BUCKET` apuntando al bucket R2 `agronex-evidences`. Antes del primer despliegue productivo del Worker debe crearse ese bucket en Cloudflare R2; si el binding no esta disponible en un entorno de prueba, el Durable Object conserva un almacenamiento fragmentado de respaldo con el mismo contrato funcional. El bucket debe permanecer privado: las evidencias solo deben salir a traves del Worker, que valida la firma y el estado de publicacion.
 
 `MEDIA_SIGNING_SECRET` y `DEMO_SEED_PASSWORD` deben configurarse como secretos de Wrangler (`wrangler secret put`), nunca dentro de `wrangler.jsonc` ni del codigo fuente. Cuando el sembrado demo Edge esta habilitado, cambiar `DEMO_SEED_PASSWORD` rota las cuentas demo heredadas en la siguiente autenticacion. Si se actualiza una instalacion VPS que fue sembrada con versiones antiguas, rota las contrasenas de administrador y productores antes de exponerla a produccion. El cambio a Produccion Limpia admite una nueva contrasena de administrador desde Configuracion para reemplazar credenciales heredadas.
+
+---
+
+## Despliegue de Produccion VPS y APK
+
+El repositorio incluye una configuracion operativa completa para publicar el sistema en `https://agronex.luisdkb.tech/` con un unico dominio HTTPS:
+
+- `/` sirve la SPA web exportada con Expo;
+- `/api/*` se enruta al backend Bun + Hono;
+- `/uploads/*` se enruta al backend para evidencias firmadas;
+- PostgreSQL permanece aislado en red interna.
+
+La guia operativa paso a paso, incluyendo DNS, secretos, Caddy, Traefik existente, respaldos, verificacion y compilacion del APK con EAS Build, esta en:
+
+- [docs/DESPLIEGUE_PRODUCCION_VPS.md](docs/DESPLIEGUE_PRODUCCION_VPS.md)
+
+Comando base recomendado para un VPS sin reverse proxy previo:
+
+```bash
+cp .env.production.example .env.production
+# Editar .env.production con POSTGRES_PASSWORD y MEDIA_SIGNING_SECRET reales
+docker compose --env-file .env.production \
+  -f docker-compose.prod.yml \
+  -f docker-compose.caddy.yml \
+  up -d --build
+```
+
+Compilacion del APK Android directamente instalable, ya apuntando al dominio HTTPS de produccion:
+
+```bash
+cd expo
+eas login
+eas init
+eas build --platform android --profile production-apk
+```
 
 ---
 

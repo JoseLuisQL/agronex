@@ -420,7 +420,7 @@ describe('VAL-PRODMODE-002: Despliegue de produccion con variables de entorno no
     // Debe usar POSTGRES_USER
     expect(prodComposeContent).toContain('POSTGRES_USER: ${POSTGRES_USER:-agronex}');
     // Debe usar POSTGRES_PASSWORD
-    expect(prodComposeContent).toContain('POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD_REQUERIDO}');
+    expect(prodComposeContent).toContain('POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Se requiere POSTGRES_PASSWORD segura para producción}');
     // Debe usar POSTGRES_DB
     expect(prodComposeContent).toContain('POSTGRES_DB: ${POSTGRES_DB:-agronex_db}');
 
@@ -433,7 +433,7 @@ describe('VAL-PRODMODE-002: Despliegue de produccion con variables de entorno no
   it('2.2. docker-compose.prod.yml define CORS_ORIGINS, PUBLIC_TRACE_URL y firma de medios en agronex-api', () => {
     expect(prodComposeContent).toContain('CORS_ORIGINS:');
     expect(prodComposeContent).toContain('PUBLIC_TRACE_URL:');
-    expect(prodComposeContent).toContain('MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET:?MEDIA_SIGNING_SECRET_REQUERIDO}');
+    expect(prodComposeContent).toContain('MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET:?Se requiere MEDIA_SIGNING_SECRET segura para producción}');
     expect(prodComposeContent).toContain('${CORS_ORIGINS');
     expect(prodComposeContent).toContain('${PUBLIC_TRACE_URL');
   });
@@ -445,6 +445,6 @@ describe('VAL-PRODMODE-002: Despliegue de produccion con variables de entorno no
   });
 
   it('2.4. healthcheck de agronex-db en docker-compose.prod.yml utiliza variables POSTGRES_USER y POSTGRES_DB', () => {
-    expect(prodComposeContent).toContain('pg_isready -U ${POSTGRES_USER:-agronex} -d ${POSTGRES_DB:-agronex_db}');
+    expect(prodComposeContent).toContain('pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}');
   });
 });

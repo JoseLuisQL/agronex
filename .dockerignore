@@ -1,0 +1,47 @@
+# Docker build context hardening for AGRONEX production images
+.git
+.gitignore
+.gitattributes
+
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/.env
+**/.env.*
+
+# Dependencias y artefactos de compilación locales
+**/node_modules
+**/.expo
+**/dist
+**/dist-test
+**/build
+**/.next
+**/.turbo
+expo/eas-archive
+
+# Datos operativos y evidencias locales
+uploads
+**/uploads
+
+# Paquetes fuente de arte ya extraídos y optimizados
+descarga.zip
+descarga_ilustracionesmodooscuri.zip
+
+# Utilidades locales, caches y salidas temporales
+temp_*/
+**/temp_*/
+**/__pycache__
+**/*.pyc
+*.log
+.DS_Store
+.zcode/
+.freebuff/
+.playwright-mcp/
+CLAUDE-SECURITY-*/
+
+# Documentación pesada no requerida en runtime
+docs/
+*.docx
+*.pdf
