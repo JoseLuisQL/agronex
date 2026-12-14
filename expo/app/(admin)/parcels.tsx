@@ -706,7 +706,7 @@ export default function ParcelsScreen() {
               ]}
             >
               <EmptyState
-                icon="parcela"
+                illustration="gpsParcel"
                 title="No se encontraron parcelas"
                 description={
                   searchQuery || irrigationFilter !== 'TODAS'

@@ -28,7 +28,7 @@ import {
   Badge,
   Skeleton,
 } from '../../src/components';
-import { CalligraphRNText as Text, LaborPictogram, IconPlate } from '../../src/components/ui';
+import { CalligraphRNText as Text, LaborPictogram, IconPlate, SystemIllustration } from '../../src/components/ui';
 import { useToast } from '../../src/context/ToastContext';
 import type { ActivityType, Evidence } from '../../../packages/contracts/src';
 
@@ -818,6 +818,23 @@ export default function PublicTraceScreen() {
                   { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}
               >
+                <View
+                  style={[
+                    styles.traceArtFrame,
+                    {
+                      backgroundColor: colors.surfaceSubtle,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <SystemIllustration
+                    name="publicTracePassport"
+                    contentFit="cover"
+                    style={styles.traceArtImage}
+                    accessibilityLabel="Ilustración del pasaporte público de trazabilidad"
+                  />
+                </View>
+
                 <View style={styles.qrHorizontalRow}>
                   <View
                     style={[
@@ -986,7 +1003,22 @@ export default function PublicTraceScreen() {
                     { backgroundColor: colors.surface, borderColor: colors.border },
                   ]}
                 >
-                  <Icon name="map-pin" size={22} color={colors.textMuted} />
+                  <View
+                    style={[
+                      styles.emptyIllustrationFrame,
+                      {
+                        backgroundColor: colors.surfaceSubtle,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <SystemIllustration
+                      name="gpsParcel"
+                      contentFit="cover"
+                      style={styles.emptyIllustrationImage}
+                      accessibilityLabel="Ilustración de parcela georreferenciada"
+                    />
+                  </View>
                   <Text style={[styles.emptyStateText, { color: colors.textSecondary }]}>
                     Este lote aún no publica coordenadas GPS verificables.
                   </Text>
@@ -1143,7 +1175,22 @@ export default function PublicTraceScreen() {
                 </View>
                 ) : (
                   <View style={styles.emptyStateCard}>
-                    <Icon name="image" size={22} color={colors.textMuted} />
+                    <View
+                      style={[
+                        styles.emptyIllustrationFrame,
+                        {
+                          backgroundColor: colors.surfaceSubtle,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <SystemIllustration
+                        name="emptyPublicEvidence"
+                        contentFit="cover"
+                        style={styles.emptyIllustrationImage}
+                        accessibilityLabel="Ilustración de evidencias fotográficas vacías"
+                      />
+                    </View>
                     <Text style={[styles.emptyStateText, { color: colors.textSecondary }]}>
                       Aún no hay evidencias públicas aprobadas para este lote.
                     </Text>
@@ -1369,6 +1416,19 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 24,
     paddingHorizontal: 16,
+  },
+  emptyIllustrationFrame: {
+    width: '100%',
+    maxWidth: 236,
+    height: 138,
+    borderRadius: Radius.md,
+    overflow: 'hidden',
+    borderWidth: 1,
+    marginBottom: 4,
+  },
+  emptyIllustrationImage: {
+    width: '100%',
+    height: '100%',
   },
   emptyStateText: {
     fontFamily: Fonts.body,
@@ -1678,6 +1738,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: Fonts.body,
     lineHeight: 15,
+  },
+  traceArtFrame: {
+    width: '100%',
+    height: 118,
+    borderRadius: Radius.md,
+    overflow: 'hidden',
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  traceArtImage: {
+    width: '100%',
+    height: '100%',
   },
   qrHorizontalRow: {
     flexDirection: 'row',

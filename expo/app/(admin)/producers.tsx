@@ -26,6 +26,7 @@ import {
   TourTarget,
   AdminKpiTile,
   CalligraphRNText as Text,
+  SystemPictogram,
 } from '../../src/components/ui';
 import { UserAvatar } from '../../src/components/UserAvatar';
 import { useToast } from '../../src/context/ToastContext';
@@ -384,7 +385,13 @@ export default function ProducersScreen() {
               ]}
             >
               <EmptyState
-                icon="search"
+                iconNode={
+                  <SystemPictogram
+                    name="productor"
+                    size={84}
+                    accessibilityLabel="Productor agrícola"
+                  />
+                }
                 title="Sin resultados"
                 description="Ningún productor coincide con los filtros actuales."
                 actionLabel="Limpiar Filtros"

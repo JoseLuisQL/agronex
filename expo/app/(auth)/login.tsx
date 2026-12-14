@@ -10,6 +10,7 @@ import {
   Platform,
   ScrollView,
   Pressable,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useApp } from '../../src/context/AppProvider';
@@ -20,6 +21,7 @@ import {
   Input,
   Button,
   Card,
+  SystemIllustration,
 } from '../../src/components/ui';
 import { Icon } from '../../src/theme/icons';
 import { AgronexLogo } from '../../src/components/AgronexLogo';
@@ -32,6 +34,8 @@ export default function LoginScreen() {
   const router = useRouter();
   const { login, isOnline, user, isLoadingSession, systemMode } = useApp();
   const { colors, isDark, toggleTheme } = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
+  const isWideLayout = windowWidth >= 920;
   const toast = useToast();
   const showQuickTestAccess = SHOW_DEMO_ACCESS && systemMode !== 'PRODUCCION';
 
@@ -132,7 +136,7 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.container}>
+        <View style={[styles.container, isWideLayout && styles.containerWide]}>
           {/* Barra Superior: Identidad + Estado + Tema */}
           <View style={styles.topBar}>
             <View style={styles.brandRow}>
@@ -201,7 +205,23 @@ export default function LoginScreen() {
           </View>
 
           {/* Tarjeta Única de Autenticación */}
-          <Card variant="elevated" padding="lg" style={styles.authCard}>
+          <Card variant="elevated" padding={0} style={styles.authCard}>
+            <View style={[styles.authCardBody, isWideLayout && styles.authCardBodyWide]}>
+              <View
+                style={[
+                  styles.loginHeroPanel,
+                  isWideLayout ? styles.loginHeroPanelWide : styles.loginHeroPanelMobile,
+                ]}
+              >
+                <SystemIllustration
+                  name="loginAndeanLandscape"
+                  contentFit="cover"
+                  style={styles.loginHeroImage}
+                  accessibilityLabel="Paisaje andino de parcelas de palto Hass"
+                />
+              </View>
+
+              <View style={[styles.authFormPanel, isWideLayout && styles.authFormPanelWide]}>
             <View style={styles.cardHeader}>
               <Text style={[styles.cardTitle, { color: colors.text }]}>
                 Iniciar sesión
@@ -384,6 +404,8 @@ export default function LoginScreen() {
                 </View>
               </View>
             ) : null}
+              </View>
+            </View>
           </Card>
 
           {/* Pie Minimalista de 1 Línea */}
@@ -415,6 +437,9 @@ const styles = StyleSheet.create({
     maxWidth: 380,
     gap: Spacing.md,
     alignSelf: 'center',
+  },
+  containerWide: {
+    maxWidth: 920,
   },
   topBar: {
     flexDirection: 'row',
@@ -474,7 +499,39 @@ const styles = StyleSheet.create({
   },
   authCard: {
     borderRadius: Radius.lg,
+    overflow: 'hidden',
+  },
+  authCardBody: {
+    width: '100%',
+  },
+  authCardBodyWide: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  loginHeroPanel: {
+    width: '100%',
+    overflow: 'hidden',
+  },
+  loginHeroPanelMobile: {
+    height: 132,
+  },
+  loginHeroPanelWide: {
+    width: 410,
+    minHeight: 500,
+  },
+  loginHeroImage: {
+    width: '100%',
+    height: '100%',
+  },
+  authFormPanel: {
+    width: '100%',
+    padding: Spacing.lg,
     gap: Spacing.md,
+  },
+  authFormPanelWide: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
   },
   cardHeader: {
     gap: 2,

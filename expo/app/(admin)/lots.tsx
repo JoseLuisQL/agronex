@@ -31,6 +31,7 @@ import {
   ModalBody,
   AdminKpiTile,
   CalligraphRNText as Text,
+  SystemPictogram,
 } from '../../src/components/ui';
 import { QrCodeRenderer } from '../../src/components/QrCodeRenderer';
 import { ParcelLotModal } from '../../src/components/modals/ParcelLotModal';
@@ -335,7 +336,13 @@ export default function LotsScreen() {
                 ]}
               >
                 <EmptyState
-                  icon="lote_qr"
+                  iconNode={
+                    <SystemPictogram
+                      name="lote_qr"
+                      size={88}
+                      accessibilityLabel="Pasaporte QR de lote"
+                    />
+                  }
                   title="No se encontraron lotes"
                   description={
                     searchQuery || varietyFilter !== 'TODAS' || statusFilter !== 'TODAS'

@@ -34,6 +34,17 @@ if (typeof (globalThis as any).expo === 'undefined') {
   };
 }
 
+for (const extension of ['.png', '.jpg', '.jpeg', '.webp']) {
+  const requireWithExtensions = require as unknown as {
+    extensions?: Record<string, ((module: { exports: unknown }) => void) | undefined>;
+  };
+  if (requireWithExtensions.extensions && !requireWithExtensions.extensions[extension]) {
+    requireWithExtensions.extensions[extension] = (module) => {
+      module.exports = 1;
+    };
+  }
+}
+
 const el = (tag: string) => (props: any) => React.createElement(tag, props, props?.children);
 
 // expo-location: GPS de parcelas y evidencias

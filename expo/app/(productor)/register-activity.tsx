@@ -34,6 +34,7 @@ import {
   LaborPictogram,
   IconPlate,
   SyncStatusPill,
+  SystemIllustration,
 } from '../../src/components/ui';
 import { subscribeTourWizardStep } from '../../src/services/onboardingService';
 import { FieldStepper } from '../../src/components/FieldStepper';
@@ -41,7 +42,6 @@ import { FieldChipGroup, type FieldChipOption } from '../../src/components/Field
 import { SelectLotModal } from '../../src/components/modals/SelectLotModal';
 import { EvidenceInspectModal } from '../../src/components/modals/EvidenceInspectModal';
 import { OnboardingGuideModal } from '../../src/components/modals/OnboardingGuideModal';
-import { LaborSuccessBadge } from '../../src/components/illustrations';
 import {
   MAX_EVIDENCE_PHOTOS,
   mapPickerAssetsToEvidences,
@@ -3402,8 +3402,7 @@ export default function RegisterActivityScreen() {
             style={[
               StyleSheet.absoluteFill,
               {
-                backgroundColor: colors.ink,
-                opacity: 0.65,
+                backgroundColor: colors.overlay,
               },
             ]}
           />
@@ -3416,8 +3415,21 @@ export default function RegisterActivityScreen() {
               },
             ]}
           >
-            <View style={styles.successBadgeWrap}>
-              <LaborSuccessBadge width={96} height={96} />
+            <View
+              style={[
+                styles.successArtFrame,
+                {
+                  backgroundColor: colors.surfaceSubtle,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <SystemIllustration
+                name="registrationSuccess"
+                contentFit="cover"
+                style={styles.successArtImage}
+                accessibilityLabel="Ilustración de cosecha guardada correctamente"
+              />
             </View>
 
             <Text style={[styles.successModalTitle, { color: colors.primary }]}>
@@ -4194,8 +4206,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
   },
-  successBadgeWrap: {
-    marginBottom: Spacing.xs,
+  successArtFrame: {
+    width: 188,
+    height: 126,
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+    borderWidth: 1,
+    marginBottom: Spacing.sm,
+  },
+  successArtImage: {
+    width: '100%',
+    height: '100%',
   },
   successModalTitle: {
     fontFamily: Fonts.heading,

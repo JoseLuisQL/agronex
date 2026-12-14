@@ -635,7 +635,7 @@ export default function LotDetailScreen() {
       {/* Lista de Actividades */}
       {filteredActivities.length === 0 ? (
         <EmptyState
-          icon="lot"
+          illustration="emptyFieldNotebook"
           title={
             activeFilter === 'TODAS'
               ? 'Aún no hay labores registradas'

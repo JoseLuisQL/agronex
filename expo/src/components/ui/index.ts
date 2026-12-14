@@ -29,5 +29,6 @@ export * from './AdminBottomNav';
 export * from './GpsAccuracyChip';
 export * from './TourTarget';
 export * from './GuideSteps';
+export * from './SystemArt';
 export * from '../WeatherCard';
 

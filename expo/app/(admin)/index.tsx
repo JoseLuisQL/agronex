@@ -1178,7 +1178,7 @@ export default function AdminDashboard() {
 
                     {activities.length === 0 && (
                       <EmptyState
-                        icon="activity"
+                        illustration="adminAudit"
                         title="Sin labores registradas"
                         description="Aún no hay labores registradas en los lotes."
                       />

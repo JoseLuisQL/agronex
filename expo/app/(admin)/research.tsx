@@ -25,7 +25,7 @@ import {
   StatCard,
   useToast,
 } from '../../src/components';
-import { TourTarget, CalligraphRNText as Text } from '../../src/components/ui';
+import { TourTarget, CalligraphRNText as Text, SystemPictogram } from '../../src/components/ui';
 import { AssessmentModal } from '../../src/components/modals/AssessmentModal';
 import { getBaseApiUrl } from '../../src/api/client';
 import {
@@ -730,6 +730,11 @@ export default function ResearchScreen() {
 
                 {filteredRows.length === 0 && (
                   <View style={styles.emptyTableBox}>
+                    <SystemPictogram
+                      name="investigacion"
+                      size={68}
+                      accessibilityLabel="Investigación agrícola"
+                    />
                     <Text style={[styles.emptyTableText, { color: colors.textMuted }]}>
                       Sin productores coincidentes.
                     </Text>
@@ -1149,6 +1154,7 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: Spacing.sm,
   },
   tableFooterBar: {
     paddingHorizontal: 16,

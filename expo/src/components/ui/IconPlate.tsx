@@ -4,10 +4,11 @@
 
 import React from 'react';
 import { View, Platform, type StyleProp, type ViewStyle } from 'react-native';
+import { Image } from 'expo-image';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Radius } from '../../theme/tokens';
 import { Icon, type SemanticIconName } from '../../theme/icons';
-import type { ThemeColors } from '../../theme/colors';
+import { lightColors, type ThemeColors } from '../../theme/colors';
 
 export type IconPlateTone =
   | 'primary'
@@ -31,6 +32,8 @@ export type IconPlateShape = 'squircle' | 'circle' | 'drop' | 'shield' | 'leaf' 
 export interface IconPlateProps {
   /** Nombre semántico del pictograma vectorial */
   iconName: SemanticIconName | string;
+  /** Imagen pictográfica opcional para formatos grandes; el icono vectorial sigue siendo el fallback */
+  artworkSource?: number;
   /** Familia semántica de color */
   tone?: IconPlateTone;
   /** Tamaño exterior de la placa */
@@ -145,6 +148,7 @@ function resolveTone(tone: IconPlateTone, colors: ThemeColors): ToneColors {
 
 export function IconPlate({
   iconName,
+  artworkSource,
   tone = 'primary',
   size = 'md',
   solid = false,
@@ -163,7 +167,8 @@ export function IconPlate({
           radius: size >= 56 ? Radius.lg : Radius.md,
         }
       : METRICS[size];
-  const toneColors = resolveTone(tone, colors);
+  const hasRasterArtwork = Boolean(artworkSource && !solid);
+  const toneColors = resolveTone(tone, hasRasterArtwork ? lightColors : colors);
 
   const backgroundColor = solid ? toneColors.foreground : toneColors.background;
   const iconColor = solid ? colors.onPrimary : toneColors.foreground;
@@ -222,7 +227,20 @@ export function IconPlate({
       accessibilityElementsHidden={!accessibilityLabel}
       importantForAccessibility={accessibilityLabel ? 'yes' : 'no'}
     >
-      <Icon name={iconName} size={metrics.icon} color={iconColor} />
+      {artworkSource && !solid ? (
+        <Image
+          source={artworkSource}
+          style={{
+            width: Math.round(metrics.box * 0.94),
+            height: Math.round(metrics.box * 0.94),
+          }}
+          contentFit="contain"
+          transition={100}
+          cachePolicy="memory-disk"
+        />
+      ) : (
+        <Icon name={iconName} size={metrics.icon} color={iconColor} />
+      )}
     </View>
   );
 }

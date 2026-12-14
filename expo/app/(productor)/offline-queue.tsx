@@ -724,7 +724,7 @@ export default function OfflineQueueScreen() {
                 {pendingCount === 0 ? (
                   <EmptyState
                     compact={!isDesktop}
-                    icon="check-circle"
+                    illustration="offlineSync"
                     title="Todo enviado"
                     description="No tienes trabajos esperando. Cuando anotes uno sin señal, aparecerá aquí."
                   />
@@ -1055,7 +1055,7 @@ export default function OfflineQueueScreen() {
                 {combinedUploads.length === 0 ? (
                   <EmptyState
                     compact={!isDesktop}
-                    icon="camera"
+                    illustration="emptyPublicEvidence"
                     title="Sin Archivos Pendientes"
                     description="Todas las fotografías de campo y documentos de certificación han sido transferidos al servidor central de AGRONEX."
                   />

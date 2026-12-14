@@ -1052,19 +1052,7 @@ export default function ProductorDashboard() {
               {displayActivities.length === 0 ? (
                 <View style={styles.historyEmptyWrap}>
                   <EmptyState
-                    iconNode={
-                      <View
-                        style={[
-                          styles.historyEmptyIconBox,
-                          {
-                            backgroundColor: colors.primarySoft,
-                            borderColor: colors.primaryBorder,
-                          },
-                        ]}
-                      >
-                        <Icon name="sprout" size={26} color={colors.primaryText} />
-                      </View>
-                    }
+                    illustration="emptyFieldNotebook"
                     title="Aún no tienes trabajos anotados"
                     description="Toca el botón Registrar Labor cuando termines de regar, abonar o cosechar."
                     actionLabel="Anotar mi primer trabajo"

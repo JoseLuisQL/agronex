@@ -14,6 +14,8 @@ import { Radius, Spacing } from '../../theme/tokens';
 import { isSemanticIconName, type SemanticIconName } from '../../theme/icons';
 import { Text } from './Text';
 import { IconPlate } from './IconPlate';
+import { SystemIllustration } from './SystemArt';
+import type { SystemIllustrationName } from '../../assets/systemArt';
 import { Button, type ButtonVariant } from './Button';
 
 export interface EmptyStateProps {
@@ -21,6 +23,8 @@ export interface EmptyStateProps {
   icon?: SemanticIconName | string;
   /** Elemento React personalizado para el icono */
   iconNode?: React.ReactNode;
+  /** Ilustración editorial adaptativa claro/oscuro para estados vacíos principales */
+  illustration?: SystemIllustrationName;
   /** Titulo principal descriptivo */
   title: string;
   /** Descripcion o mensaje tecnico explicativo */
@@ -48,6 +52,7 @@ export interface EmptyStateProps {
 export function EmptyState({
   icon = 'inbox',
   iconNode,
+  illustration,
   title,
   description,
   actionLabel,
@@ -61,8 +66,23 @@ export function EmptyState({
   testID,
 }: EmptyStateProps) {
   const { colors } = useTheme();
+  const mediaBoxStyle = illustration
+    ? (compact ? styles.illustrationBoxCompact : styles.illustrationBoxStandard)
+    : iconNode
+      ? styles.iconBoxCustom
+      : (compact ? styles.iconBoxCompact : styles.iconBoxStandard);
 
   const renderIcon = () => {
+    if (illustration) {
+      return (
+        <SystemIllustration
+          name={illustration}
+          contentFit="cover"
+          style={styles.illustrationMedia}
+          accessibilityLabel=""
+        />
+      );
+    }
     if (iconNode) return iconNode;
 
     return (
@@ -89,10 +109,10 @@ export function EmptyState({
       <View
         style={[
           styles.iconBox,
-          compact ? styles.iconBoxCompact : styles.iconBoxStandard,
+          mediaBoxStyle,
           {
-            backgroundColor: 'transparent',
-            borderColor: 'transparent',
+            backgroundColor: illustration ? colors.surfaceSubtle : 'transparent',
+            borderColor: illustration ? colors.border : 'transparent',
           },
         ]}
       >
@@ -179,6 +199,26 @@ const styles = StyleSheet.create({
   iconBoxCompact: {
     width: 48,
     height: 48,
+  },
+  iconBoxCustom: {
+    minWidth: 64,
+    minHeight: 64,
+  },
+  illustrationBoxStandard: {
+    width: 220,
+    height: 148,
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+  },
+  illustrationBoxCompact: {
+    width: 168,
+    height: 112,
+    borderRadius: Radius.md,
+    overflow: 'hidden',
+  },
+  illustrationMedia: {
+    width: '100%',
+    height: '100%',
   },
   title: {
     marginBottom: Spacing.xs,

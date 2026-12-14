@@ -6,6 +6,10 @@ import React from 'react';
 import type { ActivityType } from '../../../../packages/contracts/src';
 import { getLaborIcon } from '../../utils/labors';
 import {
+  SYSTEM_PICTOGRAMS,
+  type SystemPictogramName,
+} from '../../assets/systemArt';
+import {
   IconPlate,
   type IconPlateProps,
   type IconPlateShape,
@@ -33,18 +37,42 @@ const LABOR_VISUALS: Partial<Record<ActivityType, LaborVisual>> = {
   APLICACION_INSUMOS: { tone: 'fertilizacion', shape: 'leaf' },
 };
 
-export interface LaborPictogramProps extends Omit<IconPlateProps, 'iconName' | 'tone' | 'shape'> {
+const LABOR_ARTWORKS: Partial<Record<ActivityType, SystemPictogramName>> = {
+  PREPARACION_TERRENO: 'parcela',
+  SIEMBRA: 'productor',
+  RIEGO: 'riego',
+  FERTILIZACION: 'fertilizacion',
+  SANIDAD: 'sanidad',
+  PODA: 'poda',
+  MANTENIMIENTO_CULTIVO: 'arbol_palto',
+  COSECHA: 'cosecha',
+  SELECCION: 'palta_fruto',
+  POSTCOSECHA: 'postcosecha',
+  APLICACION_INSUMOS: 'insumos',
+};
+
+export interface LaborPictogramProps extends Omit<IconPlateProps, 'iconName' | 'tone' | 'shape' | 'artworkSource'> {
   type: ActivityType;
 }
 
-export function LaborPictogram({ type, ...props }: LaborPictogramProps) {
+function usesGeneratedArtwork(size: LaborPictogramProps['size']): boolean {
+  return size === 'lg' || size === 'xl' || (typeof size === 'number' && size >= 64);
+}
+
+export function LaborPictogram({ type, size, ...props }: LaborPictogramProps) {
   const visual = LABOR_VISUALS[type] || { tone: 'primary' as const, shape: 'squircle' as const };
+  const artworkName = LABOR_ARTWORKS[type];
+  const artworkSource = artworkName && usesGeneratedArtwork(size)
+    ? SYSTEM_PICTOGRAMS[artworkName]
+    : undefined;
 
   return (
     <IconPlate
       iconName={getLaborIcon(type)}
+      artworkSource={artworkSource}
       tone={visual.tone}
       shape={visual.shape}
+      size={size}
       {...props}
     />
   );
